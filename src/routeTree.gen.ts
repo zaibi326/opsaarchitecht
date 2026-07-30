@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BottlenecksRouteImport } from './routes/bottlenecks'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as OwnershipRouteImport } from './routes/ownership'
@@ -18,6 +19,11 @@ import { Route as WorkflowRouteImport } from './routes/workflow'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BottlenecksRoute = BottlenecksRouteImport.update({
+  id: '/bottlenecks',
+  path: '/bottlenecks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -43,6 +49,7 @@ const WorkflowRoute = WorkflowRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/ownership': typeof OwnershipRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/ownership': typeof OwnershipRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/ownership': typeof OwnershipRoute
@@ -65,12 +74,25 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard' | '/diagnostics' | '/ownership' | '/workflow'
+  fullPaths:
+    | '/'
+    | '/bottlenecks'
+    | '/dashboard'
+    | '/diagnostics'
+    | '/ownership'
+    | '/workflow'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard' | '/diagnostics' | '/ownership' | '/workflow'
+  to:
+    | '/'
+    | '/bottlenecks'
+    | '/dashboard'
+    | '/diagnostics'
+    | '/ownership'
+    | '/workflow'
   id:
     | '__root__'
     | '/'
+    | '/bottlenecks'
     | '/dashboard'
     | '/diagnostics'
     | '/ownership'
@@ -79,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BottlenecksRoute: typeof BottlenecksRoute
   DashboardRoute: typeof DashboardRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
   OwnershipRoute: typeof OwnershipRoute
@@ -92,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bottlenecks': {
+      id: '/bottlenecks'
+      path: '/bottlenecks'
+      fullPath: '/bottlenecks'
+      preLoaderRoute: typeof BottlenecksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -127,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BottlenecksRoute: BottlenecksRoute,
   DashboardRoute: DashboardRoute,
   DiagnosticsRoute: DiagnosticsRoute,
   OwnershipRoute: OwnershipRoute,
