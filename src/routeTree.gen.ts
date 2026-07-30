@@ -17,6 +17,7 @@ import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as OwnershipRouteImport } from './routes/ownership'
 import { Route as ReadinessRouteImport } from './routes/readiness'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as WorkflowRouteImport } from './routes/workflow'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +60,11 @@ const RecommendationsRoute = RecommendationsRouteImport.update({
   path: '/recommendations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkflowRoute = WorkflowRouteImport.update({
   id: '/workflow',
   path: '/workflow',
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/ownership': typeof OwnershipRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
+  '/report': typeof ReportRoute
   '/workflow': typeof WorkflowRoute
 }
 export interface FileRoutesByTo {
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/ownership': typeof OwnershipRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
+  '/report': typeof ReportRoute
   '/workflow': typeof WorkflowRoute
 }
 export interface FileRoutesById {
@@ -97,6 +105,7 @@ export interface FileRoutesById {
   '/ownership': typeof OwnershipRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
+  '/report': typeof ReportRoute
   '/workflow': typeof WorkflowRoute
 }
 export interface FileRouteTypes {
@@ -110,6 +119,7 @@ export interface FileRouteTypes {
     | '/ownership'
     | '/readiness'
     | '/recommendations'
+    | '/report'
     | '/workflow'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
     | '/ownership'
     | '/readiness'
     | '/recommendations'
+    | '/report'
     | '/workflow'
   id:
     | '__root__'
@@ -132,6 +143,7 @@ export interface FileRouteTypes {
     | '/ownership'
     | '/readiness'
     | '/recommendations'
+    | '/report'
     | '/workflow'
   fileRoutesById: FileRoutesById
 }
@@ -144,6 +156,7 @@ export interface RootRouteChildren {
   OwnershipRoute: typeof OwnershipRoute
   ReadinessRoute: typeof ReadinessRoute
   RecommendationsRoute: typeof RecommendationsRoute
+  ReportRoute: typeof ReportRoute
   WorkflowRoute: typeof WorkflowRoute
 }
 
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecommendationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workflow': {
       id: '/workflow'
       path: '/workflow'
@@ -224,6 +244,7 @@ const rootRouteChildren: RootRouteChildren = {
   OwnershipRoute: OwnershipRoute,
   ReadinessRoute: ReadinessRoute,
   RecommendationsRoute: RecommendationsRoute,
+  ReportRoute: ReportRoute,
   WorkflowRoute: WorkflowRoute,
 }
 export const routeTree = rootRouteImport
