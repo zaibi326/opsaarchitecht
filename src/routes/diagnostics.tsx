@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { diagnosticSections } from "@/lib/ops-data";
+import {
+  getDbState,
+  saveDiagnosticAnswer,
+  addDiagnosticQuestion,
+  deleteDiagnosticQuestion,
+} from "@/lib/server-functions";
+import { toast } from "sonner";
 
 const TITLE = "Operational Diagnostics — OpsArchitect AI";
 const DESC =
@@ -20,16 +27,140 @@ export const Route = createFileRoute("/diagnostics")({
 });
 
 const statusStyle: Record<string, string> = {
-  complete: "text-signal-good",
-  partial: "text-signal-warn",
-  open: "text-signal-bad",
+  complete: "text-signal-good border-signal-good/20 bg-signal-good/5",
+  partial: "text-signal-warn border-signal-warn/20 bg-signal-warn/5",
+  open: "text-signal-bad border-signal-bad/20 bg-signal-bad/5",
 };
 
 function Diagnostics() {
-  const [active, setActive] = useState(diagnosticSections[0].id);
+  const queryClient = useQueryClient();
+  const [activeId, setActiveId] = useState("");
   const [answer, setAnswer] = useState("");
-  const current = diagnosticSections.find((s) => s.id === active) ?? diagnosticSections[0];
-  const completed = diagnosticSections.filter((s) => s.status === "complete").length;
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newQuestion, setNewQuestion] = useState("");
+
+  const { data: dbState, isLoading } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
+
+  const diagnostics = dbState?.diagnostics || [];
+
+  // Set first question as active by default
+  useEffect(() => {
+    if (diagnostics.length > 0 && !activeId) {
+      setActiveId(diagnostics[0].id);
+    }
+  }, [diagnostics, activeId]);
+
+  const current = diagnostics.find((s) => s.id === activeId) || diagnostics[0];
+
+  // Prefill answer textarea when active question changes
+  useEffect(() => {
+    if (current) {
+      setAnswer(current.captured.join("\n"));
+    }
+  }, [activeId, current]);
+
+  const saveAnswerMutation = useMutation({
+    mutationFn: saveDiagnosticAnswer,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      toast.success("Diagnostic answer updated.");
+    },
+    onError: () => {
+      toast.error("Failed to update answer.");
+    },
+  });
+
+  const addQuestionMutation = useMutation({
+    mutationFn: addDiagnosticQuestion,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      setShowAddForm(false);
+      setNewTitle("");
+      setNewQuestion("");
+      toast.success("Custom diagnostic question created.");
+      // Activate the new question
+      const newItems = data.diagnostics;
+      if (newItems.length > 0) {
+        setActiveId(newItems[newItems.length - 1].id);
+      }
+    },
+    onError: () => {
+      toast.error("Failed to add question.");
+    },
+  });
+
+  const deleteQuestionMutation = useMutation({
+    mutationFn: deleteDiagnosticQuestion,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      toast.success("Custom question deleted.");
+      // Reset active index
+      if (diagnostics.length > 0) {
+        setActiveId(diagnostics[0].id);
+      }
+    },
+    onError: () => {
+      toast.error("Failed to delete question.");
+    },
+  });
+
+  if (isLoading || !dbState || !current) {
+    return (
+      <AppShell>
+        <div className="p-10 space-y-10 animate-pulse">
+          <div className="h-20 bg-muted/20 w-1/3 rounded" />
+          <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+            <div className="h-96 bg-muted/20 rounded" />
+            <div className="h-96 bg-muted/20 rounded" />
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const completed = diagnostics.filter((s) => s.status === "complete").length;
+
+  const handleSubmit = (status: "complete" | "partial") => {
+    saveAnswerMutation.mutate({
+      id: current.id,
+      answer,
+      status,
+    });
+  };
+
+  const handleSkip = () => {
+    // Save current status as is or mark partial, then move to next
+    saveAnswerMutation.mutate({
+      id: current.id,
+      answer: answer || current.captured.join("\n"),
+      status: current.captured.length > 0 ? "partial" : "open",
+    });
+    
+    // Find next index
+    const index = diagnostics.findIndex((s) => s.id === current.id);
+    if (index !== -1 && index < diagnostics.length - 1) {
+      setActiveId(diagnostics[index + 1].id);
+    }
+  };
+
+  const handleAddQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newQuestion.trim()) return;
+    addQuestionMutation.mutate({
+      title: newTitle,
+      question: newQuestion,
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirm("Are you sure you want to delete this custom diagnostic section?")) {
+      deleteQuestionMutation.mutate(id);
+    }
+  };
 
   return (
     <AppShell>
@@ -41,70 +172,156 @@ function Diagnostics() {
           <div className="text-right">
             <div className="label-eyebrow">Coverage</div>
             <div className="font-mono text-sm">
-              {completed} / {diagnosticSections.length} complete
+              {completed} / {diagnostics.length} complete
             </div>
           </div>
         }
       />
 
-      <div className="grid gap-4 px-6 py-10 md:px-10 lg:grid-cols-[320px_1fr]">
-        <div className="panel divide-y divide-border">
-          {diagnosticSections.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => {
-                setActive(s.id);
-                setAnswer("");
-              }}
-              className={`flex w-full items-center justify-between px-5 py-3 text-left text-sm transition-colors hover:bg-secondary ${
-                s.id === active ? "bg-secondary" : ""
-              }`}
-            >
-              <span>{s.title}</span>
-              <span className={`font-mono text-[10px] uppercase ${statusStyle[s.status]}`}>
-                {s.status}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="panel p-6 md:p-8">
-          <div className="label-eyebrow">Interview thread — {current.title}</div>
-
-          <div className="mt-6 border-l-2 border-accent pl-5">
-            <div className="label-eyebrow">OpsArchitect AI</div>
-            <p className="mt-2 text-base leading-relaxed">{current.question}</p>
+      <div className="grid gap-6 px-6 py-10 md:px-10 lg:grid-cols-[320px_1fr]">
+        <div className="space-y-4">
+          <div className="panel divide-y divide-border overflow-hidden">
+            {diagnostics.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => {
+                  setActiveId(s.id);
+                }}
+                className={`flex w-full items-center justify-between px-5 py-3 text-left text-sm transition-colors hover:bg-secondary cursor-pointer ${
+                  s.id === current.id ? "bg-secondary font-medium" : ""
+                }`}
+              >
+                <span className="truncate mr-2">{s.title}</span>
+                <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${statusStyle[s.status]}`}>
+                  {s.status}
+                </span>
+              </button>
+            ))}
           </div>
 
-          <div className="mt-8">
-            <div className="label-eyebrow">Captured so far</div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {current.captured.map((c) => (
-                <span key={c} className="border border-border px-3 py-1.5 text-xs">
-                  {c}
-                </span>
-              ))}
+          <div className="panel p-4">
+            {!showAddForm ? (
+              <button
+                onClick={() => setShowAddForm(true)}
+                className="w-full border border-dashed border-border py-3 text-xs font-mono uppercase tracking-widest text-muted-foreground hover:text-foreground hover:border-accent transition-colors cursor-pointer"
+              >
+                + Add Custom Area
+              </button>
+            ) : (
+              <form onSubmit={handleAddQuestion} className="space-y-3">
+                <div className="font-semibold text-xs uppercase tracking-wider">New Interview Area</div>
+                <div>
+                  <label htmlFor="newTitle" className="sr-only">Title</label>
+                  <input
+                    id="newTitle"
+                    placeholder="Area Title (e.g. Storage)"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    className="w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="newQuestion" className="sr-only">Question</label>
+                  <textarea
+                    id="newQuestion"
+                    placeholder="Interview Question..."
+                    value={newQuestion}
+                    onChange={(e) => setNewQuestion(e.target.value)}
+                    rows={3}
+                    className="w-full resize-none border border-input bg-background p-2 text-xs outline-none focus:border-accent"
+                    required
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="bg-primary text-primary-foreground text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 hover:opacity-90 transition-opacity"
+                  >
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(false)}
+                    className="border border-border text-[10px] uppercase tracking-wider px-3 py-1.5 hover:bg-secondary transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+
+        <div className="panel p-6 md:p-8 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div className="label-eyebrow">Interview thread — {current.title}</div>
+              {current.id.startsWith("custom-") && (
+                <button
+                  onClick={() => handleDelete(current.id)}
+                  className="text-xs text-destructive/80 hover:text-destructive border border-destructive/20 hover:border-destructive/50 px-2.5 py-1 transition-colors cursor-pointer"
+                >
+                  Delete Section
+                </button>
+              )}
+            </div>
+
+            <div className="mt-6 border-l-2 border-accent pl-5">
+              <div className="label-eyebrow">OpsArchitect AI</div>
+              <p className="mt-2 text-base leading-relaxed text-foreground">{current.question}</p>
+            </div>
+
+            <div className="mt-8">
+              <div className="label-eyebrow">Captured Findings</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {current.captured.length === 0 ? (
+                  <span className="text-xs text-muted-foreground italic">No findings captured yet. Type your response below.</span>
+                ) : (
+                  current.captured.map((c, i) => (
+                    <span key={`${c}-${i}`} className="border border-border px-3 py-1.5 text-xs bg-muted/10 font-mono text-muted-foreground">
+                      {c}
+                    </span>
+                  ))
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="mt-8">
+          <div className="mt-8 pt-6 border-t border-border">
             <label className="label-eyebrow" htmlFor="answer">
-              Your response
+              Your response (newline or commas create separate items)
             </label>
             <textarea
               id="answer"
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               rows={5}
-              placeholder="Answer in plain language. The diagnostic engine will normalise it."
-              className="mt-3 w-full resize-none border border-input bg-background p-4 text-sm outline-none focus:border-accent"
+              placeholder="Answer in plain language. Use a new line or comma for each separate entity/department/role you want to capture."
+              className="mt-3 w-full resize-none border border-input bg-background p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent"
             />
-            <div className="mt-3 flex items-center gap-3">
-              <button className="bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
-                Submit response
-              </button>
-              <button className="border border-border px-5 py-2.5 text-sm transition-colors hover:bg-secondary">
-                Skip for now
+            <div className="mt-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => handleSubmit("complete")}
+                  disabled={saveAnswerMutation.isPending}
+                  className="bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 cursor-pointer"
+                >
+                  {saveAnswerMutation.isPending ? "Saving..." : "Submit Complete"}
+                </button>
+                <button
+                  onClick={() => handleSubmit("partial")}
+                  disabled={saveAnswerMutation.isPending}
+                  className="border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-secondary text-foreground cursor-pointer"
+                >
+                  Save Draft
+                </button>
+              </div>
+              <button
+                onClick={handleSkip}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
+                Skip &amp; Next →
               </button>
             </div>
           </div>

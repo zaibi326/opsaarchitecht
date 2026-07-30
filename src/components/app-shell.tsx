@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { isAiReady, readinessScore } from "@/lib/ops-data";
+import { useQuery } from "@tanstack/react-query";
+import { getDbState } from "@/lib/server-functions";
+import { computeMetrics } from "@/lib/scoring";
 
 const nav = [
   { to: "/dashboard", label: "Executive Dashboard", index: "00" },
@@ -15,11 +17,20 @@ const nav = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { data: dbState } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
+
+  const { isAiReady, readinessScore } = dbState 
+    ? computeMetrics(dbState) 
+    : { isAiReady: false, readinessScore: 38 };
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
-          <Link to="/" className="border-b border-border px-6 py-6">
+          <Link to="/dashboard" className="border-b border-border px-6 py-6">
             <div className="text-sm font-semibold tracking-tight text-foreground">
               OpsArchitect AI
             </div>
@@ -36,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     "bg-sidebar-accent text-sidebar-accent-foreground border-l-accent",
                 }}
                 inactiveProps={{ className: "border-l-transparent text-muted-foreground" }}
-                className="flex items-baseline gap-3 border-l-2 px-6 py-2.5 text-sm transition-colors hover:text-foreground"
+                className="flex items-baseline gap-3 border-l-2 px-6 py-2.5 text-sm transition-colors hover:text-foreground hover:bg-secondary/30"
               >
                 <span className="font-mono text-[10px] opacity-60">{item.index}</span>
                 <span>{item.label}</span>

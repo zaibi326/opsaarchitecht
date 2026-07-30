@@ -1,7 +1,23 @@
 import { Link } from "@tanstack/react-router";
-import { blockers, isAiReady, readinessScore, READINESS_THRESHOLD } from "@/lib/ops-data";
+import { useQuery } from "@tanstack/react-query";
+import { getDbState } from "@/lib/server-functions";
+import { computeMetrics } from "@/lib/scoring";
+import { READINESS_THRESHOLD } from "@/lib/ops-data";
 
 export function ReadinessGate({ compact = false }: { compact?: boolean }) {
+  const { data: dbState, isLoading } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
+
+  if (isLoading || !dbState) {
+    return (
+      <div className="panel h-48 animate-pulse bg-muted/20" />
+    );
+  }
+
+  const { isAiReady, readinessScore, blockers } = computeMetrics(dbState);
+
   return (
     <div
       className={`panel relative overflow-hidden ${compact ? "p-6" : "p-8 md:p-10"}`}
@@ -42,7 +58,7 @@ export function ReadinessGate({ compact = false }: { compact?: boolean }) {
           <div className="label-eyebrow">Why</div>
           <ul className="mt-3 grid gap-2 md:grid-cols-2">
             {blockers.map((b) => (
-              <li key={b} className="flex items-start gap-3 text-sm">
+              <li key={b} className="flex items-start gap-3 text-sm text-muted-foreground">
                 <span className="mt-1.5 inline-block size-1.5 shrink-0 bg-signal-bad" />
                 {b}
               </li>
@@ -50,7 +66,7 @@ export function ReadinessGate({ compact = false }: { compact?: boolean }) {
           </ul>
           <Link
             to="/recommendations"
-            className="mt-6 inline-flex border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-secondary"
+            className="mt-6 inline-flex border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-secondary text-foreground hover:border-accent"
           >
             View remediation sequence
           </Link>

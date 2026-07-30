@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { metrics, principles } from "@/lib/ops-data";
 
 const TITLE = "OpsArchitect AI — Don't Automate Chaos";
@@ -6,6 +6,9 @@ const DESC =
   "An AI-powered operational diagnostics and AI readiness platform. Structure, ownership and process first — automation last.";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: () => {
+    throw redirect({ to: "/dashboard", replace: true });
+  },
   head: () => ({
     meta: [
       { title: TITLE },
