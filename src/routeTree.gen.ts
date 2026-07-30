@@ -10,33 +10,167 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BlueprintRouteImport } from './routes/blueprint'
+import { Route as BottlenecksRouteImport } from './routes/bottlenecks'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
+import { Route as OwnershipRouteImport } from './routes/ownership'
+import { Route as ReadinessRouteImport } from './routes/readiness'
+import { Route as RecommendationsRouteImport } from './routes/recommendations'
+import { Route as ReportRouteImport } from './routes/report'
+import { Route as StrategySessionRouteImport } from './routes/strategy-session'
+import { Route as WorkflowRouteImport } from './routes/workflow'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlueprintRoute = BlueprintRouteImport.update({
+  id: '/blueprint',
+  path: '/blueprint',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BottlenecksRoute = BottlenecksRouteImport.update({
+  id: '/bottlenecks',
+  path: '/bottlenecks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiagnosticsRoute = DiagnosticsRouteImport.update({
+  id: '/diagnostics',
+  path: '/diagnostics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnershipRoute = OwnershipRouteImport.update({
+  id: '/ownership',
+  path: '/ownership',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReadinessRoute = ReadinessRouteImport.update({
+  id: '/readiness',
+  path: '/readiness',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecommendationsRoute = RecommendationsRouteImport.update({
+  id: '/recommendations',
+  path: '/recommendations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StrategySessionRoute = StrategySessionRouteImport.update({
+  id: '/strategy-session',
+  path: '/strategy-session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkflowRoute = WorkflowRouteImport.update({
+  id: '/workflow',
+  path: '/workflow',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/blueprint': typeof BlueprintRoute
+  '/bottlenecks': typeof BottlenecksRoute
+  '/dashboard': typeof DashboardRoute
+  '/diagnostics': typeof DiagnosticsRoute
+  '/ownership': typeof OwnershipRoute
+  '/readiness': typeof ReadinessRoute
+  '/recommendations': typeof RecommendationsRoute
+  '/report': typeof ReportRoute
+  '/strategy-session': typeof StrategySessionRoute
+  '/workflow': typeof WorkflowRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/blueprint': typeof BlueprintRoute
+  '/bottlenecks': typeof BottlenecksRoute
+  '/dashboard': typeof DashboardRoute
+  '/diagnostics': typeof DiagnosticsRoute
+  '/ownership': typeof OwnershipRoute
+  '/readiness': typeof ReadinessRoute
+  '/recommendations': typeof RecommendationsRoute
+  '/report': typeof ReportRoute
+  '/strategy-session': typeof StrategySessionRoute
+  '/workflow': typeof WorkflowRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/blueprint': typeof BlueprintRoute
+  '/bottlenecks': typeof BottlenecksRoute
+  '/dashboard': typeof DashboardRoute
+  '/diagnostics': typeof DiagnosticsRoute
+  '/ownership': typeof OwnershipRoute
+  '/readiness': typeof ReadinessRoute
+  '/recommendations': typeof RecommendationsRoute
+  '/report': typeof ReportRoute
+  '/strategy-session': typeof StrategySessionRoute
+  '/workflow': typeof WorkflowRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/blueprint'
+    | '/bottlenecks'
+    | '/dashboard'
+    | '/diagnostics'
+    | '/ownership'
+    | '/readiness'
+    | '/recommendations'
+    | '/report'
+    | '/strategy-session'
+    | '/workflow'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/blueprint'
+    | '/bottlenecks'
+    | '/dashboard'
+    | '/diagnostics'
+    | '/ownership'
+    | '/readiness'
+    | '/recommendations'
+    | '/report'
+    | '/strategy-session'
+    | '/workflow'
+  id:
+    | '__root__'
+    | '/'
+    | '/blueprint'
+    | '/bottlenecks'
+    | '/dashboard'
+    | '/diagnostics'
+    | '/ownership'
+    | '/readiness'
+    | '/recommendations'
+    | '/report'
+    | '/strategy-session'
+    | '/workflow'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BlueprintRoute: typeof BlueprintRoute
+  BottlenecksRoute: typeof BottlenecksRoute
+  DashboardRoute: typeof DashboardRoute
+  DiagnosticsRoute: typeof DiagnosticsRoute
+  OwnershipRoute: typeof OwnershipRoute
+  ReadinessRoute: typeof ReadinessRoute
+  RecommendationsRoute: typeof RecommendationsRoute
+  ReportRoute: typeof ReportRoute
+  StrategySessionRoute: typeof StrategySessionRoute
+  WorkflowRoute: typeof WorkflowRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,22 +182,92 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blueprint': {
+      id: '/blueprint'
+      path: '/blueprint'
+      fullPath: '/blueprint'
+      preLoaderRoute: typeof BlueprintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bottlenecks': {
+      id: '/bottlenecks'
+      path: '/bottlenecks'
+      fullPath: '/bottlenecks'
+      preLoaderRoute: typeof BottlenecksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/diagnostics': {
+      id: '/diagnostics'
+      path: '/diagnostics'
+      fullPath: '/diagnostics'
+      preLoaderRoute: typeof DiagnosticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ownership': {
+      id: '/ownership'
+      path: '/ownership'
+      fullPath: '/ownership'
+      preLoaderRoute: typeof OwnershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/readiness': {
+      id: '/readiness'
+      path: '/readiness'
+      fullPath: '/readiness'
+      preLoaderRoute: typeof ReadinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recommendations': {
+      id: '/recommendations'
+      path: '/recommendations'
+      fullPath: '/recommendations'
+      preLoaderRoute: typeof RecommendationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/strategy-session': {
+      id: '/strategy-session'
+      path: '/strategy-session'
+      fullPath: '/strategy-session'
+      preLoaderRoute: typeof StrategySessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflow': {
+      id: '/workflow'
+      path: '/workflow'
+      fullPath: '/workflow'
+      preLoaderRoute: typeof WorkflowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BlueprintRoute: BlueprintRoute,
+  BottlenecksRoute: BottlenecksRoute,
+  DashboardRoute: DashboardRoute,
+  DiagnosticsRoute: DiagnosticsRoute,
+  OwnershipRoute: OwnershipRoute,
+  ReadinessRoute: ReadinessRoute,
+  RecommendationsRoute: RecommendationsRoute,
+  ReportRoute: ReportRoute,
+  StrategySessionRoute: StrategySessionRoute,
+  WorkflowRoute: WorkflowRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
