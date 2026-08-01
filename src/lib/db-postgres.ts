@@ -252,7 +252,8 @@ function readJsonDb(): any {
   return memoryDb;
 }
 
-function saveJsonDb(data: any) {
+async function saveJsonDb(data: any) {
+  if (await writeCloudDb(data)) { memoryDb = data; return; }
   if (fileDbUsable) {
     try {
       fs.writeFileSync(JSON_DB_FILE, JSON.stringify(data, null, 2), "utf-8");
@@ -433,7 +434,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         } else if (cleanSql.includes("organization_id = $1")) {
           db[tableName] = db[tableName].filter((x: any) => x.organization_id !== params[0]);
         }
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [], rowCount: 1 };
       }
     }
@@ -483,7 +484,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           }
         }
       }
-      saveJsonDb(db);
+      await saveJsonDb(db);
       return { rows: [], rowCount: 1 };
     }
   }
@@ -504,7 +505,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           created_at: new Date().toISOString(),
         };
         db.users.push(user);
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id, email: user.email, role: user.role }], rowCount: 1 };
       }
 
@@ -519,7 +520,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           assessed_on: params[1],
         };
         db.organizations.push(org);
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id, name: org.name }], rowCount: 1 };
       }
 
@@ -529,13 +530,13 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           organization_id: params[1],
           role: "Owner",
         });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [], rowCount: 1 };
       }
 
       if (tableName === "sessions") {
         db.sessions.push({ id: params[0], user_id: params[1], expires_at: params[2] });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [], rowCount: 1 };
       }
 
@@ -628,7 +629,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           status: "active",
           created_at: new Date().toISOString(),
         });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id }], rowCount: 1 };
       } else if (tableName === "automation_runs") {
         const id = `run-${Date.now()}`;
@@ -641,11 +642,11 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           result: params[4],
           created_at: new Date().toISOString(),
         });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id }], rowCount: 1 };
       }
 
-      saveJsonDb(db);
+      await saveJsonDb(db);
       return { rows: [], rowCount: 1 };
     }
   }
