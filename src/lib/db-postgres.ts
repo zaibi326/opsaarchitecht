@@ -157,6 +157,25 @@ let fileDbUsable = true;
 // which silently destroyed accounts + sessions between requests.
 const CLOUD_STATE_ID = "opsarchitect";
 let cloudUsable = true;
+let cache: { db: any; at: number } | null = null;
+const CACHE_TTL_MS = 750;
+let batchDepth = 0;
+let batchDirty = false;
+
+// Groups many writes into a single cloud round-trip. Without this, flows like
+// signup (30+ sequential writes) take many seconds and appear to hang.
+export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
+  batchDepth++;
+  try {
+    return await fn();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0 && batchDirty) {
+      batchDirty = false;
+      if (cache?.db) await writeCloudDb(cache.db);
+    }
+  }
+}
 
 let _admin: any = null;
 async function getAdmin() {
@@ -181,6 +200,7 @@ async function getAdmin() {
 
 async function readCloudDb(): Promise<any | null> {
   if (!cloudUsable) return null;
+  if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.db;
   try {
     const admin = await getAdmin();
     const { data, error } = await admin
@@ -192,9 +212,12 @@ async function readCloudDb(): Promise<any | null> {
     if (!data) {
       const fresh = defaultDbStructure();
       await admin.from("app_state").upsert({ id: CLOUD_STATE_ID, data: fresh });
+      cache = { db: fresh, at: Date.now() };
       return fresh;
     }
-    return { ...defaultDbStructure(), ...(data.data || {}) };
+    const db = { ...defaultDbStructure(), ...(data.data || {}) };
+    cache = { db, at: Date.now() };
+    return db;
   } catch (e: any) {
     console.warn("DATABASE: cloud state unavailable (" + e?.message + "). Using local fallback.");
     cloudUsable = false;
@@ -204,6 +227,7 @@ async function readCloudDb(): Promise<any | null> {
 
 async function writeCloudDb(db: any): Promise<boolean> {
   if (!cloudUsable) return false;
+  cache = { db, at: Date.now() };
   try {
     const admin = await getAdmin();
     const { error } = await admin
