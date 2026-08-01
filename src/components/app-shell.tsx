@@ -57,9 +57,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [dbState, navigate]);
 
-  const { isAiReady, readinessScore, computedBottlenecks } = dbState
-    ? computeMetrics(dbState)
-    : { isAiReady: false, readinessScore: 38, computedBottlenecks: [] };
+  if (!dbState || !dbState.authenticated) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background text-foreground">
+        <span className="text-xs font-mono text-muted-foreground animate-pulse">
+          Loading secure session...
+        </span>
+      </div>
+    );
+  }
+
+  const { isAiReady, readinessScore, computedBottlenecks } = computeMetrics(dbState as any);
 
   // Theme synchronization
   useEffect(() => {
