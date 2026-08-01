@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState } from "@/lib/server-functions";
+import { getDbState } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { reportSections, roadmap, ownershipIssueLabel, READINESS_THRESHOLD } from "@/lib/ops-data";
 import { toast } from "sonner";

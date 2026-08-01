@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScoreRow } from "@/components/score-panel";
-import { getDbState } from "@/lib/server-functions";
+import { getDbState } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { READINESS_THRESHOLD, blueprintItems } from "@/lib/ops-data";
 import { CheckCircle, AlertTriangle, ArrowRight, Play, Info, Sparkles } from "lucide-react";

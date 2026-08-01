@@ -7,7 +7,7 @@ import {
   saveDiagnosticAnswer,
   addDiagnosticQuestion,
   deleteDiagnosticQuestion,
-} from "@/lib/server-functions";
+} from "@/lib/api";
 import { toast } from "sonner";
 
 const quickOptions: Record<string, string[]> = {

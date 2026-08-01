@@ -7,7 +7,7 @@ import {
   toggleBottleneckResolved,
   addBottleneck,
   deleteBottleneck,
-} from "@/lib/server-functions";
+} from "@/lib/api";
 import { toast } from "sonner";
 import {
   Clock,
