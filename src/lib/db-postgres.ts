@@ -153,6 +153,54 @@ try {
 
 let memoryDb: any = null;
 let fileDbUsable = true;
+// Durable cloud persistence: serverless isolates lose in-memory/file state,
+// which silently destroyed accounts + sessions between requests.
+const CLOUD_STATE_ID = "opsarchitect";
+let cloudUsable = true;
+
+async function getAdmin() {
+  const mod = await import("@/integrations/supabase/client.server");
+  return mod.supabaseAdmin as any;
+}
+
+async function readCloudDb(): Promise<any | null> {
+  if (!cloudUsable) return null;
+  try {
+    const admin = await getAdmin();
+    const { data, error } = await admin
+      .from("app_state")
+      .select("data")
+      .eq("id", CLOUD_STATE_ID)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      const fresh = defaultDbStructure();
+      await admin.from("app_state").upsert({ id: CLOUD_STATE_ID, data: fresh });
+      return fresh;
+    }
+    return { ...defaultDbStructure(), ...(data.data || {}) };
+  } catch (e: any) {
+    console.warn("DATABASE: cloud state unavailable (" + e?.message + "). Using local fallback.");
+    cloudUsable = false;
+    return null;
+  }
+}
+
+async function writeCloudDb(db: any): Promise<boolean> {
+  if (!cloudUsable) return false;
+  try {
+    const admin = await getAdmin();
+    const { error } = await admin
+      .from("app_state")
+      .upsert({ id: CLOUD_STATE_ID, data: db, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    return true;
+  } catch (e: any) {
+    console.warn("DATABASE: cloud state write failed (" + e?.message + ").");
+    cloudUsable = false;
+    return false;
+  }
+}
 
 function defaultDbStructure() {
   return {
@@ -217,7 +265,7 @@ function saveJsonDb(data: any) {
 }
 
 async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
-  const db = readJsonDb();
+  const db = (await readCloudDb()) ?? readJsonDb();
   const cleanSql = text.trim();
 
   // 1. SELECT Dispatcher
