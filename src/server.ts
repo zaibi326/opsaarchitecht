@@ -44,9 +44,35 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+import { triggerAutomation } from "./lib/automation-engine";
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+      if (url.pathname.startsWith("/api/webhooks/")) {
+        const automationId = url.pathname.split("/").pop();
+        if (!automationId) {
+          return new Response(JSON.stringify({ error: "Missing automation ID" }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        try {
+          const payload = request.method === "POST" ? await request.json() : {};
+          const result = await triggerAutomation(automationId, payload);
+          return new Response(JSON.stringify(result), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err.message }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

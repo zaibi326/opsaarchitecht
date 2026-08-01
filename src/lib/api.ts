@@ -9,7 +9,12 @@ const wrap =
 
 export const getDbState = () => fn.getDbState();
 export const resetDatabase = () => fn.resetDatabase();
+export const getUserSession = () => fn.getUserSession();
+export const logoutUser = () => fn.logoutUser();
+export const getAutomations = () => fn.getAutomations();
 
+export const signupUser = wrap(fn.signupUser);
+export const loginUser = wrap(fn.loginUser);
 export const updateCompany = wrap(fn.updateCompany);
 export const saveDiagnosticAnswer = wrap(fn.saveDiagnosticAnswer);
 export const addDiagnosticQuestion = wrap(fn.addDiagnosticQuestion);
@@ -25,3 +30,10 @@ export const toggleBottleneckResolved = wrap(fn.toggleBottleneckResolved);
 export const addBottleneck = wrap(fn.addBottleneck);
 export const deleteBottleneck = wrap(fn.deleteBottleneck);
 export const toggleRemediationItem = wrap(fn.toggleRemediationItem);
+
+export const createBooking = wrap(fn.createBooking);
+export const createAutomation = wrap(fn.createAutomation);
+export const updateAutomationStatus = wrap(fn.updateAutomationStatus);
+export const deleteAutomation = wrap(fn.deleteAutomation);
+export const getAutomationRuns = wrap(fn.getAutomationRuns);
+export const runAutomationManually = wrap(fn.runAutomationManually);

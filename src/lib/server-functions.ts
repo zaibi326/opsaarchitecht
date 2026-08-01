@@ -1,234 +1,763 @@
 import { createServerFn } from "@tanstack/react-start";
-import { db, type DbSchema } from "./db";
+import { query } from "./db-postgres";
+import {
+  getAuthenticatedContext,
+  createSession,
+  destroySession,
+  hashPassword,
+} from "./auth-helpers";
+import { triggerAutomation } from "./automation-engine";
 
-// GET entire DB state
-export const getDbState = createServerFn({ method: "GET" }).handler(async () => {
-  return await db.get();
-});
+// Helper to pre-populate fresh templates for a new organization
+async function initializeOrgTemplates(orgId: string) {
+  const defaultDiagnostics = [
+    {
+      id: "departments",
+      title: "Departments",
+      question: "Which departments exist, and which of them own a P&L line?",
+    },
+    {
+      id: "roles",
+      title: "Roles",
+      question: "List every role that can authorise spend, hiring or a customer commitment.",
+    },
+    {
+      id: "decision-flow",
+      title: "Decision Flow",
+      question: "Where is a commercial decision actually made — and who can reverse it?",
+    },
+    {
+      id: "approval-chains",
+      title: "Approval Chains",
+      question: "Walk through the approval chain for a £25k purchase order.",
+    },
+    {
+      id: "kpis",
+      title: "KPIs",
+      question: "Which KPI does each department believe it is judged on?",
+    },
+    {
+      id: "pain-points",
+      title: "Pain Points",
+      question: "Where does work most often stop and wait?",
+    },
+    {
+      id: "software",
+      title: "Current Software",
+      question: "Which systems hold a customer, order or employee record?",
+    },
+    {
+      id: "meetings",
+      title: "Meetings",
+      question: "Which recurring meetings exist and what decision do they produce?",
+    },
+    {
+      id: "manual-tasks",
+      title: "Manual Tasks",
+      question: "What is re-keyed by hand between two systems?",
+    },
+    {
+      id: "duplicate-work",
+      title: "Duplicate Work",
+      question: "Which output is produced twice by two different teams?",
+    },
+    {
+      id: "channels",
+      title: "Communication Channels",
+      question: "Where does work actually get requested?",
+    },
+  ];
 
-// RESET database to initial defaults
-export const resetDatabase = createServerFn({ method: "POST" }).handler(async () => {
-  return await db.reset();
-});
+  for (const diag of defaultDiagnostics) {
+    await query(
+      "INSERT INTO diagnostics (organization_id, section_id, captured, status) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+      [orgId, diag.id, [], "open"],
+    );
+  }
 
-// UPDATE company details
-export const updateCompany = createServerFn({ method: "POST" })
-  .validator((d: Partial<DbSchema["company"]>) => d)
+  const defaultRaci = [
+    "Lead qualification",
+    "Quote preparation",
+    "Pricing approval",
+    "Order entry (SAP)",
+    "Production scheduling",
+    "Dispatch confirmation",
+    "Invoice & credit control",
+  ];
+
+  for (const step of defaultRaci) {
+    await query(
+      "INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+      [orgId, step, "—", "—", "—", "—", "—", "no-owner"],
+    );
+  }
+
+  const defaultNodes = [
+    { id: "n1", label: "Lead captured", layer: "Information Flow", x: 32, y: 32 },
+    {
+      id: "n2",
+      label: "Quote prepared",
+      layer: "Information Flow",
+      x: 250,
+      y: 32,
+      flag: "delay",
+    },
+    {
+      id: "n3",
+      label: "Pricing approval",
+      layer: "Approval Flow",
+      x: 468,
+      y: 32,
+      flag: "duplicate",
+    },
+    {
+      id: "n4",
+      label: "Finance re-approval",
+      layer: "Approval Flow",
+      x: 686,
+      y: 32,
+      flag: "duplicate",
+    },
+    {
+      id: "n5",
+      label: "Order entered in SAP",
+      layer: "Information Flow",
+      x: 32,
+      y: 196,
+      flag: "no-owner",
+    },
+    { id: "n6", label: "Production scheduled", layer: "Decision Flow", x: 250, y: 196 },
+    { id: "n7", label: "Dispatch confirmed", layer: "Information Flow", x: 468, y: 196 },
+    { id: "n8", label: "Invoice raised", layer: "Approval Flow", x: 686, y: 196, flag: "delay" },
+  ];
+
+  for (const node of defaultNodes) {
+    await query(
+      "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+      [orgId, node.id, node.label, node.x, node.y, node.layer, node.flag || "none", ""],
+    );
+  }
+
+  const defaultEdges = [
+    { id: "e1", source: "n1", target: "n2" },
+    { id: "e2", source: "n2", target: "n3" },
+    { id: "e3", source: "n3", target: "n4" },
+    { id: "e4", source: "n4", target: "n5" },
+    { id: "e5", source: "n5", target: "n6" },
+    { id: "e6", source: "n6", target: "n7" },
+    { id: "e7", source: "n7", target: "n8" },
+  ];
+
+  for (const edge of defaultEdges) {
+    await query(
+      "INSERT INTO workflow_edges (organization_id, edge_id, source, target) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+      [orgId, edge.id, edge.source, edge.target],
+    );
+  }
+}
+
+// ==========================================
+// USER AUTHENTICATION SERVER FUNCTIONS
+// ==========================================
+
+export const signupUser = createServerFn({ method: "POST" })
+  .validator((d: { email: string; password: string; companyName: string }) => d)
   .handler(async ({ data }) => {
-    return await db.updateCompany(data);
+    // Check if user exists
+    const userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
+    if (userCheck.rowCount > 0) {
+      throw new Error("A user with this email address already exists.");
+    }
+
+    const passHash = hashPassword(data.password);
+    const userRes = await query(
+      "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'User') RETURNING id, email, role",
+      [data.email, passHash],
+    );
+    const userId = userRes.rows[0].id;
+
+    // Create Organization
+    const orgRes = await query(
+      "INSERT INTO organizations (name, headcount, departments, analyst, assessed_on) VALUES ($1, 0, 0, 'Analyst Desk', $2) RETURNING id, name",
+      [data.companyName, new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
+    );
+    const orgId = orgRes.rows[0].id;
+
+    // Link user to organization
+    await query(
+      "INSERT INTO user_organizations (user_id, organization_id, role) VALUES ($1, $2, 'Owner')",
+      [userId, orgId],
+    );
+
+    // Initialize templates
+    await initializeOrgTemplates(orgId);
+
+    // Create session and set cookie
+    await createSession(userId);
+
+    return {
+      id: userId,
+      email: userRes.rows[0].email,
+      role: userRes.rows[0].role,
+      activeOrganizationId: orgId,
+    };
   });
 
-// DIAGNOSTICS: save an answer
+export const loginUser = createServerFn({ method: "POST" })
+  .validator((d: { email: string; password: string }) => d)
+  .handler(async ({ data }) => {
+    const passHash = hashPassword(data.password);
+    const userRes = await query(
+      "SELECT id, email, password_hash, role FROM users WHERE email = $1",
+      [data.email],
+    );
+
+    if (userRes.rowCount === 0 || userRes.rows[0].password_hash !== passHash) {
+      throw new Error("Invalid email or password.");
+    }
+
+    const userId = userRes.rows[0].id;
+
+    // Get active user organization
+    const orgRes = await query(
+      "SELECT organization_id FROM user_organizations WHERE user_id = $1 LIMIT 1",
+      [userId],
+    );
+    const orgId = orgRes.rowCount > 0 ? orgRes.rows[0].organization_id : "";
+
+    await createSession(userId);
+
+    return {
+      id: userId,
+      email: userRes.rows[0].email,
+      role: userRes.rows[0].role,
+      activeOrganizationId: orgId,
+    };
+  });
+
+export const logoutUser = createServerFn({ method: "POST" }).handler(async () => {
+  await destroySession();
+  return { success: true };
+});
+
+export const getUserSession = createServerFn({ method: "GET" }).handler(async () => {
+  return await getAuthenticatedContext();
+});
+
+// ==========================================
+// CORE STATE SERVER FUNCTIONS
+// ==========================================
+
+export const getDbState = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) return null;
+
+  const orgRes = await query(
+    "SELECT name, headcount, departments, analyst, assessed_on FROM organizations WHERE id = $1",
+    [ctx.organizationId],
+  );
+  if (orgRes.rowCount === 0) return null;
+  const org = orgRes.rows[0];
+
+  const diagRes = await query(
+    "SELECT section_id as id, status, captured FROM diagnostics WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+  const nodesRes = await query(
+    "SELECT node_id as id, label, x, y, layer, flag, description FROM workflow_nodes WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+  const edgesRes = await query(
+    "SELECT edge_id as id, source, target FROM workflow_edges WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+  const ownRes = await query(
+    "SELECT step, process_owner as \"processOwner\", decision_owner as \"decisionOwner\", data_owner as \"dataOwner\", kpi_owner as \"kpiOwner\", ai_owner as \"aiOwner\", issue FROM ownership WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+  const botRes = await query(
+    "SELECT bottleneck_id as id, title, category, impact, priority, root_cause as \"rootCause\", recommendation, resolved FROM bottlenecks WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+  const remRes = await query("SELECT item_name FROM remediation_completed WHERE organization_id = $1", [
+    ctx.organizationId,
+  ]);
+  const bookRes = await query(
+    "SELECT id, name, email, role, company, context, requested_at as \"requestedAt\" FROM bookings WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+  const autoRes = await query(
+    "SELECT id, name, trigger_type as \"triggerType\", actions, status, created_at as \"createdAt\" FROM automations WHERE organization_id = $1",
+    [ctx.organizationId],
+  );
+
+  return {
+    authenticated: true,
+    company: {
+      name: org.name,
+      headcount: org.headcount,
+      departments: org.departments,
+      analyst: org.analyst,
+      assessedOn: org.assessed_on,
+    },
+    diagnostics: diagRes.rows,
+    workflow_nodes: nodesRes.rows,
+    workflow_edges: edgesRes.rows,
+    ownership: ownRes.rows,
+    custom_bottlenecks: botRes.rows,
+    remediation_completed: remRes.rows.map((r) => r.item_name),
+    bookings: bookRes.rows,
+    automations: autoRes.rows,
+  };
+});
+
+export const resetDatabase = createServerFn({ method: "POST" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) throw new Error("Unauthenticated");
+
+  // Deletes all records for this active organization
+  await query("DELETE FROM diagnostics WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM workflow_nodes WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM workflow_edges WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM ownership WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM bottlenecks WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM remediation_completed WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM bookings WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM automations WHERE organization_id = $1", [ctx.organizationId]);
+  await query("DELETE FROM automation_runs WHERE organization_id = $1", [ctx.organizationId]);
+
+  // Re-populate template records
+  await initializeOrgTemplates(ctx.organizationId);
+
+  return { success: true };
+});
+
+export const updateCompany = createServerFn({ method: "POST" })
+  .validator(
+    (d: { name: string; headcount: number; departments: number; analyst: string }) => d,
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      "UPDATE organizations SET name = $1, headcount = $2, departments = $3, analyst = $4 WHERE id = $5",
+      [data.name, data.headcount, data.departments, data.analyst, ctx.organizationId],
+    );
+    return { success: true };
+  });
+
 export const saveDiagnosticAnswer = createServerFn({ method: "POST" })
   .validator((d: { id: string; answer: string; status: "complete" | "partial" | "open" }) => d)
   .handler(async ({ data }) => {
-    const state = await db.get();
-    const index = state.diagnostics.findIndex((x) => x.id === data.id);
-    if (index !== -1) {
-      // Split by common delimiters to represent structured findings
-      const lines = data.answer
-        .split(/[\n,;·•]+/)
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0);
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
 
-      state.diagnostics[index].captured = lines;
-      state.diagnostics[index].status = data.status;
-      await db.updateDiagnostics(state.diagnostics);
-    }
-    return state;
+    const lines = data.answer
+      .split(/[\n,;·•]+/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    await query(
+      `INSERT INTO diagnostics (organization_id, section_id, captured, status, updated_at) 
+       VALUES ($1, $2, $3, $4, NOW()) 
+       ON CONFLICT (organization_id, section_id) 
+       DO UPDATE SET captured = $3, status = $4, updated_at = NOW()`,
+      [ctx.organizationId, data.id, lines, data.status],
+    );
+    return { success: true };
   });
 
-// DIAGNOSTICS: add custom diagnostic question
 export const addDiagnosticQuestion = createServerFn({ method: "POST" })
   .validator((d: { title: string; question: string }) => d)
   .handler(async ({ data }) => {
-    const state = await db.get();
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
     const newId = `custom-${Date.now()}`;
-    state.diagnostics.push({
-      id: newId,
-      title: data.title,
-      question: data.question,
-      captured: [],
-      status: "open",
-    });
-    await db.updateDiagnostics(state.diagnostics);
-    return state;
+    await query(
+      "INSERT INTO diagnostics (organization_id, section_id, captured, status) VALUES ($1, $2, $3, 'open')",
+      [ctx.organizationId, newId, []],
+    );
+    return { success: true };
   });
 
-// DIAGNOSTICS: delete custom diagnostic question
 export const deleteDiagnosticQuestion = createServerFn({ method: "POST" })
   .validator((id: string) => id)
   .handler(async ({ data: id }) => {
-    const state = await db.get();
-    state.diagnostics = state.diagnostics.filter((x) => x.id !== id);
-    await db.updateDiagnostics(state.diagnostics);
-    return state;
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("DELETE FROM diagnostics WHERE organization_id = $1 AND section_id = $2", [
+      ctx.organizationId,
+      id,
+    ]);
+    return { success: true };
   });
 
-// WORKFLOW: save all nodes (batch position coordinates or label updates)
 export const saveWorkflowNodes = createServerFn({ method: "POST" })
-  .validator((nodes: DbSchema["workflow_nodes"]) => nodes)
+  .validator(
+    (
+      nodes: Array<{
+        id: string;
+        label: string;
+        x: number;
+        y: number;
+        layer: string;
+        flag?: string;
+        description?: string;
+      }>,
+    ) => nodes,
+  )
   .handler(async ({ data: nodes }) => {
-    return await db.updateWorkflowNodes(nodes);
-  });
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
 
-// WORKFLOW: save all edges (connections)
-export const saveWorkflowEdges = createServerFn({ method: "POST" })
-  .validator((edges: DbSchema["workflow_edges"]) => edges)
-  .handler(async ({ data: edges }) => {
-    return await db.updateWorkflowEdges(edges);
-  });
+    await query("DELETE FROM workflow_nodes WHERE organization_id = $1", [ctx.organizationId]);
 
-// WORKFLOW: add node
-export const addWorkflowNode = createServerFn({ method: "POST" })
-  .validator((node: Omit<DbSchema["workflow_nodes"][number], "id">) => node)
-  .handler(async ({ data: nodeData }) => {
-    const state = await db.get();
-    const newId = `n-${Date.now()}`;
-    const newNode = {
-      id: newId,
-      ...nodeData,
-    };
-    state.workflow_nodes.push(newNode);
-
-    // Also insert a default ownership RACI mapping row for this new step!
-    const stepExists = state.ownership.some(
-      (r) => r.step.toLowerCase() === nodeData.label.toLowerCase(),
-    );
-    if (!stepExists) {
-      state.ownership.push({
-        step: nodeData.label,
-        processOwner: "—",
-        decisionOwner: "—",
-        dataOwner: "—",
-        kpiOwner: "—",
-        aiOwner: "—",
-        issue: "no-owner",
-      });
-      await db.updateOwnership(state.ownership);
+    for (const n of nodes) {
+      await query(
+        "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [
+          ctx.organizationId,
+          n.id,
+          n.label,
+          n.x,
+          n.y,
+          n.layer,
+          n.flag || "none",
+          n.description || "",
+        ],
+      );
     }
-
-    await db.updateWorkflowNodes(state.workflow_nodes);
-    return state;
+    return { success: true };
   });
 
-// WORKFLOW: delete node
+export const saveWorkflowEdges = createServerFn({ method: "POST" })
+  .validator((edges: Array<{ id: string; source: string; target: string }>) => edges)
+  .handler(async ({ data: edges }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("DELETE FROM workflow_edges WHERE organization_id = $1", [ctx.organizationId]);
+
+    for (const e of edges) {
+      await query(
+        "INSERT INTO workflow_edges (organization_id, edge_id, source, target) VALUES ($1, $2, $3, $4)",
+        [ctx.organizationId, e.id, e.source, e.target],
+      );
+    }
+    return { success: true };
+  });
+
+export const addWorkflowNode = createServerFn({ method: "POST" })
+  .validator(
+    (node: { label: string; layer: string; x: number; y: number; flag?: string }) => node,
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const newId = `n-${Date.now()}`;
+    await query(
+      "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, '')",
+      [ctx.organizationId, newId, data.label, data.x, data.y, data.layer, data.flag || "none"],
+    );
+
+    // Default RACI step entry
+    await query(
+      "INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) VALUES ($1, $2, '—', '—', '—', '—', '—', 'no-owner') ON CONFLICT DO NOTHING",
+      [ctx.organizationId, data.label],
+    );
+    return { success: true };
+  });
+
 export const deleteWorkflowNode = createServerFn({ method: "POST" })
   .validator((id: string) => id)
   .handler(async ({ data: id }) => {
-    const state = await db.get();
-    const node = state.workflow_nodes.find((n) => n.id === id);
-    state.workflow_nodes = state.workflow_nodes.filter((n) => n.id !== id);
-    // Remove related edges too
-    state.workflow_edges = state.workflow_edges.filter((e) => e.source !== id && e.target !== id);
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
 
-    // Also remove related ownership row if applicable
-    if (node) {
-      state.ownership = state.ownership.filter(
-        (r) => r.step.toLowerCase() !== node.label.toLowerCase(),
-      );
-      await db.updateOwnership(state.ownership);
+    const nodeRes = await query(
+      "SELECT label FROM workflow_nodes WHERE organization_id = $1 AND node_id = $2",
+      [ctx.organizationId, id],
+    );
+    if (nodeRes.rowCount > 0) {
+      const label = nodeRes.rows[0].label;
+      await query("DELETE FROM ownership WHERE organization_id = $1 AND step = $2", [
+        ctx.organizationId,
+        label,
+      ]);
     }
 
-    await db.updateWorkflowNodes(state.workflow_nodes);
-    await db.updateWorkflowEdges(state.workflow_edges);
-    return state;
+    await query("DELETE FROM workflow_nodes WHERE organization_id = $1 AND node_id = $2", [
+      ctx.organizationId,
+      id,
+    ]);
+    await query(
+      "DELETE FROM workflow_edges WHERE organization_id = $1 AND (source = $2 OR target = $2)",
+      [ctx.organizationId, id],
+    );
+    return { success: true };
   });
 
-// OWNERSHIP: save/update ownership row
 export const saveOwnershipRow = createServerFn({ method: "POST" })
-  .validator((d: DbSchema["ownership"][number]) => d)
+  .validator(
+    (row: {
+      step: string;
+      processOwner: string;
+      decisionOwner: string;
+      dataOwner: string;
+      kpiOwner: string;
+      aiOwner: string;
+      issue: string;
+    }) => row,
+  )
   .handler(async ({ data: row }) => {
-    const state = await db.get();
-    const index = state.ownership.findIndex((x) => x.step === row.step);
-    if (index !== -1) {
-      state.ownership[index] = row;
-      await db.updateOwnership(state.ownership);
-    }
-    return state;
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      `INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+       ON CONFLICT (organization_id, step) 
+       DO UPDATE SET process_owner = $3, decision_owner = $4, data_owner = $5, kpi_owner = $6, ai_owner = $7, issue = $8`,
+      [
+        ctx.organizationId,
+        row.step,
+        row.processOwner,
+        row.decisionOwner,
+        row.dataOwner,
+        row.kpiOwner,
+        row.aiOwner,
+        row.issue,
+      ],
+    );
+    return { success: true };
   });
 
-// OWNERSHIP: add step
 export const addOwnershipRow = createServerFn({ method: "POST" })
-  .validator((d: DbSchema["ownership"][number]) => d)
+  .validator(
+    (row: {
+      step: string;
+      processOwner: string;
+      decisionOwner: string;
+      dataOwner: string;
+      kpiOwner: string;
+      aiOwner: string;
+      issue: string;
+    }) => row,
+  )
   .handler(async ({ data: row }) => {
-    const state = await db.get();
-    const index = state.ownership.findIndex((x) => x.step.toLowerCase() === row.step.toLowerCase());
-    if (index === -1) {
-      state.ownership.push(row);
-      await db.updateOwnership(state.ownership);
-    }
-    return state;
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      `INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+       ON CONFLICT (organization_id, step) DO NOTHING`,
+      [
+        ctx.organizationId,
+        row.step,
+        row.processOwner,
+        row.decisionOwner,
+        row.dataOwner,
+        row.kpiOwner,
+        row.aiOwner,
+        row.issue,
+      ],
+    );
+    return { success: true };
   });
 
-// OWNERSHIP: delete step
 export const deleteOwnershipRow = createServerFn({ method: "POST" })
   .validator((step: string) => step)
   .handler(async ({ data: step }) => {
-    const state = await db.get();
-    state.ownership = state.ownership.filter((x) => x.step !== step);
-    await db.updateOwnership(state.ownership);
-    return state;
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("DELETE FROM ownership WHERE organization_id = $1 AND step = $2", [
+      ctx.organizationId,
+      step,
+    ]);
+    return { success: true };
   });
 
-// BOTTLENECK: toggle bottleneck resolved
 export const toggleBottleneckResolved = createServerFn({ method: "POST" })
   .validator((id: string) => id)
   .handler(async ({ data: id }) => {
-    const state = await db.get();
-    const index = state.custom_bottlenecks.findIndex((x) => x.id === id);
-    if (index !== -1) {
-      state.custom_bottlenecks[index].resolved = !state.custom_bottlenecks[index].resolved;
-      await db.updateCustomBottlenecks(state.custom_bottlenecks);
-    }
-    return state;
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      "UPDATE bottlenecks SET resolved = NOT resolved WHERE organization_id = $1 AND bottleneck_id = $2",
+      [ctx.organizationId, id],
+    );
+    return { success: true };
   });
 
-// BOTTLENECK: create custom bottleneck
 export const addBottleneck = createServerFn({ method: "POST" })
-  .validator((d: Omit<DbSchema["custom_bottlenecks"][number], "id" | "resolved">) => d)
+  .validator(
+    (d: {
+      title: string;
+      category: string;
+      impact: string;
+      priority: "Critical" | "High" | "Medium";
+      rootCause: string;
+      recommendation: string;
+    }) => d,
+  )
   .handler(async ({ data }) => {
-    const state = await db.get();
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
     const newId = `b-${Date.now()}`;
-    state.custom_bottlenecks.push({
-      id: newId,
-      ...data,
-      resolved: false,
-    });
-    await db.updateCustomBottlenecks(state.custom_bottlenecks);
-    return state;
+    await query(
+      "INSERT INTO bottlenecks (organization_id, bottleneck_id, title, category, impact, priority, root_cause, recommendation, resolved) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)",
+      [
+        ctx.organizationId,
+        newId,
+        data.title,
+        data.category,
+        data.impact,
+        data.priority,
+        data.rootCause,
+        data.recommendation,
+      ],
+    );
+    return { success: true };
   });
 
-// BOTTLENECK: delete bottleneck
 export const deleteBottleneck = createServerFn({ method: "POST" })
   .validator((id: string) => id)
   .handler(async ({ data: id }) => {
-    const state = await db.get();
-    state.custom_bottlenecks = state.custom_bottlenecks.filter((x) => x.id !== id);
-    await db.updateCustomBottlenecks(state.custom_bottlenecks);
-    return state;
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("DELETE FROM bottlenecks WHERE organization_id = $1 AND bottleneck_id = $2", [
+      ctx.organizationId,
+      id,
+    ]);
+    return { success: true };
   });
 
-// RECOMMENDATIONS: toggle completed items
 export const toggleRemediationItem = createServerFn({ method: "POST" })
   .validator((item: string) => item)
   .handler(async ({ data: item }) => {
-    const state = await db.get();
-    const index = state.remediation_completed.indexOf(item);
-    if (index === -1) {
-      state.remediation_completed.push(item);
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const checkRes = await query(
+      "SELECT 1 FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
+      [ctx.organizationId, item],
+    );
+    if (checkRes.rowCount > 0) {
+      await query(
+        "DELETE FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
+        [ctx.organizationId, item],
+      );
     } else {
-      state.remediation_completed.splice(index, 1);
+      await query(
+        "INSERT INTO remediation_completed (organization_id, item_name) VALUES ($1, $2)",
+        [ctx.organizationId, item],
+      );
     }
-    await db.updateRemediationCompleted(state.remediation_completed);
-    return state;
+    return { success: true };
   });
 
-// BOOKING: request strategy session
 export const createBooking = createServerFn({ method: "POST" })
-  .validator(
-    (d: { name: string; role: string; company: string; email: string; context: string }) => d,
-  )
+  .validator((d: { name: string; role: string; company: string; email: string; context: string }) => d)
   .handler(async ({ data }) => {
-    return await db.addBooking(data);
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      "INSERT INTO bookings (organization_id, name, email, role, company, context) VALUES ($1, $2, $3, $4, $5, $6)",
+      [ctx.organizationId, data.name, data.email, data.role, data.company, data.context],
+    );
+    return { success: true };
+  });
+
+// ==========================================
+// AUTOMATION ENGINE WORKER ENDPOINTS
+// ==========================================
+
+export const getAutomations = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) throw new Error("Unauthenticated");
+
+  const res = await query(
+    "SELECT id, name, trigger_type as \"triggerType\", actions, status, created_at as \"createdAt\" FROM automations WHERE organization_id = $1 ORDER BY created_at DESC",
+    [ctx.organizationId],
+  );
+  return res.rows;
+});
+
+export const createAutomation = createServerFn({ method: "POST" })
+  .validator((d: { name: string; triggerType: string; actions: unknown }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const res = await query(
+      "INSERT INTO automations (organization_id, name, trigger_type, actions, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id",
+      [ctx.organizationId, data.name, data.triggerType, JSON.stringify(data.actions)],
+    );
+    return res.rows[0];
+  });
+
+export const updateAutomationStatus = createServerFn({ method: "POST" })
+  .validator((d: { id: string; status: "active" | "inactive" }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("UPDATE automations SET status = $1 WHERE organization_id = $2 AND id = $3", [
+      data.status,
+      ctx.organizationId,
+      data.id,
+    ]);
+    return { success: true };
+  });
+
+export const deleteAutomation = createServerFn({ method: "POST" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("DELETE FROM automations WHERE organization_id = $1 AND id = $2", [
+      ctx.organizationId,
+      id,
+    ]);
+    return { success: true };
+  });
+
+export const getAutomationRuns = createServerFn({ method: "GET" })
+  .validator((automationId: string) => automationId)
+  .handler(async ({ data: automationId }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const res = await query(
+      "SELECT id, status, payload, result, created_at as \"createdAt\" FROM automation_runs WHERE organization_id = $1 AND automation_id = $2 ORDER BY created_at DESC LIMIT 50",
+      [ctx.organizationId, automationId],
+    );
+    return res.rows;
+  });
+
+export const runAutomationManually = createServerFn({ method: "POST" })
+  .validator((d: { automationId: string; payload: unknown }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    // Make sure user owns this automation
+    const check = await query("SELECT id FROM automations WHERE organization_id = $1 AND id = $2", [
+      ctx.organizationId,
+      data.automationId,
+    ]);
+    if (check.rowCount === 0) throw new Error("Unauthorized");
+
+    return await triggerAutomation(data.automationId, data.payload);
   });

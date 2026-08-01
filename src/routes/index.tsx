@@ -1,7 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getDbState, updateCompany, saveDiagnosticAnswer } from "@/lib/api";
+import { getDbState, updateCompany, saveDiagnosticAnswer } from "@/lib/server-functions";
 import { metrics, principles } from "@/lib/ops-data";
 import { Sparkles, ArrowRight, ShieldCheck, Check, Info, Layers, Workflow } from "lucide-react";
 import { toast } from "sonner";
@@ -100,6 +100,7 @@ const availableSystems = [
 
 function Landing() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
@@ -108,6 +109,16 @@ function Landing() {
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
   });
+
+  const isLoggedIn = !!dbState?.authenticated;
+
+  // Auto trigger wizard for logged in users with 0 headcount
+  useEffect(() => {
+    if (dbState?.authenticated && dbState?.company?.headcount === 0) {
+      setWizardStep(1);
+      setWizardOpen(true);
+    }
+  }, [dbState]);
 
   // Sync theme
   useEffect(() => {
@@ -158,7 +169,7 @@ function Landing() {
 
       // 1. Update company settings
       await updateCompanyMutation.mutateAsync({
-        name: dbState?.company.name || "Northwind Industrial Group",
+        name: dbState?.company?.name || "My Organization",
         headcount,
         departments: selectedDepts.length,
         analyst: `OpsArchitect AI v4 (wizard-setup - ${industry})`,
@@ -182,7 +193,7 @@ function Landing() {
       setWizardOpen(false);
 
       // Navigate to diagnostics
-      window.location.href = "/diagnostics";
+      navigate({ to: "/diagnostics" });
     } catch (err) {
       toast.error("An error occurred during onboarding setup.");
       console.error(err);
@@ -234,10 +245,10 @@ function Landing() {
           </nav>
           <div className="flex items-center gap-3">
             <Link
-              to="/dashboard"
+              to={isLoggedIn ? "/dashboard" : "/auth"}
               className="border border-border px-4 py-1.5 text-xs font-medium transition-colors hover:bg-secondary rounded"
             >
-              Enterprise Dashboard
+              {isLoggedIn ? "Enterprise Dashboard" : "Sign In / Register"}
             </Link>
           </div>
         </div>
@@ -269,8 +280,12 @@ function Landing() {
             {/* Primary CTA */}
             <button
               onClick={() => {
-                setWizardStep(1);
-                setWizardOpen(true);
+                if (isLoggedIn) {
+                  setWizardStep(1);
+                  setWizardOpen(true);
+                } else {
+                  navigate({ to: "/auth" });
+                }
               }}
               className="bg-primary text-primary-foreground px-6 py-3.5 text-sm font-semibold rounded shadow hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
             >
@@ -279,7 +294,7 @@ function Landing() {
             </button>
             {/* Secondary CTA */}
             <Link
-              to="/strategy-session"
+              to={isLoggedIn ? "/strategy-session" : "/auth"}
               className="border border-border bg-card/50 backdrop-blur-sm px-6 py-3.5 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center animate-fade-in"
             >
               Book Strategy Review

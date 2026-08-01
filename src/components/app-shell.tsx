@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { getDbState } from "@/lib/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getDbState, logoutUser } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import {
   Sun,
@@ -13,7 +13,10 @@ import {
   FileText,
   CheckSquare,
   Layers,
+  Cpu,
+  LogOut,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   CommandDialog,
   CommandInput,
@@ -32,11 +35,13 @@ const nav = [
   { to: "/readiness", label: "AI Readiness", index: "05", icon: CheckSquare },
   { to: "/recommendations", label: "Recommendations", index: "06", icon: CheckSquare },
   { to: "/blueprint", label: "Automation Blueprint", index: "07", icon: Layers },
-  { to: "/report", label: "Executive Report", index: "08", icon: FileText },
+  { to: "/automations", label: "Automation Engine", index: "08", icon: Cpu },
+  { to: "/report", label: "Executive Report", index: "09", icon: FileText },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
 
@@ -44,6 +49,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
   });
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (dbState && !dbState.authenticated) {
+      navigate({ to: "/auth" });
+    }
+  }, [dbState, navigate]);
 
   const { isAiReady, readinessScore, computedBottlenecks } = dbState
     ? computeMetrics(dbState)
@@ -190,6 +202,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {readinessScore}/100
                 </span>
               </div>
+            </div>
+
+            <div className="border-t border-border pt-3 mt-1 flex items-center justify-between">
+              <span className="label-eyebrow text-muted-foreground">Session</span>
+              <button
+                onClick={async () => {
+                  await logoutUser();
+                  queryClient.invalidateQueries({ queryKey: ["dbState"] });
+                  toast.success("Logged out successfully.");
+                  navigate({ to: "/auth" });
+                }}
+                className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
+              >
+                <LogOut className="size-3" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
         </aside>

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type DbSchema } from "@/lib/db";
+import { type DbSchema } from "@/lib/db-postgres";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   getDbState,

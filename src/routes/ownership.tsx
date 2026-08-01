@@ -2,12 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import {
-  getDbState,
-  saveOwnershipRow,
-  addOwnershipRow,
-  deleteOwnershipRow,
-} from "@/lib/api";
+import { getDbState, saveOwnershipRow, addOwnershipRow, deleteOwnershipRow } from "@/lib/api";
 import { ownershipIssueLabel, type OwnershipRow } from "@/lib/ops-data";
 import { toast } from "sonner";
 

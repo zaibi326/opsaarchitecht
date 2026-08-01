@@ -1,4 +1,4 @@
-import type { DbSchema } from "./db";
+import type { DbSchema } from "./db-postgres";
 import { band, type Band } from "./ops-data";
 
 export interface ComputedMetrics {

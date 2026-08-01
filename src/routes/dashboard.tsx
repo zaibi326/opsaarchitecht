@@ -306,12 +306,7 @@ function Dashboard() {
                   <LineChart data={trendData} margin={{ left: -15, right: 15, top: 10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.3} />
                     <XAxis dataKey="name" stroke="#888888" fontSize={9} className="font-mono" />
-                    <YAxis
-                      domain={[0, 100]}
-                      stroke="#888888"
-                      fontSize={9}
-                      className="font-mono"
-                    />
+                    <YAxis domain={[0, 100]} stroke="#888888" fontSize={9} className="font-mono" />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "var(--card)",
