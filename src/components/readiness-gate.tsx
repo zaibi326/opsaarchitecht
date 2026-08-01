@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getDbState } from "@/lib/api";
@@ -14,7 +15,7 @@ export function ReadinessGate({
   compact?: boolean;
   minScore?: number;
   message?: string;
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   const { data: dbState, isLoading } = useQuery({
     queryKey: ["dbState"],
