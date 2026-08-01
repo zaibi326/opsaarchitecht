@@ -30,7 +30,7 @@ export const saveDiagnosticAnswer = createServerFn({ method: "POST" })
         .split(/[\n,;·•]+/)
         .map((l) => l.trim())
         .filter((l) => l.length > 0);
-      
+
       state.diagnostics[index].captured = lines;
       state.diagnostics[index].status = data.status;
       await db.updateDiagnostics(state.diagnostics);
@@ -90,9 +90,11 @@ export const addWorkflowNode = createServerFn({ method: "POST" })
       ...nodeData,
     };
     state.workflow_nodes.push(newNode);
-    
+
     // Also insert a default ownership RACI mapping row for this new step!
-    const stepExists = state.ownership.some((r) => r.step.toLowerCase() === nodeData.label.toLowerCase());
+    const stepExists = state.ownership.some(
+      (r) => r.step.toLowerCase() === nodeData.label.toLowerCase(),
+    );
     if (!stepExists) {
       state.ownership.push({
         step: nodeData.label,
@@ -122,7 +124,9 @@ export const deleteWorkflowNode = createServerFn({ method: "POST" })
 
     // Also remove related ownership row if applicable
     if (node) {
-      state.ownership = state.ownership.filter((r) => r.step.toLowerCase() !== node.label.toLowerCase());
+      state.ownership = state.ownership.filter(
+        (r) => r.step.toLowerCase() !== node.label.toLowerCase(),
+      );
       await db.updateOwnership(state.ownership);
     }
 

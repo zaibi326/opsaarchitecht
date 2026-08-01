@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
@@ -141,7 +141,7 @@ function Diagnostics() {
     queryFn: () => getDbState(),
   });
 
-  const diagnostics = dbState?.diagnostics || [];
+  const diagnostics = useMemo(() => dbState?.diagnostics || [], [dbState?.diagnostics]);
 
   // Set first question as active by default
   useEffect(() => {

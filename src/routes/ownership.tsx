@@ -248,7 +248,12 @@ function Ownership() {
 
   const handlePreviewImpact = (
     step: string,
-    rec: { workflow: string; autoResolve: any; confidence: number; improvement: string },
+    rec: {
+      workflow: string;
+      autoResolve: Partial<OwnershipRow>;
+      confidence: number;
+      improvement: string;
+    },
   ) => {
     toast.success(
       `Previewing Resolution Impact for "${step}":\nWorkflow: ${rec.workflow}\nImprovement: ${rec.improvement}\nConfidence: ${rec.confidence}%`,

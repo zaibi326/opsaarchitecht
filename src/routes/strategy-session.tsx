@@ -30,10 +30,7 @@ function StrategySession() {
           in your next twelve months.
         </p>
 
-        <form
-          className="panel mt-10 space-y-5 p-6 md:p-8"
-          onSubmit={(e) => e.preventDefault()}
-        >
+        <form className="panel mt-10 space-y-5 p-6 md:p-8" onSubmit={(e) => e.preventDefault()}>
           {[
             { id: "name", label: "Full name", type: "text" },
             { id: "role", label: "Role", type: "text" },

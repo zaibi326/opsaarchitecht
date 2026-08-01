@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type DbSchema } from "@/lib/db";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   getDbState,
@@ -63,8 +64,8 @@ function WorkflowMapping() {
     queryFn: () => getDbState(),
   });
 
-  const nodes = dbState?.workflow_nodes || [];
-  const edges = dbState?.workflow_edges || [];
+  const nodes = useMemo(() => dbState?.workflow_nodes || [], [dbState?.workflow_nodes]);
+  const edges = useMemo(() => dbState?.workflow_edges || [], [dbState?.workflow_edges]);
 
   // Local drag coordinates during active dragging, to avoid React Query delay
   const [localNodes, setLocalNodes] = useState(nodes);
@@ -133,12 +134,10 @@ function WorkflowMapping() {
   }
 
   // Filter nodes by layer if needed
-  const visibleNodes = localNodes.filter(
-    (n) => layer === "All layers" || n.layer === layer
-  );
+  const visibleNodes = localNodes.filter((n) => layer === "All layers" || n.layer === layer);
 
   // Dragging Handlers
-  function onPointerDown(e: React.PointerEvent, node: any) {
+  function onPointerDown(e: React.PointerEvent, node: DbSchema["workflow_nodes"][number]) {
     // If we're setting up a connection, don't drag
     if (connectSource) {
       handleSelectConnectTarget(node.id);
@@ -160,14 +159,12 @@ function WorkflowMapping() {
     const drag = dragRef.current;
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!drag || !rect) return;
-    
+
     // Bounds check
     const x = Math.max(10, Math.min(rect.width - 200, e.clientX - rect.left - drag.dx));
     const y = Math.max(10, Math.min(rect.height - 90, e.clientY - rect.top - drag.dy));
-    
-    setLocalNodes((prev) =>
-      prev.map((n) => (n.id === drag.id ? { ...n, x, y } : n))
-    );
+
+    setLocalNodes((prev) => prev.map((n) => (n.id === drag.id ? { ...n, x, y } : n)));
   }
 
   function onPointerUp(e: React.PointerEvent) {
@@ -180,7 +177,7 @@ function WorkflowMapping() {
     const updatedNode = localNodes.find((n) => n.id === draggedId);
     if (updatedNode) {
       const dbNodes = nodes.map((n) =>
-        n.id === draggedId ? { ...n, x: updatedNode.x, y: updatedNode.y } : n
+        n.id === draggedId ? { ...n, x: updatedNode.x, y: updatedNode.y } : n,
       );
       saveNodesMutation.mutate(dbNodes);
     }
@@ -200,14 +197,12 @@ function WorkflowMapping() {
     }
 
     // Check if edge already exists
-    const edgeExists = edges.some(
-      (e) => e.source === connectSource && e.target === targetId
-    );
+    const edgeExists = edges.some((e) => e.source === connectSource && e.target === targetId);
 
     if (edgeExists) {
       // Remove it
       const updatedEdges = edges.filter(
-        (e) => !(e.source === connectSource && e.target === targetId)
+        (e) => !(e.source === connectSource && e.target === targetId),
       );
       saveEdgesMutation.mutate(updatedEdges);
       toast.success("Connection removed.");
@@ -238,15 +233,19 @@ function WorkflowMapping() {
   };
 
   const handleDeleteNode = (id: string) => {
-    if (confirm("Are you sure you want to delete this process step? Connected links and RACI matrix assignments will also be deleted.")) {
+    if (
+      confirm(
+        "Are you sure you want to delete this process step? Connected links and RACI matrix assignments will also be deleted.",
+      )
+    ) {
       deleteNodeMutation.mutate(id);
     }
   };
 
   // Quick edit flag
-  const handleUpdateNodeFlag = (id: string, flag: any) => {
+  const handleUpdateNodeFlag = (id: string, flag: "delay" | "duplicate" | "none") => {
     const updated = nodes.map((n) =>
-      n.id === id ? { ...n, flag: flag === "none" ? undefined : flag } : n
+      n.id === id ? { ...n, flag: flag === "none" ? undefined : flag } : n,
     );
     saveNodesMutation.mutate(updated);
     toast.success("Step flag updated.");
@@ -284,7 +283,9 @@ function WorkflowMapping() {
                 key={l}
                 onClick={() => setLayer(l)}
                 className={`px-3 py-1.5 font-mono text-[11px] tracking-widest uppercase transition-colors cursor-pointer ${
-                  layer === l ? "text-accent font-medium border-b border-accent" : "text-muted-foreground hover:text-foreground"
+                  layer === l
+                    ? "text-accent font-medium border-b border-accent"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {l}
@@ -318,10 +319,15 @@ function WorkflowMapping() {
                 {edges.map((edge) => {
                   const sourceNode = localNodes.find((n) => n.id === edge.source);
                   const targetNode = localNodes.find((n) => n.id === edge.target);
-                  
+
                   // Hide edges if the nodes are hidden by layer filter
                   if (!sourceNode || !targetNode) return null;
-                  if (layer !== "All layers" && sourceNode.layer !== layer && targetNode.layer !== layer) return null;
+                  if (
+                    layer !== "All layers" &&
+                    sourceNode.layer !== layer &&
+                    targetNode.layer !== layer
+                  )
+                    return null;
 
                   // Node dimensions: width=190, height=76
                   const startX = sourceNode.x + 95;
@@ -362,9 +368,7 @@ function WorkflowMapping() {
                   }`}
                 >
                   <div className="flex justify-between items-start">
-                    <span className="label-eyebrow text-[9px]">
-                      {n.layer.replace(" Flow", "")}
-                    </span>
+                    <span className="label-eyebrow text-[9px]">{n.layer.replace(" Flow", "")}</span>
                     {n.flag && (
                       <span className="size-1.5 rounded-full bg-signal-bad animate-ping" />
                     )}
@@ -372,7 +376,7 @@ function WorkflowMapping() {
                   <div className="mt-1 text-xs font-semibold leading-tight text-foreground truncate">
                     {n.label}
                   </div>
-                  
+
                   {n.flag && (
                     <div
                       className={`mt-1 font-mono text-[9px] uppercase font-medium truncate ${
@@ -385,73 +389,81 @@ function WorkflowMapping() {
                 </div>
               ))}
             </div>
-            
+
             <div className="text-xs text-muted-foreground text-center">
-              💡 Drag nodes around. To connect steps, click a node in the map and use the tool on the right.
+              💡 Drag nodes around. To connect steps, click a node in the map and use the tool on
+              the right.
             </div>
           </div>
 
           {/* Sidebar Editor Panel */}
           <div className="space-y-4">
             {/* selected node inspector */}
-            {selectedNodeId ? (() => {
-              const node = nodes.find((n) => n.id === selectedNodeId);
-              if (!node) return null;
-              return (
-                <div className="panel p-5 space-y-4">
-                  <div className="flex justify-between items-center border-b border-border pb-3">
-                    <div className="font-semibold text-xs uppercase tracking-wider">Step Inspector</div>
-                    <button
-                      onClick={() => setSelectedNodeId(null)}
-                      className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <div>
-                    <div className="label-eyebrow">Step Label</div>
-                    <div className="text-sm font-semibold mt-1">{node.label}</div>
-                  </div>
-                  <div>
-                    <div className="label-eyebrow">Flow Layer</div>
-                    <div className="text-xs mt-1 text-muted-foreground font-mono">{node.layer}</div>
-                  </div>
+            {selectedNodeId ? (
+              (() => {
+                const node = nodes.find((n) => n.id === selectedNodeId);
+                if (!node) return null;
+                return (
+                  <div className="panel p-5 space-y-4">
+                    <div className="flex justify-between items-center border-b border-border pb-3">
+                      <div className="font-semibold text-xs uppercase tracking-wider">
+                        Step Inspector
+                      </div>
+                      <button
+                        onClick={() => setSelectedNodeId(null)}
+                        className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div>
+                      <div className="label-eyebrow">Step Label</div>
+                      <div className="text-sm font-semibold mt-1">{node.label}</div>
+                    </div>
+                    <div>
+                      <div className="label-eyebrow">Flow Layer</div>
+                      <div className="text-xs mt-1 text-muted-foreground font-mono">
+                        {node.layer}
+                      </div>
+                    </div>
 
-                  <div className="space-y-2 border-t border-border pt-4">
-                    <div className="label-eyebrow">Operational Flag</div>
-                    <select
-                      value={node.flag || "none"}
-                      onChange={(e) => handleUpdateNodeFlag(node.id, e.target.value)}
-                      className="w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
-                    >
-                      <option value="none">No Issues (Clear)</option>
-                      <option value="duplicate">Duplicate Approval</option>
-                      <option value="no-owner">No named Owner</option>
-                      <option value="delay">Information Delay</option>
-                    </select>
-                  </div>
+                    <div className="space-y-2 border-t border-border pt-4">
+                      <div className="label-eyebrow">Operational Flag</div>
+                      <select
+                        value={node.flag || "none"}
+                        onChange={(e) => handleUpdateNodeFlag(node.id, e.target.value)}
+                        className="w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
+                      >
+                        <option value="none">No Issues (Clear)</option>
+                        <option value="duplicate">Duplicate Approval</option>
+                        <option value="no-owner">No named Owner</option>
+                        <option value="delay">Information Delay</option>
+                      </select>
+                    </div>
 
-                  <div className="flex flex-col gap-2 pt-2">
-                    <button
-                      onClick={() => handleStartConnect(node.id)}
-                      className={`w-full py-2 text-xs font-semibold border border-accent hover:bg-accent hover:text-accent-foreground text-accent transition-colors cursor-pointer ${
-                        connectSource === node.id ? "bg-accent text-accent-foreground" : ""
-                      }`}
-                    >
-                      {connectSource === node.id ? "Cancel Connection" : "Connect Arrow To..."}
-                    </button>
-                    <button
-                      onClick={() => handleDeleteNode(node.id)}
-                      className="w-full border border-destructive/20 hover:border-destructive text-destructive/80 hover:text-destructive py-2 text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      Delete Step
-                    </button>
+                    <div className="flex flex-col gap-2 pt-2">
+                      <button
+                        onClick={() => handleStartConnect(node.id)}
+                        className={`w-full py-2 text-xs font-semibold border border-accent hover:bg-accent hover:text-accent-foreground text-accent transition-colors cursor-pointer ${
+                          connectSource === node.id ? "bg-accent text-accent-foreground" : ""
+                        }`}
+                      >
+                        {connectSource === node.id ? "Cancel Connection" : "Connect Arrow To..."}
+                      </button>
+                      <button
+                        onClick={() => handleDeleteNode(node.id)}
+                        className="w-full border border-destructive/20 hover:border-destructive text-destructive/80 hover:text-destructive py-2 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Delete Step
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })() : (
+                );
+              })()
+            ) : (
               <div className="panel p-5 text-center text-xs text-muted-foreground py-10">
-                Click a process block in the map to inspect, edit flag, draw connection arrow, or delete it.
+                Click a process block in the map to inspect, edit flag, draw connection arrow, or
+                delete it.
               </div>
             )}
 
@@ -460,7 +472,9 @@ function WorkflowMapping() {
               <div className="font-semibold text-xs uppercase tracking-wider">Add Process Step</div>
               <form onSubmit={handleAddStepSubmit} className="space-y-3">
                 <div>
-                  <label htmlFor="newLabel" className="label-eyebrow">Label Name</label>
+                  <label htmlFor="newLabel" className="label-eyebrow">
+                    Label Name
+                  </label>
                   <input
                     id="newLabel"
                     placeholder="e.g. Schedule audit"
@@ -471,11 +485,13 @@ function WorkflowMapping() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="newLayerSelect" className="label-eyebrow">Flow Layer</label>
+                  <label htmlFor="newLayerSelect" className="label-eyebrow">
+                    Flow Layer
+                  </label>
                   <select
                     id="newLayerSelect"
                     value={newLayer}
-                    onChange={(e) => setNewLayer(e.target.value as any)}
+                    onChange={(e) => setNewLayer(e.target.value)}
                     className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
                   >
                     {flowLayers.map((l) => (
@@ -486,11 +502,13 @@ function WorkflowMapping() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="newFlagSelect" className="label-eyebrow">Initial Alert Flag</label>
+                  <label htmlFor="newFlagSelect" className="label-eyebrow">
+                    Initial Alert Flag
+                  </label>
                   <select
                     id="newFlagSelect"
                     value={newFlag}
-                    onChange={(e) => setNewFlag(e.target.value as any)}
+                    onChange={(e) => setNewFlag(e.target.value as "delay" | "duplicate" | "none")}
                     className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
                   >
                     <option value="none">No Issues</option>
@@ -524,8 +542,8 @@ function WorkflowMapping() {
                   <span className="text-xs text-muted-foreground">steps</span>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground font-mono">
-                  {flagCount > 0 
-                    ? `⚠️ ${flagCount} alerts active in this layer.` 
+                  {flagCount > 0
+                    ? `⚠️ ${flagCount} alerts active in this layer.`
                     : "✓ No process flags in this layer."}
                 </p>
               </div>

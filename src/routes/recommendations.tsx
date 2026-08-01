@@ -92,8 +92,8 @@ function Recommendations() {
           <div className="panel border-l-2 border-l-signal-bad p-6 bg-signal-bad/5">
             <div className="label-eyebrow">Constraint active</div>
             <p className="mt-2 text-sm text-foreground">
-              AI and automation recommendations are locked in the blueprint until readiness clears the threshold of 65.
-              Complete the action items below to resolve process gaps.
+              AI and automation recommendations are locked in the blueprint until readiness clears
+              the threshold of 65. Complete the action items below to resolve process gaps.
             </p>
           </div>
         )}
@@ -142,7 +142,9 @@ function Recommendations() {
             to="/blueprint"
             className="inline-flex border border-border px-5 py-2.5 text-sm transition-colors hover:bg-secondary text-foreground hover:border-accent"
           >
-            {computed.isAiReady ? "Proceed to Automation Blueprint →" : "View locked Automation Blueprint"}
+            {computed.isAiReady
+              ? "Proceed to Automation Blueprint →"
+              : "View locked Automation Blueprint"}
           </Link>
         </div>
       </div>
