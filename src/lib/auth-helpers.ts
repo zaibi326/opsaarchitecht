@@ -26,7 +26,10 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
   try {
     const sessionToken = getCookie("session_token");
 
-    if (!sessionToken) return null;
+    if (!sessionToken) {
+      console.log("[AUTH_SESSION] No session cookie found.");
+      return null;
+    }
 
     // Check sessions table in PostgreSQL
     const sessionRes = await query(
@@ -34,12 +37,16 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       [sessionToken],
     );
 
-    if (sessionRes.rowCount === 0) return null;
+    if (sessionRes.rowCount === 0) {
+      console.warn(`[AUTH_SESSION_FAIL] Active session not found in DB for token: ${sessionToken}`);
+      return null;
+    }
 
     const session = sessionRes.rows[0];
     const expiresAt = new Date(session.expires_at);
 
     if (expiresAt.getTime() < Date.now()) {
+      console.warn(`[AUTH_SESSION_EXPIRED] Session token expired at: ${session.expires_at}`);
       // Session expired, clean up
       await query("DELETE FROM sessions WHERE id = $1", [sessionToken]);
       return null;
@@ -53,6 +60,8 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
 
     const organizationId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
 
+    console.log(`[AUTH_SESSION_SUCCESS] User authenticated successfully: ${session.email} | Organization: ${organizationId}`);
+
     return {
       user: {
         id: session.user_id,
@@ -61,8 +70,8 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       },
       organizationId,
     };
-  } catch (error) {
-    console.error("Auth helper: failed to authenticate context:", error);
+  } catch (error: any) {
+    console.error(`[AUTH_SESSION_ERROR] Failed to authenticate context: ${error.message}`);
     return null;
   }
 }
