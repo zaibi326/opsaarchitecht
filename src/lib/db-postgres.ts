@@ -293,6 +293,11 @@ function readJsonDb(): any {
 }
 
 async function saveJsonDb(data: any) {
+  if (batchDepth > 0 && cloudUsable) {
+    cache = { db: data, at: Date.now() };
+    batchDirty = true;
+    return;
+  }
   if (await writeCloudDb(data)) { memoryDb = data; return; }
   if (fileDbUsable) {
     try {
