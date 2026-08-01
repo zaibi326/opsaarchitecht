@@ -153,6 +153,94 @@ try {
 
 let memoryDb: any = null;
 let fileDbUsable = true;
+// Durable cloud persistence: serverless isolates lose in-memory/file state,
+// which silently destroyed accounts + sessions between requests.
+const CLOUD_STATE_ID = "opsarchitect";
+let cloudUsable = true;
+let cache: { db: any; at: number } | null = null;
+const CACHE_TTL_MS = 750;
+let batchDepth = 0;
+let batchDirty = false;
+
+// Groups many writes into a single cloud round-trip. Without this, flows like
+// signup (30+ sequential writes) take many seconds and appear to hang.
+export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
+  batchDepth++;
+  try {
+    return await fn();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0 && batchDirty) {
+      batchDirty = false;
+      if (cache?.db) await writeCloudDb(cache.db);
+    }
+  }
+}
+
+let _admin: any = null;
+async function getAdmin() {
+  if (_admin) return _admin;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("cloud env missing");
+  const { createClient } = await import("@supabase/supabase-js");
+  _admin = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: any, init: any) => {
+        const headers = new Headers(init?.headers);
+        headers.set("apikey", key);
+        if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+  return _admin;
+}
+
+async function readCloudDb(): Promise<any | null> {
+  if (!cloudUsable) return null;
+  if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.db;
+  try {
+    const admin = await getAdmin();
+    const { data, error } = await admin
+      .from("app_state")
+      .select("data")
+      .eq("id", CLOUD_STATE_ID)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      const fresh = defaultDbStructure();
+      await admin.from("app_state").upsert({ id: CLOUD_STATE_ID, data: fresh });
+      cache = { db: fresh, at: Date.now() };
+      return fresh;
+    }
+    const db = { ...defaultDbStructure(), ...(data.data || {}) };
+    cache = { db, at: Date.now() };
+    return db;
+  } catch (e: any) {
+    console.warn("DATABASE: cloud state unavailable (" + e?.message + "). Using local fallback.");
+    cloudUsable = false;
+    return null;
+  }
+}
+
+async function writeCloudDb(db: any): Promise<boolean> {
+  if (!cloudUsable) return false;
+  cache = { db, at: Date.now() };
+  try {
+    const admin = await getAdmin();
+    const { error } = await admin
+      .from("app_state")
+      .upsert({ id: CLOUD_STATE_ID, data: db, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    return true;
+  } catch (e: any) {
+    console.warn("DATABASE: cloud state write failed (" + e?.message + ").");
+    cloudUsable = false;
+    return false;
+  }
+}
 
 function defaultDbStructure() {
   return {
@@ -204,7 +292,13 @@ function readJsonDb(): any {
   return memoryDb;
 }
 
-function saveJsonDb(data: any) {
+async function saveJsonDb(data: any) {
+  if (batchDepth > 0 && cloudUsable) {
+    cache = { db: data, at: Date.now() };
+    batchDirty = true;
+    return;
+  }
+  if (await writeCloudDb(data)) { memoryDb = data; return; }
   if (fileDbUsable) {
     try {
       fs.writeFileSync(JSON_DB_FILE, JSON.stringify(data, null, 2), "utf-8");
@@ -217,7 +311,7 @@ function saveJsonDb(data: any) {
 }
 
 async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
-  const db = readJsonDb();
+  const db = (await readCloudDb()) ?? readJsonDb();
   const cleanSql = text.trim();
 
   // 1. SELECT Dispatcher
@@ -385,7 +479,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         } else if (cleanSql.includes("organization_id = $1")) {
           db[tableName] = db[tableName].filter((x: any) => x.organization_id !== params[0]);
         }
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [], rowCount: 1 };
       }
     }
@@ -435,7 +529,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           }
         }
       }
-      saveJsonDb(db);
+      await saveJsonDb(db);
       return { rows: [], rowCount: 1 };
     }
   }
@@ -456,7 +550,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           created_at: new Date().toISOString(),
         };
         db.users.push(user);
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id, email: user.email, role: user.role }], rowCount: 1 };
       }
 
@@ -471,7 +565,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           assessed_on: params[1],
         };
         db.organizations.push(org);
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id, name: org.name }], rowCount: 1 };
       }
 
@@ -481,13 +575,13 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           organization_id: params[1],
           role: "Owner",
         });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [], rowCount: 1 };
       }
 
       if (tableName === "sessions") {
         db.sessions.push({ id: params[0], user_id: params[1], expires_at: params[2] });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [], rowCount: 1 };
       }
 
@@ -580,7 +674,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           status: "active",
           created_at: new Date().toISOString(),
         });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id }], rowCount: 1 };
       } else if (tableName === "automation_runs") {
         const id = `run-${Date.now()}`;
@@ -593,11 +687,11 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           result: params[4],
           created_at: new Date().toISOString(),
         });
-        saveJsonDb(db);
+        await saveJsonDb(db);
         return { rows: [{ id }], rowCount: 1 };
       }
 
-      saveJsonDb(db);
+      await saveJsonDb(db);
       return { rows: [], rowCount: 1 };
     }
   }
