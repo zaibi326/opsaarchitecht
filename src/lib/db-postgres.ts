@@ -91,9 +91,6 @@ try {
 
 const { Pool } = pg;
 
-import { runMigrations } from "./migrations";
-runMigrations().catch((err) => console.error("Database migrations failed:", err));
-
 const connectionString =
   process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/opsarchitect";
 
@@ -104,6 +101,456 @@ export const pool = new Pool({
     : false,
 });
 
+let usePostgres = false;
+
+// Async function to run PG connection probe
+async function probeDatabase() {
+  try {
+    const client = await pool.connect();
+    client.release();
+    usePostgres = true;
+    console.log("DATABASE: PostgreSQL is connected. Operating in SQL mode.");
+
+    // Trigger auto migrations on PostgreSQL
+    const { runMigrations } = await import("./migrations");
+    await runMigrations();
+  } catch (error: any) {
+    console.warn("DATABASE: PostgreSQL not reachable (" + error.message + "). Falling back to local JSON multi-tenant database.");
+    usePostgres = false;
+  }
+}
+
+probeDatabase();
+
+// Local JSON File Database Mock Schema Manager
+const JSON_DB_FILE = path.join(process.cwd(), "db_multitenant.json");
+
+function initJsonDb() {
+  if (!fs.existsSync(JSON_DB_FILE)) {
+    const defaultStructure = {
+      users: [],
+      organizations: [],
+      user_organizations: [],
+      sessions: [],
+      diagnostics: [],
+      workflow_nodes: [],
+      workflow_edges: [],
+      ownership: [],
+      bottlenecks: [],
+      remediation_completed: [],
+      bookings: [],
+      automations: [],
+      automation_runs: [],
+    };
+    fs.writeFileSync(JSON_DB_FILE, JSON.stringify(defaultStructure, null, 2), "utf-8");
+  }
+}
+
+initJsonDb();
+
+function readJsonDb(): any {
+  initJsonDb();
+  const raw = fs.readFileSync(JSON_DB_FILE, "utf-8");
+  return JSON.parse(raw);
+}
+
+function saveJsonDb(data: any) {
+  fs.writeFileSync(JSON_DB_FILE, JSON.stringify(data, null, 2), "utf-8");
+}
+
+async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
+  const db = readJsonDb();
+  const cleanSql = text.trim();
+
+  // 1. SELECT Dispatcher
+  if (cleanSql.toUpperCase().startsWith("SELECT")) {
+    const tableMatch = cleanSql.match(/FROM\s+(\w+)/i);
+    if (tableMatch) {
+      const tableName = tableMatch[1].toLowerCase();
+
+      // Custom session + user join lookup
+      if (cleanSql.includes("FROM sessions s JOIN users u")) {
+        const sess = db.sessions.find((s: any) => s.id === params[0]);
+        if (!sess) return { rows: [], rowCount: 0 };
+        const u = db.users.find((x: any) => x.id === sess.user_id);
+        if (!u) return { rows: [], rowCount: 0 };
+        return {
+          rows: [
+            {
+              user_id: sess.user_id,
+              expires_at: sess.expires_at,
+              email: u.email,
+              role: u.role,
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+
+      if (db[tableName]) {
+        let rows = db[tableName];
+
+        // Filter organization boundary
+        if (cleanSql.includes("organization_id = $1")) {
+          rows = rows.filter((x: any) => x.organization_id === params[0]);
+        }
+
+        // Map database columns to standard schema keys
+        if (tableName === "diagnostics") {
+          rows = rows.map((r: any) => ({
+            id: r.section_id,
+            status: r.status,
+            captured: r.captured,
+          }));
+        } else if (tableName === "workflow_nodes") {
+          rows = rows.map((r: any) => ({
+            id: r.node_id,
+            label: r.label,
+            x: r.x,
+            y: r.y,
+            layer: r.layer,
+            flag: r.flag,
+            description: r.description,
+          }));
+        } else if (tableName === "workflow_edges") {
+          rows = rows.map((r: any) => ({
+            id: r.edge_id,
+            source: r.source,
+            target: r.target,
+          }));
+        } else if (tableName === "ownership") {
+          rows = rows.map((r: any) => ({
+            step: r.step,
+            processOwner: r.process_owner,
+            decisionOwner: r.decision_owner,
+            dataOwner: r.data_owner,
+            kpiOwner: r.kpi_owner,
+            aiOwner: r.ai_owner,
+            issue: r.issue,
+          }));
+        } else if (tableName === "bottlenecks") {
+          rows = rows.map((r: any) => ({
+            id: r.bottleneck_id,
+            title: r.title,
+            category: r.category,
+            impact: r.impact,
+            priority: r.priority,
+            rootCause: r.root_cause,
+            recommendation: r.recommendation,
+            resolved: r.resolved,
+          }));
+        } else if (tableName === "remediation_completed") {
+          rows = rows.map((r: any) => ({ item_name: r.item_name }));
+        } else if (tableName === "bookings") {
+          rows = rows.map((r: any) => ({
+            id: r.id,
+            name: r.name,
+            email: r.email,
+            role: r.role,
+            company: r.company,
+            context: r.context,
+            requestedAt: r.requested_at,
+          }));
+        } else if (tableName === "automations") {
+          rows = rows.map((r: any) => ({
+            id: r.id,
+            name: r.name,
+            triggerType: r.trigger_type,
+            actions: r.actions,
+            status: r.status,
+            createdAt: r.created_at,
+          }));
+        } else if (tableName === "automation_runs") {
+          rows = rows.map((r: any) => ({
+            id: r.id,
+            status: r.status,
+            payload: r.payload,
+            result: r.result,
+            createdAt: r.created_at,
+          }));
+        }
+
+        // Custom filter checks
+        if (cleanSql.includes("WHERE email = $1")) {
+          rows = rows.filter((x: any) => x.email.toLowerCase() === params[0].toLowerCase());
+        } else if (cleanSql.includes("WHERE user_id = $1")) {
+          rows = rows.filter((x: any) => x.user_id === params[0]);
+        } else if (cleanSql.includes("WHERE id = $1")) {
+          rows = rows.filter((x: any) => x.id === params[0]);
+        }
+
+        return { rows, rowCount: rows.length };
+      }
+    }
+  }
+
+  // 2. DELETE Dispatcher
+  if (cleanSql.toUpperCase().startsWith("DELETE")) {
+    const tableMatch = cleanSql.match(/FROM\s+(\w+)/i);
+    if (tableMatch) {
+      const tableName = tableMatch[1].toLowerCase();
+      if (db[tableName]) {
+        if (cleanSql.includes("organization_id = $1 AND section_id = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && x.section_id === params[1]),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND step = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && x.step === params[1]),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND bottleneck_id = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && x.bottleneck_id === params[1]),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND item_name = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && x.item_name === params[1]),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND node_id = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && x.node_id === params[1]),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND (source = $2 OR target = $2)")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) =>
+              !(
+                x.organization_id === params[0] &&
+                (x.source === params[1] || x.target === params[1])
+              ),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND id = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && x.id === params[1]),
+          );
+        } else if (cleanSql.includes("WHERE id = $1")) {
+          db[tableName] = db[tableName].filter((x: any) => x.id !== params[0]);
+        } else if (cleanSql.includes("organization_id = $1")) {
+          db[tableName] = db[tableName].filter((x: any) => x.organization_id !== params[0]);
+        }
+        saveJsonDb(db);
+        return { rows: [], rowCount: 1 };
+      }
+    }
+  }
+
+  // 3. UPDATE Dispatcher
+  if (cleanSql.toUpperCase().startsWith("UPDATE")) {
+    const tableMatch = cleanSql.match(/UPDATE\s+(\w+)/i);
+    if (tableMatch) {
+      const tableName = tableMatch[1].toLowerCase();
+      if (tableName === "organizations") {
+        const idx = db.organizations.findIndex((x: any) => x.id === params[4]);
+        if (idx !== -1) {
+          db.organizations[idx].name = params[0];
+          db.organizations[idx].headcount = params[1];
+          db.organizations[idx].departments = params[2];
+          db.organizations[idx].analyst = params[3];
+        }
+      } else if (tableName === "bottlenecks") {
+        const idx = db.bottlenecks.findIndex(
+          (x: any) => x.organization_id === params[0] && x.bottleneck_id === params[1],
+        );
+        if (idx !== -1) {
+          if (cleanSql.includes("resolved = NOT resolved")) {
+            db.bottlenecks[idx].resolved = !db.bottlenecks[idx].resolved;
+          } else if (cleanSql.includes("resolved = TRUE")) {
+            db.bottlenecks[idx].resolved = true;
+          }
+        }
+      } else if (tableName === "automations") {
+        const idx = db.automations.findIndex(
+          (x: any) => x.organization_id === params[1] && x.id === params[2],
+        );
+        if (idx !== -1) {
+          db.automations[idx].status = params[0];
+        }
+      } else if (tableName === "ownership") {
+        const fieldMatch = cleanSql.match(/SET\s+(\w+)\s*=/i);
+        if (fieldMatch) {
+          const field = fieldMatch[1];
+          const idx = db.ownership.findIndex(
+            (x: any) => x.organization_id === params[1] && x.step === params[2],
+          );
+          if (idx !== -1) {
+            db.ownership[idx][field] = params[0];
+            db.ownership[idx].issue = "none";
+          }
+        }
+      }
+      saveJsonDb(db);
+      return { rows: [], rowCount: 1 };
+    }
+  }
+
+  // 4. INSERT Dispatcher
+  if (cleanSql.toUpperCase().startsWith("INSERT")) {
+    const tableMatch = cleanSql.match(/INSERT\s+INTO\s+(\w+)/i);
+    if (tableMatch) {
+      const tableName = tableMatch[1].toLowerCase();
+
+      if (tableName === "users") {
+        const id = `u-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        const user = {
+          id,
+          email: params[0],
+          password_hash: params[1],
+          role: "User",
+          created_at: new Date().toISOString(),
+        };
+        db.users.push(user);
+        saveJsonDb(db);
+        return { rows: [{ id, email: user.email, role: user.role }], rowCount: 1 };
+      }
+
+      if (tableName === "organizations") {
+        const id = `org-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        const org = {
+          id,
+          name: params[0],
+          headcount: 0,
+          departments: 0,
+          analyst: "Analyst Desk",
+          assessed_on: params[1],
+        };
+        db.organizations.push(org);
+        saveJsonDb(db);
+        return { rows: [{ id, name: org.name }], rowCount: 1 };
+      }
+
+      if (tableName === "user_organizations") {
+        db.user_organizations.push({
+          user_id: params[0],
+          organization_id: params[1],
+          role: "Owner",
+        });
+        saveJsonDb(db);
+        return { rows: [], rowCount: 1 };
+      }
+
+      if (tableName === "sessions") {
+        db.sessions.push({ id: params[0], user_id: params[1], expires_at: params[2] });
+        saveJsonDb(db);
+        return { rows: [], rowCount: 1 };
+      }
+
+      if (tableName === "diagnostics") {
+        const idx = db.diagnostics.findIndex(
+          (x: any) => x.organization_id === params[0] && x.section_id === params[1],
+        );
+        const row = {
+          organization_id: params[0],
+          section_id: params[1],
+          captured: params[2],
+          status: params[3],
+          updated_at: new Date().toISOString(),
+        };
+        if (idx !== -1) {
+          if (!cleanSql.includes("DO NOTHING")) db.diagnostics[idx] = row;
+        } else {
+          db.diagnostics.push(row);
+        }
+      } else if (tableName === "ownership") {
+        const idx = db.ownership.findIndex(
+          (x: any) => x.organization_id === params[0] && x.step === params[1],
+        );
+        const row = {
+          organization_id: params[0],
+          step: params[1],
+          process_owner: params[2],
+          decision_owner: params[3],
+          data_owner: params[4],
+          kpi_owner: params[5],
+          ai_owner: params[6],
+          issue: params[7],
+        };
+        if (idx !== -1) {
+          if (!cleanSql.includes("DO NOTHING")) db.ownership[idx] = row;
+        } else {
+          db.ownership.push(row);
+        }
+      } else if (tableName === "workflow_nodes") {
+        db.workflow_nodes.push({
+          organization_id: params[0],
+          node_id: params[1],
+          label: params[2],
+          x: params[3],
+          y: params[4],
+          layer: params[5],
+          flag: params[6],
+          description: params[7] || "",
+        });
+      } else if (tableName === "workflow_edges") {
+        db.workflow_edges.push({
+          organization_id: params[0],
+          edge_id: params[1],
+          source: params[2],
+          target: params[3],
+        });
+      } else if (tableName === "bottlenecks") {
+        db.bottlenecks.push({
+          organization_id: params[0],
+          bottleneck_id: params[1],
+          title: params[2],
+          category: params[3],
+          impact: params[4],
+          priority: params[5],
+          root_cause: params[6],
+          recommendation: params[7],
+          resolved: false,
+        });
+      } else if (tableName === "remediation_completed") {
+        db.remediation_completed.push({ organization_id: params[0], item_name: params[1] });
+      } else if (tableName === "bookings") {
+        db.bookings.push({
+          id: `bk-${Date.now()}`,
+          organization_id: params[0],
+          name: params[1],
+          email: params[2],
+          role: params[3],
+          company: params[4],
+          context: params[5],
+          requested_at: new Date().toISOString(),
+        });
+      } else if (tableName === "automations") {
+        const id = `auto-${Date.now()}`;
+        db.automations.push({
+          id,
+          organization_id: params[0],
+          name: params[1],
+          trigger_type: params[2],
+          actions: JSON.parse(JSON.stringify(params[3])),
+          status: "active",
+          created_at: new Date().toISOString(),
+        });
+        saveJsonDb(db);
+        return { rows: [{ id }], rowCount: 1 };
+      } else if (tableName === "automation_runs") {
+        const id = `run-${Date.now()}`;
+        db.automation_runs.push({
+          id,
+          organization_id: params[0],
+          automation_id: params[1],
+          status: params[2],
+          payload: JSON.parse(JSON.stringify(params[3])),
+          result: params[4],
+          created_at: new Date().toISOString(),
+        });
+        saveJsonDb(db);
+        return { rows: [{ id }], rowCount: 1 };
+      }
+
+      saveJsonDb(db);
+      return { rows: [], rowCount: 1 };
+    }
+  }
+
+  return { rows: [], rowCount: 0 };
+}
+
 export async function query(text: string, params?: unknown[]) {
-  return await pool.query(text, params);
+  if (usePostgres) {
+    return await pool.query(text, params);
+  } else {
+    return await queryJson(text, params);
+  }
 }
