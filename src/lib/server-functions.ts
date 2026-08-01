@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { query } from "./db-postgres";
+import { query, runBatched } from "./db-postgres";
 import {
   getAuthenticatedContext,
   createSession,
@@ -163,73 +163,75 @@ async function initializeOrgTemplates(orgId: string) {
 export const signupUser = createServerFn({ method: "POST" })
   .validator((d: { email: string; password: string; companyName: string }) => d)
   .handler(async ({ data }) => {
-    console.log(`[AUTH_SIGNUP] Signup attempt starting for email: ${data.email} | Company: ${data.companyName}`);
+    return await runBatched(async () => {
+      console.log(`[AUTH_SIGNUP] Signup attempt starting for email: ${data.email} | Company: ${data.companyName}`);
 
-    // Check if user exists
-    let userCheck;
-    try {
-      userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
-    } catch (dbErr: any) {
-      console.error(`[AUTH_SIGNUP_ERROR] Database query failed during existence check: ${dbErr.message}`);
-      throw dbErr;
-    }
+      // Check if user exists
+      let userCheck;
+      try {
+        userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
+      } catch (dbErr: any) {
+        console.error(`[AUTH_SIGNUP_ERROR] Database query failed during existence check: ${dbErr.message}`);
+        throw dbErr;
+      }
 
-    if ((userCheck.rowCount ?? 0) > 0) {
-      console.warn(`[AUTH_SIGNUP_FAIL] User creation blocked - email already exists: ${data.email}`);
-      throw new Error("A user with this email address already exists.");
-    }
+      if ((userCheck.rowCount ?? 0) > 0) {
+        console.warn(`[AUTH_SIGNUP_FAIL] User creation blocked - email already exists: ${data.email}`);
+        throw new Error("A user with this email address already exists.");
+      }
 
-    const passHash = hashPassword(data.password);
-    let userRes;
-    try {
-      userRes = await query(
-        "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'User') RETURNING id, email, role",
-        [data.email, passHash],
-      );
-    } catch (dbErr: any) {
-      console.error(`[AUTH_SIGNUP_ERROR] Failed to write user user record: ${dbErr.message}`);
-      throw dbErr;
-    }
-    const userId = userRes.rows[0].id;
+      const passHash = hashPassword(data.password);
+      let userRes;
+      try {
+        userRes = await query(
+          "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'User') RETURNING id, email, role",
+          [data.email, passHash],
+        );
+      } catch (dbErr: any) {
+        console.error(`[AUTH_SIGNUP_ERROR] Failed to write user user record: ${dbErr.message}`);
+        throw dbErr;
+      }
+      const userId = userRes.rows[0].id;
 
-    // Create Organization
-    let orgRes;
-    try {
-      orgRes = await query(
-        "INSERT INTO organizations (name, headcount, departments, analyst, assessed_on) VALUES ($1, 0, 0, 'Analyst Desk', $2) RETURNING id, name",
-        [data.companyName, new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
-      );
-    } catch (dbErr: any) {
-      console.error(`[AUTH_SIGNUP_ERROR] Failed to write organization record: ${dbErr.message}`);
-      throw dbErr;
-    }
-    const orgId = orgRes.rows[0].id;
+      // Create Organization
+      let orgRes;
+      try {
+        orgRes = await query(
+          "INSERT INTO organizations (name, headcount, departments, analyst, assessed_on) VALUES ($1, 0, 0, 'Analyst Desk', $2) RETURNING id, name",
+          [data.companyName, new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
+        );
+      } catch (dbErr: any) {
+        console.error(`[AUTH_SIGNUP_ERROR] Failed to write organization record: ${dbErr.message}`);
+        throw dbErr;
+      }
+      const orgId = orgRes.rows[0].id;
 
-    // Link user to organization
-    try {
-      await query(
-        "INSERT INTO user_organizations (user_id, organization_id, role) VALUES ($1, $2, 'Owner')",
-        [userId, orgId],
-      );
-    } catch (dbErr: any) {
-      console.error(`[AUTH_SIGNUP_ERROR] Failed to link user to organization junction table: ${dbErr.message}`);
-      throw dbErr;
-    }
+      // Link user to organization
+      try {
+        await query(
+          "INSERT INTO user_organizations (user_id, organization_id, role) VALUES ($1, $2, 'Owner')",
+          [userId, orgId],
+        );
+      } catch (dbErr: any) {
+        console.error(`[AUTH_SIGNUP_ERROR] Failed to link user to organization junction table: ${dbErr.message}`);
+        throw dbErr;
+      }
 
-    // Initialize templates
-    await initializeOrgTemplates(orgId);
+      // Initialize templates
+      await initializeOrgTemplates(orgId);
 
-    // Create session and set cookie
-    await createSession(userId);
+      // Create session and set cookie
+      await createSession(userId);
 
-    console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. New user ID: ${userId} | Org ID: ${orgId}`);
+      console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. New user ID: ${userId} | Org ID: ${orgId}`);
 
-    return {
-      id: userId,
-      email: userRes.rows[0].email,
-      role: userRes.rows[0].role,
-      activeOrganizationId: orgId,
-    };
+      return {
+        id: userId,
+        email: userRes.rows[0].email,
+        role: userRes.rows[0].role,
+        activeOrganizationId: orgId,
+      };
+    });
   });
 
 export const loginUser = createServerFn({ method: "POST" })
@@ -271,6 +273,7 @@ export const loginUser = createServerFn({ method: "POST" })
     await createSession(userId);
 
     return {
+      error: null,
       id: userId,
       email: userRes.rows[0].email,
       role: userRes.rows[0].role,
