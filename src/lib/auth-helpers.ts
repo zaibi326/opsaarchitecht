@@ -34,7 +34,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       [sessionToken],
     );
 
-    if (sessionRes.rowCount === 0) { console.log("AUTHDBG no session row for token", sessionToken?.slice(0,8)); return null; }
+    if (sessionRes.rowCount === 0) return null;
 
     const session = sessionRes.rows[0];
     const expiresAt = new Date(session.expires_at);
