@@ -96,7 +96,7 @@ const connectionString =
 
 // Pool creation must never throw at module scope: the serverless (Worker)
 // runtime has no TCP Postgres and a throw here 500s every route.
-function createPool(): any {
+function createPool(): pg.Pool {
   try {
     return new Pool({
       connectionString,
@@ -112,7 +112,7 @@ function createPool(): any {
       query: async () => {
         throw new Error("Postgres unavailable in this runtime");
       },
-    };
+    } as unknown as pg.Pool;
   }
 }
 
