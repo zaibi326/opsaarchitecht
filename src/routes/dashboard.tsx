@@ -16,9 +16,11 @@ import {
   Tooltip,
   ResponsiveContainer,
   Cell,
-  PieChart,
-  Pie,
+  LineChart,
+  Line,
+  CartesianGrid,
 } from "recharts";
+import { DollarSign, Clock, Layers, Award, TrendingUp, HelpCircle } from "lucide-react";
 
 const TITLE = "Executive Dashboard — OpsArchitect AI";
 const DESC =
@@ -108,7 +110,7 @@ function Dashboard() {
   const computed = computeMetrics(dbState);
   const { company } = dbState;
 
-  // Recharts color scheme in sync with OKLCH variables
+  // Recharts color scheme
   const goodColor = "oklch(0.72 0.15 155)";
   const warnColor = "oklch(0.8 0.14 82)";
   const badColor = "oklch(0.63 0.19 22)";
@@ -120,17 +122,17 @@ function Dashboard() {
     color: d.score >= 75 ? goodColor : d.score >= 55 ? warnColor : badColor,
   }));
 
-  // Format data for Recharts PieChart (Ownership breakdown)
+  // Trend analysis line chart coordinates (simulating progress phases)
+  const trendData = [
+    { name: "Day 0 (Audit)", score: computed.readinessScore },
+    { name: "Day 30 (Fixes)", score: Math.min(100, computed.readinessScore + 14) },
+    { name: "Day 45 (Align)", score: Math.min(100, computed.readinessScore + 28) },
+    { name: "Day 60 (Sync)", score: Math.min(100, computed.readinessScore + 39) },
+    { name: "Day 90 (Deploy)", score: Math.min(100, computed.readinessScore + 48) },
+  ];
+
   const totalRaci = dbState.ownership.length;
   const noOwnerCount = dbState.ownership.filter((r) => r.issue === "no-owner").length;
-  const conflictCount = dbState.ownership.filter((r) => r.issue === "conflicting" || r.issue === "multiple" || r.issue === "missing-accountability").length;
-  const clearCount = totalRaci - noOwnerCount - conflictCount;
-
-  const pieData = [
-    { name: "Clear Ownership", value: clearCount, color: goodColor },
-    { name: "Gaps (No Owner)", value: noOwnerCount, color: badColor },
-    { name: "Conflicts/Gaps", value: conflictCount, color: warnColor },
-  ].filter((p) => p.value > 0);
 
   const handleCompanySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,7 +144,11 @@ function Dashboard() {
     });
   };
 
-  const executiveSummaryText = `Northwind Group operates an enterprise with ${company.headcount} employees across ${company.departments} departments. Operational diagnostics show a health score of ${computed.healthScore}/100. Throughput issues are not caused by lack of systems (${dbState.diagnostics.find(d => d.id === 'software')?.captured.length || 7} active software packages in use), but rather by unclear ownership at critical checkpoints. Currently, ${noOwnerCount} process steps have no named owner, and duplicate approvals exist. Introducing AI tools in this state would speed up broken loops. We recommend a structured 90-day remediation plan to resolve accountability and master data declarations before activating automation.`;
+  // Mock financial impact calculations from bottlenecks
+  const activeCount = computed.computedBottlenecks.filter((b) => !b.resolved).length;
+  const financialLeakageValue = activeCount * 35000; // estimated annual leakage of £35k per active bottleneck
+
+  const executiveSummaryText = `${company.name} operates an enterprise scale organization of ${company.headcount} employees. Diagnostics indicate an Operational Health Score of ${computed.healthScore}/100. Throughput constraints are primarily caused by accountability gaps (${noOwnerCount} steps in RACI unowned) rather than system limitations. Automating at this stage would solidify duplicate workflows. We recommend executing the 90-day transformation sequence before deploying AI.`;
 
   return (
     <AppShell>
@@ -154,17 +160,21 @@ function Dashboard() {
           <div className="flex gap-3">
             <button
               onClick={() => setEditing(!editing)}
-              className="border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-secondary text-foreground cursor-pointer"
+              className="border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-secondary text-foreground cursor-pointer rounded"
             >
-              {editing ? "Cancel Edit" : "Edit Org Details"}
+              {editing ? "Cancel" : "Edit Org Details"}
             </button>
             <button
               onClick={() => {
-                if (confirm("Are you sure you want to reset the database back to default mock data? All your edits will be overwritten.")) {
+                if (
+                  confirm(
+                    "Are you sure you want to reset the database back to default mock data? All your edits will be overwritten.",
+                  )
+                ) {
                   resetDbMutation.mutate();
                 }
               }}
-              className="border border-destructive/30 text-destructive/80 px-4 py-2 text-xs font-medium transition-colors hover:bg-destructive/10 cursor-pointer"
+              className="border border-destructive/20 text-destructive/80 px-4 py-2 text-xs font-medium transition-colors hover:bg-destructive/10 cursor-pointer rounded"
             >
               Reset Data
             </button>
@@ -172,50 +182,58 @@ function Dashboard() {
         }
       />
 
-      <div className="space-y-10 px-6 py-10 md:px-10">
+      <div className="space-y-8 px-6 py-10 md:px-10">
         {editing && (
-          <form onSubmit={handleCompanySubmit} className="panel p-6 space-y-4 max-w-xl">
+          <form onSubmit={handleCompanySubmit} className="panel p-6 space-y-4 max-w-xl bg-card">
             <h3 className="font-semibold text-sm">Edit Organisation Parameters</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="label-eyebrow" htmlFor="companyName">Organisation Name</label>
+                <label className="label-eyebrow" htmlFor="companyName">
+                  Organisation Name
+                </label>
                 <input
                   id="companyName"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent"
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
               <div>
-                <label className="label-eyebrow" htmlFor="analyst">Analyst</label>
+                <label className="label-eyebrow" htmlFor="analyst">
+                  Analyst
+                </label>
                 <input
                   id="analyst"
                   value={analyst}
                   onChange={(e) => setAnalyst(e.target.value)}
-                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent"
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
               <div>
-                <label className="label-eyebrow" htmlFor="headcount">Headcount</label>
+                <label className="label-eyebrow" htmlFor="headcount">
+                  Headcount
+                </label>
                 <input
                   id="headcount"
                   type="number"
                   value={headcount}
                   onChange={(e) => setHeadcount(Number(e.target.value))}
-                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent"
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
               <div>
-                <label className="label-eyebrow" htmlFor="departments">Departments Count</label>
+                <label className="label-eyebrow" htmlFor="departments">
+                  Departments Count
+                </label>
                 <input
                   id="departments"
                   type="number"
                   value={departments}
                   onChange={(e) => setDepartments(Number(e.target.value))}
-                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent"
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-sm outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
@@ -223,7 +241,7 @@ function Dashboard() {
             <button
               type="submit"
               disabled={updateCompanyMutation.isPending}
-              className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:opacity-90 transition-opacity"
+              className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:opacity-90 transition-opacity rounded"
             >
               {updateCompanyMutation.isPending ? "Saving..." : "Save Parameters"}
             </button>
@@ -232,42 +250,187 @@ function Dashboard() {
 
         <ReadinessGate />
 
-        <section>
-          <div className="label-eyebrow">Operating indicators</div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {computed.metrics.slice(0, 4).map((m) => (
-              <ScorePanel
-                key={m.key}
-                label={m.label}
-                score={m.score}
-                delta={m.delta}
-                note={m.note}
-              />
-            ))}
+        {/* Six Executive KPIs */}
+        <section className="space-y-4">
+          <div className="label-eyebrow">Enterprise Core KPIs</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <ScorePanel
+              label="Operational Health"
+              score={computed.healthScore}
+              note="Process structure compliance index."
+            />
+            <ScorePanel
+              label="Ownership Health"
+              score={computed.ownershipScore}
+              note="Percentage of steps with named owners."
+            />
+            <ScorePanel
+              label="Decision Speed"
+              score={computed.decisionScore}
+              note="Reflected from approval chain reviews."
+            />
+            <ScorePanel
+              label="Workflow Efficiency"
+              score={computed.workflowScore}
+              note="Penalty score from delay flags."
+            />
+            <ScorePanel
+              label="AI Readiness"
+              score={computed.readinessScore}
+              note="Global average across 8 pillars."
+            />
+            <ScorePanel
+              label="Automation Potential"
+              score={computed.automationScore}
+              note="Latent value unlocked by fixes."
+            />
           </div>
         </section>
 
-        {/* Charts & Analytics section */}
-        <section className="grid gap-6 lg:grid-cols-2">
-          <div className="panel p-6 flex flex-col justify-between">
+        {/* Charts Section: Trend Analysis & Financial Impact */}
+        <section className="grid gap-6 lg:grid-cols-3">
+          {/* Trend Analysis */}
+          <div className="panel p-6 bg-card flex flex-col justify-between lg:col-span-2">
             <div>
-              <div className="label-eyebrow">Readiness dimensions profile</div>
+              <div className="label-eyebrow flex items-center gap-1.5">
+                <TrendingUp className="size-4 text-accent" />
+                <span>90-Day Transition Trend Analysis</span>
+              </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Visualizing scores across eight assessment pillars.
+                Projected AI readiness score improvements across the implementation milestones.
               </p>
             </div>
             <div className="mt-6 h-64 w-full">
               {mounted ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} layout="vertical" margin={{ left: -10, right: 10, top: 0, bottom: 0 }}>
-                    <XAxis type="number" domain={[0, 100]} stroke="#686868" fontSize={10} fontClassName="font-mono" />
-                    <YAxis dataKey="name" type="category" width={110} stroke="#686868" fontSize={9} fontClassName="font-mono" />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: "oklch(0.199 0.013 250)", borderColor: "oklch(0.29 0.014 250)", borderRadius: "4px" }}
-                      labelStyle={{ color: "white", fontSize: "11px", fontWeight: "bold" }}
-                      itemStyle={{ color: "lightgray", fontSize: "11px" }}
+                  <LineChart data={trendData} margin={{ left: -15, right: 15, top: 10, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.3} />
+                    <XAxis dataKey="name" stroke="#888888" fontSize={9} fontClassName="font-mono" />
+                    <YAxis
+                      domain={[0, 100]}
+                      stroke="#888888"
+                      fontSize={9}
+                      fontClassName="font-mono"
                     />
-                    <Bar dataKey="score" radius={[0, 2, 2, 0]} barSize={14}>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--card)",
+                        borderColor: "var(--border)",
+                        borderRadius: "4px",
+                      }}
+                      labelStyle={{
+                        color: "var(--foreground)",
+                        fontSize: "11px",
+                        fontWeight: "bold",
+                      }}
+                      itemStyle={{ color: "var(--accent)", fontSize: "11px" }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="score"
+                      stroke="oklch(0.62 0.13 230)"
+                      strokeWidth={2.5}
+                      activeDot={{ r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full bg-muted/10 animate-pulse rounded" />
+              )}
+            </div>
+          </div>
+
+          {/* Financial Impact tracker */}
+          <div className="panel p-6 bg-card flex flex-col justify-between">
+            <div className="space-y-4">
+              <div>
+                <div className="label-eyebrow flex items-center gap-1.5">
+                  <DollarSign className="size-4 text-signal-bad" />
+                  <span>Financial Leakage Tracker</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Estimated annual financial loss caused by active bottlenecks.
+                </p>
+              </div>
+
+              <div className="py-6 flex flex-col items-center">
+                <span className="text-4xl font-bold font-mono text-signal-bad tracking-tight">
+                  £{(financialLeakageValue / 1000).toFixed(0)}k
+                </span>
+                <span className="text-[10px] text-muted-foreground uppercase font-mono mt-1">
+                  Estimated annual leakage
+                </span>
+              </div>
+
+              <div className="space-y-3.5 text-xs">
+                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                  <span className="text-muted-foreground">Active Bottlenecks:</span>
+                  <span className="text-foreground font-mono">{activeCount} items</span>
+                </div>
+                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                  <span className="text-muted-foreground">Avg Leak / bottleneck:</span>
+                  <span className="text-foreground font-mono">£35,000 / yr</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-border">
+              <Link
+                to="/bottlenecks"
+                className="bg-primary text-primary-foreground text-center py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer block"
+              >
+                Inspect Bottlenecks
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Readiness dimension profile */}
+        <section className="grid gap-6 lg:grid-cols-3">
+          <div className="panel p-6 bg-card lg:col-span-2 flex flex-col justify-between">
+            <div>
+              <div className="label-eyebrow">Readiness Profile Grid</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Organizational profile score breakdown across eight primary assessment dimensions.
+              </p>
+            </div>
+            <div className="mt-6 h-64 w-full">
+              {mounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={chartData}
+                    layout="vertical"
+                    margin={{ left: -10, right: 10, top: 0, bottom: 0 }}
+                  >
+                    <XAxis
+                      type="number"
+                      domain={[0, 100]}
+                      stroke="#888888"
+                      fontSize={9}
+                      fontClassName="font-mono"
+                    />
+                    <YAxis
+                      dataKey="name"
+                      type="category"
+                      width={110}
+                      stroke="#888888"
+                      fontSize={9}
+                      fontClassName="font-mono"
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--card)",
+                        borderColor: "var(--border)",
+                        borderRadius: "4px",
+                      }}
+                      labelStyle={{
+                        color: "var(--foreground)",
+                        fontSize: "11px",
+                        fontWeight: "bold",
+                      }}
+                      itemStyle={{ color: "var(--accent)", fontSize: "11px" }}
+                    />
+                    <Bar dataKey="score" radius={[0, 2, 2, 0]} barSize={12}>
                       {chartData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
@@ -280,78 +443,21 @@ function Dashboard() {
             </div>
           </div>
 
-          <div className="panel p-6 flex flex-col justify-between">
+          <div className="panel p-6 bg-card flex flex-col justify-between">
             <div>
-              <div className="label-eyebrow">RACI Accountability Coverage</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Breakdown of ownership status across mapped workflow steps.
+              <div className="label-eyebrow">Executive Summary</div>
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground font-medium">
+                {executiveSummaryText}
               </p>
             </div>
-            <div className="mt-6 grid grid-cols-[1fr_130px] items-center gap-4">
-              <div className="h-56 w-full">
-                {mounted ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={pieData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={55}
-                        outerRadius={75}
-                        paddingAngle={4}
-                        dataKey="value"
-                      >
-                        {pieData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{ backgroundColor: "oklch(0.199 0.013 250)", borderColor: "oklch(0.29 0.014 250)", borderRadius: "4px" }}
-                        itemStyle={{ color: "lightgray", fontSize: "11px" }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-full bg-muted/10 animate-pulse rounded" />
-                )}
-              </div>
-              <div className="space-y-4">
-                {pieData.map((p) => {
-                  const percent = Math.round((p.value / totalRaci) * 100) || 0;
-                  return (
-                    <div key={p.name} className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: p.color }} />
-                        <span className="font-mono text-[10px] uppercase text-muted-foreground whitespace-nowrap">{p.name}</span>
-                      </div>
-                      <div className="font-mono text-lg font-semibold pl-4">
-                        {p.value} <span className="text-xs text-muted-foreground font-normal">({percent}%)</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="pt-4 border-t border-border space-y-2">
+              <Link
+                to="/report"
+                className="bg-primary text-primary-foreground text-center py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity block cursor-pointer"
+              >
+                Compile Board Report
+              </Link>
             </div>
-          </div>
-        </section>
-
-        <section className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-          <div className="panel p-6 md:p-8">
-            <div className="label-eyebrow">Executive summary</div>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              {executiveSummaryText}
-            </p>
-          </div>
-          <div className="panel p-6 md:p-8">
-            <div className="label-eyebrow">Applied principles</div>
-            <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
-              {principles.map((p) => (
-                <li key={p} className="flex gap-3">
-                  <span className="mt-2 inline-block size-1 shrink-0 bg-accent" />
-                  {p}
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
       </div>

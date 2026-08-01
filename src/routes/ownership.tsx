@@ -2,7 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, saveOwnershipRow, addOwnershipRow, deleteOwnershipRow } from "@/lib/server-functions";
+import {
+  getDbState,
+  saveOwnershipRow,
+  addOwnershipRow,
+  deleteOwnershipRow,
+} from "@/lib/server-functions";
 import { ownershipIssueLabel, type OwnershipRow } from "@/lib/ops-data";
 import { toast } from "sonner";
 
@@ -56,12 +61,10 @@ function Ownership() {
   });
 
   const ownershipRows = dbState?.ownership || [];
-  
+
   // Extract dynamic roles captured in diagnostics Module 1 (Roles section)
-  const capturedRoles = dbState?.diagnostics.find(d => d.id === "roles")?.captured || [];
-  const rolesList = capturedRoles.length > 0 
-    ? ["—", ...capturedRoles]
-    : defaultRoles;
+  const capturedRoles = dbState?.diagnostics.find((d) => d.id === "roles")?.captured || [];
+  const rolesList = capturedRoles.length > 0 ? ["—", ...capturedRoles] : defaultRoles;
 
   const saveRowMutation = useMutation({
     mutationFn: saveOwnershipRow,
@@ -117,11 +120,19 @@ function Ownership() {
     if (row.decisionOwner === "—" || !row.decisionOwner) {
       return "no-owner";
     }
-    if (row.decisionOwner.includes("/") || row.decisionOwner.includes("&") || row.decisionOwner.includes(",")) {
+    if (
+      row.decisionOwner.includes("/") ||
+      row.decisionOwner.includes("&") ||
+      row.decisionOwner.includes(",")
+    ) {
       return "multiple";
     }
     // Conflicting: Process and Decision owners are both valid but do not match
-    if (row.processOwner !== "—" && row.decisionOwner !== "—" && row.processOwner !== row.decisionOwner) {
+    if (
+      row.processOwner !== "—" &&
+      row.decisionOwner !== "—" &&
+      row.processOwner !== row.decisionOwner
+    ) {
       // In some workflows this is conflict, in others it's fine. For RACI let's highlight if decision maker is different
       // Let's call it conflicting if they don't match, or keep it custom. Let's make it conflicting for key rows
       if (row.step.toLowerCase().includes("quote") || row.step.toLowerCase().includes("pricing")) {
@@ -138,7 +149,7 @@ function Ownership() {
     const updatedRow = { ...row, [field]: value };
     // Automatically recompute issue status based on changes
     updatedRow.issue = evaluateIssue(updatedRow);
-    
+
     saveRowMutation.mutate(updatedRow);
   };
 
@@ -165,6 +176,87 @@ function Ownership() {
 
   const clean = ownershipRows.filter((r) => evaluateIssue(r) === "none").length;
 
+  const conflictRecommendations: Record<
+    string,
+    {
+      recommendation: string;
+      autoResolve: Partial<OwnershipRow>;
+      confidence: number;
+      workflow: string;
+      improvement: string;
+    }
+  > = {
+    "quote preparation": {
+      recommendation:
+        "Assign single decision authority to Sales Director, keeping Regional Sales Mgr as process lead.",
+      autoResolve: { decisionOwner: "Sales Director", processOwner: "Regional Sales Mgr" },
+      confidence: 94,
+      workflow: "Lead-to-Quote (Sales Flow)",
+      improvement: "+4.2 days quote turnaround, 18% less deal slippage",
+    },
+    "pricing approval": {
+      recommendation:
+        "Consolidate pricing decision rights to Finance Controller to eliminate duplicate COO approvals.",
+      autoResolve: { decisionOwner: "Finance Controller", processOwner: "Finance Controller" },
+      confidence: 91,
+      workflow: "PO & Credit Approvals",
+      improvement: "Eliminates duplicate approval loops; reduces cycle time by 2.4 days",
+    },
+    "order entry (sap)": {
+      recommendation:
+        "Assign Logistics Coord. as clear Process Owner and Regional Sales Mgr as Decision Owner.",
+      autoResolve: { processOwner: "Logistics Coord.", decisionOwner: "Regional Sales Mgr" },
+      confidence: 88,
+      workflow: "SAP Order Ingestion",
+      improvement: "Reduces transcription error rate by 3.4% and eliminates unowned stage",
+    },
+    "dispatch confirmation": {
+      recommendation:
+        "Name Logistics Coord. as KPI Owner to avoid missing accountability at month-end.",
+      autoResolve: { kpiOwner: "Logistics Coord." },
+      confidence: 85,
+      workflow: "Logistics & Dispatch",
+      improvement: "Reduces 'where is my order' tickets by 240/month",
+    },
+  };
+
+  const getRecommendation = (stepName: string, issue: string) => {
+    const normalized = stepName.toLowerCase().trim();
+    if (conflictRecommendations[normalized]) {
+      return conflictRecommendations[normalized];
+    }
+    return {
+      recommendation: `Assign a single role from diagnostics as the primary owner to resolve this ${issue.replace("-", " ")} issue.`,
+      autoResolve: { processOwner: "COO", decisionOwner: "COO" },
+      confidence: 78,
+      workflow: "Operational Flow Mapping",
+      improvement: "+5% improvement in process stability & decision speed",
+    };
+  };
+
+  const handleAcceptRecommendation = (row: OwnershipRow, autoResolve: Partial<OwnershipRow>) => {
+    const updatedRow = { ...row, ...autoResolve };
+    updatedRow.issue = evaluateIssue(updatedRow);
+    saveRowMutation.mutate(updatedRow);
+  };
+
+  const handleEscalate = (step: string) => {
+    toast.info(
+      `Conflict for "${step}" escalated to COO desk. Notification sent to operational review team.`,
+    );
+  };
+
+  const handlePreviewImpact = (
+    step: string,
+    rec: { workflow: string; autoResolve: any; confidence: number; improvement: string },
+  ) => {
+    toast.success(
+      `Previewing Resolution Impact for "${step}":\nWorkflow: ${rec.workflow}\nImprovement: ${rec.improvement}\nConfidence: ${rec.confidence}%`,
+    );
+  };
+
+  const activeConflicts = ownershipRows.filter((r) => evaluateIssue(r) !== "none");
+
   return (
     <AppShell>
       <PageHeader
@@ -175,7 +267,7 @@ function Ownership() {
           <div className="flex gap-4 items-center">
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="border border-border px-4 py-2 text-xs font-medium hover:bg-secondary transition-colors cursor-pointer"
+              className="border border-border px-4 py-2 text-xs font-medium hover:bg-secondary transition-colors cursor-pointer text-foreground"
             >
               {showAddForm ? "Cancel" : "+ Add RACI Row"}
             </button>
@@ -189,25 +281,29 @@ function Ownership() {
         }
       />
 
-      <div className="space-y-6 px-6 py-10 md:px-10">
+      <div className="space-y-8 px-6 py-10 md:px-10">
         {showAddForm && (
           <form onSubmit={handleAddSubmit} className="panel p-6 space-y-4 max-w-md">
-            <div className="font-semibold text-xs uppercase tracking-wider">Create New RACI Step</div>
+            <div className="font-semibold text-xs uppercase tracking-wider">
+              Create New RACI Step
+            </div>
             <div>
-              <label htmlFor="newStepName" className="label-eyebrow">Step Name / Description</label>
+              <label htmlFor="newStepName" className="label-eyebrow">
+                Step Name / Description
+              </label>
               <input
                 id="newStepName"
                 placeholder="e.g. Schedule warehouse pickup"
                 value={newStep}
                 onChange={(e) => setNewStep(e.target.value)}
-                className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground"
+                className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
                 required
               />
             </div>
             <button
               type="submit"
               disabled={addRowMutation.isPending}
-              className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 hover:opacity-90 transition-opacity cursor-pointer"
+              className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 hover:opacity-90 transition-opacity cursor-pointer rounded"
             >
               {addRowMutation.isPending ? "Adding..." : "Add Step"}
             </button>
@@ -238,8 +334,14 @@ function Ownership() {
               {ownershipRows.map((r) => {
                 const activeIssue = evaluateIssue(r);
                 return (
-                  <tr key={r.step} className="border-b border-border last:border-0 hover:bg-secondary/10 transition-colors">
-                    <td className="px-5 py-4 font-medium text-foreground max-w-[200px] truncate" title={r.step}>
+                  <tr
+                    key={r.step}
+                    className="border-b border-border last:border-0 hover:bg-secondary/10 transition-colors"
+                  >
+                    <td
+                      className="px-5 py-4 font-medium text-foreground max-w-[200px] truncate"
+                      title={r.step}
+                    >
                       {r.step}
                     </td>
                     {[
@@ -253,7 +355,9 @@ function Ownership() {
                         <select
                           aria-label={`Select ${f.label} for ${r.step}`}
                           value={r[f.key as keyof OwnershipRow] || "—"}
-                          onChange={(e) => handleCellChange(r, f.key as keyof OwnershipRow, e.target.value)}
+                          onChange={(e) =>
+                            handleCellChange(r, f.key as keyof OwnershipRow, e.target.value)
+                          }
                           className="bg-transparent border border-transparent hover:border-input focus:border-accent p-1 text-xs rounded outline-none w-full max-w-[150px] text-muted-foreground focus:text-foreground hover:bg-background/50 transition-all"
                         >
                           {rolesList.map((role) => (
@@ -265,14 +369,16 @@ function Ownership() {
                       </td>
                     ))}
                     <td className="px-5 py-4">
-                      <span className={`border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider ${issueStyle[activeIssue]}`}>
+                      <span
+                        className={`border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider rounded ${issueStyle[activeIssue]}`}
+                      >
                         {ownershipIssueLabel[activeIssue]}
                       </span>
                     </td>
                     <td className="px-5 py-4">
                       <button
                         onClick={() => handleDelete(r.step)}
-                        className="text-xs text-destructive/70 hover:text-destructive hover:underline cursor-pointer"
+                        className="text-xs text-destructive/75 hover:text-destructive hover:underline cursor-pointer"
                       >
                         Delete
                       </button>
@@ -284,17 +390,112 @@ function Ownership() {
           </table>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-4">
-          {(
-            ["no-owner", "multiple", "conflicting", "missing-accountability"] as const
-          ).map((issue) => (
-            <div key={issue} className="panel p-5">
-              <div className="label-eyebrow">{ownershipIssueLabel[issue]}</div>
-              <div className={`mt-3 font-mono text-3xl ${issueStyle[issue].split(" ")[0]}`}>
-                {ownershipRows.filter((r) => evaluateIssue(r) === issue).length}
-              </div>
+        {/* Ownership Action Engine */}
+        {activeConflicts.length > 0 && (
+          <section className="space-y-4 pt-4">
+            <div className="label-eyebrow">Accountability Conflict Resolution Engine</div>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              Active Ownership Recommendations
+            </h2>
+            <div className="grid gap-6 md:grid-cols-2">
+              {activeConflicts.map((r) => {
+                const issue = evaluateIssue(r);
+                const rec = getRecommendation(r.step, issue);
+                return (
+                  <div
+                    key={r.step}
+                    className="panel p-6 flex flex-col justify-between border-l-4 border-l-signal-bad bg-card/60 relative overflow-hidden"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between border-b border-border pb-3">
+                        <h3
+                          className="font-semibold text-sm text-foreground truncate max-w-[200px]"
+                          title={r.step}
+                        >
+                          {r.step}
+                        </h3>
+                        <span
+                          className={`border px-2 py-0.5 font-mono text-[8px] uppercase tracking-wider rounded ${issueStyle[issue]}`}
+                        >
+                          {ownershipIssueLabel[issue]}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 space-y-3 text-xs">
+                        <div>
+                          <span className="label-eyebrow">Workflow Context</span>
+                          <p className="mt-0.5 text-muted-foreground font-medium">{rec.workflow}</p>
+                        </div>
+                        <div>
+                          <span className="label-eyebrow">AI Recommendation</span>
+                          <p className="mt-0.5 text-foreground leading-relaxed font-medium">
+                            {rec.recommendation}
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-3 bg-secondary/20 p-2.5 rounded">
+                          <div>
+                            <span className="label-eyebrow">Confidence</span>
+                            <div className="mt-1 flex items-center gap-2">
+                              <div className="flex-1 h-1.5 bg-border rounded overflow-hidden">
+                                <div
+                                  className="h-full bg-signal-good"
+                                  style={{ width: `${rec.confidence}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-[10px] font-bold">
+                                {rec.confidence}%
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <span className="label-eyebrow">Expected Improvement</span>
+                            <p className="mt-0.5 text-[10px] text-signal-good font-bold">
+                              {rec.improvement}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-border flex flex-wrap gap-2 justify-between">
+                      <button
+                        onClick={() => handleAcceptRecommendation(r, rec.autoResolve)}
+                        className="bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex-1 cursor-pointer text-center"
+                      >
+                        ✓ Accept AI Resolution
+                      </button>
+                      <button
+                        onClick={() => handlePreviewImpact(r.step, rec)}
+                        className="border border-border hover:bg-secondary px-3 py-2 text-xs font-medium rounded transition-colors cursor-pointer text-foreground"
+                      >
+                        Preview Impact
+                      </button>
+                      <button
+                        onClick={() => handleEscalate(r.step)}
+                        className="border border-destructive/20 text-destructive/90 hover:bg-destructive/10 px-3 py-2 text-xs font-medium rounded transition-colors cursor-pointer"
+                      >
+                        Escalate
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          </section>
+        )}
+
+        <div className="grid gap-4 md:grid-cols-4 pt-4 border-t border-border">
+          {(["no-owner", "multiple", "conflicting", "missing-accountability"] as const).map(
+            (issue) => (
+              <div key={issue} className="panel p-5">
+                <div className="label-eyebrow">{ownershipIssueLabel[issue]}</div>
+                <div className={`mt-3 font-mono text-3xl ${issueStyle[issue].split(" ")[0]}`}>
+                  {ownershipRows.filter((r) => evaluateIssue(r) === issue).length}
+                </div>
+              </div>
+            ),
+          )}
         </div>
       </div>
     </AppShell>

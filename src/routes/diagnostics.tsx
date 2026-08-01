@@ -10,6 +10,102 @@ import {
 } from "@/lib/server-functions";
 import { toast } from "sonner";
 
+const quickOptions: Record<string, string[]> = {
+  departments: [
+    "Sales",
+    "Finance",
+    "HR",
+    "Operations",
+    "Supply Chain",
+    "Manufacturing",
+    "IT",
+    "Procurement",
+    "Customer Service",
+  ],
+  roles: [
+    "COO",
+    "Regional Ops Manager",
+    "Finance Controller",
+    "Sales Director",
+    "Plant Lead",
+    "Logistics Coord.",
+    "Marketing Ops",
+    "Finance Ops",
+    "Support Agent",
+    "Production Analyst",
+  ],
+  "decision-flow": [
+    "Deal desk (informal)",
+    "Weekly ops review",
+    "COO escalation",
+    "Departmental budget checkpoint",
+    "Board alignment",
+  ],
+  "approval-chains": [
+    "Requester → Ops Manager",
+    "Ops Manager → Controller → COO",
+    "Finance re-check",
+    "VP signoff",
+    "CFO approval",
+  ],
+  kpis: [
+    "OTIF 91%",
+    "Gross margin 34%",
+    "Ticket FRT 6h",
+    "Attrition 14%",
+    "Net Promoter Score (NPS)",
+    "Inventory turns",
+    "Revenue per FTE",
+  ],
+  "pain-points": [
+    "PO approvals",
+    "Quote turnaround",
+    "Month-end close",
+    "Onboarding delay",
+    "Inventory lag",
+    "Customer complaint loop",
+  ],
+  software: [
+    "Salesforce",
+    "SAP B1",
+    "HubSpot",
+    "Zendesk",
+    "BambooHR",
+    "Spreadsheets",
+    "Notion",
+    "Slack",
+    "Teams",
+    "n8n",
+  ],
+  meetings: [
+    "14 recurring weeklies",
+    "9 produce no recorded decision",
+    "Monthly leadership alignment",
+    "Daily operational sync",
+  ],
+  "manual-tasks": [
+    "Order entry",
+    "Invoice matching",
+    "Commission calc",
+    "Shift rota",
+    "Manual lead dispatch",
+    "Copying PDF data to ERP",
+  ],
+  "duplicate-work": [
+    "Weekly revenue pack (Sales + Finance)",
+    "Stock report (Ops + Production)",
+    "Duplicate customer master entry",
+    "Manual double-entry in CRM",
+  ],
+  channels: [
+    "Email",
+    "WhatsApp groups",
+    "Teams / Slack",
+    "Verbal on the floor",
+    "Shadow spreadsheets",
+  ],
+};
+
 const TITLE = "Operational Diagnostics — OpsArchitect AI";
 const DESC =
   "A guided AI interview that captures departments, roles, decision flow, approvals, KPIs and manual work.";
@@ -139,7 +235,7 @@ function Diagnostics() {
       answer: answer || current.captured.join("\n"),
       status: current.captured.length > 0 ? "partial" : "open",
     });
-    
+
     // Find next index
     const index = diagnostics.findIndex((s) => s.id === current.id);
     if (index !== -1 && index < diagnostics.length - 1) {
@@ -192,7 +288,9 @@ function Diagnostics() {
                 }`}
               >
                 <span className="truncate mr-2">{s.title}</span>
-                <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${statusStyle[s.status]}`}>
+                <span
+                  className={`shrink-0 border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${statusStyle[s.status]}`}
+                >
                   {s.status}
                 </span>
               </button>
@@ -209,9 +307,13 @@ function Diagnostics() {
               </button>
             ) : (
               <form onSubmit={handleAddQuestion} className="space-y-3">
-                <div className="font-semibold text-xs uppercase tracking-wider">New Interview Area</div>
+                <div className="font-semibold text-xs uppercase tracking-wider">
+                  New Interview Area
+                </div>
                 <div>
-                  <label htmlFor="newTitle" className="sr-only">Title</label>
+                  <label htmlFor="newTitle" className="sr-only">
+                    Title
+                  </label>
                   <input
                     id="newTitle"
                     placeholder="Area Title (e.g. Storage)"
@@ -222,7 +324,9 @@ function Diagnostics() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="newQuestion" className="sr-only">Question</label>
+                  <label htmlFor="newQuestion" className="sr-only">
+                    Question
+                  </label>
                   <textarea
                     id="newQuestion"
                     placeholder="Interview Question..."
@@ -276,10 +380,15 @@ function Diagnostics() {
               <div className="label-eyebrow">Captured Findings</div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {current.captured.length === 0 ? (
-                  <span className="text-xs text-muted-foreground italic">No findings captured yet. Type your response below.</span>
+                  <span className="text-xs text-muted-foreground italic">
+                    No findings captured yet. Type your response below.
+                  </span>
                 ) : (
                   current.captured.map((c, i) => (
-                    <span key={`${c}-${i}`} className="border border-border px-3 py-1.5 text-xs bg-muted/10 font-mono text-muted-foreground">
+                    <span
+                      key={`${c}-${i}`}
+                      className="border border-border px-3 py-1.5 text-xs bg-muted/10 font-mono text-muted-foreground"
+                    >
                       {c}
                     </span>
                   ))
@@ -289,6 +398,49 @@ function Diagnostics() {
           </div>
 
           <div className="mt-8 pt-6 border-t border-border">
+            {quickOptions[current.id] && (
+              <div className="mb-6">
+                <span className="label-eyebrow block mb-2.5">
+                  Smart Chips (Click to Toggle Options)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {quickOptions[current.id].map((opt) => {
+                    const cleanAnswer = answer || "";
+                    const isSelected = cleanAnswer
+                      .split(/[\n,;·•]+/)
+                      .map((x) => x.trim().toLowerCase())
+                      .includes(opt.toLowerCase());
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          const items = cleanAnswer
+                            .split(/[\n,;•]+/)
+                            .map((x) => x.trim())
+                            .filter((x) => x.length > 0);
+                          const idx = items.findIndex((x) => x.toLowerCase() === opt.toLowerCase());
+                          if (idx > -1) {
+                            items.splice(idx, 1);
+                          } else {
+                            items.push(opt);
+                          }
+                          setAnswer(items.join(", "));
+                        }}
+                        className={`border px-3 py-1.5 text-xs rounded transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-accent/15 border-accent text-accent font-semibold"
+                            : "border-border hover:bg-secondary text-muted-foreground"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <label className="label-eyebrow" htmlFor="answer">
               Your response (newline or commas create separate items)
             </label>
@@ -296,9 +448,9 @@ function Diagnostics() {
               id="answer"
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
-              rows={5}
-              placeholder="Answer in plain language. Use a new line or comma for each separate entity/department/role you want to capture."
-              className="mt-3 w-full resize-none border border-input bg-background p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+              rows={4}
+              placeholder="Select options from the smart chips above or type custom responses here..."
+              className="mt-3 w-full resize-none border border-input bg-background p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent rounded transition-all"
             />
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-3">

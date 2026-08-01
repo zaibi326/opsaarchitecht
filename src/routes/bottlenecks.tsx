@@ -2,8 +2,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, toggleBottleneckResolved, addBottleneck, deleteBottleneck } from "@/lib/server-functions";
+import {
+  getDbState,
+  toggleBottleneckResolved,
+  addBottleneck,
+  deleteBottleneck,
+} from "@/lib/server-functions";
 import { toast } from "sonner";
+import {
+  Clock,
+  DollarSign,
+  Layers as LayersIcon,
+  AlertTriangle,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 
 const TITLE = "Bottleneck Detection — OpsArchitect AI";
 const DESC =
@@ -38,9 +52,122 @@ const categories = [
   "Reporting overload",
 ];
 
+const getBottleneckKpis = (title: string, category: string, priority: string) => {
+  const t = title.toLowerCase();
+  if (t.includes("redundant approval") || t.includes("pricing") || category.includes("approvals")) {
+    return {
+      hoursLost: 34,
+      financialImpact: 45000,
+      departments: ["Sales", "Finance"],
+      businessRisk: "High",
+      severity: "Critical",
+      explanation:
+        "Pricing quote review requires duplicate finance checkouts, adding days to commercial cycles.",
+    };
+  }
+  if (t.includes("unowned steps") || t.includes("accountability") || t.includes("raci")) {
+    return {
+      hoursLost: 50,
+      financialImpact: 65000,
+      departments: ["Logistics", "Operations"],
+      businessRisk: "High",
+      severity: "Critical",
+      explanation:
+        "Process execution gaps live without a single owner, causing manual workarounds.",
+    };
+  }
+  if (
+    t.includes("manual re-keying") ||
+    t.includes("salesforce") ||
+    category.includes("Manual work")
+  ) {
+    return {
+      hoursLost: 61,
+      financialImpact: 96000,
+      departments: ["Sales", "Operations", "Finance"],
+      businessRisk: "Critical",
+      severity: "Critical",
+      explanation: "9 people copy data between HubSpot, Salesforce and SAP, creating record drift.",
+    };
+  }
+  if (t.includes("delays") || t.includes("dispatch") || category.includes("delays")) {
+    return {
+      hoursLost: 42,
+      financialImpact: 28000,
+      departments: ["Operations", "Customer Support"],
+      businessRisk: "Medium",
+      severity: "High",
+      explanation:
+        "Dispatch statuses recorded on physical sheets and scanned only at shifts' ends.",
+    };
+  }
+  if (t.includes("duplicate systems") || t.includes("silos") || category.includes("systems")) {
+    return {
+      hoursLost: 80,
+      financialImpact: 75000,
+      departments: ["Sales", "Marketing", "Finance"],
+      businessRisk: "High",
+      severity: "Critical",
+      explanation:
+        "Dual record entry on HubSpot and Salesforce requires manual reconciliation checks.",
+    };
+  }
+  if (t.includes("meetings") || category.includes("meetings")) {
+    return {
+      hoursLost: 118,
+      financialImpact: 54000,
+      departments: ["Leadership"],
+      businessRisk: "Medium",
+      severity: "Medium",
+      explanation: "Leader hours are spent on status reports instead of standard metrics reviews.",
+    };
+  }
+  if (t.includes("disconnected") || t.includes("production") || category.includes("teams")) {
+    return {
+      hoursLost: 35,
+      financialImpact: 38000,
+      departments: ["Sales", "Production"],
+      businessRisk: "High",
+      severity: "High",
+      explanation:
+        "Commitment dates agreed without capacity visibility, leading to shipping slippage.",
+    };
+  }
+  if (t.includes("shadow") || t.includes("whatsapp") || category.includes("processes")) {
+    return {
+      hoursLost: 28,
+      financialImpact: 32000,
+      departments: ["Operations", "Sales"],
+      businessRisk: "High",
+      severity: "High",
+      explanation:
+        "Critical orders are rushed using personal chat apps, bypassing tracking standard procedures.",
+    };
+  }
+  if (t.includes("reporting") || category.includes("overload")) {
+    return {
+      hoursLost: 18,
+      financialImpact: 15000,
+      departments: ["Finance", "Operations"],
+      businessRisk: "Low",
+      severity: "Medium",
+      explanation: "Dozens of custom spreadsheets updated regularly with low active readership.",
+    };
+  }
+  return {
+    hoursLost: priority === "Critical" ? 45 : priority === "High" ? 25 : 12,
+    financialImpact: priority === "Critical" ? 50000 : priority === "High" ? 30000 : 10000,
+    departments: ["Operations"],
+    businessRisk: priority === "Critical" ? "High" : priority === "High" ? "Medium" : "Low",
+    severity: priority,
+    explanation: "Operations bottleneck identified during diagnostic discovery.",
+  };
+};
+
 function Bottlenecks() {
   const queryClient = useQueryClient();
   const [showAddForm, setShowAddForm] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Form states for custom bottleneck
   const [title, setTitle] = useState("");
@@ -131,7 +258,7 @@ function Bottlenecks() {
       rootCause: "Same scope is re-verified at sequential stages.",
       recommendation: "Consolidate into a single delegated approval with value thresholds.",
       isAuto: true,
-      resolved: false, // Resolved only if user fixes workflow flags
+      resolved: false,
     });
   }
 
@@ -142,12 +269,14 @@ function Bottlenecks() {
       id: "auto-unowned-steps",
       title: `Unowned steps in RACI matrix: ${unownedSteps.map((s) => s.step).join(", ")}`,
       category: "Accountability gaps",
-      impact: "Work is done ad-hoc; no individual ensures execution quality or standard compliance.",
+      impact:
+        "Work is done ad-hoc; no individual ensures execution quality or standard compliance.",
       priority: "Critical",
       rootCause: "Workflow steps mapped without process/decision ownership.",
-      recommendation: "Assign named operational roles as accountable owners in the Ownership Engine.",
+      recommendation:
+        "Assign named operational roles as accountable owners in the Ownership Engine.",
       isAuto: true,
-      resolved: false, // Resolved only if RACI is filled
+      resolved: false,
     });
   }
 
@@ -168,10 +297,7 @@ function Bottlenecks() {
   }
 
   // Merge lists
-  const allBottlenecks = [
-    ...autoBottlenecks,
-    ...customList.map((b) => ({ ...b, isAuto: false })),
-  ];
+  const allBottlenecks = [...autoBottlenecks, ...customList.map((b) => ({ ...b, isAuto: false }))];
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,7 +315,9 @@ function Bottlenecks() {
 
   const handleToggle = (id: string, isAuto: boolean) => {
     if (isAuto) {
-      toast.info("Auto-detected bottlenecks must be resolved by fixing process maps or RACI assignments directly.");
+      toast.info(
+        "Auto-detected bottlenecks must be resolved by fixing process maps or RACI assignments directly.",
+      );
       return;
     }
     toggleResolvedMutation.mutate(id);
@@ -201,56 +329,138 @@ function Bottlenecks() {
     }
   };
 
-  const criticalCount = allBottlenecks.filter((b) => b.priority === "Critical" && !b.resolved).length;
-  const activeCount = allBottlenecks.filter((b) => !b.resolved).length;
+  // KPI aggregates calculations
+  const unresolvedBottlenecks = allBottlenecks.filter((b) => !b.resolved);
+  const totalHoursLost = unresolvedBottlenecks.reduce(
+    (sum, b) => sum + getBottleneckKpis(b.title, b.category, b.priority).hoursLost,
+    0,
+  );
+  const totalFinancialImpact = unresolvedBottlenecks.reduce(
+    (sum, b) => sum + getBottleneckKpis(b.title, b.category, b.priority).financialImpact,
+    0,
+  );
+
+  const affectedDeptsSet = new Set<string>();
+  unresolvedBottlenecks.forEach((b) => {
+    getBottleneckKpis(b.title, b.category, b.priority).departments.forEach((d) =>
+      affectedDeptsSet.add(d),
+    );
+  });
+
+  const criticalCount = unresolvedBottlenecks.filter((b) => b.priority === "Critical").length;
+  const highRiskCount = unresolvedBottlenecks.filter(
+    (b) => b.priority === "High" || b.priority === "Critical",
+  ).length;
 
   return (
     <AppShell>
       <PageHeader
         module="Module 04 — Bottleneck Detection"
         title="Where the operating model loses time."
-        intro="Auto-detected process issues are computed dynamically from your workflow map and RACI mappings. Custom findings can be documented below. Mark findings as resolved to clear them from your recommendations roadmap."
+        intro="Auto-detected process issues are computed dynamically from your workflow map and RACI mappings. Custom findings can be documented below. Mark findings as resolved to clear them from recommendations."
         actions={
           <div className="flex gap-4 items-center">
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="border border-border px-4 py-2 text-xs font-medium hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              className="border border-border px-4 py-2 text-xs font-medium hover:bg-secondary transition-colors cursor-pointer text-foreground rounded"
             >
               {showAddForm ? "Cancel" : "+ Add Custom Finding"}
             </button>
-            <div className="text-right">
-              <div className="label-eyebrow">Active Findings</div>
-              <div className="font-mono text-sm">
-                {criticalCount} critical · {activeCount} total active
-              </div>
-            </div>
           </div>
         }
       />
 
       <div className="space-y-6 px-6 py-10 md:px-10">
+        {/* Executive KPI Summary Widgets */}
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="panel p-5 bg-card flex flex-col justify-between">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="label-eyebrow">Hours Lost</span>
+              <Clock className="size-4 opacity-75" />
+            </div>
+            <div className="mt-4">
+              <span className="text-2xl font-bold font-mono text-foreground">{totalHoursLost}</span>
+              <span className="text-[10px] text-muted-foreground ml-1">hrs/wk</span>
+            </div>
+          </div>
+
+          <div className="panel p-5 bg-card flex flex-col justify-between">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="label-eyebrow">Financial Leakage</span>
+              <DollarSign className="size-4 opacity-75 text-signal-bad" />
+            </div>
+            <div className="mt-4">
+              <span className="text-2xl font-bold font-mono text-signal-bad">
+                £{(totalFinancialImpact / 1000).toFixed(0)}k
+              </span>
+              <span className="text-[10px] text-muted-foreground ml-1">/yr</span>
+            </div>
+          </div>
+
+          <div className="panel p-5 bg-card flex flex-col justify-between">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="label-eyebrow">Depts Affected</span>
+              <LayersIcon className="size-4 opacity-75" />
+            </div>
+            <div className="mt-4">
+              <span className="text-2xl font-bold font-mono text-foreground">
+                {affectedDeptsSet.size}
+              </span>
+              <span className="text-[10px] text-muted-foreground ml-1">business lines</span>
+            </div>
+          </div>
+
+          <div className="panel p-5 bg-card flex flex-col justify-between">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="label-eyebrow">Critical Severity</span>
+              <AlertTriangle className="size-4 opacity-75 text-signal-bad animate-pulse" />
+            </div>
+            <div className="mt-4">
+              <span className="text-2xl font-bold font-mono text-signal-bad">{criticalCount}</span>
+              <span className="text-[10px] text-muted-foreground ml-1">bottlenecks</span>
+            </div>
+          </div>
+
+          <div className="panel p-5 bg-card flex flex-col justify-between">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="label-eyebrow">High Risk Items</span>
+              <ArrowUpDown className="size-4 opacity-75 text-signal-warn" />
+            </div>
+            <div className="mt-4">
+              <span className="text-2xl font-bold font-mono text-signal-warn">{highRiskCount}</span>
+              <span className="text-[10px] text-muted-foreground ml-1">unremediated</span>
+            </div>
+          </div>
+        </section>
+
         {showAddForm && (
-          <form onSubmit={handleAddSubmit} className="panel p-6 space-y-4 max-w-xl">
-            <div className="font-semibold text-xs uppercase tracking-wider">Document Custom Operational Finding</div>
+          <form onSubmit={handleAddSubmit} className="panel p-6 space-y-4 max-w-xl bg-card">
+            <div className="font-semibold text-xs uppercase tracking-wider">
+              Document Custom Operational Finding
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="btitle" className="label-eyebrow">Title / Symptom</label>
+                <label htmlFor="btitle" className="label-eyebrow">
+                  Title / Symptom
+                </label>
                 <input
                   id="btitle"
                   placeholder="e.g. Inconsistent month-end invoicing"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground"
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
               <div>
-                <label htmlFor="bcategory" className="label-eyebrow">Category</label>
+                <label htmlFor="bcategory" className="label-eyebrow">
+                  Category
+                </label>
                 <select
                   id="bcategory"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
+                  className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground rounded"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>
@@ -260,12 +470,14 @@ function Bottlenecks() {
                 </select>
               </div>
               <div>
-                <label htmlFor="bpriority" className="label-eyebrow">Priority</label>
+                <label htmlFor="bpriority" className="label-eyebrow">
+                  Priority
+                </label>
                 <select
                   id="bpriority"
                   value={priority}
-                  onChange={(e) => setPriority(e.target.value as any)}
-                  className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
+                  onChange={(e) => setPriority(e.target.value as "Critical" | "High" | "Medium")}
+                  className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground rounded"
                 >
                   <option value="Critical">Critical</option>
                   <option value="High">High</option>
@@ -273,37 +485,43 @@ function Bottlenecks() {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="bimpact" className="label-eyebrow">Operational Impact</label>
+                <label htmlFor="bimpact" className="label-eyebrow">
+                  Operational Impact
+                </label>
                 <input
                   id="bimpact"
                   placeholder="e.g. Leads to 2 days delay and 11% customer drop-off"
                   value={impact}
                   onChange={(e) => setImpact(e.target.value)}
-                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground"
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="bcause" className="label-eyebrow">Root Cause</label>
+                <label htmlFor="bcause" className="label-eyebrow">
+                  Root Cause
+                </label>
                 <textarea
                   id="bcause"
                   placeholder="Why does this happen?"
                   value={rootCause}
                   onChange={(e) => setRootCause(e.target.value)}
                   rows={3}
-                  className="mt-1.5 w-full resize-none border border-input bg-background p-3 text-xs outline-none focus:border-accent text-foreground"
+                  className="mt-1.5 w-full resize-none border border-input bg-background p-3 text-xs outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="brecom" className="label-eyebrow">Remediation Recommendation</label>
+                <label htmlFor="brecom" className="label-eyebrow">
+                  Remediation Recommendation
+                </label>
                 <textarea
                   id="brecom"
                   placeholder="What is the non-technical structural fix?"
                   value={recommendation}
                   onChange={(e) => setRecommendation(e.target.value)}
                   rows={3}
-                  className="mt-1.5 w-full resize-none border border-input bg-background p-3 text-xs outline-none focus:border-accent text-foreground"
+                  className="mt-1.5 w-full resize-none border border-input bg-background p-3 text-xs outline-none focus:border-accent text-foreground rounded"
                   required
                 />
               </div>
@@ -311,82 +529,147 @@ function Bottlenecks() {
             <button
               type="submit"
               disabled={addBottleneckMutation.isPending}
-              className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 hover:opacity-90 transition-opacity cursor-pointer"
+              className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 hover:opacity-90 transition-opacity cursor-pointer rounded"
             >
               {addBottleneckMutation.isPending ? "Adding..." : "Add Finding"}
             </button>
           </form>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {allBottlenecks.map((b) => (
-            <article
-              key={b.id}
-              className={`panel p-6 flex flex-col justify-between transition-all ${
-                b.resolved ? "opacity-40 border-dashed bg-card/20" : "bg-card"
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
+        {/* Bottleneck interactive list */}
+        <div className="space-y-4">
+          {allBottlenecks.map((b) => {
+            const kpis = getBottleneckKpis(b.title, b.category, b.priority);
+            const isExpanded = expandedId === b.id;
+            return (
+              <article
+                key={b.id}
+                className={`panel border-l-4 transition-all duration-200 ${
+                  b.resolved
+                    ? "opacity-50 border-dashed border-l-muted bg-card/25"
+                    : b.priority === "Critical"
+                      ? "border-l-signal-bad bg-card hover:bg-secondary/10"
+                      : b.priority === "High"
+                        ? "border-l-signal-warn bg-card hover:bg-secondary/10"
+                        : "border-l-muted bg-card hover:bg-secondary/10"
+                }`}
+              >
+                {/* Clickable Header card */}
+                <div
+                  onClick={() => setExpandedId(isExpanded ? null : b.id)}
+                  className="p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 cursor-pointer"
+                >
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="label-eyebrow">{b.category}</span>
                       {b.isAuto && (
-                        <span className="font-mono text-[8px] bg-accent/10 border border-accent/20 text-accent px-1 py-0.5 rounded tracking-wider">
+                        <span className="font-mono text-[8px] bg-accent/10 border border-accent/20 text-accent px-1.5 py-0.5 rounded tracking-wider">
                           Auto-Detected
                         </span>
                       )}
                     </div>
-                    <h2 className={`mt-2 text-sm font-semibold text-foreground ${b.resolved ? "line-through" : ""}`}>
+                    <h3
+                      className={`mt-1.5 text-base font-bold text-foreground ${b.resolved ? "line-through" : ""}`}
+                    >
                       {b.title}
-                    </h2>
+                    </h3>
                   </div>
-                  <span
-                    className={`shrink-0 border px-2.5 py-1 font-mono text-[9px] tracking-widest uppercase ${priorityStyle[b.priority]}`}
-                  >
-                    {b.priority}
-                  </span>
+
+                  {/* Compact KPI Badges */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-col text-right">
+                      <span className="text-[10px] label-eyebrow">Hours Lost</span>
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        {kpis.hoursLost} hrs/wk
+                      </span>
+                    </div>
+                    <div className="flex flex-col text-right">
+                      <span className="text-[10px] label-eyebrow">Impact</span>
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        £{(kpis.financialImpact / 1000).toFixed(0)}k/yr
+                      </span>
+                    </div>
+                    <div className="flex flex-col text-right">
+                      <span className="text-[10px] label-eyebrow">Risk Profile</span>
+                      <span className="font-mono text-xs font-bold text-signal-warn">
+                        {kpis.businessRisk}
+                      </span>
+                    </div>
+                    <span
+                      className={`border px-2 py-0.5 font-mono text-[8px] tracking-widest uppercase rounded font-bold ${priorityStyle[b.priority]}`}
+                    >
+                      {b.priority}
+                    </span>
+                    {isExpanded ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    )}
+                  </div>
                 </div>
 
-                <dl className="mt-5 space-y-4 text-xs">
-                  <div>
-                    <dt className="label-eyebrow">Impact</dt>
-                    <dd className="mt-1 text-muted-foreground">{b.impact}</dd>
-                  </div>
-                  <div>
-                    <dt className="label-eyebrow">Root cause</dt>
-                    <dd className="mt-1 text-muted-foreground">{b.rootCause}</dd>
-                  </div>
-                  <div>
-                    <dt className="label-eyebrow">Recommendation</dt>
-                    <dd className="mt-1 text-foreground font-medium">{b.recommendation}</dd>
-                  </div>
-                </dl>
-              </div>
+                {/* Expanded Details section */}
+                {isExpanded && (
+                  <div className="px-5 pb-5 border-t border-border/60 pt-4 bg-secondary/5 space-y-4 animate-slide-in">
+                    <div className="grid gap-4 sm:grid-cols-3 text-xs leading-relaxed">
+                      <div>
+                        <span className="label-eyebrow block">Operational Explanation</span>
+                        <p className="mt-1 text-muted-foreground font-medium">{kpis.explanation}</p>
+                      </div>
+                      <div>
+                        <span className="label-eyebrow block">Root Cause Analysis</span>
+                        <p className="mt-1 text-muted-foreground font-medium">{b.rootCause}</p>
+                      </div>
+                      <div>
+                        <span className="label-eyebrow block">AI Strategic Recommendation</span>
+                        <p className="mt-1 text-foreground font-bold">{b.recommendation}</p>
+                      </div>
+                    </div>
 
-              <div className="mt-6 border-t border-border pt-4 flex items-center justify-between">
-                <button
-                  onClick={() => handleToggle(b.id, b.isAuto)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer ${
-                    b.resolved
-                      ? "bg-signal-good/10 text-signal-good border border-signal-good/20 hover:bg-signal-good/20"
-                      : "border border-border hover:bg-secondary text-foreground"
-                  }`}
-                >
-                  {b.resolved ? "✓ Resolved" : "Mark Resolved"}
-                </button>
-                
-                {!b.isAuto && (
-                  <button
-                    onClick={() => handleDelete(b.id)}
-                    className="text-xs text-destructive/70 hover:text-destructive cursor-pointer"
-                  >
-                    Delete Finding
-                  </button>
+                    <div className="flex items-center gap-2 pt-2">
+                      <span className="label-eyebrow">Affected Lines:</span>
+                      {kpis.departments.map((dept) => (
+                        <span
+                          key={dept}
+                          className="font-mono text-[9px] bg-secondary border border-border px-1.5 py-0.5 rounded text-muted-foreground"
+                        >
+                          {dept}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggle(b.id, b.isAuto);
+                        }}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-all ${
+                          b.resolved
+                            ? "bg-signal-good/10 text-signal-good border border-signal-good/20 hover:bg-signal-good/20"
+                            : "border border-border hover:bg-secondary text-foreground bg-background"
+                        }`}
+                      >
+                        {b.resolved ? "✓ Resolved" : "Mark Resolved"}
+                      </button>
+
+                      {!b.isAuto && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(b.id);
+                          }}
+                          className="text-xs text-destructive/70 hover:text-destructive cursor-pointer hover:underline"
+                        >
+                          Delete Finding
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       </div>
     </AppShell>
