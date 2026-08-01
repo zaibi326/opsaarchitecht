@@ -431,7 +431,7 @@ function WorkflowMapping() {
                       <div className="label-eyebrow">Operational Flag</div>
                       <select
                         value={node.flag || "none"}
-                        onChange={(e) => handleUpdateNodeFlag(node.id, e.target.value)}
+                        onChange={(e) => handleUpdateNodeFlag(node.id, e.target.value as "none" | "duplicate" | "delay")}
                         className="w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
                       >
                         <option value="none">No Issues (Clear)</option>
@@ -491,7 +491,7 @@ function WorkflowMapping() {
                   <select
                     id="newLayerSelect"
                     value={newLayer}
-                    onChange={(e) => setNewLayer(e.target.value)}
+                    onChange={(e) => setNewLayer(e.target.value as typeof newLayer)}
                     className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
                   >
                     {flowLayers.map((l) => (

@@ -329,7 +329,7 @@ function Report() {
                   </p>
                   {diag.captured.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {diag.captured.map((c, i) => (
+                      {diag.captured.map((c: string, i: number) => (
                         <span
                           key={i}
                           className="border border-border bg-muted/5 font-mono text-[10px] px-2.5 py-1 rounded text-muted-foreground print:text-black"
@@ -383,7 +383,7 @@ function Report() {
                         {r.kpiOwner}
                       </td>
                       <td className="p-3 font-mono text-[9px] uppercase tracking-wider text-muted-foreground print:text-black">
-                        {ownershipIssueLabel[r.issue] || "Clear"}
+                        {ownershipIssueLabel[r.issue as keyof typeof ownershipIssueLabel] || "Clear"}
                       </td>
                     </tr>
                   ))}

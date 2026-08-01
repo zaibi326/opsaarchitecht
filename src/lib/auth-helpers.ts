@@ -51,7 +51,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       [session.user_id],
     );
 
-    const organizationId = orgRes.rowCount > 0 ? orgRes.rows[0].organization_id : "";
+    const organizationId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
 
     return {
       user: {
