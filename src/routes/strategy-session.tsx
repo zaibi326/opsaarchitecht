@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { createBooking } from "@/lib/server-functions";
+import { createBooking } from "@/lib/api";
 import { toast } from "sonner";
 
 const TITLE = "Book a Strategy Session — OpsArchitect AI";
