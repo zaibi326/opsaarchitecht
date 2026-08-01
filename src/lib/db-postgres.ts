@@ -733,7 +733,3 @@ export async function query(text: string, params?: unknown[]) {
     throw error;
   }
 }
-
-export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
-  return await fn();
-}
