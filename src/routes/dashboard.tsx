@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScorePanel } from "@/components/score-panel";
 import { ReadinessGate } from "@/components/readiness-gate";
-import { getDbState, updateCompany, resetDatabase } from "@/lib/server-functions";
+import { getDbState, updateCompany, resetDatabase } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { principles } from "@/lib/ops-data";
 import { toast } from "sonner";
@@ -305,12 +305,12 @@ function Dashboard() {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={trendData} margin={{ left: -15, right: 15, top: 10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.3} />
-                    <XAxis dataKey="name" stroke="#888888" fontSize={9} fontClassName="font-mono" />
+                    <XAxis dataKey="name" stroke="#888888" fontSize={9} className="font-mono" />
                     <YAxis
                       domain={[0, 100]}
                       stroke="#888888"
                       fontSize={9}
-                      fontClassName="font-mono"
+                      className="font-mono"
                     />
                     <Tooltip
                       contentStyle={{
@@ -407,7 +407,7 @@ function Dashboard() {
                       domain={[0, 100]}
                       stroke="#888888"
                       fontSize={9}
-                      fontClassName="font-mono"
+                      className="font-mono"
                     />
                     <YAxis
                       dataKey="name"
@@ -415,7 +415,7 @@ function Dashboard() {
                       width={110}
                       stroke="#888888"
                       fontSize={9}
-                      fontClassName="font-mono"
+                      className="font-mono"
                     />
                     <Tooltip
                       contentStyle={{

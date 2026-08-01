@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { getDbState } from "@/lib/server-functions";
+import { getDbState } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { READINESS_THRESHOLD } from "@/lib/ops-data";
 import { Sparkles, ArrowRight, ShieldCheck, ShieldAlert, TrendingUp } from "lucide-react";

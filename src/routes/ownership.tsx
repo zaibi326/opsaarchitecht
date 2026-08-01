@@ -7,7 +7,7 @@ import {
   saveOwnershipRow,
   addOwnershipRow,
   deleteOwnershipRow,
-} from "@/lib/server-functions";
+} from "@/lib/api";
 import { ownershipIssueLabel, type OwnershipRow } from "@/lib/ops-data";
 import { toast } from "sonner";
 

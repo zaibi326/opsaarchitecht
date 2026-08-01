@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, toggleRemediationItem } from "@/lib/server-functions";
+import { getDbState, toggleRemediationItem } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { recommendations } from "@/lib/ops-data";
 import { toast } from "sonner";

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getDbState } from "@/lib/server-functions";
+import { getDbState } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import {
   Sun,
