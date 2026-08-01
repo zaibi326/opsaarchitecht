@@ -158,9 +158,25 @@ let fileDbUsable = true;
 const CLOUD_STATE_ID = "opsarchitect";
 let cloudUsable = true;
 
+let _admin: any = null;
 async function getAdmin() {
-  const mod = await import("@/integrations/supabase/client.server");
-  return mod.supabaseAdmin as any;
+  if (_admin) return _admin;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("cloud env missing");
+  const { createClient } = await import("@supabase/supabase-js");
+  _admin = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: any, init: any) => {
+        const headers = new Headers(init?.headers);
+        headers.set("apikey", key);
+        if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+  return _admin;
 }
 
 async function readCloudDb(): Promise<any | null> {
