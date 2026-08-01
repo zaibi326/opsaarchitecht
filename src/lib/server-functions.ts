@@ -166,7 +166,7 @@ export const signupUser = createServerFn({ method: "POST" })
     // Check if user exists
     const userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
     if ((userCheck.rowCount ?? 0) > 0) {
-      throw new Error("A user with this email address already exists.");
+      return { error: "A user with this email address already exists. Please sign in instead." } as const;
     }
 
     const passHash = hashPassword(data.password);
@@ -196,6 +196,7 @@ export const signupUser = createServerFn({ method: "POST" })
     await createSession(userId);
 
     return {
+      error: null,
       id: userId,
       email: userRes.rows[0].email,
       role: userRes.rows[0].role,
@@ -213,7 +214,7 @@ export const loginUser = createServerFn({ method: "POST" })
     );
 
     if (userRes.rowCount === 0 || userRes.rows[0].password_hash !== passHash) {
-      throw new Error("Invalid email or password.");
+      return { error: "Invalid email or password." } as const;
     }
 
     const userId = userRes.rows[0].id;
@@ -228,6 +229,7 @@ export const loginUser = createServerFn({ method: "POST" })
     await createSession(userId);
 
     return {
+      error: null,
       id: userId,
       email: userRes.rows[0].email,
       role: userRes.rows[0].role,
