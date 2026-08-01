@@ -223,3 +223,12 @@ export const toggleRemediationItem = createServerFn({ method: "POST" })
     await db.updateRemediationCompleted(state.remediation_completed);
     return state;
   });
+
+// BOOKING: request strategy session
+export const createBooking = createServerFn({ method: "POST" })
+  .validator(
+    (d: { name: string; role: string; company: string; email: string; context: string }) => d,
+  )
+  .handler(async ({ data }) => {
+    return await db.addBooking(data);
+  });

@@ -28,6 +28,15 @@ export interface DbSchema {
     resolved: boolean;
   }>;
   remediation_completed: string[]; // List of recommendation items completed
+  bookings?: Array<{
+    id: string;
+    name: string;
+    role: string;
+    company: string;
+    email: string;
+    context: string;
+    requestedAt: string;
+  }>;
 }
 
 // Initial workflow edges to define connections (Process Mapping)
@@ -53,6 +62,7 @@ const defaultData: DbSchema = {
     resolved: false,
   })),
   remediation_completed: [],
+  bookings: [],
 };
 
 // Lock mechanism to prevent race conditions during file write
@@ -142,6 +152,26 @@ export const db = {
   async updateRemediationCompleted(completed: string[]): Promise<DbSchema> {
     const data = await readDbFile();
     data.remediation_completed = completed;
+    await writeDbFile(data);
+    return data;
+  },
+
+  async addBooking(booking: {
+    name: string;
+    role: string;
+    company: string;
+    email: string;
+    context: string;
+  }): Promise<DbSchema> {
+    const data = await readDbFile();
+    if (!data.bookings) {
+      data.bookings = [];
+    }
+    data.bookings.push({
+      id: `bk-${Date.now()}`,
+      requestedAt: new Date().toISOString(),
+      ...booking,
+    });
     await writeDbFile(data);
     return data;
   },
