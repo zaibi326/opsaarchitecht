@@ -120,7 +120,17 @@ async function probeDatabase() {
   }
 }
 
-probeDatabase();
+let probePromise: Promise<void> | null = null;
+
+export function getProbePromise(): Promise<void> {
+  if (!probePromise) {
+    probePromise = probeDatabase();
+  }
+  return probePromise;
+}
+
+// Trigger probe immediately on load
+getProbePromise();
 
 // Local JSON File Database Mock Schema Manager
 const JSON_DB_FILE = path.join(process.cwd(), "db_multitenant.json");
@@ -548,9 +558,28 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
 }
 
 export async function query(text: string, params?: unknown[]) {
-  if (usePostgres) {
-    return await pool.query(text, params);
-  } else {
-    return await queryJson(text, params);
+  // Await database connection probe to prevent race conditions during cold starts
+  await getProbePromise();
+
+  const start = Date.now();
+  try {
+    let result;
+    if (usePostgres) {
+      result = await pool.query(text, params);
+    } else {
+      result = await queryJson(text, params);
+    }
+    const duration = Date.now() - start;
+    console.log(
+      `[DB_QUERY] ${usePostgres ? "POSTGRES" : "JSON_FALLBACK"} (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
+      params,
+    );
+    return result;
+  } catch (error: any) {
+    console.error(
+      `[DB_ERROR] Error running query: ${error.message} | Query: ${text} | Params:`,
+      params,
+    );
+    throw error;
   }
 }
