@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { query } from "./db-postgres";
+import { query, runBatched } from "./db-postgres";
 import {
   getAuthenticatedContext,
   createSession,
@@ -163,6 +163,7 @@ async function initializeOrgTemplates(orgId: string) {
 export const signupUser = createServerFn({ method: "POST" })
   .validator((d: { email: string; password: string; companyName: string }) => d)
   .handler(async ({ data }) => {
+    return await runBatched(async () => {
     // Check if user exists
     const userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
     if ((userCheck.rowCount ?? 0) > 0) {
@@ -202,6 +203,7 @@ export const signupUser = createServerFn({ method: "POST" })
       role: userRes.rows[0].role,
       activeOrganizationId: orgId,
     };
+    });
   });
 
 export const loginUser = createServerFn({ method: "POST" })
