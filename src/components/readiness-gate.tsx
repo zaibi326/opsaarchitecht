@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getDbState } from "@/lib/api";
@@ -5,7 +6,17 @@ import { computeMetrics } from "@/lib/scoring";
 import { READINESS_THRESHOLD } from "@/lib/ops-data";
 import { Sparkles, ArrowRight, ShieldCheck, ShieldAlert, TrendingUp } from "lucide-react";
 
-export function ReadinessGate({ compact = false }: { compact?: boolean }) {
+export function ReadinessGate({
+  compact = false,
+  minScore,
+  message,
+  children,
+}: {
+  compact?: boolean;
+  minScore?: number;
+  message?: string;
+  children?: ReactNode;
+}) {
   const { data: dbState, isLoading } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
@@ -16,6 +27,46 @@ export function ReadinessGate({ compact = false }: { compact?: boolean }) {
   }
 
   const { isAiReady, readinessScore, blockers } = computeMetrics(dbState);
+
+  // Gate mode: render children only when the score clears the threshold.
+  if (children) {
+    const threshold = minScore ?? READINESS_THRESHOLD;
+    if (readinessScore >= threshold) return <>{children}</>;
+    return (
+      <div className="panel p-8 bg-card">
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="size-5 text-signal-warn" />
+          <span className="label-eyebrow">Automation Locked</span>
+        </div>
+        <h2 className="mt-3 text-xl font-bold tracking-tight text-foreground">
+          Readiness score {readinessScore} / {threshold}
+        </h2>
+        <p className="mt-3 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          {message ??
+            "Automation is disabled until the AI readiness threshold is cleared."}
+        </p>
+        {blockers.length > 0 && (
+          <ul className="mt-5 grid gap-2 md:grid-cols-2">
+            {blockers.map((b) => (
+              <li key={b} className="flex items-start gap-2.5 text-xs text-muted-foreground">
+                <span className="mt-1.5 inline-block size-1.5 shrink-0 bg-signal-warn rounded-full" />
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            to="/recommendations"
+            className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>View Action Items</span>
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`panel relative overflow-hidden ${compact ? "p-6" : "p-8 md:p-10"} bg-card`}>

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getDbState, updateCompany, saveDiagnosticAnswer } from "@/lib/server-functions";
+import { getDbState, updateCompany, saveDiagnosticAnswer } from "@/lib/api";
 import { metrics, principles } from "@/lib/ops-data";
 import { Sparkles, ArrowRight, ShieldCheck, Check, Info, Layers, Workflow } from "lucide-react";
 import { toast } from "sonner";

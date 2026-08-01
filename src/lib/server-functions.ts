@@ -165,7 +165,7 @@ export const signupUser = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     // Check if user exists
     const userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
-    if (userCheck.rowCount > 0) {
+    if ((userCheck.rowCount ?? 0) > 0) {
       throw new Error("A user with this email address already exists.");
     }
 
@@ -223,7 +223,7 @@ export const loginUser = createServerFn({ method: "POST" })
       "SELECT organization_id FROM user_organizations WHERE user_id = $1 LIMIT 1",
       [userId],
     );
-    const orgId = orgRes.rowCount > 0 ? orgRes.rows[0].organization_id : "";
+    const orgId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
 
     await createSession(userId);
 
@@ -482,7 +482,7 @@ export const deleteWorkflowNode = createServerFn({ method: "POST" })
       "SELECT label FROM workflow_nodes WHERE organization_id = $1 AND node_id = $2",
       [ctx.organizationId, id],
     );
-    if (nodeRes.rowCount > 0) {
+    if ((nodeRes.rowCount ?? 0) > 0) {
       const label = nodeRes.rows[0].label;
       await query("DELETE FROM ownership WHERE organization_id = $1 AND step = $2", [
         ctx.organizationId,
@@ -651,7 +651,7 @@ export const toggleRemediationItem = createServerFn({ method: "POST" })
       "SELECT 1 FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
       [ctx.organizationId, item],
     );
-    if (checkRes.rowCount > 0) {
+    if ((checkRes.rowCount ?? 0) > 0) {
       await query(
         "DELETE FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
         [ctx.organizationId, item],

@@ -172,17 +172,12 @@ function Diagnostics() {
 
   const addQuestionMutation = useMutation({
     mutationFn: addDiagnosticQuestion,
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
       setShowAddForm(false);
       setNewTitle("");
       setNewQuestion("");
       toast.success("Custom diagnostic question created.");
-      // Activate the new question
-      const newItems = data.diagnostics;
-      if (newItems.length > 0) {
-        setActiveId(newItems[newItems.length - 1].id);
-      }
     },
     onError: () => {
       toast.error("Failed to add question.");
@@ -384,7 +379,7 @@ function Diagnostics() {
                     No findings captured yet. Type your response below.
                   </span>
                 ) : (
-                  current.captured.map((c, i) => (
+                  current.captured.map((c: string, i: number) => (
                     <span
                       key={`${c}-${i}`}
                       className="border border-border px-3 py-1.5 text-xs bg-muted/10 font-mono text-muted-foreground"
