@@ -94,12 +94,29 @@ const { Pool } = pg;
 const connectionString =
   process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/opsarchitect";
 
-export const pool = new Pool({
-  connectionString,
-  ssl: process.env.DATABASE_URL?.includes("sslmode=require")
-    ? { rejectUnauthorized: false }
-    : false,
-});
+// Pool creation must never throw at module scope: the serverless (Worker)
+// runtime has no TCP Postgres and a throw here 500s every route.
+function createPool(): pg.Pool {
+  try {
+    return new Pool({
+      connectionString,
+      ssl: process.env.DATABASE_URL?.includes("sslmode=require")
+        ? { rejectUnauthorized: false }
+        : false,
+    });
+  } catch {
+    return {
+      connect: async () => {
+        throw new Error("Postgres unavailable in this runtime");
+      },
+      query: async () => {
+        throw new Error("Postgres unavailable in this runtime");
+      },
+    } as unknown as pg.Pool;
+  }
+}
+
+export const pool = createPool();
 
 let usePostgres = false;
 
@@ -120,14 +137,25 @@ async function probeDatabase() {
   }
 }
 
-probeDatabase();
+probeDatabase().catch(() => {
+  usePostgres = false;
+});
 
-// Local JSON File Database Mock Schema Manager
-const JSON_DB_FILE = path.join(process.cwd(), "db_multitenant.json");
+// Local JSON File Database Mock Schema Manager.
+// Serverless runtimes have no writable filesystem, so fall back to an
+// in-memory store instead of throwing during module init.
+let JSON_DB_FILE = "db_multitenant.json";
+try {
+  JSON_DB_FILE = path.join(process.cwd(), "db_multitenant.json");
+} catch {
+  // keep relative default
+}
 
-function initJsonDb() {
-  if (!fs.existsSync(JSON_DB_FILE)) {
-    const defaultStructure = {
+let memoryDb: any = null;
+let fileDbUsable = true;
+
+function defaultDbStructure() {
+  return {
       users: [],
       organizations: [],
       user_organizations: [],
@@ -141,21 +169,51 @@ function initJsonDb() {
       bookings: [],
       automations: [],
       automation_runs: [],
-    };
-    fs.writeFileSync(JSON_DB_FILE, JSON.stringify(defaultStructure, null, 2), "utf-8");
+  };
+}
+
+function initJsonDb() {
+  if (!fileDbUsable) return;
+  try {
+    if (!fs.existsSync(JSON_DB_FILE)) {
+      fs.writeFileSync(JSON_DB_FILE, JSON.stringify(defaultDbStructure(), null, 2), "utf-8");
+    }
+  } catch {
+    fileDbUsable = false;
   }
 }
 
-initJsonDb();
+try {
+  initJsonDb();
+} catch {
+  fileDbUsable = false;
+}
 
 function readJsonDb(): any {
-  initJsonDb();
-  const raw = fs.readFileSync(JSON_DB_FILE, "utf-8");
-  return JSON.parse(raw);
+  if (fileDbUsable) {
+    try {
+      initJsonDb();
+      if (fileDbUsable) {
+        return JSON.parse(fs.readFileSync(JSON_DB_FILE, "utf-8"));
+      }
+    } catch {
+      fileDbUsable = false;
+    }
+  }
+  if (!memoryDb) memoryDb = defaultDbStructure();
+  return memoryDb;
 }
 
 function saveJsonDb(data: any) {
-  fs.writeFileSync(JSON_DB_FILE, JSON.stringify(data, null, 2), "utf-8");
+  if (fileDbUsable) {
+    try {
+      fs.writeFileSync(JSON_DB_FILE, JSON.stringify(data, null, 2), "utf-8");
+      return;
+    } catch {
+      fileDbUsable = false;
+    }
+  }
+  memoryDb = data;
 }
 
 async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
