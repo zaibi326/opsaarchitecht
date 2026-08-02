@@ -91,39 +91,31 @@ try {
 
 const { Pool } = pg;
 
-const connectionString =
-  process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/opsarchitect";
+let poolInstance: pg.Pool | null = null;
 
-// Pool creation must never throw at module scope: the serverless (Worker)
-// runtime has no TCP Postgres and a throw here 500s every route.
-function createPool(): pg.Pool {
-  try {
-    return new Pool({
-      connectionString,
-      ssl: process.env.DATABASE_URL?.includes("sslmode=require")
-        ? { rejectUnauthorized: false }
-        : false,
-    });
-  } catch {
-    return {
-      connect: async () => {
-        throw new Error("Postgres unavailable in this runtime");
-      },
-      query: async () => {
-        throw new Error("Postgres unavailable in this runtime");
-      },
-    } as unknown as pg.Pool;
-  }
+export function getPool(): pg.Pool {
+  if (poolInstance) return poolInstance;
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("Postgres unavailable in this runtime");
+  poolInstance = new Pool({
+    connectionString,
+    ssl: connectionString.includes("sslmode=require")
+      ? { rejectUnauthorized: false }
+      : false,
+  });
+  return poolInstance;
 }
-
-export const pool = createPool();
 
 let usePostgres = false;
 
 // Async function to run PG connection probe
 async function probeDatabase() {
+  if (!process.env.DATABASE_URL) {
+    usePostgres = false;
+    return;
+  }
   try {
-    const client = await pool.connect();
+    const client = await getPool().connect();
     client.release();
     usePostgres = true;
     console.log("DATABASE: PostgreSQL is connected. Operating in SQL mode.");
@@ -145,9 +137,6 @@ export function getProbePromise(): Promise<void> {
   }
   return probePromise;
 }
-
-// Trigger probe immediately on load
-getProbePromise();
 
 // Local JSON File Database Mock Schema Manager.
 // Serverless runtimes have no writable filesystem, so fall back to an
@@ -185,14 +174,12 @@ export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-let _admin: any = null;
 async function getAdmin() {
-  if (_admin) return _admin;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("cloud env missing");
   const { createClient } = await import("@supabase/supabase-js");
-  _admin = createClient(url, key, {
+  return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
       fetch: (input: any, init: any) => {
@@ -203,7 +190,6 @@ async function getAdmin() {
       },
     },
   });
-  return _admin;
 }
 
 async function readCloudDb(): Promise<any | null> {
@@ -715,7 +701,7 @@ export async function query(text: string, params?: unknown[]) {
   try {
     let result;
     if (usePostgres) {
-      result = await pool.query(text, params);
+      result = await getPool().query(text, params);
     } else {
       result = await queryJson(text, params);
     }
