@@ -1,8 +1,8 @@
-import { pool } from "./db-postgres";
+import { getPool } from "./db-postgres";
 
 export async function runMigrations() {
   console.log("Database Migration: Checking and initializing tables...");
-  const client = await pool.connect();
+  const client = await getPool().connect();
   try {
     await client.query("BEGIN");
 

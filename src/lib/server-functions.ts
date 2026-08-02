@@ -261,6 +261,7 @@ export const signupUser = createServerFn({ method: "POST" })
       console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. User ID: ${userId} | Org ID: ${orgId}`);
 
       return {
+        error: null,
         id: userId,
         email: userRes.rows[0].email,
         role: userRes.rows[0].role,
@@ -286,10 +287,6 @@ export const loginUser = createServerFn({ method: "POST" })
         [normalized],
       );
     } catch (dbErr: any) {
-      console.error(`[AUTH_LOGIN_ERROR] Database query failed during credentials verification: ${dbErr.message}`);
-      throw dbErr;
-    }
-
     if (userRes.rowCount === 0) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${normalized}`);
       throw new Error("Invalid email or password.");
