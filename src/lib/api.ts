@@ -1,39 +1,110 @@
 import * as fn from "./server-functions";
 
-type Arg<F> = F extends (opts: { data: infer D }) => any ? D : never;
-
-const wrap =
-  <F extends (opts: any) => any>(f: F) =>
-  (data: Arg<F>) =>
-    f({ data } as any) as ReturnType<F>;
-
 export const getDbState = () => fn.getDbState();
 export const resetDatabase = () => fn.resetDatabase();
 export const getUserSession = () => fn.getUserSession();
 export const logoutUser = () => fn.logoutUser();
 export const getAutomations = () => fn.getAutomations();
 
-export const signupUser = wrap(fn.signupUser);
-export const loginUser = wrap(fn.loginUser);
-export const updateCompany = wrap(fn.updateCompany);
-export const saveDiagnosticAnswer = wrap(fn.saveDiagnosticAnswer);
-export const addDiagnosticQuestion = wrap(fn.addDiagnosticQuestion);
-export const deleteDiagnosticQuestion = wrap(fn.deleteDiagnosticQuestion);
-export const saveWorkflowNodes = wrap(fn.saveWorkflowNodes);
-export const saveWorkflowEdges = wrap(fn.saveWorkflowEdges);
-export const addWorkflowNode = wrap(fn.addWorkflowNode);
-export const deleteWorkflowNode = wrap(fn.deleteWorkflowNode);
-export const saveOwnershipRow = wrap(fn.saveOwnershipRow);
-export const addOwnershipRow = wrap(fn.addOwnershipRow);
-export const deleteOwnershipRow = wrap(fn.deleteOwnershipRow);
-export const toggleBottleneckResolved = wrap(fn.toggleBottleneckResolved);
-export const addBottleneck = wrap(fn.addBottleneck);
-export const deleteBottleneck = wrap(fn.deleteBottleneck);
-export const toggleRemediationItem = wrap(fn.toggleRemediationItem);
+export const signupUser = async (data: {
+  email: string;
+  password: string;
+  companyName: string;
+  assessmentData?: any;
+}) => fn.signupUser({ data });
 
-export const createBooking = wrap(fn.createBooking);
-export const createAutomation = wrap(fn.createAutomation);
-export const updateAutomationStatus = wrap(fn.updateAutomationStatus);
-export const deleteAutomation = wrap(fn.deleteAutomation);
-export const getAutomationRuns = wrap(fn.getAutomationRuns);
-export const runAutomationManually = wrap(fn.runAutomationManually);
+export const loginUser = async (data: { email: string; password: string }) =>
+  fn.loginUser({ data });
+
+export const updateCompany = async (data: {
+  name: string;
+  headcount: number;
+  departments: number;
+  analyst: string;
+}) => fn.updateCompany({ data });
+
+export const saveDiagnosticAnswer = async (data: {
+  sectionId: string;
+  captured: string[];
+  status: "complete" | "partial" | "open";
+}) => fn.saveDiagnosticAnswer({ data });
+
+export const addDiagnosticQuestion = async (data: { title: string; question: string }) =>
+  fn.addDiagnosticQuestion({ data });
+
+export const deleteDiagnosticQuestion = async (data: { sectionId: string }) =>
+  fn.deleteDiagnosticQuestion({ data });
+
+export const saveWorkflowNodes = async (data: { nodes: any[] }) =>
+  fn.saveWorkflowNodes({ data });
+
+export const saveWorkflowEdges = async (data: { edges: any[] }) =>
+  fn.saveWorkflowEdges({ data });
+
+export const addWorkflowNode = async (data: {
+  label: string;
+  layer: "Information Flow" | "Decision Flow" | "Approval Flow";
+  x: number;
+  y: number;
+  flag?: "duplicate" | "no-owner" | "delay" | "none";
+  description?: string;
+}) => fn.addWorkflowNode({ data });
+
+export const deleteWorkflowNode = async (data: { id: string }) =>
+  fn.deleteWorkflowNode({ data });
+
+export const saveOwnershipRow = async (data: {
+  step: string;
+  field: string;
+  value: string;
+}) => fn.saveOwnershipRow({ data });
+
+export const addOwnershipRow = async (data: { step: string; processOwner?: string }) =>
+  fn.addOwnershipRow({ data });
+
+export const deleteOwnershipRow = async (data: { step: string }) =>
+  fn.deleteOwnershipRow({ data });
+
+export const toggleBottleneckResolved = async (data: { id: string }) =>
+  fn.toggleBottleneckResolved({ data });
+
+export const addBottleneck = async (data: {
+  title: string;
+  category: string;
+  impact: string;
+  priority: "Critical" | "High" | "Medium";
+  rootCause: string;
+  recommendation: string;
+}) => fn.addBottleneck({ data });
+
+export const deleteBottleneck = async (data: { id: string }) =>
+  fn.deleteBottleneck({ data });
+
+export const toggleRemediationItem = async (data: { item_name: string }) =>
+  fn.toggleRemediationItem({ data });
+
+export const createBooking = async (data: {
+  name: string;
+  role?: string;
+  company: string;
+  email: string;
+  context?: string;
+}) => fn.createBooking({ data });
+
+export const createAutomation = async (data: {
+  name: string;
+  triggerType: string;
+  actions: unknown;
+}) => fn.createAutomation({ data });
+
+export const updateAutomationStatus = async (data: { id: string; status: string }) =>
+  fn.updateAutomationStatus({ data });
+
+export const deleteAutomation = async (data: { id: string }) =>
+  fn.deleteAutomation({ data });
+
+export const getAutomationRuns = async (data: { automationId: string }) =>
+  fn.getAutomationRuns({ data });
+
+export const runAutomationManually = async (data: { automationId: string }) =>
+  fn.runAutomationManually({ data });
