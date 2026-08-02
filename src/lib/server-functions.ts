@@ -226,6 +226,7 @@ export const signupUser = createServerFn({ method: "POST" })
       console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. New user ID: ${userId} | Org ID: ${orgId}`);
 
       return {
+        error: null,
         id: userId,
         email: userRes.rows[0].email,
         role: userRes.rows[0].role,
