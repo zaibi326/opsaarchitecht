@@ -5,6 +5,8 @@ import {
   createSession,
   destroySession,
   hashPassword,
+  comparePassword,
+  normalizeEmail,
 } from "./auth-helpers";
 import { triggerAutomation } from "./automation-engine";
 
@@ -161,44 +163,57 @@ async function initializeOrgTemplates(orgId: string) {
 // ==========================================
 
 export const signupUser = createServerFn({ method: "POST" })
-  .validator((d: { email: string; password: string; companyName: string }) => d)
+  .validator((d: { email: string; password: string; companyName: string; assessmentData?: any }) => d)
   .handler(async ({ data }) => {
     return await runBatched(async () => {
-      console.log(`[AUTH_SIGNUP] Signup attempt starting for email: ${data.email} | Company: ${data.companyName}`);
+      const normalized = normalizeEmail(data.email);
+      console.log(`[AUTH_SIGNUP] Signup attempt starting for email: ${normalized} | Company: ${data.companyName}`);
 
-      // Check if user exists
+      if (!normalized || !data.password) {
+        throw new Error("Email and password are required.");
+      }
+
+      // Check if user exists in PostgreSQL
       let userCheck;
       try {
-        userCheck = await query("SELECT id FROM users WHERE email = $1", [data.email]);
+        userCheck = await query("SELECT id FROM users WHERE email = $1", [normalized]);
       } catch (dbErr: any) {
         console.error(`[AUTH_SIGNUP_ERROR] Database query failed during existence check: ${dbErr.message}`);
         throw dbErr;
       }
 
       if ((userCheck.rowCount ?? 0) > 0) {
-        console.warn(`[AUTH_SIGNUP_FAIL] User creation blocked - email already exists: ${data.email}`);
+        console.warn(`[AUTH_SIGNUP_FAIL] User creation blocked - email already exists: ${normalized}`);
         throw new Error("A user with this email address already exists.");
       }
 
+      // Hash password using bcryptjs with 10 salt rounds
       const passHash = hashPassword(data.password);
       let userRes;
       try {
         userRes = await query(
           "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'User') RETURNING id, email, role",
-          [data.email, passHash],
+          [normalized, passHash],
         );
       } catch (dbErr: any) {
-        console.error(`[AUTH_SIGNUP_ERROR] Failed to write user user record: ${dbErr.message}`);
+        console.error(`[AUTH_SIGNUP_ERROR] Failed to write user record: ${dbErr.message}`);
         throw dbErr;
       }
       const userId = userRes.rows[0].id;
 
       // Create Organization
+      const headcount = data.assessmentData?.headcount ?? 0;
+      const departmentsCount = data.assessmentData?.departments?.length ?? 0;
       let orgRes;
       try {
         orgRes = await query(
-          "INSERT INTO organizations (name, headcount, departments, analyst, assessed_on) VALUES ($1, 0, 0, 'Analyst Desk', $2) RETURNING id, name",
-          [data.companyName, new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
+          "INSERT INTO organizations (name, headcount, departments, analyst, assessed_on) VALUES ($1, $2, $3, 'Analyst Desk', $4) RETURNING id, name",
+          [
+            data.companyName || "Enterprise Org",
+            headcount,
+            departmentsCount,
+            new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+          ],
         );
       } catch (dbErr: any) {
         console.error(`[AUTH_SIGNUP_ERROR] Failed to write organization record: ${dbErr.message}`);
@@ -213,17 +228,37 @@ export const signupUser = createServerFn({ method: "POST" })
           [userId, orgId],
         );
       } catch (dbErr: any) {
-        console.error(`[AUTH_SIGNUP_ERROR] Failed to link user to organization junction table: ${dbErr.message}`);
+        console.error(`[AUTH_SIGNUP_ERROR] Failed to link user to organization: ${dbErr.message}`);
         throw dbErr;
       }
 
-      // Initialize templates
+      // Initialize default templates
       await initializeOrgTemplates(orgId);
 
-      // Create session and set cookie
+      // If assessment data from the onboarding wizard is provided, pre-fill diagnostics
+      if (data.assessmentData) {
+        if (data.assessmentData.departments && Array.isArray(data.assessmentData.departments)) {
+          await query(
+            `INSERT INTO diagnostics (organization_id, section_id, captured, status, updated_at) 
+             VALUES ($1, 'departments', $2, 'complete', NOW()) 
+             ON CONFLICT (organization_id, section_id) DO UPDATE SET captured = $2, status = 'complete'`,
+            [orgId, data.assessmentData.departments],
+          );
+        }
+        if (data.assessmentData.systems && Array.isArray(data.assessmentData.systems)) {
+          await query(
+            `INSERT INTO diagnostics (organization_id, section_id, captured, status, updated_at) 
+             VALUES ($1, 'software', $2, 'complete', NOW()) 
+             ON CONFLICT (organization_id, section_id) DO UPDATE SET captured = $2, status = 'complete'`,
+            [orgId, data.assessmentData.systems],
+          );
+        }
+      }
+
+      // Create session and set HTTP-only cookie
       await createSession(userId);
 
-      console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. New user ID: ${userId} | Org ID: ${orgId}`);
+      console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. User ID: ${userId} | Org ID: ${orgId}`);
 
       return {
         id: userId,
@@ -237,14 +272,18 @@ export const signupUser = createServerFn({ method: "POST" })
 export const loginUser = createServerFn({ method: "POST" })
   .validator((d: { email: string; password: string }) => d)
   .handler(async ({ data }) => {
-    console.log(`[AUTH_LOGIN] Login attempt starting for email: ${data.email}`);
-    const passHash = hashPassword(data.password);
-    
+    const normalized = normalizeEmail(data.email);
+    console.log(`[AUTH_LOGIN] Login attempt starting for email: ${normalized}`);
+
+    if (!normalized || !data.password) {
+      throw new Error("Invalid email or password.");
+    }
+
     let userRes;
     try {
       userRes = await query(
         "SELECT id, email, password_hash, role FROM users WHERE email = $1",
-        [data.email],
+        [normalized],
       );
     } catch (dbErr: any) {
       console.error(`[AUTH_LOGIN_ERROR] Database query failed during credentials verification: ${dbErr.message}`);
@@ -252,16 +291,20 @@ export const loginUser = createServerFn({ method: "POST" })
     }
 
     if (userRes.rowCount === 0) {
-      console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${data.email}`);
+      console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${normalized}`);
       throw new Error("Invalid email or password.");
     }
 
-    if (userRes.rows[0].password_hash !== passHash) {
-      console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - password hash mismatch for email: ${data.email}`);
+    const user = userRes.rows[0];
+
+    // Verify password using bcryptjs compareSync
+    const passwordValid = comparePassword(data.password, user.password_hash);
+    if (!passwordValid) {
+      console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - password hash mismatch for email: ${normalized}`);
       throw new Error("Invalid email or password.");
     }
 
-    const userId = userRes.rows[0].id;
+    const userId = user.id;
 
     // Get active user organization
     const orgRes = await query(
@@ -272,14 +315,16 @@ export const loginUser = createServerFn({ method: "POST" })
 
     await createSession(userId);
 
+    console.log(`[AUTH_LOGIN_SUCCESS] User logged in: ${normalized} | Org ID: ${orgId}`);
+
     return {
-      error: null,
       id: userId,
-      email: userRes.rows[0].email,
-      role: userRes.rows[0].role,
+      email: user.email,
+      role: user.role,
       activeOrganizationId: orgId,
     };
   });
+
 
 export const logoutUser = createServerFn({ method: "POST" }).handler(async () => {
   await destroySession();
@@ -715,11 +760,11 @@ export const createBooking = createServerFn({ method: "POST" })
   .validator((d: { name: string; role: string; company: string; email: string; context: string }) => d)
   .handler(async ({ data }) => {
     const ctx = await getAuthenticatedContext();
-    if (!ctx) throw new Error("Unauthenticated");
+    const orgId = ctx?.organizationId || null;
 
     await query(
       "INSERT INTO bookings (organization_id, name, email, role, company, context) VALUES ($1, $2, $3, $4, $5, $6)",
-      [ctx.organizationId, data.name, data.email, data.role, data.company, data.context],
+      [orgId, data.name, data.email, data.role, data.company, data.context],
     );
     return { success: true };
   });

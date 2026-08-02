@@ -1,14 +1,33 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getDbState, updateCompany, saveDiagnosticAnswer } from "@/lib/api";
+import { getDbState, signupUser, loginUser } from "@/lib/api";
 import { metrics, principles } from "@/lib/ops-data";
-import { Sparkles, ArrowRight, ShieldCheck, Check, Info, Layers, Workflow } from "lucide-react";
+import {
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Check,
+  Info,
+  Layers,
+  Workflow,
+  ShieldAlert,
+  Clock,
+  TrendingUp,
+  Cpu,
+  Lock,
+  Mail,
+  Users,
+  Sliders,
+  CheckCircle2,
+  X,
+  HelpCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 
-const TITLE = "OpsArchitect AI — Don't Automate Chaos";
+const TITLE = "OpsArchitect AI — Operations First. AI Second.";
 const DESC =
-  "An AI-powered operational diagnostics and AI readiness platform. Structure, ownership and process first — automation last.";
+  "An AI-powered operational diagnostics & AI readiness platform. Structure, process ownership, and RACI accountability first — automation last.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,8 +40,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
-
-const sequence = ["Structure", "Ownership", "Process", "Readiness", "AI", "Automation"];
 
 const modules = [
   {
@@ -101,9 +118,16 @@ const availableSystems = [
 function Landing() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+
+  // Onboarding Wizard & Preview state
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [wizardStep, setWizardStep] = useState(1);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(true);
+
+  // Form inputs for Auth Modal
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   const { data: dbState } = useQuery({
     queryKey: ["dbState"],
@@ -112,97 +136,88 @@ function Landing() {
 
   const isLoggedIn = !!dbState?.authenticated;
 
-  // Auto trigger wizard for logged in users with 0 headcount
-  useEffect(() => {
-    if (dbState?.authenticated && dbState?.company?.headcount === 0) {
-      setWizardStep(1);
-      setWizardOpen(true);
-    }
-  }, [dbState]);
-
-  // Sync theme
-  useEffect(() => {
-    const saved = localStorage.getItem("theme") as "light" | "dark";
-    if (saved) {
-      setTheme(saved);
-      if (saved === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
-    }
-  }, []);
-
-  // Wizard state values
-  const [industry, setIndustry] = useState("Manufacturing");
+  // Wizard state values (No free text required!)
+  const [companyName, setCompanyName] = useState("Northwind Enterprise");
+  const [industry, setIndustry] = useState("Manufacturing & Logistics");
   const [companySize, setCompanySize] = useState("201-500");
-  const [selectedDepts, setSelectedDepts] = useState<string[]>(["Sales", "Finance", "Operations"]);
+  const [selectedDepts, setSelectedDepts] = useState<string[]>(["Sales", "Finance", "Operations", "Supply Chain"]);
   const [selectedSystems, setSelectedSystems] = useState<string[]>([
     "Salesforce",
     "SAP B1",
     "Spreadsheets",
   ]);
-  const [processState, setProcessState] = useState("tribal");
-  const [goals, setGoals] = useState<string[]>([
-    "Reduce process delays",
-    "Increase accountability",
-  ]);
+  const [documentationState, setDocumentationState] = useState<"clean" | "tribal" | "adhoc">("tribal");
+  const [handoffDelay, setHandoffDelay] = useState<number>(45); // slider 0-100%
+  const [unownedStepsCount, setUnownedStepsCount] = useState<number>(4);
 
-  // Mutations
-  const updateCompanyMutation = useMutation({
-    mutationFn: updateCompany,
-  });
+  // Arianna's Interactive What-If Simulator state
+  const [simOwnerAssigned, setSimOwnerAssigned] = useState(false);
+  const [simApprovalEliminated, setSimApprovalEliminated] = useState(false);
+  const [simDataSyncStandardized, setSimDataSyncStandardized] = useState(false);
 
-  const saveDiagnosticMutation = useMutation({
-    mutationFn: saveDiagnosticAnswer,
-  });
+  // Dynamic calculated scores for Step 3 Preview & What-If Simulator
+  const baseOwnershipScore = Math.max(30, 85 - unownedStepsCount * 10);
+  const baseWorkflowScore = Math.max(25, 100 - handoffDelay);
+  const baseReadinessScore = Math.round((baseOwnershipScore * 0.4) + (baseWorkflowScore * 0.4) + (documentationState === "clean" ? 20 : documentationState === "tribal" ? 10 : 5));
 
-  const handleFinishWizard = async () => {
-    try {
-      // Map company size string to a headcount midpoint number
-      let headcount = 350;
-      if (companySize === "1-50") headcount = 25;
-      else if (companySize === "51-200") headcount = 120;
-      else if (companySize === "201-500") headcount = 350;
-      else if (companySize === "501-1000") headcount = 750;
-      else headcount = 1500;
+  // Simulated metrics
+  const simOwnershipScore = Math.min(98, baseOwnershipScore + (simOwnerAssigned ? 28 : 0));
+  const simWorkflowScore = Math.min(96, baseWorkflowScore + (simApprovalEliminated ? 24 : 0));
+  const simReadinessScore = Math.min(99, baseReadinessScore + (simOwnerAssigned ? 18 : 0) + (simApprovalEliminated ? 12 : 0) + (simDataSyncStandardized ? 15 : 0));
+  const isAutomationUnlocked = simReadinessScore >= 75;
 
-      // 1. Update company settings
-      await updateCompanyMutation.mutateAsync({
-        name: dbState?.company?.name || "My Organization",
-        headcount,
-        departments: selectedDepts.length,
-        analyst: `OpsArchitect AI v4 (wizard-setup - ${industry})`,
-      });
+  // Financial Time & Cost Loss estimations based on scale
+  const headcountNumber = companySize === "1-50" ? 25 : companySize === "51-200" ? 120 : companySize === "201-500" ? 350 : companySize === "501-1000" ? 750 : 1500;
+  const estimatedHoursLostPerMonth = Math.round(headcountNumber * (handoffDelay / 100) * 8);
+  const estimatedAnnualCostLoss = (estimatedHoursLostPerMonth * 45 * 12).toLocaleString("en-US");
 
-      // 2. Prefill diagnostics answers for departments and software
-      await saveDiagnosticMutation.mutateAsync({
-        id: "departments",
-        answer: selectedDepts.join(", "),
-        status: "complete",
-      });
-
-      await saveDiagnosticMutation.mutateAsync({
-        id: "software",
-        answer: selectedSystems.join(", "),
-        status: "complete",
-      });
-
-      toast.success("Operational diagnostic configured successfully.");
+  // Authentication mutation
+  const authMutation = useMutation({
+    mutationFn: async () => {
+      if (isSignUp) {
+        return await signupUser({
+          email,
+          password,
+          companyName,
+          assessmentData: {
+            headcount: headcountNumber,
+            departments: selectedDepts,
+            systems: selectedSystems,
+          },
+        });
+      } else {
+        return await loginUser({ email, password });
+      }
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
-      setWizardOpen(false);
+      toast.success(
+        isSignUp
+          ? "Account created & diagnostic state migrated successfully! Welcome to OpsArchitect AI."
+          : "Logged in successfully.",
+      );
+      setAuthModalOpen(false);
+      navigate({ to: "/dashboard" });
+    },
+    onError: (err: any) => {
+      toast.error(err.message || "Authentication failed. Please check credentials.");
+    },
+  });
 
-      // Navigate to diagnostics
-      navigate({ to: "/diagnostics" });
-    } catch (err) {
-      toast.error("An error occurred during onboarding setup.");
-      console.error(err);
+  const handleAuthSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      toast.error("Please enter both email and password.");
+      return;
     }
+    authMutation.mutate();
   };
 
   const handleToggleDept = (dept: string) => {
     if (selectedDepts.includes(dept)) {
-      setSelectedDepts(selectedDepts.filter((d) => d !== dept));
+      if (selectedDepts.length > 1) {
+        setSelectedDepts(selectedDepts.filter((d) => d !== dept));
+      }
     } else {
       setSelectedDepts([...selectedDepts, dept]);
     }
@@ -216,146 +231,155 @@ function Landing() {
     }
   };
 
-  const handleToggleGoal = (goal: string) => {
-    if (goals.includes(goal)) {
-      setGoals(goals.filter((g) => g !== goal));
-    } else {
-      setGoals([...goals, goal]);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
-      <header className="border-b border-border bg-card/25 backdrop-blur-sm sticky top-0 z-40">
+      {/* Navigation Bar */}
+      <header className="border-b border-border bg-card/40 backdrop-blur-md sticky top-0 z-40">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2">
-            <Layers className="size-5 text-accent" />
-            <span className="text-sm font-semibold tracking-tight">OpsArchitect AI</span>
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded bg-accent/10 border border-accent/20">
+              <Layers className="size-5 text-accent" />
+            </div>
+            <span className="text-sm font-bold tracking-tight text-foreground font-sans">
+              OpsArchitect AI
+            </span>
           </div>
+
           <nav className="hidden items-center gap-8 text-xs text-muted-foreground md:flex">
             <a href="#philosophy" className="hover:text-foreground transition-colors">
               Philosophy
             </a>
+            <a href="#assessment-preview" className="hover:text-foreground transition-colors">
+              Assessment Engine
+            </a>
             <a href="#modules" className="hover:text-foreground transition-colors">
               Platform Modules
             </a>
-            <a href="#principles" className="hover:text-foreground transition-colors">
-              Principles
-            </a>
           </nav>
+
           <div className="flex items-center gap-3">
-            <Link
-              to={isLoggedIn ? "/dashboard" : "/auth"}
-              className="border border-border px-4 py-1.5 text-xs font-medium transition-colors hover:bg-secondary rounded"
-            >
-              {isLoggedIn ? "Enterprise Dashboard" : "Sign In / Register"}
-            </Link>
+            {isLoggedIn ? (
+              <Link
+                to="/dashboard"
+                className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold rounded hover:opacity-90 transition-all flex items-center gap-1.5"
+              >
+                <span>Enterprise Dashboard</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setIsSignUp(false);
+                    setAuthModalOpen(true);
+                  }}
+                  className="border border-border px-3.5 py-1.5 text-xs font-semibold hover:bg-secondary rounded transition-colors"
+                >
+                  Sign In
+                </button>
+                <button
+                  onClick={() => {
+                    setWizardStep(1);
+                    setWizardOpen(true);
+                  }}
+                  className="bg-accent text-accent-foreground px-4 py-1.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity shadow-sm"
+                >
+                  Start Assessment
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* Hero Section — Value First */}
       <section className="hairline-grid border-b border-border relative overflow-hidden">
-        {/* Decorative glassmorphic orb */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 size-96 bg-accent/5 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 size-[450px] bg-accent/5 rounded-full blur-[140px] pointer-events-none" />
 
-        <div className="mx-auto max-w-6xl px-6 py-20 md:py-32 relative z-10">
+        <div className="mx-auto max-w-6xl px-6 py-20 md:py-28 relative z-10">
           <div className="inline-flex items-center gap-2 border border-accent/20 bg-accent/5 px-3 py-1 rounded-full text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="size-3" />
-            <span>Operational Intelligence Platform</span>
+            <span>Operations First. AI Second.</span>
           </div>
 
-          <h1 className="mt-8 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight">
-            Structure your operating model.
-            <br />
-            Then introduce AI.
+          <h1 className="mt-8 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground">
+            Diagnose operations before automation.
           </h1>
           <p className="mt-6 max-w-2xl text-base md:text-lg text-muted-foreground leading-relaxed">
-            Technology is never a substitute for clear accountability. OpsArchitect maps your
-            workflows, highlights RACI ownership conflicts, and guides structural remediation before
-            you write automation rules.
+            Automating an unowned, chaotic process only produces faster mistakes. OpsArchitect AI evaluates your RACI matrix, maps handoffs, and requires structural readiness <em>before</em> unlocking AI agents.
           </p>
 
+          {/* Primary & Secondary CTAs with clear explanation cards */}
           <div className="mt-10 flex flex-col sm:flex-row gap-4">
-            {/* Primary CTA */}
             <button
               onClick={() => {
-                if (isLoggedIn) {
-                  setWizardStep(1);
-                  setWizardOpen(true);
-                } else {
-                  navigate({ to: "/auth" });
-                }
+                setWizardStep(1);
+                setWizardOpen(true);
               }}
-              className="bg-primary text-primary-foreground px-6 py-3.5 text-sm font-semibold rounded shadow hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
+              className="bg-primary text-primary-foreground px-7 py-4 text-sm font-semibold rounded shadow-lg hover:opacity-90 transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
             >
               <span>Start Operational Assessment</span>
-              <ArrowRight className="size-4" />
+              <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
             </button>
-            {/* Secondary CTA */}
+
             <Link
-              to={isLoggedIn ? "/strategy-session" : "/auth"}
-              className="border border-border bg-card/50 backdrop-blur-sm px-6 py-3.5 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center animate-fade-in"
+              to="/strategy-session"
+              className="border border-border bg-card/60 backdrop-blur-sm px-6 py-4 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center flex items-center justify-center gap-2"
             >
-              Book Strategy Review
+              <ShieldCheck className="size-4 text-accent" />
+              <span>Book Strategy Review</span>
             </Link>
           </div>
 
-          {/* Core differentiator explanation card */}
-          <div className="mt-12 max-w-3xl grid gap-4 sm:grid-cols-2 bg-card/30 border border-border p-4 rounded text-xs leading-relaxed text-muted-foreground">
-            <div className="flex gap-2">
-              <Info className="size-4 text-accent shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-foreground font-semibold block mb-0.5">
-                  Self-Directed Assessment
-                </strong>
-                Run a 3-step structured diagnostics wizard to benchmark internal workflow silos and
-                calculate your AI readiness score instantly.
+          {/* Explanatory CTA comparison cards */}
+          <div className="mt-10 max-w-3xl grid gap-4 sm:grid-cols-2">
+            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-accent font-semibold">
+                <Sliders className="size-4" />
+                <span>Primary CTA: Start Operational Assessment</span>
               </div>
+              <p className="text-muted-foreground leading-relaxed">
+                Self-directed 3-step interactive assessment wizard. Zero forms or text entry required. Calculates your operational health, cost of friction, and live What-If simulation instantly.
+              </p>
             </div>
-            <div className="flex gap-2">
-              <ShieldCheck className="size-4 text-accent shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-foreground font-semibold block mb-0.5">
-                  Strategy Review Session
-                </strong>
-                Collaborate with a senior operations architect to inspect unowned tasks, duplicate
-                approvals, and map custom systems contracts.
+
+            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-foreground font-semibold">
+                <Users className="size-4 text-accent" />
+                <span>Secondary CTA: Book Strategy Review</span>
               </div>
+              <p className="text-muted-foreground leading-relaxed">
+                60-minute 1-on-1 architecture review session with a senior operating-model architect to inspect custom SAP/ERP contracts and multi-department RACI ownership gaps.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Philosophy */}
+      {/* Philosophy Section */}
       <section id="philosophy" className="border-b border-border bg-card/10">
         <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 md:grid-cols-[1fr_1.3fr] items-center">
           <div>
-            <div className="label-eyebrow">Operating Principle</div>
+            <div className="label-eyebrow">Operating Axiom</div>
             <h2 className="mt-4 text-2xl font-bold md:text-3xl text-foreground">
               Don&apos;t Automate Chaos.
             </h2>
             <p className="mt-4 text-sm text-muted-foreground leading-relaxed">
-              Automating an inefficient process only results in faster mistakes. We enforce a strict
-              order of operations.
+              Technology is never a substitute for clear accountability. We enforce a strict order of operational maturity.
             </p>
           </div>
           <div className="space-y-6 text-sm leading-relaxed text-muted-foreground border-l border-border pl-6 md:pl-10">
             <p>
-              Most organizations buy AI agents to solve problems that are operational in nature:
-              unclear authority boundaries, shadow WhatsApp channels, and duplicate customer record
-              silos.
+              Most organizations buy AI agents to solve problems that are fundamentally operational: missing RACI process owners, shadow WhatsApp communication channels, and un-synced CRM silos.
             </p>
             <p>
-              OpsArchitect AI acts as a diagnostic lens. It evaluates RACI metrics, maps workflow
-              handoffs, and requires structural stability before unlocking automation paths.{" "}
-              <strong>The operating model comes first. AI is merely the execution.</strong>
+              OpsArchitect AI acts as an executive diagnostic lens. It evaluates process ownership coverage, quantifies approval delays, and demands structural stability before unlocking automation paths.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Numerical Pillars */}
+      {/* Live Operational Numerical Pillars */}
       <section className="border-b border-border">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px bg-border md:grid-cols-4">
           {metrics.slice(0, 4).map((m) => (
@@ -371,28 +395,36 @@ function Landing() {
         </div>
       </section>
 
-      {/* Modular Outline */}
+      {/* Platform Capabilities */}
       <section id="modules" className="border-b border-border bg-card/5">
         <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="label-eyebrow">Platform Capabilities</div>
+          <div className="label-eyebrow">Enterprise Capabilities</div>
           <h2 className="mt-4 text-2xl font-bold md:text-3xl text-foreground">
-            Eight sequential modules
+            Eight sequential operational modules
           </h2>
           <div className="mt-10 grid gap-4 md:grid-cols-2">
             {modules.map((m) => (
-              <Link
+              <div
                 key={m.n}
-                to={m.to}
-                className="group flex gap-4 border border-border bg-card p-5 rounded hover:border-accent/40 hover:shadow-sm transition-all"
+                onClick={() => {
+                  if (isLoggedIn) {
+                    navigate({ to: m.to });
+                  } else {
+                    setWizardStep(1);
+                    setWizardOpen(true);
+                  }
+                }}
+                className="group flex gap-4 border border-border bg-card p-5 rounded hover:border-accent/40 hover:shadow-sm transition-all cursor-pointer"
               >
                 <span className="font-mono text-xs text-muted-foreground mt-0.5">{m.n}</span>
                 <div>
-                  <h3 className="text-sm font-semibold group-hover:text-accent transition-colors text-foreground">
-                    {m.title}
+                  <h3 className="text-sm font-semibold group-hover:text-accent transition-colors text-foreground flex items-center gap-2">
+                    <span>{m.title}</span>
+                    <ArrowRight className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </h3>
                   <p className="text-xs text-muted-foreground mt-2">{m.desc}</p>
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         </div>
@@ -425,111 +457,147 @@ function Landing() {
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10 text-xs text-muted-foreground border-t border-border">
         <span>OpsArchitect AI — Operational Diagnostics &amp; AI Readiness</span>
         <div className="flex gap-6">
-          <Link to="/dashboard" className="hover:text-foreground transition-colors">
-            Dashboard
-          </Link>
+          <button
+            onClick={() => {
+              setWizardStep(1);
+              setWizardOpen(true);
+            }}
+            className="hover:text-foreground transition-colors cursor-pointer"
+          >
+            Assessment Wizard
+          </button>
           <Link to="/strategy-session" className="hover:text-foreground transition-colors">
-            Strategy session
+            Book Strategy Review
           </Link>
         </div>
       </footer>
 
-      {/* 3-Step Interactive Onboarding Wizard Modal */}
+      {/* ========================================================================= */}
+      {/* 3-STEP INTERACTIVE ASSESSMENT WIZARD MODAL (VALUE FIRST)                  */}
+      {/* ========================================================================= */}
       {wizardOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl bg-card border border-border rounded shadow-2xl overflow-hidden flex flex-col">
-            {/* Header */}
-            <div className="border-b border-border px-6 py-4 flex items-center justify-between bg-secondary/20">
-              <div>
-                <h3 className="font-bold text-sm tracking-tight text-foreground uppercase">
-                  Assessment Onboarding Wizard
-                </h3>
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  Configure operational diagnostic parameters
-                </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl bg-card border border-border rounded-lg shadow-2xl overflow-hidden flex flex-col my-8 animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="border-b border-border px-6 py-4 flex items-center justify-between bg-secondary/30">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-accent/10 border border-accent/20 rounded">
+                  <Sliders className="size-4 text-accent" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm tracking-tight text-foreground">
+                    Interactive Operational Assessment
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Step {wizardStep} of 3 — {wizardStep === 1 ? "Organization Parameters" : wizardStep === 2 ? "Operational Friction & Handoffs" : "Live Value Preview & What-If Simulator"}
+                  </p>
+                </div>
               </div>
-              <span className="font-mono text-xs text-muted-foreground">
-                Step {wizardStep} of 3
-              </span>
+
+              <button
+                onClick={() => setWizardOpen(false)}
+                className="p-1.5 text-muted-foreground hover:text-foreground rounded transition-colors"
+                aria-label="Close"
+              >
+                <X className="size-5" />
+              </button>
             </div>
 
-            {/* Progress indicator */}
-            <div className="h-1 bg-secondary w-full">
+            {/* Progress Step Bar */}
+            <div className="h-1.5 bg-secondary w-full flex">
               <div
-                className="h-1 bg-accent transition-all duration-300"
+                className="h-full bg-accent transition-all duration-300"
                 style={{ width: `${(wizardStep / 3) * 100}%` }}
               />
             </div>
 
             {/* Step Contents */}
-            <div className="flex-1 p-6 overflow-y-auto max-h-[450px]">
+            <div className="p-6 md:p-8 space-y-6 max-h-[600px] overflow-y-auto">
+              {/* STEP 1: Company Parameters & Clickable Department Tags */}
               {wizardStep === 1 && (
-                <div className="space-y-5">
+                <div className="space-y-6 animate-slide-in">
                   <div>
-                    <h4 className="text-sm font-semibold text-foreground">
-                      Step 1: Organization Parameters
+                    <h4 className="text-base font-semibold text-foreground flex items-center gap-2">
+                      <span>Step 1: Organization &amp; Department Scope</span>
+                      <span className="text-[10px] font-mono bg-accent/10 text-accent px-2 py-0.5 rounded border border-accent/20">Fast Setup</span>
                     </h4>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Specify your industry, team scale, and active departments.
+                      Configure your enterprise operating parameters. Select active departments and system scope.
                     </p>
                   </div>
 
-                  <div>
-                    <label className="label-eyebrow" htmlFor="industry-select">
-                      Industry
-                    </label>
-                    <select
-                      id="industry-select"
-                      value={industry}
-                      onChange={(e) => setIndustry(e.target.value)}
-                      className="mt-1.5 w-full border border-input bg-background p-2.5 text-xs outline-none focus:border-accent text-foreground rounded"
-                    >
-                      <option value="Manufacturing">Manufacturing &amp; Logistics</option>
-                      <option value="Tech">Technology &amp; SaaS</option>
-                      <option value="Finance">Financial Services</option>
-                      <option value="Healthcare">Healthcare &amp; Life Sciences</option>
-                      <option value="Retail">Retail &amp; Commerce</option>
-                      <option value="Professional Services">Professional Services</option>
-                    </select>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="company-name" className="label-eyebrow">Organisation Name</label>
+                      <input
+                        id="company-name"
+                        type="text"
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
+                        placeholder="e.g. Acme Corp"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="industry-select" className="label-eyebrow">Industry Sector</label>
+                      <select
+                        id="industry-select"
+                        value={industry}
+                        onChange={(e) => setIndustry(e.target.value)}
+                        className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded cursor-pointer"
+                      >
+                        <option value="Manufacturing & Logistics">Manufacturing &amp; Logistics</option>
+                        <option value="Technology & SaaS">Technology &amp; SaaS</option>
+                        <option value="Financial Services">Financial Services</option>
+                        <option value="Healthcare & Life Sciences">Healthcare &amp; Life Sciences</option>
+                        <option value="Retail & Commerce">Retail &amp; Commerce</option>
+                        <option value="Professional Services">Professional Services</option>
+                      </select>
+                    </div>
                   </div>
 
                   <div>
-                    <label className="label-eyebrow" htmlFor="size-select">
-                      Company Scale (Headcount)
-                    </label>
-                    <select
-                      id="size-select"
-                      value={companySize}
-                      onChange={(e) => setCompanySize(e.target.value)}
-                      className="mt-1.5 w-full border border-input bg-background p-2.5 text-xs outline-none focus:border-accent text-foreground rounded"
-                    >
-                      <option value="1-50">1 - 50 employees</option>
-                      <option value="51-200">51 - 200 employees</option>
-                      <option value="201-500">201 - 500 employees</option>
-                      <option value="501-1000">501 - 1,000 employees</option>
-                      <option value="1000+">1,000+ employees</option>
-                    </select>
+                    <label htmlFor="company-scale" className="label-eyebrow">Company Scale (Headcount)</label>
+                    <div className="mt-2 grid grid-cols-5 gap-2">
+                      {["1-50", "51-200", "201-500", "501-1000", "1000+"].map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => setCompanySize(sz)}
+                          className={`py-2 text-xs rounded font-medium border text-center transition-all cursor-pointer ${
+                            companySize === sz
+                              ? "bg-accent/15 border-accent text-accent font-semibold"
+                              : "border-border hover:bg-secondary/40 text-muted-foreground"
+                          }`}
+                        >
+                          {sz}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div>
-                    <label className="label-eyebrow">
-                      Active Departments (Select all that apply)
+                    <label className="label-eyebrow flex items-center justify-between">
+                      <span>Active Departments (Click tags to select)</span>
+                      <span className="text-[10px] text-muted-foreground">{selectedDepts.length} selected</span>
                     </label>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div className="mt-2.5 flex flex-wrap gap-2">
                       {availableDepartments.map((dept) => {
                         const active = selectedDepts.includes(dept);
                         return (
                           <button
                             key={dept}
+                            type="button"
                             onClick={() => handleToggleDept(dept)}
-                            className={`flex items-center justify-between border px-3 py-2 text-xs rounded text-left transition-all cursor-pointer ${
+                            className={`px-3 py-1.5 text-xs rounded-full border flex items-center gap-1.5 transition-all cursor-pointer ${
                               active
-                                ? "bg-accent/10 border-accent/40 text-foreground font-medium"
-                                : "border-border hover:bg-secondary/40 text-muted-foreground"
+                                ? "bg-primary text-primary-foreground border-primary font-semibold"
+                                : "bg-card border-border hover:border-muted-foreground text-muted-foreground"
                             }`}
                           >
                             <span>{dept}</span>
-                            {active && <Check className="size-3 text-accent" />}
+                            {active ? <Check className="size-3" /> : <span className="text-[10px] opacity-40">+</span>}
                           </button>
                         );
                       })}
@@ -538,30 +606,32 @@ function Landing() {
                 </div>
               )}
 
+              {/* STEP 2: Handoffs, Smart Chips & Friction Sliders */}
               {wizardStep === 2 && (
-                <div className="space-y-5">
+                <div className="space-y-6 animate-slide-in">
                   <div>
-                    <h4 className="text-sm font-semibold text-foreground">
-                      Step 2: Operational Infrastructure
+                    <h4 className="text-base font-semibold text-foreground flex items-center gap-2">
+                      <span>Step 2: Operational Health &amp; Handoff Friction</span>
+                      <span className="text-[10px] font-mono bg-accent/10 text-accent px-2 py-0.5 rounded border border-accent/20">No Text Entry Required</span>
                     </h4>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Select the software applications and systems of record currently deployed.
+                      Identify software applications, RACI ownership gaps, and process handoff friction.
                     </p>
                   </div>
 
                   <div>
-                    <label className="label-eyebrow">Existing Software / CRM / ERP</label>
-                    <div className="mt-2 grid grid-cols-3 gap-2">
+                    <label className="label-eyebrow">Deploy Systems of Record (Multi-select cards)</label>
+                    <div className="mt-2 grid grid-cols-4 gap-2">
                       {availableSystems.map((sys) => {
                         const active = selectedSystems.includes(sys);
                         return (
                           <button
                             key={sys}
-                            onClick={() => handleToggleSystem(sys)}
                             type="button"
-                            className={`px-2.5 py-1.5 border text-[11px] rounded text-center transition-all cursor-pointer truncate ${
+                            onClick={() => handleToggleSystem(sys)}
+                            className={`p-2.5 border text-xs rounded text-center transition-all cursor-pointer truncate ${
                               active
-                                ? "bg-accent/10 border-accent/40 text-foreground font-semibold"
+                                ? "bg-accent/15 border-accent text-foreground font-semibold"
                                 : "border-border hover:bg-secondary/40 text-muted-foreground"
                             }`}
                           >
@@ -573,101 +643,355 @@ function Landing() {
                   </div>
 
                   <div>
-                    <label className="label-eyebrow">Documentation State</label>
-                    <div className="mt-2 grid grid-cols-3 gap-2">
+                    <label className="label-eyebrow">Process Documentation State</label>
+                    <div className="mt-2 grid grid-cols-3 gap-3">
                       {[
-                        { id: "fully", label: "Fully Mapped", sub: "Clean SOPs" },
-                        { id: "tribal", label: "Tribal Knowledge", sub: "In heads" },
-                        { id: "adhoc", label: "Ad-hoc / Bypassed", sub: "Informal flow" },
+                        { id: "clean", label: "Standardized SOPs", desc: "Clear documented handoffs" },
+                        { id: "tribal", label: "Tribal Knowledge", desc: "Processes live in key people's heads" },
+                        { id: "adhoc", label: "Ad-hoc / Informal", desc: "Slack/WhatsApp informal approvals" },
                       ].map((item) => (
                         <button
                           key={item.id}
-                          onClick={() => setProcessState(item.id)}
                           type="button"
-                          className={`p-3 border text-xs rounded text-left transition-all cursor-pointer ${
-                            processState === item.id
-                              ? "bg-accent/10 border-accent/40 text-foreground font-semibold"
+                          onClick={() => setDocumentationState(item.id as any)}
+                          className={`p-3 border rounded text-left transition-all cursor-pointer ${
+                            documentationState === item.id
+                              ? "bg-accent/15 border-accent text-foreground font-semibold"
                               : "border-border hover:bg-secondary/40 text-muted-foreground"
                           }`}
                         >
-                          <div className="font-semibold">{item.label}</div>
-                          <div className="text-[10px] text-muted-foreground mt-0.5">{item.sub}</div>
+                          <div className="text-xs font-semibold">{item.label}</div>
+                          <div className="text-[10px] text-muted-foreground mt-1 leading-snug">{item.desc}</div>
                         </button>
                       ))}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2 panel p-4 bg-background/50 border border-border">
+                    <div>
+                      <label htmlFor="unowned-steps" className="label-eyebrow flex items-center justify-between">
+                        <span>Unowned Steps / Missing RACI Owners</span>
+                        <span className="font-mono text-xs font-bold text-amber-500">{unownedStepsCount} steps</span>
+                      </label>
+                      <input
+                        id="unowned-steps"
+                        type="range"
+                        min={0}
+                        max={10}
+                        value={unownedStepsCount}
+                        onChange={(e) => setUnownedStepsCount(Number(e.target.value))}
+                        className="mt-3 w-full accent-accent cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[9px] text-muted-foreground font-mono mt-1">
+                        <span>0 (Fully owned)</span>
+                        <span>10 (Severe chaos)</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="handoff-delay" className="label-eyebrow flex items-center justify-between">
+                        <span>Handoff Delay Friction</span>
+                        <span className="font-mono text-xs font-bold text-signal-bad">{handoffDelay}%</span>
+                      </label>
+                      <input
+                        id="handoff-delay"
+                        type="range"
+                        min={10}
+                        max={90}
+                        step={5}
+                        value={handoffDelay}
+                        onChange={(e) => setHandoffDelay(Number(e.target.value))}
+                        className="mt-3 w-full accent-accent cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[9px] text-muted-foreground font-mono mt-1">
+                        <span>10% (Fluid)</span>
+                        <span>90% (Stalled approvals)</span>
+                      </div>
                     </div>
                   </div>
                 </div>
               )}
 
+              {/* STEP 3: LIVE Value Preview & Arianna's Interactive What-If Simulator */}
               {wizardStep === 3 && (
-                <div className="space-y-5">
-                  <div>
-                    <h4 className="text-sm font-semibold text-foreground">
-                      Step 3: Strategic Goals
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Specify what improvements you want the diagnostic engine to target.
-                    </p>
+                <div className="space-y-6 animate-slide-in">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h4 className="text-base font-semibold text-foreground flex items-center gap-2">
+                        <span>Step 3: Live Assessment Preview &amp; What-If Simulator</span>
+                        <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20">LIVE CALCULATED</span>
+                      </h4>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Review your real-time diagnostic benchmarks before unlocking your enterprise report.
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    {[
-                      "Reduce process delays",
-                      "Increase accountability",
-                      "Prepare data structures for AI",
-                      "Reduce manual re-keying & duplication",
-                    ].map((g) => {
-                      const active = goals.includes(g);
-                      return (
-                        <button
-                          key={g}
-                          onClick={() => handleToggleGoal(g)}
-                          type="button"
-                          className={`flex items-start gap-3 border p-3 rounded text-xs transition-all w-full text-left cursor-pointer ${
-                            active
-                              ? "bg-accent/10 border-accent/40 text-foreground font-semibold"
-                              : "border-border hover:bg-secondary/40 text-muted-foreground"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            readOnly
-                            className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                          />
-                          <span>{g}</span>
-                        </button>
-                      );
-                    })}
+                  {/* Primary Calculated Scores Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="panel p-3.5 bg-card border border-border text-center">
+                      <div className="text-[10px] font-mono text-muted-foreground uppercase">Ownership Score</div>
+                      <div className="text-2xl font-bold font-mono mt-1 text-amber-400">{simOwnershipScore}/100</div>
+                    </div>
+
+                    <div className="panel p-3.5 bg-card border border-border text-center">
+                      <div className="text-[10px] font-mono text-muted-foreground uppercase">Workflow Health</div>
+                      <div className="text-2xl font-bold font-mono mt-1 text-sky-400">{simWorkflowScore}/100</div>
+                    </div>
+
+                    <div className="panel p-3.5 bg-card border border-border text-center">
+                      <div className="text-[10px] font-mono text-muted-foreground uppercase">AI Readiness</div>
+                      <div className={`text-2xl font-bold font-mono mt-1 ${simReadinessScore >= 75 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {simReadinessScore}/100
+                      </div>
+                    </div>
+
+                    <div className="panel p-3.5 bg-card border border-border text-center">
+                      <div className="text-[10px] font-mono text-muted-foreground uppercase">Estimated Annual Loss</div>
+                      <div className="text-lg font-bold font-mono mt-2 text-rose-400">${estimatedAnnualCostLoss}</div>
+                    </div>
+                  </div>
+
+                  {/* Arianna's Interactive What-If Simulator Component */}
+                  <div className="panel p-5 bg-card/60 border border-accent/30 rounded-lg space-y-4">
+                    <div className="flex items-center justify-between border-b border-border pb-3">
+                      <div className="flex items-center gap-2">
+                        <TrendingUp className="size-4 text-accent" />
+                        <span className="text-xs font-bold text-foreground">Interactive What-If Improvement Simulator</span>
+                      </div>
+                      <span className="text-[10px] font-mono text-muted-foreground">Toggle remediation steps to see dynamic score leaps</span>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <button
+                        type="button"
+                        onClick={() => setSimOwnerAssigned(!simOwnerAssigned)}
+                        className={`p-3 border rounded text-left transition-all cursor-pointer flex flex-col justify-between ${
+                          simOwnerAssigned
+                            ? "bg-accent/15 border-accent text-foreground"
+                            : "bg-background/40 border-border text-muted-foreground hover:bg-secondary/30"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                          <span>Assign Process Owner</span>
+                          {simOwnerAssigned ? <CheckCircle2 className="size-3.5 text-accent" /> : <span className="text-[10px]">+</span>}
+                        </div>
+                        <div className="text-[10px] font-mono mt-2 text-emerald-400 font-semibold">
+                          {simOwnerAssigned ? "Ownership: +28 pts" : "Simulate owner assignment"}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSimApprovalEliminated(!simApprovalEliminated)}
+                        className={`p-3 border rounded text-left transition-all cursor-pointer flex flex-col justify-between ${
+                          simApprovalEliminated
+                            ? "bg-accent/15 border-accent text-foreground"
+                            : "bg-background/40 border-border text-muted-foreground hover:bg-secondary/30"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                          <span>Eliminate Re-approval Loop</span>
+                          {simApprovalEliminated ? <CheckCircle2 className="size-3.5 text-accent" /> : <span className="text-[10px]">+</span>}
+                        </div>
+                        <div className="text-[10px] font-mono mt-2 text-sky-400 font-semibold">
+                          {simApprovalEliminated ? "Workflow: +24 pts" : "Simulate approval reduction"}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSimDataSyncStandardized(!simDataSyncStandardized)}
+                        className={`p-3 border rounded text-left transition-all cursor-pointer flex flex-col justify-between ${
+                          simDataSyncStandardized
+                            ? "bg-accent/15 border-accent text-foreground"
+                            : "bg-background/40 border-border text-muted-foreground hover:bg-secondary/30"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                          <span>Standardize Data Sync</span>
+                          {simDataSyncStandardized ? <CheckCircle2 className="size-3.5 text-accent" /> : <span className="text-[10px]">+</span>}
+                        </div>
+                        <div className="text-[10px] font-mono mt-2 text-indigo-400 font-semibold">
+                          {simDataSyncStandardized ? "AI Readiness: +15 pts" : "Simulate data pipeline"}
+                        </div>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 text-xs border-t border-border">
+                      <span className="text-muted-foreground">Automation Readiness Status:</span>
+                      <span className={`font-semibold flex items-center gap-1.5 ${isAutomationUnlocked ? "text-emerald-400" : "text-amber-400"}`}>
+                        <Cpu className="size-3.5" />
+                        <span>{isAutomationUnlocked ? "AUTOMATION UNLOCKED — High Readiness" : "REMEDIATION REQUIRED — Resolve Ownership Gaps First"}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Value Unlock Banner */}
+                  <div className="p-4 bg-primary/10 border border-primary/30 rounded flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-foreground">Operational Diagnostic Ready</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        Create an enterprise account or sign in to save this diagnostic assessment to PostgreSQL and generate full board reports.
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Footer Buttons */}
-            <div className="border-t border-border px-6 py-4 bg-secondary/10 flex items-center justify-between">
+            {/* Modal Footer Controls */}
+            <div className="border-t border-border px-6 py-4 bg-secondary/20 flex items-center justify-between">
               <button
+                type="button"
                 onClick={() => {
                   if (wizardStep === 1) setWizardOpen(false);
-                  else setWizardStep((s) => s - 1);
+                  else setWizardStep((s) => (s - 1) as any);
                 }}
                 className="border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary rounded transition-colors cursor-pointer text-foreground"
               >
                 {wizardStep === 1 ? "Cancel" : "Back"}
               </button>
 
+              {wizardStep < 3 ? (
+                <button
+                  type="button"
+                  onClick={() => setWizardStep((s) => (s + 1) as any)}
+                  className="bg-primary text-primary-foreground px-5 py-2.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Next: {wizardStep === 1 ? "Handoff Friction" : "Live Preview"}</span>
+                  <ArrowRight className="size-3.5" />
+                </button>
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignUp(true);
+                      setAuthModalOpen(true);
+                    }}
+                    className="bg-accent text-accent-foreground px-5 py-2.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity shadow-md flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Unlock Full Report &amp; Save Progress</span>
+                    <ArrowRight className="size-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* AUTHENTICATION GATE MODAL (REGISTER / SIGN IN)                            */}
+      {/* ========================================================================= */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+          <div className="w-full max-w-md bg-card border border-border rounded-lg shadow-2xl p-8 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setAuthModalOpen(false)}
+              className="absolute top-4 right-4 text-muted-foreground hover:text-foreground p-1"
+            >
+              <X className="size-4" />
+            </button>
+
+            <div className="text-center space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-accent font-semibold text-xs font-mono uppercase tracking-wider">
+                <ShieldCheck className="size-4" />
+                <span>Enterprise Portal</span>
+              </div>
+              <h2 className="text-xl font-bold text-foreground">
+                {isSignUp ? "Create Account & Unlock Report" : "Sign In to OpsArchitect AI"}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {isSignUp
+                  ? "Save your live diagnostic assessment into PostgreSQL and open your executive dashboard."
+                  : "Access your saved organization diagnostics and automation blueprints."}
+              </p>
+            </div>
+
+            {/* Auth Toggle Tabs */}
+            <div className="flex border-b border-border">
               <button
-                onClick={() => {
-                  if (wizardStep < 3) setWizardStep((s) => s + 1);
-                  else handleFinishWizard();
-                }}
-                disabled={updateCompanyMutation.isPending || saveDiagnosticMutation.isPending}
-                className="bg-primary text-primary-foreground px-5 py-2.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+                type="button"
+                onClick={() => setIsSignUp(true)}
+                className={`flex-1 pb-2.5 text-xs font-semibold text-center border-b-2 transition-all cursor-pointer ${
+                  isSignUp ? "border-accent text-accent" : "border-transparent text-muted-foreground"
+                }`}
               >
-                <span>{wizardStep === 3 ? "Complete & Launch Diagnostics" : "Next step"}</span>
-                {wizardStep < 3 && <ArrowRight className="size-3" />}
+                Register
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSignUp(false)}
+                className={`flex-1 pb-2.5 text-xs font-semibold text-center border-b-2 transition-all cursor-pointer ${
+                  !isSignUp ? "border-accent text-accent" : "border-transparent text-muted-foreground"
+                }`}
+              >
+                Sign In
               </button>
             </div>
+
+            <form onSubmit={handleAuthSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="auth-email" className="label-eyebrow flex items-center gap-1.5">
+                  <Mail className="size-3.5" />
+                  <span>Work Email</span>
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  placeholder="you@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="auth-pass" className="label-eyebrow flex items-center gap-1.5">
+                  <Lock className="size-3.5" />
+                  <span>Password</span>
+                </label>
+                <input
+                  id="auth-pass"
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
+                  required
+                />
+              </div>
+
+              {isSignUp && (
+                <div>
+                  <label htmlFor="auth-cname" className="label-eyebrow flex items-center gap-1.5">
+                    <Users className="size-3.5" />
+                    <span>Organisation Name</span>
+                  </label>
+                  <input
+                    id="auth-cname"
+                    type="text"
+                    placeholder="Acme Corp"
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded"
+                    required
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authMutation.isPending}
+                className="mt-6 w-full bg-primary text-primary-foreground py-2.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <span>{authMutation.isPending ? "Connecting..." : isSignUp ? "Create Account & Save" : "Access Platform"}</span>
+                <ArrowRight className="size-3.5" />
+              </button>
+            </form>
           </div>
         </div>
       )}

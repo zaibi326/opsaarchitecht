@@ -1,5 +1,6 @@
 import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import { query } from "./db-postgres";
 
 export interface AuthenticatedContext {
@@ -11,23 +12,32 @@ export interface AuthenticatedContext {
   organizationId: string;
 }
 
-// Simple SHA-256 password hashing helper
-export function hashPassword(password: string): string {
-  return crypto.createHash("sha256").update(password).digest("hex");
+// Normalize email input to lowercase and trimmed
+export function normalizeEmail(email: string): string {
+  return (email || "").trim().toLowerCase();
 }
 
-// Generate random session token
+// Enterprise bcrypt password hashing helper (10 rounds salt)
+export function hashPassword(password: string): string {
+  return bcrypt.hashSync(password, 10);
+}
+
+// Enterprise bcrypt password verification helper
+export function comparePassword(password: string, hash: string): boolean {
+  return bcrypt.compareSync(password, hash);
+}
+
+// Generate random cryptographic session token
 export function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-// Authenticate current session request
+// Authenticate current session request against PostgreSQL
 export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
   try {
     const sessionToken = getCookie("session_token");
 
     if (!sessionToken) {
-      console.log("[AUTH_SESSION] No session cookie found.");
       return null;
     }
 
@@ -47,20 +57,17 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
 
     if (expiresAt.getTime() < Date.now()) {
       console.warn(`[AUTH_SESSION_EXPIRED] Session token expired at: ${session.expires_at}`);
-      // Session expired, clean up
       await query("DELETE FROM sessions WHERE id = $1", [sessionToken]);
       return null;
     }
 
-    // Get active user organization
+    // Get active user organization from PostgreSQL
     const orgRes = await query(
       "SELECT organization_id FROM user_organizations WHERE user_id = $1 LIMIT 1",
       [session.user_id],
     );
 
     const organizationId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
-
-    console.log(`[AUTH_SESSION_SUCCESS] User authenticated successfully: ${session.email} | Organization: ${organizationId}`);
 
     return {
       user: {
@@ -76,13 +83,13 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
   }
 }
 
-// Create new user session cookie
+// Create new user session cookie in PostgreSQL
 export async function createSession(userId: string): Promise<string> {
   const token = generateToken();
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 30); // 30 days expiry
 
-  // Insert session
+  // Insert session into PostgreSQL
   await query(
     "INSERT INTO sessions (id, user_id, expires_at) VALUES ($1, $2, $3)",
     [token, userId, expiresAt],
@@ -100,7 +107,7 @@ export async function createSession(userId: string): Promise<string> {
   return token;
 }
 
-// Destroy session cookie
+// Destroy session cookie and remove from PostgreSQL
 export async function destroySession(): Promise<void> {
   try {
     const sessionToken = getCookie("session_token");
@@ -108,9 +115,10 @@ export async function destroySession(): Promise<void> {
       await query("DELETE FROM sessions WHERE id = $1", [sessionToken]);
     }
   } catch {
-    // Ignore
+    // Gracefully handle missing session
   }
 
   // Clear cookie
   deleteCookie("session_token");
 }
+
