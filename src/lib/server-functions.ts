@@ -758,16 +758,42 @@ export const toggleRemediationItem = createServerFn({ method: "POST" })
   });
 
 export const createBooking = createServerFn({ method: "POST" })
-  .validator((d: { name: string; role: string; company: string; email: string; context: string }) => d)
+  .validator(
+    (d: { name: string; role?: string; company: string; email: string; context?: string }) => d,
+  )
   .handler(async ({ data }) => {
-    const ctx = await getAuthenticatedContext();
-    const orgId = ctx?.organizationId || null;
-
-    await query(
-      "INSERT INTO bookings (organization_id, name, email, role, company, context) VALUES ($1, $2, $3, $4, $5, $6)",
-      [orgId, data.name, data.email, data.role, data.company, data.context],
+    const normalizedEmail = normalizeEmail(data.email);
+    console.log(
+      `[BOOKING_CREATE] Session booking request received for: ${data.name} (${normalizedEmail}) | Company: ${data.company}`,
     );
-    return { success: true };
+
+    if (!data.name || !normalizedEmail || !data.company) {
+      throw new Error("Full name, organisation, and work email are required.");
+    }
+
+    const ctx = await getAuthenticatedContext();
+    const rawOrgId = ctx?.organizationId;
+    const isUuid =
+      typeof rawOrgId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawOrgId);
+    const orgId = isUuid ? rawOrgId : null;
+
+    const res = await query(
+      "INSERT INTO bookings (organization_id, name, email, role, company, context) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+      [
+        orgId,
+        data.name.trim(),
+        normalizedEmail,
+        (data.role || "").trim() || "—",
+        data.company.trim(),
+        (data.context || "").trim(),
+      ],
+    );
+
+    const bookingId = res.rows[0]?.id;
+    console.log(`[BOOKING_SUCCESS] Strategy booking saved to PostgreSQL. Booking ID: ${bookingId}`);
+
+    return { success: true, bookingId };
   });
 
 // ==========================================

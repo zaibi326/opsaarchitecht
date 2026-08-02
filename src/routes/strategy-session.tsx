@@ -28,7 +28,9 @@ function StrategySession() {
   const [context, setContext] = useState("");
 
   const bookingMutation = useMutation({
-    mutationFn: createBooking,
+    mutationFn: async (payload: { name: string; role?: string; company: string; email: string; context?: string }) => {
+      return await createBooking(payload);
+    },
     onSuccess: () => {
       toast.success(
         "Strategy session request received. An operating-model architect will contact you shortly.",
@@ -39,23 +41,23 @@ function StrategySession() {
       setEmail("");
       setContext("");
     },
-    onError: () => {
-      toast.error("Failed to submit request. Please try again.");
+    onError: (err: any) => {
+      toast.error(err?.message || "Failed to submit strategy session request. Please try again.");
     },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !company) {
-      toast.error("Please fill in all required fields.");
+    if (!name.trim() || !email.trim() || !company.trim()) {
+      toast.error("Please fill in all required fields (Full name, Organisation, and Work email).");
       return;
     }
     bookingMutation.mutate({
-      name,
-      role,
-      company,
-      email,
-      context,
+      name: name.trim(),
+      role: role.trim(),
+      company: company.trim(),
+      email: email.trim(),
+      context: context.trim(),
     });
   };
 

@@ -75,8 +75,21 @@ async function runFullStabilizationTests() {
   const deletedSessRes = await query("SELECT * FROM sessions WHERE id = $1", [token]);
   assert(deletedSessRes.rowCount === 0, "Session token deleted from PostgreSQL on logout");
 
-  // 5. Assessment Math & Arianna's What-If Simulator Scoring
-  console.log("\n--- TEST PHASE 5: WHAT-IF SIMULATOR SCORING MATH ---");
+  // 5. Strategy Session Booking Database Verification
+  console.log("\n--- TEST PHASE 5: STRATEGY SESSION BOOKING WORKFLOW ---");
+  const bookingEmail = `booking_${Date.now()}@acme.co.uk`;
+  const bookingRes = await query(
+    "INSERT INTO bookings (organization_id, name, email, role, company, context) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, company",
+    [null, "Jane Doe", bookingEmail, "Chief Operations Officer", "Acme Holdings", "SAP workflow optimization"],
+  );
+  assert(bookingRes.rowCount === 1, "Guest strategy session booking saved into PostgreSQL bookings table");
+  const bookingId = bookingRes.rows[0].id;
+
+  const readBookingRes = await query("SELECT id, name, email, company, context FROM bookings WHERE id = $1", [bookingId]);
+  assert(readBookingRes.rowCount === 1 && readBookingRes.rows[0].email === bookingEmail, "Strategy session booking retrieved from PostgreSQL");
+
+  // 6. Assessment Math & Arianna's What-If Simulator Scoring
+  console.log("\n--- TEST PHASE 6: WHAT-IF SIMULATOR SCORING MATH ---");
   const mockDbState: any = {
     authenticated: true,
     company: { name: "Test Corp", headcount: 350, departments: 4, analyst: "Analyst", assessedOn: "02/08/2026" },
