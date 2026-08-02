@@ -91,15 +91,22 @@ try {
 
 const { Pool } = pg;
 
-const connectionString =
-  process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/opsarchitect";
+let poolInstance: pg.Pool | null = null;
 
-export const pool = new Pool({
-  connectionString,
-  ssl: process.env.DATABASE_URL?.includes("sslmode=require")
-    ? { rejectUnauthorized: false }
-    : false,
-});
+// Creating a pg Pool may perform runtime I/O/random generation. Keep it inside
+// the server-function request instead of evaluating it in the Worker global scope.
+export function getPool(): pg.Pool {
+  if (poolInstance) return poolInstance;
+  const connectionString =
+    process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/opsarchitect";
+  poolInstance = new Pool({
+    connectionString,
+    ssl: process.env.DATABASE_URL?.includes("sslmode=require")
+      ? { rejectUnauthorized: false }
+      : false,
+  });
+  return poolInstance;
+}
 
 let migrationsRun = false;
 let migrationsPromise: Promise<void> | null = null;
@@ -110,7 +117,7 @@ async function runAutoMigrations() {
     migrationsPromise = (async () => {
       console.log("DATABASE: Probing connection and running auto migrations on PostgreSQL...");
       try {
-        const client = await pool.connect();
+        const client = await getPool().connect();
         client.release();
         const { runMigrations } = await import("./migrations");
         await runMigrations();
@@ -125,18 +132,13 @@ async function runAutoMigrations() {
   return migrationsPromise;
 }
 
-// Trigger migrations immediately on load
-runAutoMigrations().catch((err) => {
-  console.error("DATABASE: Initialization failed on startup:", err.message);
-});
-
 export async function query(text: string, params?: unknown[]) {
   // Fail fast: ensure connection probe/migrations completed before running query
   await runAutoMigrations();
 
   const start = Date.now();
   try {
-    const result = await pool.query(text, params);
+    const result = await getPool().query(text, params);
     const duration = Date.now() - start;
     console.log(
       `[DB_QUERY] POSTGRES (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
