@@ -287,6 +287,10 @@ export const loginUser = createServerFn({ method: "POST" })
         [normalized],
       );
     } catch (dbErr: any) {
+      console.error(`[AUTH_LOGIN_ERROR] Database query failed: ${dbErr.message}`);
+      throw dbErr;
+    }
+
     if (userRes.rowCount === 0) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${normalized}`);
       throw new Error("Invalid email or password.");
