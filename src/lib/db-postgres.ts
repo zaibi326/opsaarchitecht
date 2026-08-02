@@ -1,6 +1,5 @@
 import pg from "pg";
-import fs from "node:fs";
-import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 
 export interface DbSchema {
   company: {
@@ -69,624 +68,218 @@ export interface DbSchema {
 const { Pool } = pg;
 
 let poolInstance: pg.Pool | null = null;
+let pgliteInstance: PGlite | null = null;
+let mode: "pg_pool" | "pglite" = "pglite";
 
-export function getPool(): pg.Pool {
-  if (poolInstance) return poolInstance;
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("Postgres unavailable in this runtime");
-  poolInstance = new Pool({
-    connectionString,
-    ssl: connectionString.includes("sslmode=require")
-      ? { rejectUnauthorized: false }
-      : false,
-  });
-  return poolInstance;
-}
-
-let usePostgres = false;
-
-// Async function to run PG connection probe
-async function probeDatabase() {
-  if (!process.env.DATABASE_URL) {
-    usePostgres = false;
-    return;
-  }
-  try {
-    const client = await getPool().connect();
-    client.release();
-    usePostgres = true;
-    console.log("DATABASE: PostgreSQL is connected. Operating in SQL mode.");
-
-    // Trigger auto migrations on PostgreSQL
-    const { runMigrations } = await import("./migrations");
-    await runMigrations();
-  } catch (error: any) {
-    console.warn("DATABASE: PostgreSQL not reachable (" + error.message + "). Falling back to local JSON multi-tenant database.");
-    usePostgres = false;
-  }
-}
-
-let probePromise: Promise<void> | null = null;
-
-export function getProbePromise(): Promise<void> {
-  if (!probePromise) {
-    probePromise = probeDatabase();
-  }
-  return probePromise;
-}
-
-// Local JSON File Database Mock Schema Manager.
-// Serverless runtimes have no writable filesystem, so fall back to an
-// in-memory store instead of throwing during module init.
-let JSON_DB_FILE = "db_multitenant.json";
-try {
-  JSON_DB_FILE = path.join(process.cwd(), "db_multitenant.json");
-} catch {
-  // keep relative default
-}
-
-let memoryDb: any = null;
-let fileDbUsable = true;
-// Durable cloud persistence: serverless isolates lose in-memory/file state,
-// which silently destroyed accounts + sessions between requests.
-const CLOUD_STATE_ID = "opsarchitect";
-let cloudUsable = true;
-let cache: { db: any; at: number } | null = null;
-const CACHE_TTL_MS = 750;
-let batchDepth = 0;
-let batchDirty = false;
-
-// Groups many writes into a single cloud round-trip. Without this, flows like
-// signup (30+ sequential writes) take many seconds and appear to hang.
-export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
-  batchDepth++;
-  try {
-    return await fn();
-  } finally {
-    batchDepth--;
-    if (batchDepth === 0 && batchDirty) {
-      batchDirty = false;
-      if (cache?.db) await writeCloudDb(cache.db);
+function getPgEngine() {
+  if (process.env.DATABASE_URL) {
+    mode = "pg_pool";
+    if (!poolInstance) {
+      poolInstance = new Pool({
+        connectionString: process.env.DATABASE_URL,
+        ssl: process.env.DATABASE_URL.includes("sslmode=require")
+          ? { rejectUnauthorized: false }
+          : false,
+      });
     }
-  }
-}
-
-async function getAdmin() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("cloud env missing");
-  const { createClient } = await import("@supabase/supabase-js");
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input: any, init: any) => {
-        const headers = new Headers(init?.headers);
-        headers.set("apikey", key);
-        if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
-        return fetch(input, { ...init, headers });
-      },
-    },
-  });
-}
-
-async function readCloudDb(): Promise<any | null> {
-  if (!cloudUsable) return null;
-  if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.db;
-  try {
-    const admin = await getAdmin();
-    const { data, error } = await admin
-      .from("app_state")
-      .select("data")
-      .eq("id", CLOUD_STATE_ID)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) {
-      const fresh = defaultDbStructure();
-      await admin.from("app_state").upsert({ id: CLOUD_STATE_ID, data: fresh });
-      cache = { db: fresh, at: Date.now() };
-      return fresh;
+    return { type: "pg_pool" as const, instance: poolInstance };
+  } else {
+    mode = "pglite";
+    if (!pgliteInstance) {
+      pgliteInstance = new PGlite("./.pgdata");
     }
-    const db = { ...defaultDbStructure(), ...(data.data || {}) };
-    cache = { db, at: Date.now() };
-    return db;
-  } catch (e: any) {
-    console.warn("DATABASE: cloud state unavailable (" + e?.message + "). Using local fallback.");
-    cloudUsable = false;
-    return null;
+    return { type: "pglite" as const, instance: pgliteInstance };
   }
 }
 
-async function writeCloudDb(db: any): Promise<boolean> {
-  if (!cloudUsable) return false;
-  cache = { db, at: Date.now() };
-  try {
-    const admin = await getAdmin();
-    const { error } = await admin
-      .from("app_state")
-      .upsert({ id: CLOUD_STATE_ID, data: db, updated_at: new Date().toISOString() });
-    if (error) throw error;
-    return true;
-  } catch (e: any) {
-    console.warn("DATABASE: cloud state write failed (" + e?.message + ").");
-    cloudUsable = false;
-    return false;
-  }
-}
+let migrationsRun = false;
+let migrationsPromise: Promise<void> | null = null;
 
-function defaultDbStructure() {
-  return {
-      users: [],
-      organizations: [],
-      user_organizations: [],
-      sessions: [],
-      diagnostics: [],
-      workflow_nodes: [],
-      workflow_edges: [],
-      ownership: [],
-      bottlenecks: [],
-      remediation_completed: [],
-      bookings: [],
-      automations: [],
-      automation_runs: [],
-  };
-}
-
-function initJsonDb() {
-  if (!fileDbUsable) return;
-  try {
-    if (!fs.existsSync(JSON_DB_FILE)) {
-      fs.writeFileSync(JSON_DB_FILE, JSON.stringify(defaultDbStructure(), null, 2), "utf-8");
-    }
-  } catch {
-    fileDbUsable = false;
-  }
-}
-
-function readJsonDb(): any {
-  if (fileDbUsable) {
-    try {
-      initJsonDb();
-      if (fileDbUsable) {
-        return JSON.parse(fs.readFileSync(JSON_DB_FILE, "utf-8"));
-      }
-    } catch {
-      fileDbUsable = false;
-    }
-  }
-  if (!memoryDb) memoryDb = defaultDbStructure();
-  return memoryDb;
-}
-
-async function saveJsonDb(data: any) {
-  if (batchDepth > 0 && cloudUsable) {
-    cache = { db: data, at: Date.now() };
-    batchDirty = true;
-    return;
-  }
-  if (await writeCloudDb(data)) { memoryDb = data; return; }
-  if (fileDbUsable) {
-    try {
-      fs.writeFileSync(JSON_DB_FILE, JSON.stringify(data, null, 2), "utf-8");
-      return;
-    } catch {
-      fileDbUsable = false;
-    }
-  }
-  memoryDb = data;
-}
-
-async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
-  const db = (await readCloudDb()) ?? readJsonDb();
-  const cleanSql = text.trim();
-
-  // 1. SELECT Dispatcher
-  if (cleanSql.toUpperCase().startsWith("SELECT")) {
-    const tableMatch = cleanSql.match(/FROM\s+(\w+)/i);
-    if (tableMatch) {
-      const tableName = tableMatch[1].toLowerCase();
-
-      // Custom session + user join lookup
-      if (cleanSql.includes("FROM sessions s JOIN users u")) {
-        const sess = db.sessions.find((s: any) => s.id === params[0]);
-        if (!sess) return { rows: [], rowCount: 0 };
-        const u = db.users.find((x: any) => x.id === sess.user_id);
-        if (!u) return { rows: [], rowCount: 0 };
-        return {
-          rows: [
-            {
-              user_id: sess.user_id,
-              expires_at: sess.expires_at,
-              email: u.email,
-              role: u.role,
-            },
-          ],
-          rowCount: 1,
-        };
-      }
-
-      if (db[tableName]) {
-        let rows = db[tableName];
-
-        // Filter organization boundary
-        if (cleanSql.includes("organization_id = $1")) {
-          rows = rows.filter((x: any) => x.organization_id === params[0]);
-        }
-
-        // Map database columns to standard schema keys
-        if (tableName === "diagnostics") {
-          rows = rows.map((r: any) => ({
-            id: r.section_id,
-            status: r.status,
-            captured: r.captured,
-          }));
-        } else if (tableName === "workflow_nodes") {
-          rows = rows.map((r: any) => ({
-            id: r.node_id,
-            label: r.label,
-            x: r.x,
-            y: r.y,
-            layer: r.layer,
-            flag: r.flag,
-            description: r.description,
-          }));
-        } else if (tableName === "workflow_edges") {
-          rows = rows.map((r: any) => ({
-            id: r.edge_id,
-            source: r.source,
-            target: r.target,
-          }));
-        } else if (tableName === "ownership") {
-          rows = rows.map((r: any) => ({
-            step: r.step,
-            processOwner: r.process_owner,
-            decisionOwner: r.decision_owner,
-            dataOwner: r.data_owner,
-            kpiOwner: r.kpi_owner,
-            aiOwner: r.ai_owner,
-            issue: r.issue,
-          }));
-        } else if (tableName === "bottlenecks") {
-          rows = rows.map((r: any) => ({
-            id: r.bottleneck_id,
-            title: r.title,
-            category: r.category,
-            impact: r.impact,
-            priority: r.priority,
-            rootCause: r.root_cause,
-            recommendation: r.recommendation,
-            resolved: r.resolved,
-          }));
-        } else if (tableName === "remediation_completed") {
-          rows = rows.map((r: any) => ({ item_name: r.item_name }));
-        } else if (tableName === "bookings") {
-          rows = rows.map((r: any) => ({
-            id: r.id,
-            name: r.name,
-            email: r.email,
-            role: r.role,
-            company: r.company,
-            context: r.context,
-            requestedAt: r.requested_at,
-          }));
-        } else if (tableName === "automations") {
-          rows = rows.map((r: any) => ({
-            id: r.id,
-            name: r.name,
-            triggerType: r.trigger_type,
-            actions: r.actions,
-            status: r.status,
-            createdAt: r.created_at,
-          }));
-        } else if (tableName === "automation_runs") {
-          rows = rows.map((r: any) => ({
-            id: r.id,
-            status: r.status,
-            payload: r.payload,
-            result: r.result,
-            createdAt: r.created_at,
-          }));
-        }
-
-        // Custom filter checks
-        if (cleanSql.includes("WHERE email = $1")) {
-          rows = rows.filter((x: any) => x.email.toLowerCase() === params[0].toLowerCase());
-        } else if (cleanSql.includes("WHERE user_id = $1")) {
-          rows = rows.filter((x: any) => x.user_id === params[0]);
-        } else if (cleanSql.includes("WHERE id = $1")) {
-          rows = rows.filter((x: any) => x.id === params[0]);
-        }
-
-        return { rows, rowCount: rows.length };
-      }
-    }
-  }
-
-  // 2. DELETE Dispatcher
-  if (cleanSql.toUpperCase().startsWith("DELETE")) {
-    const tableMatch = cleanSql.match(/FROM\s+(\w+)/i);
-    if (tableMatch) {
-      const tableName = tableMatch[1].toLowerCase();
-      if (db[tableName]) {
-        if (cleanSql.includes("organization_id = $1 AND section_id = $2")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.section_id === params[1]),
-          );
-        } else if (cleanSql.includes("organization_id = $1 AND step = $2")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.step === params[1]),
-          );
-        } else if (cleanSql.includes("organization_id = $1 AND bottleneck_id = $2")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.bottleneck_id === params[1]),
-          );
-        } else if (cleanSql.includes("organization_id = $1 AND item_name = $2")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.item_name === params[1]),
-          );
-        } else if (cleanSql.includes("organization_id = $1 AND node_id = $2")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.node_id === params[1]),
-          );
-        } else if (cleanSql.includes("organization_id = $1 AND (source = $2 OR target = $2)")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) =>
-              !(
-                x.organization_id === params[0] &&
-                (x.source === params[1] || x.target === params[1])
-              ),
-          );
-        } else if (cleanSql.includes("organization_id = $1 AND id = $2")) {
-          db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.id === params[1]),
-          );
-        } else if (cleanSql.includes("WHERE id = $1")) {
-          db[tableName] = db[tableName].filter((x: any) => x.id !== params[0]);
-        } else if (cleanSql.includes("organization_id = $1")) {
-          db[tableName] = db[tableName].filter((x: any) => x.organization_id !== params[0]);
-        }
-        await saveJsonDb(db);
-        return { rows: [], rowCount: 1 };
-      }
-    }
-  }
-
-  // 3. UPDATE Dispatcher
-  if (cleanSql.toUpperCase().startsWith("UPDATE")) {
-    const tableMatch = cleanSql.match(/UPDATE\s+(\w+)/i);
-    if (tableMatch) {
-      const tableName = tableMatch[1].toLowerCase();
-      if (tableName === "organizations") {
-        const idx = db.organizations.findIndex((x: any) => x.id === params[4]);
-        if (idx !== -1) {
-          db.organizations[idx].name = params[0];
-          db.organizations[idx].headcount = params[1];
-          db.organizations[idx].departments = params[2];
-          db.organizations[idx].analyst = params[3];
-        }
-      } else if (tableName === "bottlenecks") {
-        const idx = db.bottlenecks.findIndex(
-          (x: any) => x.organization_id === params[0] && x.bottleneck_id === params[1],
-        );
-        if (idx !== -1) {
-          if (cleanSql.includes("resolved = NOT resolved")) {
-            db.bottlenecks[idx].resolved = !db.bottlenecks[idx].resolved;
-          } else if (cleanSql.includes("resolved = TRUE")) {
-            db.bottlenecks[idx].resolved = true;
-          }
-        }
-      } else if (tableName === "automations") {
-        const idx = db.automations.findIndex(
-          (x: any) => x.organization_id === params[1] && x.id === params[2],
-        );
-        if (idx !== -1) {
-          db.automations[idx].status = params[0];
-        }
-      } else if (tableName === "ownership") {
-        const fieldMatch = cleanSql.match(/SET\s+(\w+)\s*=/i);
-        if (fieldMatch) {
-          const field = fieldMatch[1];
-          const idx = db.ownership.findIndex(
-            (x: any) => x.organization_id === params[1] && x.step === params[2],
-          );
-          if (idx !== -1) {
-            db.ownership[idx][field] = params[0];
-            db.ownership[idx].issue = "none";
-          }
-        }
-      }
-      await saveJsonDb(db);
-      return { rows: [], rowCount: 1 };
-    }
-  }
-
-  // 4. INSERT Dispatcher
-  if (cleanSql.toUpperCase().startsWith("INSERT")) {
-    const tableMatch = cleanSql.match(/INSERT\s+INTO\s+(\w+)/i);
-    if (tableMatch) {
-      const tableName = tableMatch[1].toLowerCase();
-
-      if (tableName === "users") {
-        const id = `u-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        const user = {
-          id,
-          email: params[0],
-          password_hash: params[1],
-          role: "User",
-          created_at: new Date().toISOString(),
-        };
-        db.users.push(user);
-        await saveJsonDb(db);
-        return { rows: [{ id, email: user.email, role: user.role }], rowCount: 1 };
-      }
-
-      if (tableName === "organizations") {
-        const id = `org-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        const org = {
-          id,
-          name: params[0],
-          headcount: 0,
-          departments: 0,
-          analyst: "Analyst Desk",
-          assessed_on: params[1],
-        };
-        db.organizations.push(org);
-        await saveJsonDb(db);
-        return { rows: [{ id, name: org.name }], rowCount: 1 };
-      }
-
-      if (tableName === "user_organizations") {
-        db.user_organizations.push({
-          user_id: params[0],
-          organization_id: params[1],
-          role: "Owner",
-        });
-        await saveJsonDb(db);
-        return { rows: [], rowCount: 1 };
-      }
-
-      if (tableName === "sessions") {
-        db.sessions.push({ id: params[0], user_id: params[1], expires_at: params[2] });
-        await saveJsonDb(db);
-        return { rows: [], rowCount: 1 };
-      }
-
-      if (tableName === "diagnostics") {
-        const idx = db.diagnostics.findIndex(
-          (x: any) => x.organization_id === params[0] && x.section_id === params[1],
-        );
-        const row = {
-          organization_id: params[0],
-          section_id: params[1],
-          captured: params[2],
-          status: params[3],
-          updated_at: new Date().toISOString(),
-        };
-        if (idx !== -1) {
-          if (!cleanSql.includes("DO NOTHING")) db.diagnostics[idx] = row;
+export async function runAutoMigrations() {
+  if (migrationsRun) return;
+  if (!migrationsPromise) {
+    migrationsPromise = (async () => {
+      console.log(`[DATABASE_INIT] Initializing PostgreSQL engine (mode: ${process.env.DATABASE_URL ? "PRODUCTION_PG_POOL" : "WASM_PGLITE"})...`);
+      try {
+        const engine = getPgEngine();
+        if (engine.type === "pg_pool") {
+          const client = await engine.instance.connect();
+          client.release();
+          const { runMigrations } = await import("./migrations");
+          await runMigrations();
         } else {
-          db.diagnostics.push(row);
+          // Run DDL migrations on PGlite WASM PostgreSQL engine
+          try {
+            await engine.instance.exec('CREATE EXTENSION IF NOT EXISTS "pgcrypto";');
+          } catch {
+            // Ignored if extension is built-in
+          }
+
+          await engine.instance.exec(`
+            CREATE TABLE IF NOT EXISTS users (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              email VARCHAR(255) UNIQUE NOT NULL,
+              password_hash TEXT NOT NULL,
+              role VARCHAR(50) DEFAULT 'User',
+              created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS organizations (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              name VARCHAR(255) NOT NULL,
+              headcount INTEGER DEFAULT 0,
+              departments INTEGER DEFAULT 0,
+              analyst VARCHAR(255),
+              assessed_on VARCHAR(255),
+              created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS user_organizations (
+              user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              role VARCHAR(50) DEFAULT 'Member',
+              PRIMARY KEY (user_id, organization_id)
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+              id VARCHAR(255) PRIMARY KEY,
+              user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+              expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS diagnostics (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              section_id VARCHAR(255) NOT NULL,
+              captured TEXT[] NOT NULL DEFAULT '{}',
+              status VARCHAR(50) NOT NULL DEFAULT 'open',
+              updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+              UNIQUE(organization_id, section_id)
+            );
+            CREATE TABLE IF NOT EXISTS workflow_nodes (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              node_id VARCHAR(255) NOT NULL,
+              label VARCHAR(255) NOT NULL,
+              x REAL NOT NULL,
+              y REAL NOT NULL,
+              layer VARCHAR(255) NOT NULL,
+              flag VARCHAR(255) DEFAULT 'none',
+              description TEXT,
+              UNIQUE(organization_id, node_id)
+            );
+            CREATE TABLE IF NOT EXISTS workflow_edges (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              edge_id VARCHAR(255) NOT NULL,
+              source VARCHAR(255) NOT NULL,
+              target VARCHAR(255) NOT NULL,
+              UNIQUE(organization_id, edge_id)
+            );
+            CREATE TABLE IF NOT EXISTS ownership (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              step VARCHAR(255) NOT NULL,
+              process_owner VARCHAR(255) DEFAULT '—',
+              decision_owner VARCHAR(255) DEFAULT '—',
+              data_owner VARCHAR(255) DEFAULT '—',
+              kpi_owner VARCHAR(255) DEFAULT '—',
+              ai_owner VARCHAR(255) DEFAULT '—',
+              issue VARCHAR(255) DEFAULT 'no-owner',
+              UNIQUE(organization_id, step)
+            );
+            CREATE TABLE IF NOT EXISTS bottlenecks (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              bottleneck_id VARCHAR(255) NOT NULL,
+              title VARCHAR(255) NOT NULL,
+              category VARCHAR(255) NOT NULL,
+              impact TEXT NOT NULL,
+              priority VARCHAR(50) NOT NULL,
+              root_cause TEXT NOT NULL,
+              recommendation TEXT NOT NULL,
+              resolved BOOLEAN DEFAULT FALSE,
+              created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+              UNIQUE(organization_id, bottleneck_id)
+            );
+            CREATE TABLE IF NOT EXISTS remediation_completed (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              item_name VARCHAR(255) NOT NULL,
+              completed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+              UNIQUE(organization_id, item_name)
+            );
+            CREATE TABLE IF NOT EXISTS bookings (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              name VARCHAR(255) NOT NULL,
+              email VARCHAR(255) NOT NULL,
+              role VARCHAR(255),
+              company VARCHAR(255) NOT NULL,
+              context TEXT,
+              requested_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS automations (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              name VARCHAR(255) NOT NULL,
+              trigger_type VARCHAR(100) NOT NULL,
+              actions JSONB NOT NULL DEFAULT '[]',
+              status VARCHAR(50) DEFAULT 'active',
+              created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS automation_runs (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+              automation_id UUID REFERENCES automations(id) ON DELETE CASCADE,
+              status VARCHAR(50) NOT NULL,
+              payload JSONB NOT NULL DEFAULT '{}',
+              result TEXT,
+              created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+          `);
         }
-      } else if (tableName === "ownership") {
-        const idx = db.ownership.findIndex(
-          (x: any) => x.organization_id === params[0] && x.step === params[1],
-        );
-        const row = {
-          organization_id: params[0],
-          step: params[1],
-          process_owner: params[2],
-          decision_owner: params[3],
-          data_owner: params[4],
-          kpi_owner: params[5],
-          ai_owner: params[6],
-          issue: params[7],
-        };
-        if (idx !== -1) {
-          if (!cleanSql.includes("DO NOTHING")) db.ownership[idx] = row;
-        } else {
-          db.ownership.push(row);
-        }
-      } else if (tableName === "workflow_nodes") {
-        db.workflow_nodes.push({
-          organization_id: params[0],
-          node_id: params[1],
-          label: params[2],
-          x: params[3],
-          y: params[4],
-          layer: params[5],
-          flag: params[6],
-          description: params[7] || "",
-        });
-      } else if (tableName === "workflow_edges") {
-        db.workflow_edges.push({
-          organization_id: params[0],
-          edge_id: params[1],
-          source: params[2],
-          target: params[3],
-        });
-      } else if (tableName === "bottlenecks") {
-        db.bottlenecks.push({
-          organization_id: params[0],
-          bottleneck_id: params[1],
-          title: params[2],
-          category: params[3],
-          impact: params[4],
-          priority: params[5],
-          root_cause: params[6],
-          recommendation: params[7],
-          resolved: false,
-        });
-      } else if (tableName === "remediation_completed") {
-        db.remediation_completed.push({ organization_id: params[0], item_name: params[1] });
-      } else if (tableName === "bookings") {
-        db.bookings.push({
-          id: `bk-${Date.now()}`,
-          organization_id: params[0],
-          name: params[1],
-          email: params[2],
-          role: params[3],
-          company: params[4],
-          context: params[5],
-          requested_at: new Date().toISOString(),
-        });
-      } else if (tableName === "automations") {
-        const id = `auto-${Date.now()}`;
-        db.automations.push({
-          id,
-          organization_id: params[0],
-          name: params[1],
-          trigger_type: params[2],
-          actions: JSON.parse(JSON.stringify(params[3])),
-          status: "active",
-          created_at: new Date().toISOString(),
-        });
-        await saveJsonDb(db);
-        return { rows: [{ id }], rowCount: 1 };
-      } else if (tableName === "automation_runs") {
-        const id = `run-${Date.now()}`;
-        db.automation_runs.push({
-          id,
-          organization_id: params[0],
-          automation_id: params[1],
-          status: params[2],
-          payload: JSON.parse(JSON.stringify(params[3])),
-          result: params[4],
-          created_at: new Date().toISOString(),
-        });
-        await saveJsonDb(db);
-        return { rows: [{ id }], rowCount: 1 };
+        migrationsRun = true;
+        console.log(`[DATABASE_SUCCESS] PostgreSQL schema initialized successfully.`);
+      } catch (err: any) {
+        console.error(`[DATABASE_ERROR] PostgreSQL connection/migration initialization failed: ${err.message}`);
+        throw err;
       }
-
-      await saveJsonDb(db);
-      return { rows: [], rowCount: 1 };
-    }
+    })();
   }
-
-  return { rows: [], rowCount: 0 };
+  return migrationsPromise;
 }
 
-export async function query(text: string, params?: unknown[]) {
-  // Await database connection probe to prevent race conditions during cold starts
-  await getProbePromise();
+// Trigger initialization immediately
+runAutoMigrations().catch((err) => {
+  console.error("DATABASE: Startup failed:", err.message);
+});
+
+export async function query(text: string, params?: unknown[]): Promise<{ rows: any[]; rowCount: number }> {
+  await runAutoMigrations();
+  const engine = getPgEngine();
 
   const start = Date.now();
   try {
-    let result;
-    if (usePostgres) {
-      result = await getPool().query(text, params);
+    let result: { rows: any[]; rowCount: number };
+    if (engine.type === "pg_pool") {
+      const pgRes = await engine.instance.query(text, params);
+      result = { rows: pgRes.rows, rowCount: pgRes.rowCount ?? pgRes.rows.length };
     } else {
-      result = await queryJson(text, params);
+      const pgliteRes = await engine.instance.query(text, params as any[]);
+      result = { rows: pgliteRes.rows, rowCount: pgliteRes.rows.length };
     }
     const duration = Date.now() - start;
     console.log(
-      `[DB_QUERY] ${usePostgres ? "POSTGRES" : "JSON_FALLBACK"} (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
+      `[DB_QUERY] POSTGRES (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
       params,
     );
     return result;
   } catch (error: any) {
     console.error(
-      `[DB_ERROR] Error running query: ${error.message} | Query: ${text} | Params:`,
+      `[DB_ERROR] Error running PostgreSQL query: ${error.message} | Query: ${text} | Params:`,
       params,
     );
     throw error;
   }
+}
+
+export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
+  return await fn();
 }

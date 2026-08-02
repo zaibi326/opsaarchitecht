@@ -1,20 +1,17 @@
-import { getPool } from "./db-postgres";
+import { query } from "./db-postgres";
 
 export async function runMigrations() {
-  console.log("Database Migration: Checking and initializing tables...");
-  const client = await getPool().connect();
+  console.log("Database Migration: Checking and initializing PostgreSQL tables...");
   try {
-    await client.query("BEGIN");
-
     // Enable pgcrypto for gen_random_uuid() on older PG versions just in case, but ignore failure if unauthorized
     try {
-      await client.query('CREATE EXTENSION IF NOT EXISTS "pgcrypto"');
+      await query('CREATE EXTENSION IF NOT EXISTS "pgcrypto"');
     } catch {
-      // Ignored
+      // Ignored if built-in
     }
 
     // 1. Users Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS users (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         email VARCHAR(255) UNIQUE NOT NULL,
@@ -25,7 +22,7 @@ export async function runMigrations() {
     `);
 
     // 2. Organizations Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS organizations (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         name VARCHAR(255) NOT NULL,
@@ -38,7 +35,7 @@ export async function runMigrations() {
     `);
 
     // 3. User Organizations Junction Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS user_organizations (
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -48,7 +45,7 @@ export async function runMigrations() {
     `);
 
     // 4. User Sessions Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS sessions (
         id VARCHAR(255) PRIMARY KEY,
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -57,7 +54,7 @@ export async function runMigrations() {
     `);
 
     // 5. Diagnostics Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS diagnostics (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -70,7 +67,7 @@ export async function runMigrations() {
     `);
 
     // 6. Workflow Nodes Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS workflow_nodes (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -86,7 +83,7 @@ export async function runMigrations() {
     `);
 
     // 7. Workflow Edges Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS workflow_edges (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -98,7 +95,7 @@ export async function runMigrations() {
     `);
 
     // 8. Ownership RACI Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS ownership (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -114,7 +111,7 @@ export async function runMigrations() {
     `);
 
     // 9. Bottlenecks Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS bottlenecks (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -132,7 +129,7 @@ export async function runMigrations() {
     `);
 
     // 10. Remediation Completed Checklist Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS remediation_completed (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -143,7 +140,7 @@ export async function runMigrations() {
     `);
 
     // 11. Bookings Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS bookings (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -157,7 +154,7 @@ export async function runMigrations() {
     `);
 
     // 12. Automations Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS automations (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -170,7 +167,7 @@ export async function runMigrations() {
     `);
 
     // 13. Automation Runs log Table
-    await client.query(`
+    await query(`
       CREATE TABLE IF NOT EXISTS automation_runs (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -182,13 +179,9 @@ export async function runMigrations() {
       )
     `);
 
-    await client.query("COMMIT");
-    console.log("Database Migration: Schema initialized successfully.");
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Database Migration Error: Failed to execute migration:", error);
+    console.log("Database Migration: PostgreSQL schema initialized successfully.");
+  } catch (error: any) {
+    console.error("Database Migration Error: Failed to execute migration:", error.message);
     throw error;
-  } finally {
-    client.release();
   }
 }

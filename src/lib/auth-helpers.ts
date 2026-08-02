@@ -19,11 +19,13 @@ export function normalizeEmail(email: string): string {
 
 // Enterprise bcrypt password hashing helper (10 rounds salt)
 export function hashPassword(password: string): string {
+  console.log("[AUTH_HASH] Hashing password with bcrypt (10 rounds salt)...");
   return bcrypt.hashSync(password, 10);
 }
 
 // Enterprise bcrypt password verification helper
 export function comparePassword(password: string, hash: string): boolean {
+  console.log("[AUTH_VERIFY] Comparing password hash via bcrypt.compareSync...");
   return bcrypt.compareSync(password, hash);
 }
 
@@ -41,6 +43,8 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       return null;
     }
 
+    console.log(`[AUTH_SESSION_CHECK] Validating session token in PostgreSQL: ${sessionToken.substring(0, 10)}...`);
+
     // Check sessions table in PostgreSQL
     const sessionRes = await query(
       "SELECT s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.id = $1",
@@ -48,7 +52,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
     );
 
     if (sessionRes.rowCount === 0) {
-      console.warn(`[AUTH_SESSION_FAIL] Active session not found in DB for token: ${sessionToken}`);
+      console.warn(`[AUTH_SESSION_FAIL] Active session not found in PostgreSQL for token: ${sessionToken.substring(0, 10)}...`);
       return null;
     }
 
@@ -69,6 +73,8 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
 
     const organizationId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
 
+    console.log(`[AUTH_SESSION_SUCCESS] Verified session for user: ${session.email} | Org: ${organizationId}`);
+
     return {
       user: {
         id: session.user_id,
@@ -78,7 +84,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       organizationId,
     };
   } catch (error: any) {
-    console.error(`[AUTH_SESSION_ERROR] Failed to authenticate context: ${error.message}`);
+    console.error(`[AUTH_SESSION_ERROR] Failed to authenticate context against PostgreSQL: ${error.message}`);
     return null;
   }
 }
@@ -88,6 +94,8 @@ export async function createSession(userId: string): Promise<string> {
   const token = generateToken();
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 30); // 30 days expiry
+
+  console.log(`[AUTH_SESSION_CREATE] Inserting new session in PostgreSQL for user ID: ${userId}`);
 
   // Insert session into PostgreSQL
   await query(
@@ -104,6 +112,8 @@ export async function createSession(userId: string): Promise<string> {
     path: "/",
   });
 
+  console.log(`[AUTH_SESSION_CREATE_SUCCESS] Cookie 'session_token' issued successfully.`);
+
   return token;
 }
 
@@ -112,13 +122,14 @@ export async function destroySession(): Promise<void> {
   try {
     const sessionToken = getCookie("session_token");
     if (sessionToken) {
+      console.log(`[AUTH_SESSION_DESTROY] Deleting session token from PostgreSQL: ${sessionToken.substring(0, 10)}...`);
       await query("DELETE FROM sessions WHERE id = $1", [sessionToken]);
     }
-  } catch {
-    // Gracefully handle missing session
+  } catch (err: any) {
+    console.warn(`[AUTH_SESSION_DESTROY_WARN] Session deletion notice: ${err.message}`);
   }
 
   // Clear cookie
   deleteCookie("session_token");
+  console.log("[AUTH_SESSION_DESTROY_SUCCESS] Session destroyed and cookie deleted.");
 }
-
