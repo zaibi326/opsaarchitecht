@@ -248,17 +248,17 @@ export const loginUser = createServerFn({ method: "POST" })
       );
     } catch (dbErr: any) {
       console.error(`[AUTH_LOGIN_ERROR] Database query failed during credentials verification: ${dbErr.message}`);
-      throw dbErr;
+      return { error: "Login service is temporarily unavailable." };
     }
 
     if (userRes.rowCount === 0) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${data.email}`);
-      throw new Error("Invalid email or password.");
+      return { error: "Invalid email or password." };
     }
 
     if (userRes.rows[0].password_hash !== passHash) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - password hash mismatch for email: ${data.email}`);
-      throw new Error("Invalid email or password.");
+      return { error: "Invalid email or password." };
     }
 
     const userId = userRes.rows[0].id;

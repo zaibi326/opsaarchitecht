@@ -1,6 +1,4 @@
 import pg from "pg";
-import fs from "node:fs";
-import path from "node:path";
 
 export interface DbSchema {
   company: {
@@ -64,29 +62,6 @@ export interface DbSchema {
     status: string;
     createdAt: string;
   }>;
-}
-
-// Lightweight .env file loader for Node context
-try {
-  const envPath = path.join(process.cwd(), ".env");
-  if (fs.existsSync(envPath)) {
-    const lines = fs.readFileSync(envPath, "utf-8").split("\n");
-    for (const line of lines) {
-      const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
-      if (match) {
-        const key = match[1];
-        let value = (match[2] ?? "").trim();
-        if (value.startsWith('"') && value.endsWith('"')) {
-          value = value.substring(1, value.length - 1);
-        } else if (value.startsWith("'") && value.endsWith("'")) {
-          value = value.substring(1, value.length - 1);
-        }
-        process.env[key] = value;
-      }
-    }
-  }
-} catch {
-  // Gracefully fallback
 }
 
 const { Pool } = pg;
