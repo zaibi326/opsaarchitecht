@@ -108,7 +108,7 @@ function AuthPortal() {
             <div>
               <label htmlFor="email" className="label-eyebrow flex items-center gap-1.5">
                 <Mail className="size-3.5" />
-                <span>Work Email</span>
+                <span>Email</span>
               </label>
               <input
                 id="email"

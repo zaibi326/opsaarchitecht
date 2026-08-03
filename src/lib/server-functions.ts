@@ -768,7 +768,7 @@ export const createBooking = createServerFn({ method: "POST" })
     );
 
     if (!data.name || !normalizedEmail || !data.company) {
-      throw new Error("Full name, organisation, and work email are required.");
+      throw new Error("Full name, organisation, and email are required.");
     }
 
     const ctx = await getAuthenticatedContext();

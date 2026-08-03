@@ -49,7 +49,7 @@ function StrategySession() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !company.trim()) {
-      toast.error("Please fill in all required fields (Full name, Organisation, and Work email).");
+      toast.error("Please fill in all required fields (Full name, Organisation, and Email).");
       return;
     }
     bookingMutation.mutate({
@@ -120,7 +120,7 @@ function StrategySession() {
 
           <div>
             <label htmlFor="email" className="label-eyebrow">
-              Work email <span className="text-destructive">*</span>
+              Email <span className="text-destructive">*</span>
             </label>
             <input
               id="email"
@@ -134,7 +134,7 @@ function StrategySession() {
 
           <div>
             <label htmlFor="context" className="label-eyebrow">
-              What prompted this?
+              What challenge are you looking to solve?
             </label>
             <textarea
               id="context"

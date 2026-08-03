@@ -129,6 +129,9 @@ function Landing() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
+  // Locked Module Explanation Modal state
+  const [lockedModuleModal, setLockedModuleModal] = useState<{ open: boolean; title: string; n: string } | null>(null);
+
   const { data: dbState } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
@@ -245,14 +248,14 @@ function Landing() {
             </span>
           </div>
 
-          <nav className="hidden items-center gap-8 text-xs text-muted-foreground md:flex">
-            <a href="#philosophy" className="hover:text-foreground transition-colors">
+          <nav className="hidden items-center gap-8 text-xs font-medium text-muted-foreground/90 md:flex font-sans">
+            <a href="#philosophy" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
               Philosophy
             </a>
-            <a href="#assessment-preview" className="hover:text-foreground transition-colors">
+            <a href="#assessment-preview" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
               Assessment Engine
             </a>
-            <a href="#modules" className="hover:text-foreground transition-colors">
+            <a href="#modules" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
               Platform Modules
             </a>
           </nav>
@@ -261,7 +264,7 @@ function Landing() {
             {isLoggedIn ? (
               <Link
                 to="/dashboard"
-                className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold rounded hover:opacity-90 transition-all flex items-center gap-1.5"
+                className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold rounded hover:opacity-90 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <span>Enterprise Dashboard</span>
                 <ArrowRight className="size-3.5" />
@@ -273,7 +276,7 @@ function Landing() {
                     setIsSignUp(false);
                     setAuthModalOpen(true);
                   }}
-                  className="border border-border px-3.5 py-1.5 text-xs font-semibold hover:bg-secondary rounded transition-colors"
+                  className="border border-border px-3.5 py-1.5 text-xs font-semibold hover:bg-secondary hover:text-foreground rounded transition-colors cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -282,9 +285,9 @@ function Landing() {
                     setWizardStep(1);
                     setWizardOpen(true);
                   }}
-                  className="bg-accent text-accent-foreground px-4 py-1.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity shadow-sm"
+                  className="bg-accent text-accent-foreground px-4 py-1.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
                 >
-                  Start Assessment
+                  Self-Guided Assessment
                 </button>
               </>
             )}
@@ -302,14 +305,20 @@ function Landing() {
             <span>Operations First. AI Second.</span>
           </div>
 
-          <h1 className="mt-8 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground">
+          <h1 className="mt-6 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground font-sans">
             Diagnose operations before automation.
           </h1>
           <p className="mt-6 max-w-2xl text-base md:text-lg text-muted-foreground leading-relaxed">
             Automating an unowned, chaotic process only produces faster mistakes. OpsArchitect AI evaluates your RACI matrix, maps handoffs, and requires structural readiness <em>before</em> unlocking AI agents.
           </p>
 
-          {/* Primary & Secondary CTAs with clear explanation cards */}
+          {/* First Time User Guidance Helper */}
+          <div className="mt-6 inline-flex items-center gap-2.5 bg-card/80 border border-accent/25 px-4 py-2 rounded-full text-xs text-foreground/90 backdrop-blur-sm shadow-sm">
+            <Info className="size-3.5 text-accent shrink-0" />
+            <span><strong className="text-foreground">ⓘ Takes approximately 3 minutes.</strong> No preparation required. Receive your Operational Readiness Score instantly.</span>
+          </div>
+
+          {/* Primary & Secondary CTAs with clear executive titles */}
           <div className="mt-10 flex flex-col sm:flex-row gap-4">
             <button
               onClick={() => {
@@ -318,35 +327,35 @@ function Landing() {
               }}
               className="bg-primary text-primary-foreground px-7 py-4 text-sm font-semibold rounded shadow-lg hover:opacity-90 transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
             >
-              <span>Start Operational Assessment</span>
-              <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
+              <span>Self-Guided Assessment</span>
+              <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
             </button>
 
             <Link
               to="/strategy-session"
-              className="border border-border bg-card/60 backdrop-blur-sm px-6 py-4 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center flex items-center justify-center gap-2"
+              className="border border-border bg-card/60 backdrop-blur-sm px-6 py-4 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center flex items-center justify-center gap-2 cursor-pointer"
             >
               <ShieldCheck className="size-4 text-accent" />
-              <span>Book Strategy Review</span>
+              <span>1-on-1 Executive Review</span>
             </Link>
           </div>
 
           {/* Explanatory CTA comparison cards */}
           <div className="mt-10 max-w-3xl grid gap-4 sm:grid-cols-2">
-            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5">
+            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5 hover:border-accent/30 transition-colors">
               <div className="flex items-center gap-2 text-accent font-semibold">
                 <Sliders className="size-4" />
-                <span>Primary CTA: Start Operational Assessment</span>
+                <span>Self-Guided Assessment</span>
               </div>
               <p className="text-muted-foreground leading-relaxed">
                 Self-directed 3-step interactive assessment wizard. Zero forms or text entry required. Calculates your operational health, cost of friction, and live What-If simulation instantly.
               </p>
             </div>
 
-            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5">
+            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5 hover:border-accent/30 transition-colors">
               <div className="flex items-center gap-2 text-foreground font-semibold">
                 <Users className="size-4 text-accent" />
-                <span>Secondary CTA: Book Strategy Review</span>
+                <span>1-on-1 Executive Review</span>
               </div>
               <p className="text-muted-foreground leading-relaxed">
                 60-minute 1-on-1 architecture review session with a senior operating-model architect to inspect custom SAP/ERP contracts and multi-department RACI ownership gaps.
@@ -358,29 +367,51 @@ function Landing() {
 
       {/* Philosophy Section */}
       <section id="philosophy" className="border-b border-border bg-card/10">
-        <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 md:grid-cols-[1fr_1.3fr] items-center">
-          <div>
-            <div className="label-eyebrow">Operating Axiom</div>
-            <h2 className="mt-4 text-2xl font-bold md:text-3xl text-foreground">
-              Don&apos;t Automate Chaos.
-            </h2>
-            <p className="mt-4 text-sm text-muted-foreground leading-relaxed">
-              Technology is never a substitute for clear accountability. We enforce a strict order of operational maturity.
-            </p>
-          </div>
-          <div className="space-y-6 text-sm leading-relaxed text-muted-foreground border-l border-border pl-6 md:pl-10">
-            <p>
-              Most organizations buy AI agents to solve problems that are fundamentally operational: missing RACI process owners, shadow WhatsApp communication channels, and un-synced CRM silos.
-            </p>
-            <p>
-              OpsArchitect AI acts as an executive diagnostic lens. It evaluates process ownership coverage, quantifies approval delays, and demands structural stability before unlocking automation paths.
-            </p>
+        <div className="mx-auto max-w-6xl px-6 py-20">
+          <div className="label-eyebrow">Operating Axiom</div>
+          <h2 className="mt-4 text-2xl font-bold md:text-3xl text-foreground">
+            Don&apos;t Automate Chaos.
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground leading-relaxed">
+            Technology is never a substitute for clear accountability. We enforce a strict order of operational maturity.
+          </p>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            <div className="panel p-6 bg-card/50 border border-border rounded-lg space-y-3 hover:border-accent/30 transition-all duration-200">
+              <div className="size-10 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+                <ShieldAlert className="size-5" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">1. The Operational Trap</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Buying AI agents to fix missing RACI process owners, chaotic messaging channels, and un-synced CRM silos only automates mistakes faster.
+              </p>
+            </div>
+
+            <div className="panel p-6 bg-card/50 border border-border rounded-lg space-y-3 hover:border-accent/30 transition-all duration-200">
+              <div className="size-10 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                <Workflow className="size-5" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">2. Executive Diagnostic Lens</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                OpsArchitect AI evaluates process ownership coverage, quantifies approval delays, and demands structural stability before automation.
+              </p>
+            </div>
+
+            <div className="panel p-6 bg-card/50 border border-border rounded-lg space-y-3 hover:border-accent/30 transition-all duration-200">
+              <div className="size-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <CheckCircle2 className="size-5" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">3. Readiness Enforcement</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                No automation workflows unlock until operational readiness clears the strict 75/100 benchmark.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Live Operational Numerical Pillars */}
-      <section className="border-b border-border">
+      {/* Live Operational Numerical Pillars — Assessment Engine Preview Anchor */}
+      <section id="assessment-preview" className="border-b border-border">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px bg-border md:grid-cols-4">
           {metrics.slice(0, 4).map((m) => (
             <div key={m.key} className="bg-background p-8 flex flex-col justify-between min-h-36">
@@ -410,20 +441,26 @@ function Landing() {
                   if (isLoggedIn) {
                     navigate({ to: m.to });
                   } else {
-                    setWizardStep(1);
-                    setWizardOpen(true);
+                    setLockedModuleModal({ open: true, title: m.title, n: m.n });
                   }
                 }}
-                className="group flex gap-4 border border-border bg-card p-5 rounded hover:border-accent/40 hover:shadow-sm transition-all cursor-pointer"
+                className="group flex items-start justify-between border border-border bg-card p-6 rounded-lg hover:border-accent/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer"
               >
-                <span className="font-mono text-xs text-muted-foreground mt-0.5">{m.n}</span>
-                <div>
-                  <h3 className="text-sm font-semibold group-hover:text-accent transition-colors text-foreground flex items-center gap-2">
-                    <span>{m.title}</span>
-                    <ArrowRight className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-2">{m.desc}</p>
+                <div className="flex gap-4">
+                  <span className="font-mono text-xs text-accent/80 font-bold mt-0.5">{m.n}</span>
+                  <div className="space-y-1.5">
+                    <h3 className="text-sm font-semibold group-hover:text-accent transition-colors text-foreground flex items-center gap-2">
+                      <span>{m.title}</span>
+                    </h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{m.desc}</p>
+                    <div className="pt-2">
+                      <span className="inline-flex items-center text-[10px] font-mono text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded opacity-80 group-hover:opacity-100 transition-opacity">
+                        Preview Module
+                      </span>
+                    </div>
+                  </div>
                 </div>
+                <ArrowRight className="size-4 text-muted-foreground group-hover:text-accent group-hover:translate-x-1.5 transition-all shrink-0 mt-1" />
               </div>
             ))}
           </div>
@@ -456,21 +493,90 @@ function Landing() {
       {/* Footer */}
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10 text-xs text-muted-foreground border-t border-border">
         <span>OpsArchitect AI — Operational Diagnostics &amp; AI Readiness</span>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap gap-6">
+          <a href="#philosophy" className="hover:text-accent transition-colors cursor-pointer">
+            Philosophy
+          </a>
+          <a href="#assessment-preview" className="hover:text-accent transition-colors cursor-pointer">
+            Assessment Engine
+          </a>
+          <a href="#modules" className="hover:text-accent transition-colors cursor-pointer">
+            Platform Modules
+          </a>
           <button
             onClick={() => {
               setWizardStep(1);
               setWizardOpen(true);
             }}
-            className="hover:text-foreground transition-colors cursor-pointer"
+            className="hover:text-accent transition-colors cursor-pointer"
           >
-            Assessment Wizard
+            Self-Guided Assessment
           </button>
-          <Link to="/strategy-session" className="hover:text-foreground transition-colors">
-            Book Strategy Review
+          <Link to="/strategy-session" className="hover:text-accent transition-colors cursor-pointer">
+            1-on-1 Executive Review
           </Link>
         </div>
       </footer>
+
+      {/* ========================================================================= */}
+      {/* LOCKED MODULE CONTEXT EXPLANATION MODAL                                  */}
+      {/* ========================================================================= */}
+      {lockedModuleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-lg bg-card border border-border rounded-lg shadow-2xl p-6 sm:p-8 space-y-6 relative animate-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setLockedModuleModal(null)}
+              className="absolute top-4 right-4 text-muted-foreground hover:text-foreground p-1.5 rounded transition-colors cursor-pointer"
+              aria-label="Close modal"
+            >
+              <X className="size-5" />
+            </button>
+
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent font-mono text-[11px] uppercase tracking-wider font-semibold">
+                <Lock className="size-3.5" />
+                <span>Module {lockedModuleModal.n} Access Required</span>
+              </div>
+
+              <h3 className="text-xl font-bold text-foreground">
+                {lockedModuleModal.title}
+              </h3>
+
+              <div className="p-4 bg-muted/30 border border-border rounded-md text-xs leading-relaxed text-muted-foreground space-y-2">
+                <p className="font-medium text-foreground">
+                  Complete the quick 3-step Operational Assessment to unlock Executive Reports, Recommendations, Ownership Matrix, and AI Insights.
+                </p>
+                <p className="text-[11px] opacity-80">
+                  This short baseline assessment evaluates your RACI matrix and process handoffs to ensure high diagnostic precision.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLockedModuleModal(null);
+                  setWizardStep(1);
+                  setWizardOpen(true);
+                }}
+                className="flex-1 bg-primary text-primary-foreground px-5 py-3 text-xs font-semibold rounded hover:opacity-90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+              >
+                <span>Continue into Step 1 of Assessment</span>
+                <ArrowRight className="size-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLockedModuleModal(null)}
+                className="px-4 py-3 border border-border text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary rounded transition-colors cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* 3-STEP INTERACTIVE ASSESSMENT WIZARD MODAL (VALUE FIRST)                  */}
@@ -718,11 +824,12 @@ function Landing() {
                   <div className="flex items-start justify-between">
                     <div>
                       <h4 className="text-base font-semibold text-foreground flex items-center gap-2">
+                        <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
                         <span>Step 3: Live Assessment Preview &amp; What-If Simulator</span>
                         <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20">LIVE CALCULATED</span>
                       </h4>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Review your real-time diagnostic benchmarks before unlocking your enterprise report.
+                        Review your real-time diagnostic benchmarks before saving securely to your company workspace.
                       </p>
                     </div>
                   </div>
@@ -832,7 +939,7 @@ function Landing() {
                     <div>
                       <div className="text-xs font-bold text-foreground">Operational Diagnostic Ready</div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">
-                        Create an enterprise account or sign in to save this diagnostic assessment to PostgreSQL and generate full board reports.
+                        Create an enterprise account or sign in to save securely to your company workspace and generate full board reports.
                       </div>
                     </div>
                   </div>
@@ -905,7 +1012,7 @@ function Landing() {
               </h2>
               <p className="text-xs text-muted-foreground">
                 {isSignUp
-                  ? "Save your live diagnostic assessment into PostgreSQL and open your executive dashboard."
+                  ? "Save your live diagnostic assessment securely to your company workspace and open your executive dashboard."
                   : "Access your saved organization diagnostics and automation blueprints."}
               </p>
             </div>
@@ -936,7 +1043,7 @@ function Landing() {
               <div>
                 <label htmlFor="auth-email" className="label-eyebrow flex items-center gap-1.5">
                   <Mail className="size-3.5" />
-                  <span>Work Email</span>
+                  <span>Email</span>
                 </label>
                 <input
                   id="auth-email"
