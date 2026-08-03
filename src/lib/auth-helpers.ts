@@ -51,7 +51,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       [sessionToken],
     );
 
-    if (sessionRes.rowCount === 0) {
+    if ((sessionRes.rowCount ?? 0) === 0) {
       console.warn(`[AUTH_SESSION_FAIL] Active session not found in PostgreSQL for token: ${sessionToken.substring(0, 10)}...`);
       return null;
     }

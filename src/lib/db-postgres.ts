@@ -1,5 +1,3 @@
-import pg from "pg";
-
 export interface DbSchema {
   company: {
     name: string;
@@ -62,55 +60,6 @@ export interface DbSchema {
     status: string;
     createdAt: string;
   }>;
-}
-
-const { Pool } = pg;
-
-let poolInstance: pg.Pool | null = null;
-
-export function getPool(): pg.Pool {
-  if (poolInstance) return poolInstance;
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("Postgres unavailable in this runtime");
-  poolInstance = new Pool({
-    connectionString,
-    ssl: connectionString.includes("sslmode=require")
-      ? { rejectUnauthorized: false }
-      : false,
-  });
-  return poolInstance;
-}
-
-let usePostgres = false;
-
-// Async function to run PG connection probe
-async function probeDatabase() {
-  if (!process.env.DATABASE_URL) {
-    usePostgres = false;
-    return;
-  }
-  try {
-    const client = await getPool().connect();
-    client.release();
-    usePostgres = true;
-    console.log("DATABASE: PostgreSQL is connected. Operating in SQL mode.");
-
-    // Trigger auto migrations on PostgreSQL
-    const { runMigrations } = await import("./migrations");
-    await runMigrations();
-  } catch (error: any) {
-    console.warn("DATABASE: PostgreSQL not reachable (" + error.message + "). Falling back to local JSON multi-tenant database.");
-    usePostgres = false;
-  }
-}
-
-let probePromise: Promise<void> | null = null;
-
-export function getProbePromise(): Promise<void> {
-  if (!probePromise) {
-    probePromise = probeDatabase();
-  }
-  return probePromise;
 }
 
 // Local fallback is memory-only; production persistence uses Lovable Cloud.
@@ -624,20 +573,14 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
 }
 
 export async function query(text: string, params?: unknown[]) {
-  // Await database connection probe to prevent race conditions during cold starts
-  await getProbePromise();
-
   const start = Date.now();
   try {
-    let result;
-    if (usePostgres) {
-      result = await getPool().query(text, params);
-    } else {
-      result = await queryJson(text, params);
-    }
+    // The deployed runtime does not support direct TCP PostgreSQL clients.
+    // Always use the durable HTTP-backed cloud state adapter instead.
+    const result = await queryJson(text, params);
     const duration = Date.now() - start;
     console.log(
-      `[DB_QUERY] ${usePostgres ? "POSTGRES" : "JSON_FALLBACK"} (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
+      `[DB_QUERY] CLOUD_STATE (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
       params,
     );
     return result;
