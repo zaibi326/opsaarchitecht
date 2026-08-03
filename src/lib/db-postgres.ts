@@ -86,7 +86,10 @@ function getPgEngine() {
   } else {
     mode = "pglite";
     if (!pgliteInstance) {
-      pgliteInstance = new PGlite("./.pgdata");
+      // The production runtime has no writable application directory.
+      // An omitted dataDir keeps PGlite in memory instead of attempting a
+      // filesystem write that fails with `operation not permitted`.
+      pgliteInstance = new PGlite();
     }
     return { type: "pglite" as const, instance: pgliteInstance };
   }
@@ -245,11 +248,6 @@ export async function runAutoMigrations() {
   }
   return migrationsPromise;
 }
-
-// Trigger initialization immediately
-runAutoMigrations().catch((err) => {
-  console.error("DATABASE: Startup failed:", err.message);
-});
 
 export async function query(text: string, params?: unknown[]): Promise<{ rows: any[]; rowCount: number }> {
   await runAutoMigrations();
