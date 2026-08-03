@@ -6,105 +6,48 @@ export const getUserSession = () => fn.getUserSession();
 export const logoutUser = () => fn.logoutUser();
 export const getAutomations = () => fn.getAutomations();
 
-export const signupUser = async (data: {
-  email: string;
-  password: string;
-  companyName: string;
-  assessmentData?: any;
-}) => fn.signupUser({ data });
+export const signupUser = async (data: any) => (fn.signupUser as any)({ data });
 
-export const loginUser = async (data: { email: string; password: string }) =>
-  fn.loginUser({ data });
+export const loginUser = async (data: any) => (fn.loginUser as any)({ data });
 
-export const updateCompany = async (data: {
-  name: string;
-  headcount: number;
-  departments: number;
-  analyst: string;
-}) => fn.updateCompany({ data });
+export const updateCompany = async (data: any) => (fn.updateCompany as any)({ data });
 
-export const saveDiagnosticAnswer = async (data: {
-  sectionId: string;
-  captured: string[];
-  status: "complete" | "partial" | "open";
-}) => fn.saveDiagnosticAnswer({ data });
+export const saveDiagnosticAnswer = async (data: any) => (fn.saveDiagnosticAnswer as any)({ data });
 
-export const addDiagnosticQuestion = async (data: { title: string; question: string }) =>
-  fn.addDiagnosticQuestion({ data });
+export const addDiagnosticQuestion = async (data: any) => (fn.addDiagnosticQuestion as any)({ data });
 
-export const deleteDiagnosticQuestion = async (data: { sectionId: string }) =>
-  fn.deleteDiagnosticQuestion({ data });
+export const deleteDiagnosticQuestion = async (data: any) => (fn.deleteDiagnosticQuestion as any)({ data });
 
-export const saveWorkflowNodes = async (data: { nodes: any[] }) =>
-  fn.saveWorkflowNodes({ data });
+export const saveWorkflowNodes = async (data: any) => (fn.saveWorkflowNodes as any)({ data });
 
-export const saveWorkflowEdges = async (data: { edges: any[] }) =>
-  fn.saveWorkflowEdges({ data });
+export const saveWorkflowEdges = async (data: any) => (fn.saveWorkflowEdges as any)({ data });
 
-export const addWorkflowNode = async (data: {
-  label: string;
-  layer: "Information Flow" | "Decision Flow" | "Approval Flow";
-  x: number;
-  y: number;
-  flag?: "duplicate" | "no-owner" | "delay" | "none";
-  description?: string;
-}) => fn.addWorkflowNode({ data });
+export const addWorkflowNode = async (data: any) => (fn.addWorkflowNode as any)({ data });
 
-export const deleteWorkflowNode = async (data: { id: string }) =>
-  fn.deleteWorkflowNode({ data });
+export const deleteWorkflowNode = async (data: any) => (fn.deleteWorkflowNode as any)({ data });
 
-export const saveOwnershipRow = async (data: {
-  step: string;
-  field: string;
-  value: string;
-}) => fn.saveOwnershipRow({ data });
+export const saveOwnershipRow = async (data: any) => (fn.saveOwnershipRow as any)({ data });
 
-export const addOwnershipRow = async (data: { step: string; processOwner?: string }) =>
-  fn.addOwnershipRow({ data });
+export const addOwnershipRow = async (data: any) => (fn.addOwnershipRow as any)({ data });
 
-export const deleteOwnershipRow = async (data: { step: string }) =>
-  fn.deleteOwnershipRow({ data });
+export const deleteOwnershipRow = async (data: any) => (fn.deleteOwnershipRow as any)({ data });
 
-export const toggleBottleneckResolved = async (data: { id: string }) =>
-  fn.toggleBottleneckResolved({ data });
+export const toggleBottleneckResolved = async (data: any) => (fn.toggleBottleneckResolved as any)({ data });
 
-export const addBottleneck = async (data: {
-  title: string;
-  category: string;
-  impact: string;
-  priority: "Critical" | "High" | "Medium";
-  rootCause: string;
-  recommendation: string;
-}) => fn.addBottleneck({ data });
+export const addBottleneck = async (data: any) => (fn.addBottleneck as any)({ data });
 
-export const deleteBottleneck = async (data: { id: string }) =>
-  fn.deleteBottleneck({ data });
+export const deleteBottleneck = async (data: any) => (fn.deleteBottleneck as any)({ data });
 
-export const toggleRemediationItem = async (data: { item_name: string }) =>
-  fn.toggleRemediationItem({ data });
+export const toggleRemediationItem = async (data: any) => (fn.toggleRemediationItem as any)({ data });
 
-export const createBooking = async (data: {
-  name: string;
-  role?: string;
-  company: string;
-  email: string;
-  context?: string;
-}) => fn.createBooking({ data });
+export const createBooking = async (data: any) => (fn.createBooking as any)({ data });
 
-export const createAutomation = async (data: {
-  name: string;
-  triggerType: string;
-  actions: unknown;
-}) => fn.createAutomation({ data });
+export const createAutomation = async (data: any) => (fn.createAutomation as any)({ data });
 
-export const updateAutomationStatus = async (data: { id: string; status: string }) =>
-  fn.updateAutomationStatus({ data });
+export const updateAutomationStatus = async (data: any) => (fn.updateAutomationStatus as any)({ data });
 
-export const deleteAutomation = async (data: { id: string }) =>
-  fn.deleteAutomation({ data });
+export const deleteAutomation = async (data: any) => (fn.deleteAutomation as any)({ data });
 
-export const getAutomationRuns = async (data: { automationId: string }) =>
-  fn.getAutomationRuns({ data });
+export const getAutomationRuns = async (data: any) => (fn.getAutomationRuns as any)({ data });
 
-export const runAutomationManually = async (data: { automationId: string }) =>
-  fn.runAutomationManually({ data });
+export const runAutomationManually = async (data: any) => (fn.runAutomationManually as any)({ data });
