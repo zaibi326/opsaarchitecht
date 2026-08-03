@@ -58,18 +58,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [dbState, isLoading, navigate]);
 
-  if (!dbState || !dbState.authenticated) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background text-foreground">
-        <span className="text-xs font-mono text-muted-foreground animate-pulse">
-          Loading secure session...
-        </span>
-      </div>
-    );
-  }
-
-  const { isAiReady, readinessScore, computedBottlenecks } = computeMetrics(dbState as any);
-
   // Theme synchronization
   useEffect(() => {
     const saved = localStorage.getItem("theme") as "light" | "dark";
@@ -87,17 +75,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    localStorage.setItem("theme", next);
-    if (next === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  };
-
   // Keyboard shortcut listener for Ctrl+K
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -109,6 +86,30 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
   }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    localStorage.setItem("theme", next);
+    if (next === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  };
+
+  if (!dbState || !dbState.authenticated) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background text-foreground">
+        <span className="text-xs font-mono text-muted-foreground animate-pulse">
+          Loading secure session...
+        </span>
+      </div>
+    );
+  }
+
+  const { isAiReady, readinessScore, computedBottlenecks } = computeMetrics(dbState as any);
+
 
   const handleNavigate = (path: string) => {
     setOpen(false);
