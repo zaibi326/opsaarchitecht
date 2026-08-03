@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
 
-  const { data: dbState, isLoading } = useQuery({
+  const { data: dbState, isLoading, isFetching, isFetchedAfterMount } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
     retry: false,
@@ -53,10 +53,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Redirect to login if not authenticated
   useEffect(() => {
-    if (!isLoading && (!dbState || !dbState.authenticated)) {
-      navigate({ to: "/auth" });
+    if (isFetchedAfterMount && !isFetching && (!dbState || !dbState.authenticated)) {
+      navigate({ to: "/auth", replace: true });
     }
-  }, [dbState, isLoading, navigate]);
+  }, [dbState, isFetchedAfterMount, isFetching, navigate]);
 
   // Theme synchronization
   useEffect(() => {

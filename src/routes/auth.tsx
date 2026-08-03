@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { signupUser, loginUser } from "@/lib/api";
@@ -21,7 +21,6 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPortal() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isSignUp, setIsSignUp] = useState(false);
 
@@ -38,19 +37,20 @@ function AuthPortal() {
         return await loginUser({ email, password });
       }
     },
-    onSuccess: (res: any) => {
+    onSuccess: async (res: any) => {
       if (res?.error) {
         toast.error(res.error);
         if (isSignUp && String(res.error).toLowerCase().includes("already")) setIsSignUp(false);
         return;
       }
-      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      await queryClient.cancelQueries({ queryKey: ["dbState"] });
+      queryClient.removeQueries({ queryKey: ["dbState"] });
       toast.success(
         isSignUp
           ? "Account registered successfully. Welcome to OpsArchitect AI!"
           : "Logged in successfully.",
       );
-      navigate({ to: "/dashboard" });
+      window.location.assign("/dashboard");
     },
     onError: (err: any) => {
       toast.error(err.message || "Authentication request failed.");
