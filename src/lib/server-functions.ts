@@ -291,7 +291,7 @@ export const loginUser = createServerFn({ method: "POST" })
       return { error: "Login service unavailable. Please try again." } as any;
     }
 
-    if (userRes.rowCount === 0) {
+    if ((userRes.rowCount ?? 0) === 0) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${normalized}`);
       return { error: "Invalid email or password." } as any;
     }
