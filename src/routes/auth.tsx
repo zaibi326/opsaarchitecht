@@ -38,7 +38,12 @@ function AuthPortal() {
         return await loginUser({ email, password });
       }
     },
-    onSuccess: () => {
+    onSuccess: (res: any) => {
+      if (res?.error) {
+        toast.error(res.error);
+        if (isSignUp && String(res.error).toLowerCase().includes("already")) setIsSignUp(false);
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
       toast.success(
         isSignUp
