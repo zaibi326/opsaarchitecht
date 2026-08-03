@@ -277,7 +277,7 @@ export const loginUser = createServerFn({ method: "POST" })
     console.log(`[AUTH_LOGIN] Login attempt starting for email: ${normalized}`);
 
     if (!normalized || !data.password) {
-      throw new Error("Invalid email or password.");
+      return { error: "Invalid email or password." } as any;
     }
 
     let userRes;
@@ -288,12 +288,12 @@ export const loginUser = createServerFn({ method: "POST" })
       );
     } catch (dbErr: any) {
       console.error(`[AUTH_LOGIN_ERROR] Database query failed: ${dbErr.message}`);
-      throw dbErr;
+      return { error: "Login service unavailable. Please try again." } as any;
     }
 
     if (userRes.rowCount === 0) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - user not found for email: ${normalized}`);
-      throw new Error("Invalid email or password.");
+      return { error: "Invalid email or password." } as any;
     }
 
     const user = userRes.rows[0];
@@ -302,7 +302,7 @@ export const loginUser = createServerFn({ method: "POST" })
     const passwordValid = comparePassword(data.password, user.password_hash);
     if (!passwordValid) {
       console.warn(`[AUTH_LOGIN_FAIL] Credentials verification blocked - password hash mismatch for email: ${normalized}`);
-      throw new Error("Invalid email or password.");
+      return { error: "Invalid email or password." } as any;
     }
 
     const userId = user.id;
@@ -319,11 +319,12 @@ export const loginUser = createServerFn({ method: "POST" })
     console.log(`[AUTH_LOGIN_SUCCESS] User logged in: ${normalized} | Org ID: ${orgId}`);
 
     return {
+      error: null,
       id: userId,
       email: user.email,
       role: user.role,
       activeOrganizationId: orgId,
-    };
+    } as any;
   });
 
 
