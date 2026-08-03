@@ -170,7 +170,7 @@ export const signupUser = createServerFn({ method: "POST" })
       console.log(`[AUTH_SIGNUP] Signup attempt starting for email: ${normalized} | Company: ${data.companyName}`);
 
       if (!normalized || !data.password) {
-        throw new Error("Email and password are required.");
+        return { error: "Email and password are required." };
       }
 
       // Check if user exists in PostgreSQL
@@ -184,7 +184,7 @@ export const signupUser = createServerFn({ method: "POST" })
 
       if ((userCheck.rowCount ?? 0) > 0) {
         console.warn(`[AUTH_SIGNUP_FAIL] User creation blocked - email already exists: ${normalized}`);
-        throw new Error("A user with this email address already exists.");
+        return { error: "An account with this email already exists. Please sign in instead." };
       }
 
       // Hash password using bcryptjs with 10 salt rounds
