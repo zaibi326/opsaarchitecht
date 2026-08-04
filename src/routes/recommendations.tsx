@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState, toggleRemediationItem } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { recommendations } from "@/lib/ops-data";
 import { toast } from "sonner";
+import { Check } from "lucide-react";
 
 const TITLE = "AI Recommendations — OpsArchitect AI";
 const DESC =
@@ -30,40 +32,55 @@ function Recommendations() {
     queryFn: () => getDbState(),
   });
 
+  const [localCompleted, setLocalCompleted] = useState<string[] | null>(null);
+
+  // Keep local state in sync with server dbState
+  useEffect(() => {
+    if (dbState?.remediation_completed) {
+      setLocalCompleted(dbState.remediation_completed);
+    }
+  }, [dbState?.remediation_completed]);
+
+  const completedItems = localCompleted !== null ? localCompleted : (dbState?.remediation_completed || []);
+
   const toggleItemMutation = useMutation({
     mutationFn: (item: string) => toggleRemediationItem(item),
-    onMutate: async (item: string) => {
-      await queryClient.cancelQueries({ queryKey: ["dbState"] });
-      const previousDbState = queryClient.getQueryData(["dbState"]);
-
-      queryClient.setQueryData(["dbState"], (old: any) => {
-        if (!old) return old;
-        const currentItems = old.remediation_completed || [];
-        const isChecked = currentItems.includes(item);
-        const nextItems = isChecked
-          ? currentItems.filter((i: string) => i !== item)
-          : [...currentItems, item];
-        return {
-          ...old,
-          remediation_completed: nextItems,
-        };
-      });
-
-      return { previousDbState };
-    },
-    onError: (_err, _item, context) => {
-      if (context?.previousDbState) {
-        queryClient.setQueryData(["dbState"], context.previousDbState);
-      }
-      toast.error("Failed to update action item.");
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["dbState"] });
-    },
     onSuccess: () => {
+      // Quietly invalidate query without destroying local state
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
       toast.success("Action item status updated.");
     },
+    onError: (_err, item: string) => {
+      // Revert item in local state on error
+      setLocalCompleted((prev) => {
+        const current = prev || [];
+        return current.includes(item) ? current.filter((i) => i !== item) : [...current, item];
+      });
+      toast.error("Failed to update action item.");
+    },
   });
+
+  const handleCheckboxChange = (item: string) => {
+    // 1. Instant local state update
+    const isChecked = completedItems.includes(item);
+    const updated = isChecked
+      ? completedItems.filter((i) => i !== item)
+      : [...completedItems, item];
+    
+    setLocalCompleted(updated);
+
+    // 2. Sync React Query cache for dbState instantly
+    queryClient.setQueryData(["dbState"], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        remediation_completed: updated,
+      };
+    });
+
+    // 3. Persist mutation to server
+    toggleItemMutation.mutate(item);
+  };
 
   if (isLoading || !dbState) {
     return (
@@ -76,12 +93,10 @@ function Recommendations() {
     );
   }
 
-  const computed = computeMetrics(dbState);
-  const completedItems = dbState.remediation_completed || [];
-
-  const handleCheckboxChange = (item: string) => {
-    toggleItemMutation.mutate(item);
-  };
+  const computed = computeMetrics({
+    ...dbState,
+    remediation_completed: completedItems,
+  });
 
   // Check how many items are resolved
   let totalItemsCount = 0;
@@ -104,7 +119,7 @@ function Recommendations() {
         actions={
           <div className="text-right">
             <div className="label-eyebrow">Transformation Progress</div>
-            <div className="font-mono text-sm">
+            <div className="font-mono text-sm font-semibold text-accent">
               {completedItemsCount} / {totalItemsCount} actions closed
             </div>
           </div>
@@ -132,27 +147,38 @@ function Recommendations() {
                     {r.horizon}
                   </span>
                 </div>
-                <div className="mt-4 space-y-4">
+                <div className="mt-4 space-y-3">
                   {r.items.map((item) => {
                     const isChecked = completedItems.includes(item);
                     return (
-                      <label
+                      <div
                         key={item}
-                        className={`flex items-start gap-3 text-sm transition-all cursor-pointer p-2 rounded hover:bg-secondary/20 ${
-                          isChecked ? "opacity-50 line-through bg-secondary/5" : ""
+                        onClick={() => handleCheckboxChange(item)}
+                        className={`group flex items-start gap-3 text-sm transition-all cursor-pointer p-3 rounded-lg border select-none ${
+                          isChecked
+                            ? "bg-accent/10 border-accent/30 text-foreground"
+                            : "bg-card border-border hover:border-accent/50 hover:bg-secondary/20"
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleCheckboxChange(item)}
-                          disabled={toggleItemMutation.isPending}
-                          className="mt-1 size-4 shrink-0 rounded border-input bg-background accent-accent text-accent focus:ring-accent"
-                        />
-                        <span className="text-muted-foreground hover:text-foreground select-none leading-relaxed">
+                        <div
+                          className={`mt-0.5 size-5 shrink-0 rounded flex items-center justify-center transition-all ${
+                            isChecked
+                              ? "bg-accent text-accent-foreground border border-accent shadow-sm"
+                              : "border-2 border-muted-foreground/50 bg-background group-hover:border-accent"
+                          }`}
+                        >
+                          {isChecked && <Check className="size-3.5 stroke-[3]" />}
+                        </div>
+                        <span
+                          className={`leading-relaxed transition-all ${
+                            isChecked
+                              ? "text-muted-foreground line-through font-medium"
+                              : "text-foreground font-medium"
+                          }`}
+                        >
                           {item}
                         </span>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>

@@ -88,6 +88,7 @@ export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
     if (batchDepth === 0 && batchDirty) {
       batchDirty = false;
       if (cache?.db) await writeCloudDb(cache.db);
+      cache = null;
     }
   }
 }
@@ -178,13 +179,13 @@ function readJsonDb(): any {
 }
 
 async function saveJsonDb(data: any) {
+  memoryDb = data;
   if (batchDepth > 0 && cloudUsable) {
     cache = { db: data, at: Date.now() };
     batchDirty = true;
     return;
   }
-  if (await writeCloudDb(data)) { memoryDb = data; return; }
-  memoryDb = data;
+  if (await writeCloudDb(data)) { return; }
 }
 
 async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
