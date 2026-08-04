@@ -103,10 +103,9 @@ export async function createSession(userId: string): Promise<string> {
     [token, userId, expiresAt],
   );
 
-  // Set HTTP-only secure cookie
+  // Set session cookie
   setCookie("session_token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    httpOnly: false,
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 30, // 30 days in seconds
     path: "/",

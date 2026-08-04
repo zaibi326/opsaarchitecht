@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { signupUser, loginUser } from "@/lib/api";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { signupUser, loginUser, getDbState } from "@/lib/api";
 import { toast } from "sonner";
 import { Shield, Lock, Mail, Users, ArrowRight } from "lucide-react";
 
@@ -21,12 +21,25 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPortal() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isSignUp, setIsSignUp] = useState(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
+
+  const { data: dbState } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
+
+  // Redirect to dashboard if user is already authenticated
+  useEffect(() => {
+    if (dbState?.authenticated) {
+      navigate({ to: "/dashboard", replace: true });
+    }
+  }, [dbState, navigate]);
 
   const authMutation = useMutation({
     mutationFn: async () => {
@@ -42,6 +55,14 @@ function AuthPortal() {
         toast.error(res.error);
         if (isSignUp && String(res.error).toLowerCase().includes("already")) setIsSignUp(false);
         return;
+      }
+      if (res?.token) {
+        try {
+          localStorage.setItem("session_token", res.token);
+          document.cookie = `session_token=${res.token}; path=/; max-age=2592000; SameSite=Lax`;
+        } catch (e) {
+          console.warn("Storage warning:", e);
+        }
       }
       await queryClient.cancelQueries({ queryKey: ["dbState"] });
       queryClient.removeQueries({ queryKey: ["dbState"] });

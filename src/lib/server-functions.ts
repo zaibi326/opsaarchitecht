@@ -256,7 +256,7 @@ export const signupUser = createServerFn({ method: "POST" })
       }
 
       // Create session and set HTTP-only cookie
-      await createSession(userId);
+      const token = await createSession(userId);
 
       console.log(`[AUTH_SIGNUP_SUCCESS] Registration completed. User ID: ${userId} | Org ID: ${orgId}`);
 
@@ -266,6 +266,7 @@ export const signupUser = createServerFn({ method: "POST" })
         email: userRes.rows[0].email,
         role: userRes.rows[0].role,
         activeOrganizationId: orgId,
+        token,
       };
     });
   });
@@ -314,7 +315,7 @@ export const loginUser = createServerFn({ method: "POST" })
     );
     const orgId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
 
-    await createSession(userId);
+    const token = await createSession(userId);
 
     console.log(`[AUTH_LOGIN_SUCCESS] User logged in: ${normalized} | Org ID: ${orgId}`);
 
@@ -324,6 +325,7 @@ export const loginUser = createServerFn({ method: "POST" })
       email: user.email,
       role: user.role,
       activeOrganizationId: orgId,
+      token,
     } as any;
   });
 

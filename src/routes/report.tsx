@@ -49,7 +49,15 @@ function Report() {
   }
 
   const computed = computeMetrics(dbState);
-  const { company } = dbState;
+  const company = dbState?.company || {
+    name: "Enterprise Organisation",
+    headcount: 0,
+    departments: 0,
+    analyst: "Analyst Desk",
+    assessedOn: new Date().toLocaleDateString("en-GB"),
+  };
+  const ownershipList = dbState?.ownership || [];
+  const diagnosticsList = dbState?.diagnostics || [];
   const activeBottlenecks = computed.computedBottlenecks.filter((b) => !b.resolved);
 
   const handlePrint = () => {
@@ -64,7 +72,7 @@ function Report() {
       csv += `Health,Operational Health,${computed.healthScore},-\n`;
 
       // 2. Ownership RACI
-      dbState.ownership.forEach((r) => {
+      ownershipList.forEach((r) => {
         csv += `RACI Step,${r.step.replace(/,/g, " ")},${r.decisionOwner.replace(/,/g, " ")},${r.issue}\n`;
       });
 
@@ -131,7 +139,7 @@ function Report() {
               </tr>
             </thead>
             <tbody>
-              ${dbState.ownership
+              ${ownershipList
                 .map(
                   (r) => `
                 <tr>
@@ -266,7 +274,7 @@ function Report() {
               <p>
                 The organizational model operates on {company.departments} departments. Diagnostics
                 verify that the primary impediments to scale are not software systems—there are{" "}
-                {dbState.diagnostics.find((d) => d.id === "software")?.captured.length || 7} core
+                {diagnosticsList.find((d) => d.id === "software")?.captured?.length || 7} core
                 software packages deployed—but process misalignment. Gaps include{" "}
                 {
                   computed.computedBottlenecks.filter(
@@ -314,7 +322,7 @@ function Report() {
               02 Diagnostic Area Assessments
             </h3>
             <div className="mt-4 divide-y divide-border">
-              {dbState.diagnostics.map((diag) => (
+              {diagnosticsList.map((diag) => (
                 <div key={diag.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex justify-between items-baseline">
                     <span className="font-semibold text-sm text-foreground print:text-black">
@@ -327,7 +335,7 @@ function Report() {
                   <p className="text-xs text-muted-foreground mt-1 print:text-black font-medium">
                     {diag.question}
                   </p>
-                  {diag.captured.length > 0 && (
+                  {(diag.captured?.length || 0) > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {diag.captured.map((c: string, i: number) => (
                         <span
@@ -362,7 +370,7 @@ function Report() {
                   </tr>
                 </thead>
                 <tbody>
-                  {dbState.ownership.map((r, i) => (
+                  {ownershipList.map((r, i) => (
                     <tr
                       key={i}
                       className="border-b border-border last:border-0 hover:bg-secondary/5"

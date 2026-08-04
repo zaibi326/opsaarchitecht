@@ -36,7 +36,17 @@ export interface ComputedMetrics {
 }
 
 export function computeMetrics(dbState: DbSchema): ComputedMetrics {
-  const { diagnostics, workflow_nodes, ownership, custom_bottlenecks, company } = dbState;
+  const diagnostics = dbState?.diagnostics || [];
+  const workflow_nodes = dbState?.workflow_nodes || [];
+  const ownership = dbState?.ownership || [];
+  const custom_bottlenecks = dbState?.custom_bottlenecks || [];
+  const company = dbState?.company || {
+    name: "Enterprise Organisation",
+    headcount: 0,
+    departments: 0,
+    analyst: "Analyst Desk",
+    assessedOn: new Date().toLocaleDateString("en-GB"),
+  };
 
   // 1. Analyze active bottlenecks and issues to compute scores dynamically
 

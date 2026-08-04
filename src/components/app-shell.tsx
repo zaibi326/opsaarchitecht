@@ -52,6 +52,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     retry: false,
   });
 
+  // Session cookie synchronization
+  useEffect(() => {
+    try {
+      const token = localStorage.getItem("session_token");
+      if (token && !document.cookie.includes("session_token=")) {
+        document.cookie = `session_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
+      }
+    } catch (e) {
+      console.warn("Storage sync notice:", e);
+    }
+  }, []);
+
   // Redirect to login if not authenticated
   useEffect(() => {
     if (isFetchedAfterMount && !isFetching && (!dbState || !dbState.authenticated)) {
@@ -219,8 +231,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="label-eyebrow text-muted-foreground">Session</span>
               <button
                 onClick={async () => {
-                  await logoutUser();
-                  queryClient.invalidateQueries({ queryKey: ["dbState"] });
+                  try {
+                    await logoutUser();
+                  } catch (e) {}
+                  try {
+                    localStorage.removeItem("session_token");
+                    document.cookie = "session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                  } catch (e) {}
+                  await queryClient.cancelQueries({ queryKey: ["dbState"] });
+                  queryClient.removeQueries({ queryKey: ["dbState"] });
                   toast.success("Logged out successfully.");
                   navigate({ to: "/auth" });
                 }}

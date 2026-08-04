@@ -205,7 +205,7 @@ function Landing() {
         return await loginUser({ email, password });
       }
     },
-    onSuccess: (res: any) => {
+    onSuccess: async (res: any) => {
       if (res?.error) {
         toast.error(res.error);
         if (isSignUp && String(res.error).toLowerCase().includes("already exists")) {
@@ -213,14 +213,23 @@ function Landing() {
         }
         return;
       }
-      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      if (res?.token) {
+        try {
+          localStorage.setItem("session_token", res.token);
+          document.cookie = `session_token=${res.token}; path=/; max-age=2592000; SameSite=Lax`;
+        } catch (e) {
+          console.warn("Storage warning:", e);
+        }
+      }
+      await queryClient.cancelQueries({ queryKey: ["dbState"] });
+      queryClient.removeQueries({ queryKey: ["dbState"] });
       toast.success(
         isSignUp
           ? "Account created & diagnostic state migrated successfully! Welcome to OpsArchitect AI."
           : "Logged in successfully.",
       );
       setAuthModalOpen(false);
-      navigate({ to: "/dashboard" });
+      window.location.assign("/dashboard");
     },
     onError: (err: any) => {
       toast.error(err.message || "Authentication failed. Please check credentials.");

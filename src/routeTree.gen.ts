@@ -16,6 +16,7 @@ import { Route as BlueprintRouteImport } from './routes/blueprint'
 import { Route as BottlenecksRouteImport } from './routes/bottlenecks'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
+import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as OwnershipRouteImport } from './routes/ownership'
 import { Route as ReadinessRouteImport } from './routes/readiness'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
@@ -58,6 +59,11 @@ const DiagnosticsRoute = DiagnosticsRouteImport.update({
   path: '/diagnostics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ModulesRoute = ModulesRouteImport.update({
+  id: '/modules',
+  path: '/modules',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OwnershipRoute = OwnershipRouteImport.update({
   id: '/ownership',
   path: '/ownership',
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/modules': typeof ModulesRoute
   '/ownership': typeof OwnershipRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/modules': typeof ModulesRoute
   '/ownership': typeof OwnershipRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/modules': typeof ModulesRoute
   '/ownership': typeof OwnershipRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/bottlenecks'
     | '/dashboard'
     | '/diagnostics'
+    | '/modules'
     | '/ownership'
     | '/readiness'
     | '/recommendations'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/bottlenecks'
     | '/dashboard'
     | '/diagnostics'
+    | '/modules'
     | '/ownership'
     | '/readiness'
     | '/recommendations'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/bottlenecks'
     | '/dashboard'
     | '/diagnostics'
+    | '/modules'
     | '/ownership'
     | '/readiness'
     | '/recommendations'
@@ -191,6 +203,7 @@ export interface RootRouteChildren {
   BottlenecksRoute: typeof BottlenecksRoute
   DashboardRoute: typeof DashboardRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
+  ModulesRoute: typeof ModulesRoute
   OwnershipRoute: typeof OwnershipRoute
   ReadinessRoute: typeof ReadinessRoute
   RecommendationsRoute: typeof RecommendationsRoute
@@ -250,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DiagnosticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/modules': {
+      id: '/modules'
+      path: '/modules'
+      fullPath: '/modules'
+      preLoaderRoute: typeof ModulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ownership': {
       id: '/ownership'
       path: '/ownership'
@@ -303,6 +323,7 @@ const rootRouteChildren: RootRouteChildren = {
   BottlenecksRoute: BottlenecksRoute,
   DashboardRoute: DashboardRoute,
   DiagnosticsRoute: DiagnosticsRoute,
+  ModulesRoute: ModulesRoute,
   OwnershipRoute: OwnershipRoute,
   ReadinessRoute: ReadinessRoute,
   RecommendationsRoute: RecommendationsRoute,
