@@ -72,6 +72,7 @@ let cache: { db: any; at: number } | null = null;
 const CACHE_TTL_MS = 750;
 let batchDepth = 0;
 let batchDirty = false;
+let pendingDb: any = null;
 
 export function clearDbCache() {
   cache = null;
@@ -87,7 +88,11 @@ export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
     batchDepth--;
     if (batchDepth === 0 && batchDirty) {
       batchDirty = false;
-      if (cache?.db) await writeCloudDb(cache.db);
+      // Use the pending snapshot, not `cache`: handlers may call
+      // clearDbCache() inside the batch, which would otherwise drop the write.
+      const toWrite = pendingDb ?? cache?.db;
+      pendingDb = null;
+      if (toWrite) await writeCloudDb(toWrite);
       cache = null;
     }
   }
@@ -182,6 +187,7 @@ async function saveJsonDb(data: any) {
   memoryDb = data;
   if (batchDepth > 0 && cloudUsable) {
     cache = { db: data, at: Date.now() };
+    pendingDb = data;
     batchDirty = true;
     return;
   }
