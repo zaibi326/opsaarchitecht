@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   X,
   HelpCircle,
+  Menu,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -124,6 +125,18 @@ function Landing() {
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Auto-open assessment wizard if directed via URL search param
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("assessment") === "start") {
+        setWizardStep(1);
+        setWizardOpen(true);
+      }
+    }
+  }, []);
 
   // Form inputs for Auth Modal
   const [email, setEmail] = useState("");
@@ -246,25 +259,31 @@ function Landing() {
       {/* Navigation Bar */}
       <header className="border-b border-border bg-card/40 backdrop-blur-md sticky top-0 z-40">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2.5">
+          <Link to="/" className="flex items-center gap-2.5 cursor-pointer">
             <div className="p-1.5 rounded bg-accent/10 border border-accent/20">
               <Layers className="size-5 text-accent" />
             </div>
             <span className="text-sm font-bold tracking-tight text-foreground font-sans">
               OpsArchitect AI
             </span>
-          </div>
+          </Link>
 
           <nav className="hidden items-center gap-8 text-xs font-medium text-muted-foreground/90 md:flex font-sans">
             <a href="#philosophy" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
               Philosophy
             </a>
-            <a href="#assessment-preview" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
+            <button
+              onClick={() => {
+                setWizardStep(1);
+                setWizardOpen(true);
+              }}
+              className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105"
+            >
               Assessment Engine
-            </a>
-            <a href="#modules" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
+            </button>
+            <Link to="/modules" className="hover:text-accent transition-all duration-200 cursor-pointer hover:scale-105">
               Platform Modules
-            </a>
+            </Link>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -283,7 +302,7 @@ function Landing() {
                     setIsSignUp(false);
                     setAuthModalOpen(true);
                   }}
-                  className="border border-border px-3.5 py-1.5 text-xs font-semibold hover:bg-secondary hover:text-foreground rounded transition-colors cursor-pointer"
+                  className="hidden sm:block border border-border px-3.5 py-1.5 text-xs font-semibold hover:bg-secondary hover:text-foreground rounded transition-colors cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -298,8 +317,65 @@ function Landing() {
                 </button>
               </>
             )}
+
+            <button
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              className="md:hidden p-2 text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label="Toggle Mobile Navigation"
+            >
+              {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-border bg-card/95 backdrop-blur-lg px-6 py-4 space-y-3 animate-in slide-in-from-top-2 duration-200">
+            <a
+              href="#philosophy"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-xs font-medium text-muted-foreground hover:text-foreground py-1"
+            >
+              Philosophy
+            </a>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setWizardStep(1);
+                setWizardOpen(true);
+              }}
+              className="block w-full text-left text-xs font-medium text-muted-foreground hover:text-foreground py-1"
+            >
+              Assessment Engine
+            </button>
+            <Link
+              to="/modules"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-xs font-medium text-accent hover:underline py-1 font-semibold"
+            >
+              Platform Modules
+            </Link>
+            <Link
+              to="/strategy-session"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-xs font-medium text-muted-foreground hover:text-foreground py-1"
+            >
+              1-on-1 Executive Review
+            </Link>
+            {!isLoggedIn && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setIsSignUp(false);
+                  setAuthModalOpen(true);
+                }}
+                className="w-full text-left text-xs font-semibold text-foreground py-1 border-t border-border/60 pt-2"
+              >
+                Sign In to Platform
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Hero Section — Value First */}
@@ -637,6 +713,52 @@ function Landing() {
                     <p className="text-xs text-muted-foreground mt-1">
                       Configure your enterprise operating parameters. Select active departments and system scope.
                     </p>
+                  </div>
+
+                  {/* Executive Onboarding Helper */}
+                  <div className="rounded-lg border border-accent/30 bg-accent/5 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-accent text-xs font-mono font-bold">
+                        <Sparkles className="size-4" />
+                        <span>Executive Onboarding Guidance</span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground bg-card border border-border px-2 py-0.5 rounded">
+                        <Clock className="size-3 text-accent" />
+                        <span>Takes ~3 minutes</span>
+                      </span>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3 text-xs">
+                      <div className="space-y-1">
+                        <div className="font-semibold text-foreground flex items-center gap-1.5">
+                          <CheckCircle2 className="size-3.5 text-accent" />
+                          <span>What You Receive</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          Live Readiness Index, annual friction cost calculation, What-If simulator, and customized enterprise blueprint.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="font-semibold text-foreground flex items-center gap-1.5">
+                          <HelpCircle className="size-3.5 text-accent" />
+                          <span>Why Complete It</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          Exposes unassigned task risks, handoff delays, and RACI overlaps before investing in expensive AI tools.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="font-semibold text-foreground flex items-center gap-1.5">
+                          <ArrowRight className="size-3.5 text-accent" />
+                          <span>After Completion</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          Unlocks your personalized executive dashboard, governance matrix, and all 8 detailed platform modules.
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">

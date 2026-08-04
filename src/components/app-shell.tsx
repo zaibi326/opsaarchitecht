@@ -28,15 +28,16 @@ import {
 
 const nav = [
   { to: "/dashboard", label: "Executive Dashboard", index: "00", icon: Layers },
-  { to: "/diagnostics", label: "Operational Diagnostics", index: "01", icon: Sparkles },
-  { to: "/workflow", label: "Workflow Mapping", index: "02", icon: Workflow },
-  { to: "/ownership", label: "Ownership Engine", index: "03", icon: ShieldAlert },
-  { to: "/bottlenecks", label: "Bottleneck Detection", index: "04", icon: ShieldAlert },
-  { to: "/readiness", label: "AI Readiness", index: "05", icon: CheckSquare },
-  { to: "/recommendations", label: "Recommendations", index: "06", icon: CheckSquare },
-  { to: "/blueprint", label: "Automation Blueprint", index: "07", icon: Layers },
-  { to: "/automations", label: "Automation Engine", index: "08", icon: Cpu },
-  { to: "/report", label: "Executive Report", index: "09", icon: FileText },
+  { to: "/modules", label: "Platform Modules", index: "01", icon: Layers },
+  { to: "/diagnostics", label: "Operational Diagnostics", index: "02", icon: Sparkles },
+  { to: "/workflow", label: "Workflow Mapping", index: "03", icon: Workflow },
+  { to: "/ownership", label: "Ownership Engine", index: "04", icon: ShieldAlert },
+  { to: "/bottlenecks", label: "Bottleneck Detection", index: "05", icon: ShieldAlert },
+  { to: "/readiness", label: "AI Readiness", index: "06", icon: CheckSquare },
+  { to: "/recommendations", label: "Recommendations", index: "07", icon: CheckSquare },
+  { to: "/blueprint", label: "Automation Blueprint", index: "08", icon: Layers },
+  { to: "/automations", label: "Automation Engine", index: "09", icon: Cpu },
+  { to: "/report", label: "Executive Report", index: "10", icon: FileText },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

@@ -526,8 +526,9 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
       } else if (tableName === "remediation_completed") {
         db.remediation_completed.push({ organization_id: params[0], item_name: params[1] });
       } else if (tableName === "bookings") {
-        db.bookings.push({
-          id: `bk-${Date.now()}`,
+        const id = `bk-${Date.now()}`;
+        const bk = {
+          id,
           organization_id: params[0],
           name: params[1],
           email: params[2],
@@ -535,7 +536,10 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           company: params[4],
           context: params[5],
           requested_at: new Date().toISOString(),
-        });
+        };
+        db.bookings.push(bk);
+        await saveJsonDb(db);
+        return { rows: [{ id: bk.id, name: bk.name, company: bk.company }], rowCount: 1 };
       } else if (tableName === "automations") {
         const id = `auto-${Date.now()}`;
         db.automations.push({
