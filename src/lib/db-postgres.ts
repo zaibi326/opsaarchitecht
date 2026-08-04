@@ -387,14 +387,30 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
     if (tableMatch) {
       const tableName = tableMatch[1].toLowerCase();
       if (tableName === "organizations") {
-        const idx = db.organizations.findIndex((x: any) => x.id === params[4]);
+        // Generic SET parser: supports literals and $n placeholders, WHERE id = $n
+        const setPart = cleanSql.slice(
+          cleanSql.toUpperCase().indexOf(" SET ") + 5,
+          cleanSql.toUpperCase().lastIndexOf(" WHERE "),
+        );
+        const whereMatch = cleanSql.match(/WHERE\s+id\s*=\s*\$(\d+)/i);
+        const orgId = whereMatch ? params[Number(whereMatch[1]) - 1] : params[params.length - 1];
+        const idx = db.organizations.findIndex((x: any) => x.id === orgId);
         if (idx !== -1) {
-          db.organizations[idx].name = params[0];
-          db.organizations[idx].headcount = params[1];
-          db.organizations[idx].departments = params[2];
-          db.organizations[idx].analyst = params[3];
+          for (const assign of setPart.split(/,(?![^(]*\))/)) {
+            const m = assign.match(/^\s*(\w+)\s*=\s*(.+?)\s*$/);
+            if (!m) continue;
+            const col = m[1];
+            const raw = m[2];
+            let value: any;
+            if (/^\$\d+$/.test(raw)) value = params[Number(raw.slice(1)) - 1];
+            else if (/^'.*'$/.test(raw)) value = raw.slice(1, -1);
+            else if (/^-?\d+(\.\d+)?$/.test(raw)) value = Number(raw);
+            else value = raw;
+            db.organizations[idx][col] = value;
+          }
         }
       } else if (tableName === "bottlenecks") {
+
         const idx = db.bottlenecks.findIndex(
           (x: any) => x.organization_id === params[0] && x.bottleneck_id === params[1],
         );
@@ -452,18 +468,38 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
 
       if (tableName === "organizations") {
         const id = `org-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        const org = {
+        // Column order in the INSERT determines which params map where.
+        const colsMatch = cleanSql.match(/INSERT\s+INTO\s+organizations\s*\(([^)]+)\)/i);
+        const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
+        const org: any = {
           id,
-          name: params[0],
+          name: "",
           headcount: 0,
           departments: 0,
           analyst: "Analyst Desk",
-          assessed_on: params[1],
+          assessed_on: "",
         };
+        if (colsMatch && valsMatch) {
+          const cols = colsMatch[1].split(",").map((c) => c.trim());
+          const vals = valsMatch[1].split(",").map((v) => v.trim());
+          cols.forEach((col, i) => {
+            const raw = vals[i];
+            if (raw === undefined) return;
+            if (/^\$\d+$/.test(raw)) org[col] = params[Number(raw.slice(1)) - 1];
+            else if (/^'.*'$/.test(raw)) org[col] = raw.slice(1, -1);
+            else if (/^-?\d+(\.\d+)?$/.test(raw)) org[col] = Number(raw);
+          });
+        } else {
+          org.name = params[0];
+          org.assessed_on = params[1];
+        }
+        org.headcount = Number(org.headcount) || 0;
+        org.departments = Number(org.departments) || 0;
         db.organizations.push(org);
         await saveJsonDb(db);
         return { rows: [{ id, name: org.name }], rowCount: 1 };
       }
+
 
       if (tableName === "user_organizations") {
         db.user_organizations.push({
