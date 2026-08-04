@@ -387,14 +387,30 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
     if (tableMatch) {
       const tableName = tableMatch[1].toLowerCase();
       if (tableName === "organizations") {
-        const idx = db.organizations.findIndex((x: any) => x.id === params[4]);
+        // Generic SET parser: supports literals and $n placeholders, WHERE id = $n
+        const setPart = cleanSql.slice(
+          cleanSql.toUpperCase().indexOf(" SET ") + 5,
+          cleanSql.toUpperCase().lastIndexOf(" WHERE "),
+        );
+        const whereMatch = cleanSql.match(/WHERE\s+id\s*=\s*\$(\d+)/i);
+        const orgId = whereMatch ? params[Number(whereMatch[1]) - 1] : params[params.length - 1];
+        const idx = db.organizations.findIndex((x: any) => x.id === orgId);
         if (idx !== -1) {
-          db.organizations[idx].name = params[0];
-          db.organizations[idx].headcount = params[1];
-          db.organizations[idx].departments = params[2];
-          db.organizations[idx].analyst = params[3];
+          for (const assign of setPart.split(/,(?![^(]*\))/)) {
+            const m = assign.match(/^\s*(\w+)\s*=\s*(.+?)\s*$/);
+            if (!m) continue;
+            const col = m[1];
+            const raw = m[2];
+            let value: any;
+            if (/^\$\d+$/.test(raw)) value = params[Number(raw.slice(1)) - 1];
+            else if (/^'.*'$/.test(raw)) value = raw.slice(1, -1);
+            else if (/^-?\d+(\.\d+)?$/.test(raw)) value = Number(raw);
+            else value = raw;
+            db.organizations[idx][col] = value;
+          }
         }
       } else if (tableName === "bottlenecks") {
+
         const idx = db.bottlenecks.findIndex(
           (x: any) => x.organization_id === params[0] && x.bottleneck_id === params[1],
         );
