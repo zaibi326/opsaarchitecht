@@ -300,7 +300,19 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         }
 
         // Custom filter checks
-        if (cleanSql.includes("WHERE email = $1")) {
+        if (cleanSql.includes("organization_id = $1 AND item_name = $2")) {
+          rows = rows.filter((x: any) => x.item_name === params[1]);
+        } else if (cleanSql.includes("organization_id = $1 AND section_id = $2")) {
+          rows = rows.filter((x: any) => (x.id || x.section_id) === params[1]);
+        } else if (cleanSql.includes("organization_id = $1 AND node_id = $2")) {
+          rows = rows.filter((x: any) => (x.id || x.node_id) === params[1]);
+        } else if (cleanSql.includes("organization_id = $1 AND bottleneck_id = $2")) {
+          rows = rows.filter((x: any) => (x.id || x.bottleneck_id) === params[1]);
+        } else if (cleanSql.includes("organization_id = $1 AND step = $2")) {
+          rows = rows.filter((x: any) => x.step === params[1]);
+        } else if (cleanSql.includes("organization_id = $1 AND id = $2")) {
+          rows = rows.filter((x: any) => x.id === params[1]);
+        } else if (cleanSql.includes("WHERE email = $1")) {
           rows = rows.filter((x: any) => x.email.toLowerCase() === params[0].toLowerCase());
         } else if (cleanSql.includes("WHERE user_id = $1")) {
           rows = rows.filter((x: any) => x.user_id === params[0]);

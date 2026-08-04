@@ -32,14 +32,36 @@ function Recommendations() {
 
   const toggleItemMutation = useMutation({
     mutationFn: (item: string) => toggleRemediationItem(item),
-    onSuccess: async () => {
+    onMutate: async (item: string) => {
       await queryClient.cancelQueries({ queryKey: ["dbState"] });
-      queryClient.removeQueries({ queryKey: ["dbState"] });
-      await queryClient.refetchQueries({ queryKey: ["dbState"] });
-      toast.success("Action item status updated.");
+      const previousDbState = queryClient.getQueryData(["dbState"]);
+
+      queryClient.setQueryData(["dbState"], (old: any) => {
+        if (!old) return old;
+        const currentItems = old.remediation_completed || [];
+        const isChecked = currentItems.includes(item);
+        const nextItems = isChecked
+          ? currentItems.filter((i: string) => i !== item)
+          : [...currentItems, item];
+        return {
+          ...old,
+          remediation_completed: nextItems,
+        };
+      });
+
+      return { previousDbState };
     },
-    onError: () => {
+    onError: (_err, _item, context) => {
+      if (context?.previousDbState) {
+        queryClient.setQueryData(["dbState"], context.previousDbState);
+      }
       toast.error("Failed to update action item.");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+    },
+    onSuccess: () => {
+      toast.success("Action item status updated.");
     },
   });
 
