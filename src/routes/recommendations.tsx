@@ -31,9 +31,11 @@ function Recommendations() {
   });
 
   const toggleItemMutation = useMutation({
-    mutationFn: toggleRemediationItem,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+    mutationFn: (item: string) => toggleRemediationItem(item),
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: ["dbState"] });
+      queryClient.removeQueries({ queryKey: ["dbState"] });
+      await queryClient.refetchQueries({ queryKey: ["dbState"] });
       toast.success("Action item status updated.");
     },
     onError: () => {

@@ -38,7 +38,8 @@ export const addBottleneck = async (data: any) => (fn.addBottleneck as any)({ da
 
 export const deleteBottleneck = async (data: any) => (fn.deleteBottleneck as any)({ data });
 
-export const toggleRemediationItem = async (data: any) => (fn.toggleRemediationItem as any)({ data });
+export const toggleRemediationItem = async (item: string) =>
+  (fn.toggleRemediationItem as any)({ data: { item } });
 
 export const createBooking = async (data: any) => (fn.createBooking as any)({ data });
 

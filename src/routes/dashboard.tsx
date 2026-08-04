@@ -82,8 +82,10 @@ function Dashboard() {
 
   const resetDbMutation = useMutation({
     mutationFn: resetDatabase,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: ["dbState"] });
+      queryClient.removeQueries({ queryKey: ["dbState"] });
+      await queryClient.refetchQueries({ queryKey: ["dbState"] });
       toast.success("Database reset to original defaults.");
     },
     onError: () => {

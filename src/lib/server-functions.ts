@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { query, runBatched } from "./db-postgres";
+import { query, runBatched, clearDbCache } from "./db-postgres";
 import {
   getAuthenticatedContext,
   createSession,
@@ -410,21 +410,34 @@ export const resetDatabase = createServerFn({ method: "POST" }).handler(async ()
   const ctx = await getAuthenticatedContext();
   if (!ctx) throw new Error("Unauthenticated");
 
-  // Deletes all records for this active organization
-  await query("DELETE FROM diagnostics WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM workflow_nodes WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM workflow_edges WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM ownership WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM bottlenecks WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM remediation_completed WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM bookings WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM automations WHERE organization_id = $1", [ctx.organizationId]);
-  await query("DELETE FROM automation_runs WHERE organization_id = $1", [ctx.organizationId]);
+  return await runBatched(async () => {
+    // Deletes all records for this active organization
+    await query("DELETE FROM diagnostics WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM workflow_nodes WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM workflow_edges WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM ownership WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM bottlenecks WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM remediation_completed WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM bookings WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM automations WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM automation_runs WHERE organization_id = $1", [ctx.organizationId]);
 
-  // Re-populate template records
-  await initializeOrgTemplates(ctx.organizationId);
+    // Reset company / organization details back to initial defaults
+    await query(
+      "UPDATE organizations SET name = 'Northwind Enterprise', headcount = 350, departments = 4, analyst = 'Analyst Desk', assessed_on = $1 WHERE id = $2",
+      [
+        new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+        ctx.organizationId,
+      ],
+    );
 
-  return { success: true };
+    // Re-populate template records
+    await initializeOrgTemplates(ctx.organizationId);
+
+    clearDbCache();
+
+    return { success: true };
+  });
 });
 
 export const updateCompany = createServerFn({ method: "POST" })
@@ -737,27 +750,36 @@ export const deleteBottleneck = createServerFn({ method: "POST" })
   });
 
 export const toggleRemediationItem = createServerFn({ method: "POST" })
-  .validator((item: string) => item)
-  .handler(async ({ data: item }) => {
+  .validator((d: { item: string } | string) => {
+    if (typeof d === "string") return { item: d };
+    return d;
+  })
+  .handler(async ({ data }) => {
     const ctx = await getAuthenticatedContext();
     if (!ctx) throw new Error("Unauthenticated");
 
-    const checkRes = await query(
-      "SELECT 1 FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
-      [ctx.organizationId, item],
-    );
-    if ((checkRes.rowCount ?? 0) > 0) {
-      await query(
-        "DELETE FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
-        [ctx.organizationId, item],
+    const itemName = typeof data === "string" ? data : data?.item;
+    if (!itemName) throw new Error("Item name required");
+
+    return await runBatched(async () => {
+      const checkRes = await query(
+        "SELECT 1 FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
+        [ctx.organizationId, itemName],
       );
-    } else {
-      await query(
-        "INSERT INTO remediation_completed (organization_id, item_name) VALUES ($1, $2)",
-        [ctx.organizationId, item],
-      );
-    }
-    return { success: true };
+      if ((checkRes.rowCount ?? 0) > 0) {
+        await query(
+          "DELETE FROM remediation_completed WHERE organization_id = $1 AND item_name = $2",
+          [ctx.organizationId, itemName],
+        );
+      } else {
+        await query(
+          "INSERT INTO remediation_completed (organization_id, item_name) VALUES ($1, $2)",
+          [ctx.organizationId, itemName],
+        );
+      }
+      clearDbCache();
+      return { success: true };
+    });
   });
 
 export const createBooking = createServerFn({ method: "POST" })

@@ -73,6 +73,10 @@ const CACHE_TTL_MS = 750;
 let batchDepth = 0;
 let batchDirty = false;
 
+export function clearDbCache() {
+  cache = null;
+}
+
 // Groups many writes into a single cloud round-trip. Without this, flows like
 // signup (30+ sequential writes) take many seconds and appear to hang.
 export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
