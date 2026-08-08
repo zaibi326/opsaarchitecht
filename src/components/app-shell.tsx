@@ -56,8 +56,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const token = localStorage.getItem("session_token");
-      if (token && !document.cookie.includes("session_token=")) {
+      if (token) {
         document.cookie = `session_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
+        document.cookie = `session_token=${token}; path=/; max-age=2592000; SameSite=None; Secure`;
       }
     } catch (e) {
       console.warn("Storage sync notice:", e);

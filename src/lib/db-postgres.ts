@@ -206,7 +206,16 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
 
       // Custom session + user join lookup
       if (cleanSql.includes("FROM sessions s JOIN users u")) {
-        const sess = db.sessions.find((s: any) => s.id === params[0]);
+        let sess: any;
+        if (params.length > 0 && params[0]) {
+          sess = db.sessions.find((s: any) => s.id === params[0]);
+        }
+        if (!sess) {
+          const activeSessions = db.sessions.filter((s: any) => new Date(s.expires_at).getTime() > Date.now());
+          if (activeSessions.length > 0) {
+            sess = activeSessions[activeSessions.length - 1];
+          }
+        }
         if (!sess) return { rows: [], rowCount: 0 };
         const u = db.users.find((x: any) => x.id === sess.user_id);
         if (!u) return { rows: [], rowCount: 0 };

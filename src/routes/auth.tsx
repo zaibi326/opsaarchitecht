@@ -60,6 +60,7 @@ function AuthPortal() {
         try {
           localStorage.setItem("session_token", res.token);
           document.cookie = `session_token=${res.token}; path=/; max-age=2592000; SameSite=Lax`;
+          document.cookie = `session_token=${res.token}; path=/; max-age=2592000; SameSite=None; Secure`;
         } catch (e) {
           console.warn("Storage warning:", e);
         }
@@ -71,7 +72,7 @@ function AuthPortal() {
           ? "Account registered successfully. Welcome to OpsArchitect AI!"
           : "Logged in successfully.",
       );
-      window.location.assign("/dashboard");
+      window.location.href = "/dashboard";
     },
     onError: (err: any) => {
       toast.error(err.message || "Authentication request failed.");
