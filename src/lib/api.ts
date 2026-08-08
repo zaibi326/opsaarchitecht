@@ -52,3 +52,11 @@ export const deleteAutomation = async (data: any) => (fn.deleteAutomation as any
 export const getAutomationRuns = async (data: any) => (fn.getAutomationRuns as any)({ data });
 
 export const runAutomationManually = async (data: any) => (fn.runAutomationManually as any)({ data });
+
+export const getDecisionQualityMetrics = () => fn.getDecisionQualityMetrics();
+export const getOperationalRisks = () => fn.getOperationalRisks();
+export const getGovernanceSummary = () => fn.getGovernanceSummary();
+export const getBenchmarkingData = () => fn.getBenchmarkingData();
+export const getRoleInsights = async (role?: string) => (fn.getRoleInsights as any)({ data: { role } });
+export const getMeasurableOutcomes = () => fn.getMeasurableOutcomes();
+

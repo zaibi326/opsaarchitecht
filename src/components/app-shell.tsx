@@ -192,8 +192,28 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          {/* Theme switcher & Readiness Gate */}
+          {/* Theme switcher, Executive Role & Readiness Gate */}
           <div className="border-t border-border px-6 py-4 flex flex-col gap-4">
+            <div>
+              <div className="label-eyebrow mb-1">Executive Perspective</div>
+              <select
+                value={typeof window !== "undefined" ? localStorage.getItem("executive_role") || "CEO" : "CEO"}
+                onChange={(e) => {
+                  const role = e.target.value;
+                  localStorage.setItem("executive_role", role);
+                  window.dispatchEvent(new Event("executive_role_changed"));
+                  toast.info(`Switched executive view to ${role}`);
+                }}
+                className="w-full rounded border border-border bg-background px-2.5 py-1.5 text-xs text-foreground font-medium focus:ring-1 focus:ring-accent cursor-pointer"
+              >
+                <option value="CEO">CEO — Strategic & Governance</option>
+                <option value="COO">COO — Operational Execution</option>
+                <option value="Operations Manager">Operations Manager — Tactical</option>
+                <option value="Department Manager">Department Manager — RACI Focus</option>
+                <option value="Admin">Admin — Platform Governance</option>
+              </select>
+            </div>
+
             <div className="flex items-center justify-between">
               <span className="label-eyebrow">Aesthetics</span>
               <button

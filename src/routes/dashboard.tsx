@@ -5,8 +5,7 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScorePanel } from "@/components/score-panel";
 import { ReadinessGate } from "@/components/readiness-gate";
 import { getDbState, updateCompany, resetDatabase } from "@/lib/api";
-import { computeMetrics } from "@/lib/scoring";
-import { principles } from "@/lib/ops-data";
+import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { toast } from "sonner";
 import {
   BarChart,
@@ -20,11 +19,27 @@ import {
   Line,
   CartesianGrid,
 } from "recharts";
-import { DollarSign, Clock, Layers, Award, TrendingUp, HelpCircle } from "lucide-react";
+import {
+  DollarSign,
+  Clock,
+  Layers,
+  Award,
+  TrendingUp,
+  ShieldAlert,
+  HelpCircle,
+  CheckCircle2,
+  AlertTriangle,
+  Users,
+  Target,
+  ArrowRight,
+  ShieldCheck,
+  Building2,
+  FileCheck2,
+} from "lucide-react";
 
-const TITLE = "Executive Dashboard — OpsArchitect AI";
+const TITLE = "Decision Intelligence Dashboard — OpsArchitect AI";
 const DESC =
-  "Operational health, ownership, workflow maturity, data quality and AI readiness in one executive surface.";
+  "Better Decisions. Stronger Governance. Measurable Outcomes. Enterprise operational health, decision quality, operational risk, and board governance.";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -38,10 +53,11 @@ export const Route = createFileRoute("/dashboard")({
   component: Dashboard,
 });
 
-function Dashboard() {
+export function Dashboard() {
   const queryClient = useQueryClient();
   const [mounted, setMounted] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
 
   // Form states for company editing
   const [companyName, setCompanyName] = useState("");
@@ -51,6 +67,16 @@ function Dashboard() {
 
   useEffect(() => {
     setMounted(true);
+    const savedRole = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
+    setActiveRole(savedRole);
+
+    const handleRoleChange = () => {
+      const updated = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
+      setActiveRole(updated);
+    };
+
+    window.addEventListener("executive_role_changed", handleRoleChange);
+    return () => window.removeEventListener("executive_role_changed", handleRoleChange);
   }, []);
 
   const { data: dbState, isLoading } = useQuery({
@@ -124,17 +150,14 @@ function Dashboard() {
     color: d.score >= 75 ? goodColor : d.score >= 55 ? warnColor : badColor,
   }));
 
-  // Trend analysis line chart coordinates (simulating progress phases)
+  // Trend analysis line chart coordinates
   const trendData = [
-    { name: "Day 0 (Audit)", score: computed.readinessScore },
-    { name: "Day 30 (Fixes)", score: Math.min(100, computed.readinessScore + 14) },
-    { name: "Day 45 (Align)", score: Math.min(100, computed.readinessScore + 28) },
-    { name: "Day 60 (Sync)", score: Math.min(100, computed.readinessScore + 39) },
-    { name: "Day 90 (Deploy)", score: Math.min(100, computed.readinessScore + 48) },
+    { name: "Baseline Audit", score: computed.readinessScore },
+    { name: "Day 30 (Ownership)", score: Math.min(100, computed.readinessScore + 15) },
+    { name: "Day 45 (Decision Flow)", score: Math.min(100, computed.readinessScore + 26) },
+    { name: "Day 60 (Data Clean)", score: Math.min(100, computed.readinessScore + 38) },
+    { name: "Day 90 (Automation Ready)", score: Math.min(100, computed.readinessScore + 48) },
   ];
-
-  const totalRaci = dbState.ownership.length;
-  const noOwnerCount = dbState.ownership.filter((r) => r.issue === "no-owner").length;
 
   const handleCompanySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,31 +169,53 @@ function Dashboard() {
     });
   };
 
-  // Mock financial impact calculations from bottlenecks
-  const activeCount = computed.computedBottlenecks.filter((b) => !b.resolved).length;
-  const financialLeakageValue = activeCount * 35000; // estimated annual leakage of £35k per active bottleneck
-
-  const executiveSummaryText = `${company.name} operates an enterprise scale organization of ${company.headcount} employees. Diagnostics indicate an Operational Health Score of ${computed.healthScore}/100. Throughput constraints are primarily caused by accountability gaps (${noOwnerCount} steps in RACI unowned) rather than system limitations. Automating at this stage would solidify duplicate workflows. We recommend executing the 90-day transformation sequence before deploying AI.`;
+  const roleInsight = computed.roleInsights[activeRole] || computed.roleInsights.CEO;
+  const decisionQual = computed.decisionQuality;
+  const risks = computed.operationalRisks;
+  const gov = computed.governanceSummary;
+  const outcomes = computed.measurableOutcomes;
+  const bench = computed.benchmarking;
 
   return (
     <AppShell>
       <PageHeader
-        module="Module 00 — Executive Dashboard"
+        module="Enterprise Decision Intelligence Platform"
         title={company.name}
-        intro={`${company.headcount} employees · ${company.departments} departments · assessed on ${company.assessedOn} by ${company.analyst}.`}
+        intro="Better Decisions. Stronger Governance. Measurable Outcomes."
         actions={
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
+              <Building2 className="size-3.5 text-accent" />
+              <span className="text-muted-foreground">Perspective:</span>
+              <select
+                value={activeRole}
+                onChange={(e) => {
+                  const role = e.target.value as RoleKey;
+                  setActiveRole(role);
+                  localStorage.setItem("executive_role", role);
+                  window.dispatchEvent(new Event("executive_role_changed"));
+                }}
+                className="bg-transparent font-semibold text-foreground outline-none cursor-pointer"
+              >
+                <option value="CEO" className="bg-card text-foreground">CEO View</option>
+                <option value="COO" className="bg-card text-foreground">COO View</option>
+                <option value="Operations Manager" className="bg-card text-foreground">Operations Manager</option>
+                <option value="Department Manager" className="bg-card text-foreground">Department Manager</option>
+                <option value="Admin" className="bg-card text-foreground">Admin View</option>
+              </select>
+            </div>
+
             <button
               onClick={() => setEditing(!editing)}
               className="border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-secondary text-foreground cursor-pointer rounded"
             >
-              {editing ? "Cancel" : "Edit Org Details"}
+              {editing ? "Cancel" : "Edit Org Parameters"}
             </button>
             <button
               onClick={() => {
                 if (
                   confirm(
-                    "Are you sure you want to reset the database back to default mock data? All your edits will be overwritten.",
+                    "Are you sure you want to reset database state back to defaults? All changes will be overwritten.",
                   )
                 ) {
                   resetDbMutation.mutate();
@@ -184,10 +229,10 @@ function Dashboard() {
         }
       />
 
-      <div className="space-y-8 px-6 py-10 md:px-10">
+      <div className="space-y-10 px-6 py-10 md:px-10">
         {editing && (
           <form onSubmit={handleCompanySubmit} className="panel p-6 space-y-4 max-w-xl bg-card">
-            <h3 className="font-semibold text-sm">Edit Organisation Parameters</h3>
+            <h3 className="font-semibold text-sm">Edit Enterprise Parameters</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label-eyebrow" htmlFor="companyName">
@@ -203,7 +248,7 @@ function Dashboard() {
               </div>
               <div>
                 <label className="label-eyebrow" htmlFor="analyst">
-                  Analyst
+                  Lead Analyst
                 </label>
                 <input
                   id="analyst"
@@ -252,146 +297,379 @@ function Dashboard() {
 
         <ReadinessGate />
 
-        {/* Six Executive KPIs */}
+        {/* Executive Hierarchy Banner */}
+        <section className="panel p-6 bg-card/60 border-l-4 border-l-accent space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="label-eyebrow text-accent">Executive Decision Hierarchy</span>
+            <span className="text-[10px] font-mono text-muted-foreground">
+              Based on live organization assessment data · Updated today
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-5 text-xs text-center font-mono">
+            <div className="p-2.5 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">1. Current State</span>
+              <span className="font-bold text-foreground mt-1 block">Health: {computed.healthScore}/100</span>
+            </div>
+            <div className="p-2.5 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">2. Active Risks</span>
+              <span className="font-bold text-signal-warn mt-1 block">{gov.criticalRisksCount} High Risk Areas</span>
+            </div>
+            <div className="p-2.5 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">3. Business Impact</span>
+              <span className="font-bold text-signal-bad mt-1 block">£{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k/yr Friction</span>
+            </div>
+            <div className="p-2.5 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">4. Action Plan</span>
+              <span className="font-bold text-foreground mt-1 block">{computed.computedBottlenecks.length} Open Fixes</span>
+            </div>
+            <div className="p-2.5 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">5. Outcome Target</span>
+              <span className="font-bold text-signal-good mt-1 block">+{outcomes.riskReductionPercent}% Risk Reduction</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Nine Decision Intelligence Pillars */}
         <section className="space-y-4">
-          <div className="label-eyebrow">Enterprise Core KPIs</div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="flex items-center justify-between">
+            <div className="label-eyebrow">Enterprise Decision Pillars</div>
+            <span className="text-xs text-muted-foreground font-mono">9 Live Metrics</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-9">
             <ScorePanel
-              label="Operational Health"
+              label="1. Operational Health"
               score={computed.healthScore}
-              note="Process structure compliance index."
+              note="Core structural alignment."
             />
             <ScorePanel
-              label="Ownership Health"
+              label="2. Decision Quality"
+              score={decisionQual.score}
+              note="RACI decision velocity."
+            />
+            <ScorePanel
+              label="3. Operational Risk"
+              score={Math.max(10, 100 - gov.criticalRisksCount * 22)}
+              note="Calculated exposure index."
+            />
+            <ScorePanel
+              label="4. Ownership Health"
               score={computed.ownershipScore}
-              note="Percentage of steps with named owners."
+              note="RACI assigned steps."
             />
             <ScorePanel
-              label="Decision Speed"
-              score={computed.decisionScore}
-              note="Reflected from approval chain reviews."
-            />
-            <ScorePanel
-              label="Workflow Efficiency"
+              label="5. Workflow Health"
               score={computed.workflowScore}
-              note="Penalty score from delay flags."
+              note="Mapped path efficiency."
             />
             <ScorePanel
-              label="AI Readiness"
+              label="6. AI Readiness"
               score={computed.readinessScore}
-              note="Global average across 8 pillars."
+              note="Gate threshold: 65."
             />
             <ScorePanel
-              label="Automation Potential"
-              score={computed.automationScore}
-              note="Latent value unlocked by fixes."
+              label="7. Governance Health"
+              score={gov.healthScore}
+              note="Board oversight score."
+            />
+            <ScorePanel
+              label="8. Financial Impact"
+              score={Math.max(15, Math.round(100 - (outcomes.estimatedAnnualCostReduction / (company.headcount * 180)) * 100))}
+              note="Leakage mitigation."
+            />
+            <ScorePanel
+              label="9. Progress Delta"
+              score={Math.min(100, 45 + (dbState.remediation_completed.length * 15))}
+              note="Resolved friction items."
             />
           </div>
         </section>
 
-        {/* Charts Section: Trend Analysis & Financial Impact */}
-        <section className="grid gap-6 lg:grid-cols-3">
-          {/* Trend Analysis */}
-          <div className="panel p-6 bg-card flex flex-col justify-between lg:col-span-2">
-            <div>
-              <div className="label-eyebrow flex items-center gap-1.5">
-                <TrendingUp className="size-4 text-accent" />
-                <span>90-Day Transition Trend Analysis</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Projected AI readiness score improvements across the implementation milestones.
-              </p>
+        {/* Role-Aware Insight Section */}
+        <section className="panel p-6 bg-card border border-border space-y-4">
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div className="flex items-center gap-2">
+              <Users className="size-4 text-accent" />
+              <h3 className="font-semibold text-sm text-foreground">{roleInsight.title}</h3>
             </div>
-            <div className="mt-6 h-64 w-full">
-              {mounted ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={trendData} margin={{ left: -15, right: 15, top: 10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.3} />
-                    <XAxis dataKey="name" stroke="#888888" fontSize={9} className="font-mono" />
-                    <YAxis domain={[0, 100]} stroke="#888888" fontSize={9} className="font-mono" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "var(--card)",
-                        borderColor: "var(--border)",
-                        borderRadius: "4px",
-                      }}
-                      labelStyle={{
-                        color: "var(--foreground)",
-                        fontSize: "11px",
-                        fontWeight: "bold",
-                      }}
-                      itemStyle={{ color: "var(--accent)", fontSize: "11px" }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="score"
-                      stroke="oklch(0.62 0.13 230)"
-                      strokeWidth={2.5}
-                      activeDot={{ r: 6 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full bg-muted/10 animate-pulse rounded" />
-              )}
-            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              Filtering same org data for: <strong className="text-foreground">{activeRole}</strong>
+            </span>
           </div>
 
-          {/* Financial Impact tracker */}
-          <div className="panel p-6 bg-card flex flex-col justify-between">
-            <div className="space-y-4">
-              <div>
-                <div className="label-eyebrow flex items-center gap-1.5">
-                  <DollarSign className="size-4 text-signal-bad" />
-                  <span>Financial Leakage Tracker</span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Estimated annual financial loss caused by active bottlenecks.
-                </p>
-              </div>
+          <p className="text-xs leading-relaxed text-muted-foreground font-medium">
+            {roleInsight.summary}
+          </p>
 
-              <div className="py-6 flex flex-col items-center">
-                <span className="text-4xl font-bold font-mono text-signal-bad tracking-tight">
-                  £{(financialLeakageValue / 1000).toFixed(0)}k
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase font-mono mt-1">
-                  Estimated annual leakage
-                </span>
-              </div>
-
-              <div className="space-y-3.5 text-xs">
-                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
-                  <span className="text-muted-foreground">Active Bottlenecks:</span>
-                  <span className="text-foreground font-mono">{activeCount} items</span>
-                </div>
-                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
-                  <span className="text-muted-foreground">Avg Leak / bottleneck:</span>
-                  <span className="text-foreground font-mono">£35,000 / yr</span>
-                </div>
+          <div className="grid gap-6 md:grid-cols-3 pt-2">
+            <div className="space-y-2">
+              <span className="label-eyebrow text-muted-foreground">Key Metrics</span>
+              <div className="space-y-2">
+                {roleInsight.keyMetrics.map((km, idx) => (
+                  <div key={idx} className="flex justify-between items-center p-2 rounded bg-background/50 border border-border text-xs">
+                    <span className="text-muted-foreground">{km.label}</span>
+                    <div className="text-right">
+                      <span className="font-bold text-foreground font-mono">{km.value}</span>
+                      <span className="text-[9px] text-muted-foreground block">{km.subtext}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="pt-4 border-t border-border">
-              <Link
-                to="/bottlenecks"
-                className="bg-primary text-primary-foreground text-center py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer block"
-              >
-                Inspect Bottlenecks
+            <div className="space-y-2 md:col-span-2">
+              <span className="label-eyebrow text-muted-foreground">Priority Executive Action Items</span>
+              <ul className="space-y-2 text-xs">
+                {roleInsight.topRecommendations.map((rec, idx) => (
+                  <li key={idx} className="flex items-start gap-2 p-2.5 rounded bg-background/50 border border-border">
+                    <CheckCircle2 className="size-4 text-signal-good shrink-0 mt-0.5" />
+                    <span className="text-foreground font-medium">{rec}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* Decision Quality & Driver Analysis */}
+        <section className="grid gap-6 lg:grid-cols-3">
+          <div className="panel p-6 bg-card lg:col-span-2 space-y-6">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <div className="label-eyebrow flex items-center gap-1.5">
+                  <Target className="size-4 text-accent" />
+                  <span>Phase 3 — Decision Quality Score Breakdown</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Derived from live RACI decision clarity, approval chain friction, and decision meetings.
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="text-3xl font-bold font-mono text-foreground">{decisionQual.score}</span>
+                <span className="text-xs text-muted-foreground font-mono"> / 100</span>
+              </div>
+            </div>
+
+            <div>
+              <span className="label-eyebrow mb-3 block">What is affecting this score?</span>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {decisionQual.drivers.map((driver, idx) => (
+                  <div key={idx} className="p-3 rounded bg-background/60 border border-border space-y-1 text-xs">
+                    <span className="font-semibold text-foreground block">{driver.title}</span>
+                    <p className="text-muted-foreground text-[11px]">{driver.impact}</p>
+                    <span className={`font-mono text-[10px] font-bold block pt-1 ${driver.scoreImpact >= 0 ? "text-signal-good" : "text-signal-bad"}`}>
+                      {driver.scoreImpact >= 0 ? `+${driver.scoreImpact}` : driver.scoreImpact} pts
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-border">
+              <span className="label-eyebrow mb-2 block">Top Decision Risks & Recommended Actions</span>
+              <div className="space-y-2">
+                {decisionQual.topRisks.map((risk, idx) => (
+                  <div key={idx} className="flex flex-wrap items-center justify-between p-3 rounded bg-background/40 border border-border text-xs gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className={`size-4 shrink-0 ${risk.level === "High" ? "text-signal-bad" : "text-signal-warn"}`} />
+                      <div>
+                        <span className="font-semibold text-foreground">{risk.title}</span>
+                        <span className="text-muted-foreground block text-[11px]">{risk.recommendation}</span>
+                      </div>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${risk.level === "High" ? "bg-signal-bad/10 text-signal-bad" : "bg-signal-warn/10 text-signal-warn"}`}>
+                      {risk.level} Risk
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 rounded bg-accent/10 border border-accent/20 flex items-center justify-between text-xs text-accent-foreground">
+              <span className="font-medium">{decisionQual.expectedImprovement}</span>
+              <Link to="/ownership" className="font-semibold underline text-accent hover:opacity-80">
+                Fix RACI Ownership →
               </Link>
             </div>
           </div>
+
+          {/* Measurable Outcomes & ROI Transparency */}
+          <div className="panel p-6 bg-card flex flex-col justify-between space-y-4">
+            <div>
+              <div className="label-eyebrow flex items-center gap-1.5">
+                <DollarSign className="size-4 text-signal-good" />
+                <span>Phase 10 — Measurable Outcomes</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Estimated impact based on real operational inputs.
+              </p>
+
+              <div className="py-4 flex flex-col items-center border-b border-border">
+                <span className="text-4xl font-bold font-mono text-signal-good tracking-tight">
+                  £{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k
+                </span>
+                <span className="text-[10px] text-muted-foreground uppercase font-mono mt-1">
+                  Estimated Annual Cost Reduction
+                </span>
+              </div>
+
+              <div className="space-y-3 pt-3 text-xs">
+                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                  <span className="text-muted-foreground">Hours Saved / Week:</span>
+                  <span className="text-foreground font-mono">{outcomes.estimatedHoursSavedPerWeek} hrs/wk</span>
+                </div>
+                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                  <span className="text-muted-foreground">Decision Latency Reduction:</span>
+                  <span className="text-foreground font-mono">-{outcomes.decisionTimeReductionDays} days</span>
+                </div>
+                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                  <span className="text-muted-foreground">Workflow Efficiency Gain:</span>
+                  <span className="text-foreground font-mono">+{outcomes.workflowEfficiencyGainPercent}%</span>
+                </div>
+                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                  <span className="text-muted-foreground">Risk Reduction Target:</span>
+                  <span className="text-foreground font-mono">+{outcomes.riskReductionPercent}%</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-border">
+              <span className="label-eyebrow text-[9px] text-muted-foreground block mb-2">Calculation Methodology</span>
+              <ul className="space-y-1.5 text-[10px] text-muted-foreground">
+                {outcomes.calculationBreakdown.slice(0, 2).map((item, i) => (
+                  <li key={i} className="flex justify-between gap-2">
+                    <span className="truncate">{item.factor}:</span>
+                    <span className="font-mono text-foreground shrink-0">{item.impact}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </section>
 
-        {/* Readiness dimension profile */}
+        {/* Operational Risks Matrix */}
+        <section className="panel p-6 bg-card space-y-4">
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div>
+              <div className="label-eyebrow flex items-center gap-1.5">
+                <ShieldAlert className="size-4 text-signal-bad" />
+                <span>Phase 4 — Operational Risk Engine</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Identified from live RACI matrix and diagnostic assessment data.
+              </p>
+            </div>
+            <Link to="/bottlenecks" className="text-xs text-accent hover:underline font-semibold">
+              Manage All Risks →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {risks.map((risk) => (
+              <div key={risk.id} className="p-4 rounded bg-background/50 border border-border space-y-3 flex flex-col justify-between text-xs">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${risk.level === "High" ? "bg-signal-bad/15 text-signal-bad" : "bg-signal-warn/15 text-signal-warn"}`}>
+                      {risk.level} Risk · {risk.category}
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">Trend: {risk.trend}</span>
+                  </div>
+                  <h4 className="font-semibold text-foreground text-sm leading-snug">{risk.title}</h4>
+                  <p className="text-muted-foreground text-xs leading-relaxed">{risk.businessImpact}</p>
+                </div>
+
+                <div className="pt-2 border-t border-border space-y-2">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground">Owner:</span>
+                    <span className="font-mono text-foreground font-medium">{risk.owner}</span>
+                  </div>
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground">Cost of Inaction:</span>
+                    <span className="font-mono text-signal-bad font-semibold">{risk.costOfInaction}</span>
+                  </div>
+                  <div className="p-2 rounded bg-card text-[11px] text-foreground border border-border">
+                    <strong className="text-accent font-mono block text-[9px] uppercase">Recommended Action:</strong>
+                    {risk.recommendedAction}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Board Governance Summary */}
+        <section className="panel p-6 bg-card space-y-6">
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div>
+              <div className="label-eyebrow flex items-center gap-1.5">
+                <ShieldCheck className="size-4 text-accent" />
+                <span>Phase 6 — Board Governance Summary</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Executive view for board review, executive alignment, and operational governance.
+              </p>
+            </div>
+            <Link to="/report" className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity">
+              Full Board Report →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-5 text-xs font-mono">
+            <div className="p-3 rounded bg-background/50 border border-border text-center">
+              <span className="text-muted-foreground block text-[9px] uppercase">Critical Risks</span>
+              <span className="text-2xl font-bold text-signal-bad mt-1 block">{gov.criticalRisksCount}</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border text-center">
+              <span className="text-muted-foreground block text-[9px] uppercase">Unresolved RACI Gaps</span>
+              <span className="text-2xl font-bold text-signal-warn mt-1 block">{gov.unresolvedOwnershipCount}</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border text-center">
+              <span className="text-muted-foreground block text-[9px] uppercase">Open Bottlenecks</span>
+              <span className="text-2xl font-bold text-foreground mt-1 block">{gov.overdueActionsCount}</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border text-center">
+              <span className="text-muted-foreground block text-[9px] uppercase">High Risk Workflows</span>
+              <span className="text-2xl font-bold text-signal-warn mt-1 block">{gov.highRiskWorkflowsCount}</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border text-center">
+              <span className="text-muted-foreground block text-[9px] uppercase">Governance Index</span>
+              <span className="text-2xl font-bold text-signal-good mt-1 block">{gov.healthScore}/100</span>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 pt-2 text-xs">
+            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+              <span className="label-eyebrow text-signal-bad">WHAT IS AT RISK?</span>
+              <p className="text-muted-foreground text-xs">{gov.boardSummary.whatIsAtRisk}</p>
+            </div>
+            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+              <span className="label-eyebrow text-accent">WHO OWNS IT?</span>
+              <p className="text-muted-foreground text-xs">{gov.boardSummary.whoOwnsIt}</p>
+            </div>
+            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+              <span className="label-eyebrow text-signal-good">WHAT HAS BEEN DONE?</span>
+              <p className="text-muted-foreground text-xs">{gov.boardSummary.whatHasBeenDone}</p>
+            </div>
+            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+              <span className="label-eyebrow text-signal-warn">WHAT REMAINS?</span>
+              <p className="text-muted-foreground text-xs">{gov.boardSummary.whatRemains}</p>
+            </div>
+            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+              <span className="label-eyebrow text-foreground">BUSINESS IMPACT</span>
+              <p className="text-muted-foreground text-xs">{gov.boardSummary.businessImpact}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Benchmarking & Readiness Profile Section */}
         <section className="grid gap-6 lg:grid-cols-3">
-          <div className="panel p-6 bg-card lg:col-span-2 flex flex-col justify-between">
+          <div className="panel p-6 bg-card lg:col-span-2 flex flex-col justify-between space-y-4">
             <div>
               <div className="label-eyebrow">Readiness Profile Grid</div>
               <p className="text-xs text-muted-foreground mt-1">
                 Organizational profile score breakdown across eight primary assessment dimensions.
               </p>
             </div>
-            <div className="mt-6 h-64 w-full">
+            <div className="mt-4 h-64 w-full">
               {mounted ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
@@ -440,20 +718,51 @@ function Dashboard() {
             </div>
           </div>
 
-          <div className="panel p-6 bg-card flex flex-col justify-between">
+          {/* Phase 5 — Honest Enterprise Benchmarking (No Fake Data) */}
+          <div className="panel p-6 bg-card flex flex-col justify-between space-y-4">
             <div>
-              <div className="label-eyebrow">Executive Summary</div>
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground font-medium">
-                {executiveSummaryText}
+              <div className="label-eyebrow flex items-center gap-1.5">
+                <Building2 className="size-4 text-accent" />
+                <span>Phase 5 — Peer Benchmarking</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Compare operational maturity with peer enterprise cohorts.
               </p>
             </div>
-            <div className="pt-4 border-t border-border space-y-2">
-              <Link
-                to="/report"
-                className="bg-primary text-primary-foreground text-center py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity block cursor-pointer"
-              >
-                Compile Board Report
-              </Link>
+
+            {bench.available ? (
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded bg-background/50 border border-border">
+                  <span className="text-muted-foreground block text-[10px]">ORGANIZATION SCORE vs PEERS</span>
+                  <div className="flex items-baseline justify-between mt-1 font-mono">
+                    <span className="text-2xl font-bold text-foreground">{bench.orgScore}/100</span>
+                    <span className="text-sm text-muted-foreground">Peer Avg: {bench.peerAverage}</span>
+                  </div>
+                </div>
+                <div className="flex justify-between border-b border-border pb-1 font-mono">
+                  <span>Percentile Cohort:</span>
+                  <span className="text-accent font-bold">{bench.percentile}th percentile</span>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 rounded bg-background/40 border border-border space-y-2 text-xs">
+                <div className="flex items-center gap-2 text-signal-warn font-semibold">
+                  <HelpCircle className="size-4 shrink-0" />
+                  <span>Benchmarking Unavailable</span>
+                </div>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {bench.message}
+                </p>
+                <div className="pt-2 border-t border-border flex justify-between text-[10px] font-mono text-muted-foreground">
+                  <span>Active Peer Orgs in System:</span>
+                  <span className="text-foreground font-bold">{bench.peerCount} / 5 minimum</span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-border text-[10px] text-muted-foreground space-y-1">
+              <span className="font-mono text-foreground font-semibold block">Enterprise Transparency Note:</span>
+              <p>Benchmarking architecture strictly enforces anonymized statistical sample size thresholds to eliminate black-box claims.</p>
             </div>
           </div>
         </section>

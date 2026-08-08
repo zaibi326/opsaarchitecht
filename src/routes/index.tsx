@@ -26,9 +26,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-const TITLE = "OpsArchitect AI — Operations First. AI Second.";
+const TITLE = "OpsArchitect AI — Enterprise Operational Intelligence & Decision Platform";
 const DESC =
-  "An AI-powered operational diagnostics & AI readiness platform. Structure, process ownership, and RACI accountability first — automation last.";
+  "Better Decisions. Stronger Governance. Measurable Outcomes. Operational risk, RACI accountability, decision quality, and AI readiness in one executive surface.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -394,14 +394,14 @@ function Landing() {
         <div className="mx-auto max-w-6xl px-6 py-20 md:py-28 relative z-10">
           <div className="inline-flex items-center gap-2 border border-accent/20 bg-accent/5 px-3 py-1 rounded-full text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="size-3" />
-            <span>Operations First. AI Second.</span>
+            <span>Better Decisions. Stronger Governance. Measurable Outcomes.</span>
           </div>
 
           <h1 className="mt-6 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground font-sans">
-            Diagnose operations before automation.
+            Identify operational risk before it becomes expensive.
           </h1>
           <p className="mt-6 max-w-2xl text-base md:text-lg text-muted-foreground leading-relaxed">
-            Automating an unowned, chaotic process only produces faster mistakes. OpsArchitect AI evaluates your RACI matrix, maps handoffs, and requires structural readiness <em>before</em> unlocking AI agents.
+            OpsArchitect AI evaluates RACI process ownership, decision latency, and workflow friction—providing board and executive teams with actionable operational intelligence. <strong className="text-foreground">Core philosophy: Don't Automate Chaos.</strong>
           </p>
 
           {/* First Time User Guidance Helper */}

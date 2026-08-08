@@ -904,3 +904,59 @@ export const runAutomationManually = createServerFn({ method: "POST" })
 
     return await triggerAutomation(data.automationId, data.payload);
   });
+
+// ==========================================
+// OPERATIONAL INTELLIGENCE & DECISION PLATFORM ENDPOINTS
+// ==========================================
+
+export const getDecisionQualityMetrics = createServerFn({ method: "GET" }).handler(async () => {
+  const dbState = await getDbState();
+  if (!dbState) throw new Error("Unauthenticated or Org not found");
+  const { computeMetrics } = await import("./scoring");
+  const metrics = computeMetrics(dbState);
+  return metrics.decisionQuality;
+});
+
+export const getOperationalRisks = createServerFn({ method: "GET" }).handler(async () => {
+  const dbState = await getDbState();
+  if (!dbState) throw new Error("Unauthenticated or Org not found");
+  const { computeMetrics } = await import("./scoring");
+  const metrics = computeMetrics(dbState);
+  return metrics.operationalRisks;
+});
+
+export const getGovernanceSummary = createServerFn({ method: "GET" }).handler(async () => {
+  const dbState = await getDbState();
+  if (!dbState) throw new Error("Unauthenticated or Org not found");
+  const { computeMetrics } = await import("./scoring");
+  const metrics = computeMetrics(dbState);
+  return metrics.governanceSummary;
+});
+
+export const getBenchmarkingData = createServerFn({ method: "GET" }).handler(async () => {
+  const dbState = await getDbState();
+  if (!dbState) throw new Error("Unauthenticated or Org not found");
+  const { computeMetrics } = await import("./scoring");
+  const metrics = computeMetrics(dbState);
+  return metrics.benchmarking;
+});
+
+export const getRoleInsights = createServerFn({ method: "GET" })
+  .validator((d?: { role?: string }) => d)
+  .handler(async ({ data }) => {
+    const dbState = await getDbState();
+    if (!dbState) throw new Error("Unauthenticated or Org not found");
+    const { computeMetrics } = await import("./scoring");
+    const metrics = computeMetrics(dbState);
+    const role = (data?.role || "CEO") as keyof typeof metrics.roleInsights;
+    return metrics.roleInsights[role] || metrics.roleInsights.CEO;
+  });
+
+export const getMeasurableOutcomes = createServerFn({ method: "GET" }).handler(async () => {
+  const dbState = await getDbState();
+  if (!dbState) throw new Error("Unauthenticated or Org not found");
+  const { computeMetrics } = await import("./scoring");
+  const metrics = computeMetrics(dbState);
+  return metrics.measurableOutcomes;
+});
+
