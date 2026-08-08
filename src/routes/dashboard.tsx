@@ -135,8 +135,9 @@ export function Dashboard() {
     );
   }
 
-  const computed = computeMetrics(dbState);
+  const computed = computeMetrics(dbState, activeRole);
   const { company } = dbState;
+  const roleView = computed.roleFilteredView;
 
   // Recharts color scheme
   const goodColor = "oklch(0.72 0.15 155)";
@@ -300,32 +301,18 @@ export function Dashboard() {
         {/* Executive Hierarchy Banner */}
         <section className="panel p-6 bg-card/60 border-l-4 border-l-accent space-y-3">
           <div className="flex items-center justify-between">
-            <span className="label-eyebrow text-accent">Executive Decision Hierarchy</span>
+            <span className="label-eyebrow text-accent">Executive Decision Hierarchy — {activeRole} View</span>
             <span className="text-[10px] font-mono text-muted-foreground">
-              Based on live organization assessment data · Updated today
+              {roleView.bannerHeadline}
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-5 text-xs text-center font-mono">
-            <div className="p-2.5 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">1. Current State</span>
-              <span className="font-bold text-foreground mt-1 block">Health: {computed.healthScore}/100</span>
-            </div>
-            <div className="p-2.5 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">2. Active Risks</span>
-              <span className="font-bold text-signal-warn mt-1 block">{gov.criticalRisksCount} High Risk Areas</span>
-            </div>
-            <div className="p-2.5 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">3. Business Impact</span>
-              <span className="font-bold text-signal-bad mt-1 block">£{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k/yr Friction</span>
-            </div>
-            <div className="p-2.5 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">4. Action Plan</span>
-              <span className="font-bold text-foreground mt-1 block">{computed.computedBottlenecks.length} Open Fixes</span>
-            </div>
-            <div className="p-2.5 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">5. Outcome Target</span>
-              <span className="font-bold text-signal-good mt-1 block">+{outcomes.riskReductionPercent}% Risk Reduction</span>
-            </div>
+            {roleView.bannerMetrics.map((m, i) => (
+              <div key={i} className="p-2.5 rounded bg-background/50 border border-border">
+                <span className="text-muted-foreground block text-[9px] uppercase">{m.label}</span>
+                <span className={`font-bold mt-1 block ${m.colorClass}`}>{m.value}</span>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -564,7 +551,7 @@ export function Dashboard() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {risks.map((risk) => (
+            {roleView.prioritizedRisks.map((risk) => (
               <div key={risk.id} className="p-4 rounded bg-background/50 border border-border space-y-3 flex flex-col justify-between text-xs">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">

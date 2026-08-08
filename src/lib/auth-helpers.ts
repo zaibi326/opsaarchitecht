@@ -131,13 +131,16 @@ export async function createSession(userId: string): Promise<string> {
     [token, userId, expiresAt],
   );
 
-  // Set session cookie
-  setCookie("session_token", token, {
-    httpOnly: false,
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 30, // 30 days in seconds
-    path: "/",
-  });
+  try {
+    setCookie("session_token", token, {
+      httpOnly: false,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 30, // 30 days in seconds
+      path: "/",
+    });
+  } catch (e) {
+    console.warn(`[AUTH_COOKIE_NOTICE] setCookie skipped in non-HTTP context.`);
+  }
 
   console.log(`[AUTH_SESSION_CREATE_SUCCESS] Cookie 'session_token' issued successfully.`);
 

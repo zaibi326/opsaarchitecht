@@ -236,7 +236,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         let rows = db[tableName];
 
         // Filter organization boundary
-        if (cleanSql.includes("organization_id = $1")) {
+        if (cleanSql.includes("organization_id = $1") && tableName !== "users" && tableName !== "sessions") {
           rows = rows.filter((x: any) => x.organization_id === params[0]);
         }
 
@@ -462,12 +462,22 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
       const tableName = tableMatch[1].toLowerCase();
 
       if (tableName === "users") {
-        const id = `u-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        let id = `u-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        let email = params[0];
+        let password_hash = params[1];
+        let role = "User";
+
+        if (cleanSql.includes("(id, email, password_hash")) {
+          id = params[0];
+          email = params[1];
+          password_hash = params[2];
+        }
+
         const user = {
           id,
-          email: params[0],
-          password_hash: params[1],
-          role: "User",
+          email,
+          password_hash,
+          role,
           created_at: new Date().toISOString(),
         };
         db.users.push(user);

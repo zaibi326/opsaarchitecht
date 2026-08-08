@@ -104,7 +104,7 @@ function Recommendations() {
   const computed = computeMetrics({
     ...dbState,
     remediation_completed: completedItems,
-  });
+  }, activeRole);
 
   const roleInsight = computed.roleInsights[activeRole] || computed.roleInsights.CEO;
   const outcomes = computed.measurableOutcomes;

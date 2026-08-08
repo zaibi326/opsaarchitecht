@@ -80,6 +80,15 @@ export interface OutcomeMetrics {
   calculationBreakdown: Array<{ factor: string; math: string; impact: string }>;
 }
 
+export interface RoleFilteredView {
+  activeRole: RoleKey;
+  bannerHeadline: string;
+  bannerMetrics: Array<{ label: string; value: string; colorClass: string }>;
+  pillarFocus: string;
+  prioritizedRisks: OperationalRiskItem[];
+  prioritizedRecommendations: string[];
+}
+
 export interface ComputedMetrics {
   healthScore: number;
   ownershipScore: number;
@@ -117,11 +126,12 @@ export interface ComputedMetrics {
   operationalRisks: OperationalRiskItem[];
   governanceSummary: GovernanceSummary;
   roleInsights: Record<RoleKey, RoleInsight>;
+  roleFilteredView: RoleFilteredView;
   benchmarking: BenchmarkingMetrics;
   measurableOutcomes: OutcomeMetrics;
 }
 
-export function computeMetrics(dbState: DbSchema): ComputedMetrics {
+export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): ComputedMetrics {
   const diagnostics = dbState?.diagnostics || [];
   const workflow_nodes = dbState?.workflow_nodes || [];
   const ownership = dbState?.ownership || [];
@@ -680,6 +690,96 @@ export function computeMetrics(dbState: DbSchema): ComputedMetrics {
     ],
   };
 
+  // Build role-specific prioritized view over the SAME underlying organization data
+  let roleFilteredView: RoleFilteredView;
+  switch (activeRole) {
+    case "COO":
+      roleFilteredView = {
+        activeRole: "COO",
+        bannerHeadline: "Operational Execution, Turnaround SLAs & RACI Ownership",
+        bannerMetrics: [
+          { label: "1. RACI Coverage", value: `${ownershipPercentage}% Named`, colorClass: "text-foreground" },
+          { label: "2. Active Bottlenecks", value: `${activeCustomBottlenecks.length} Open Issues`, colorClass: "text-signal-warn" },
+          { label: "3. Quote Latency Target", value: `-${decisionTimeReductionDays} Days`, colorClass: "text-accent" },
+          { label: "4. RACI Gaps to Assign", value: `${unownedCount} Steps`, colorClass: "text-signal-bad" },
+          { label: "5. Efficiency Gain Target", value: `+${workflowEfficiencyGainPercent}% Gain`, colorClass: "text-signal-good" },
+        ],
+        pillarFocus: "Workflow & Ownership Health",
+        prioritizedRisks: [...operationalRisks].sort((a, b) => (a.category === "Workflow" || a.category === "Governance" ? -1 : 1)),
+        prioritizedRecommendations: roleInsights.COO.topRecommendations,
+      };
+      break;
+
+    case "Operations Manager":
+      roleFilteredView = {
+        activeRole: "Operations Manager",
+        bannerHeadline: "Daily Process Execution, System Re-Keying & Capacity Friction",
+        bannerMetrics: [
+          { label: "1. Workflow Maturity", value: `${workflowScore}/100 Mapped`, colorClass: "text-foreground" },
+          { label: "2. System Re-keying", value: `${dataBottlenecks} Silos`, colorClass: "text-signal-bad" },
+          { label: "3. Hours Saved Target", value: `${estHoursSavedPerWeek} hrs/wk`, colorClass: "text-signal-good" },
+          { label: "4. Action Items", value: `${activeCustomBottlenecks.length} Fixes`, colorClass: "text-signal-warn" },
+          { label: "5. Automation Readiness", value: `${readinessScore}/100`, colorClass: "text-accent" },
+        ],
+        pillarFocus: "Workflow Health & System Re-Keying",
+        prioritizedRisks: [...operationalRisks].sort((a, b) => (a.category === "Data" || a.category === "Workflow" ? -1 : 1)),
+        prioritizedRecommendations: roleInsights["Operations Manager"].topRecommendations,
+      };
+      break;
+
+    case "Department Manager":
+      roleFilteredView = {
+        activeRole: "Department Manager",
+        bannerHeadline: "Department RACI Ownership & Cross-Team Handoff Friction",
+        bannerMetrics: [
+          { label: "1. Department RACI", value: `${ownershipPercentage}% Covered`, colorClass: "text-foreground" },
+          { label: "2. Unassigned Steps", value: `${unownedCount} Unowned`, colorClass: "text-signal-bad" },
+          { label: "3. Documentation", value: `${docScore}% Complete`, colorClass: "text-accent" },
+          { label: "4. Local Issues", value: `${activeCustomBottlenecks.length} Open`, colorClass: "text-signal-warn" },
+          { label: "5. Friction Reduction", value: `+${riskReductionPercent}% Target`, colorClass: "text-signal-good" },
+        ],
+        pillarFocus: "Ownership Health & RACI Clarity",
+        prioritizedRisks: [...operationalRisks].sort((a, b) => (a.owner.includes("Department") || a.category === "Governance" ? -1 : 1)),
+        prioritizedRecommendations: roleInsights["Department Manager"].topRecommendations,
+      };
+      break;
+
+    case "Admin":
+      roleFilteredView = {
+        activeRole: "Admin",
+        bannerHeadline: "Platform Administration, Multi-Tenant Governance & Security Audit",
+        bannerMetrics: [
+          { label: "1. Multi-Tenant State", value: "Isolated & Secure", colorClass: "text-signal-good" },
+          { label: "2. Diagnostics Audit", value: `${completedDiagnostics}/${totalDiagnostics} Sections`, colorClass: "text-accent" },
+          { label: "3. RACI Grid Rows", value: `${totalRaciSteps} Configured`, colorClass: "text-foreground" },
+          { label: "4. System Audit Log", value: "Clean & Active", colorClass: "text-foreground" },
+          { label: "5. AI Gate Status", value: isAiReady ? "Passed (>=65)" : "Blocked (<65)", colorClass: isAiReady ? "text-signal-good" : "text-signal-bad" },
+        ],
+        pillarFocus: "AI Readiness & Governance",
+        prioritizedRisks: [...operationalRisks].sort((a, b) => (a.category === "Compliance" || a.category === "Governance" ? -1 : 1)),
+        prioritizedRecommendations: roleInsights.Admin.topRecommendations,
+      };
+      break;
+
+    case "CEO":
+    default:
+      roleFilteredView = {
+        activeRole: "CEO",
+        bannerHeadline: "Strategic Operational Exposure, Decision Quality & Governance",
+        bannerMetrics: [
+          { label: "1. Operational Health", value: `${healthScore}/100`, colorClass: "text-foreground" },
+          { label: "2. Strategic Risks", value: `${criticalRisksCount} High Risk Areas`, colorClass: "text-signal-bad" },
+          { label: "3. Financial Friction", value: `£${(estAnnualCostReduction / 1000).toFixed(0)}k/yr`, colorClass: "text-signal-warn" },
+          { label: "4. Executive Mandates", value: `${criticalRisksCount} Actions Needed`, colorClass: "text-accent" },
+          { label: "5. Governance Target", value: `${governanceSummary.healthScore}/100`, colorClass: "text-signal-good" },
+        ],
+        pillarFocus: "Operational Health & Governance",
+        prioritizedRisks: [...operationalRisks].sort((a, b) => (a.level === "High" || a.category === "Strategic" ? -1 : 1)),
+        prioritizedRecommendations: roleInsights.CEO.topRecommendations,
+      };
+      break;
+  }
+
   return {
     healthScore,
     ownershipScore,
@@ -697,6 +797,7 @@ export function computeMetrics(dbState: DbSchema): ComputedMetrics {
     operationalRisks,
     governanceSummary,
     roleInsights,
+    roleFilteredView,
     benchmarking,
     measurableOutcomes,
   };

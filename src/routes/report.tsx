@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState } from "@/lib/api";
-import { computeMetrics } from "@/lib/scoring";
+import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { reportSections, roadmap, ownershipIssueLabel, READINESS_THRESHOLD } from "@/lib/ops-data";
 import { toast } from "sonner";
 import {
@@ -36,6 +37,21 @@ export const Route = createFileRoute("/report")({
 });
 
 function Report() {
+  const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
+
+  useEffect(() => {
+    const savedRole = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
+    setActiveRole(savedRole);
+
+    const handleRoleChange = () => {
+      const updated = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
+      setActiveRole(updated);
+    };
+
+    window.addEventListener("executive_role_changed", handleRoleChange);
+    return () => window.removeEventListener("executive_role_changed", handleRoleChange);
+  }, []);
+
   const { data: dbState, isLoading } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
@@ -52,7 +68,7 @@ function Report() {
     );
   }
 
-  const computed = computeMetrics(dbState);
+  const computed = computeMetrics(dbState, activeRole);
   const company = dbState?.company || {
     name: "Enterprise Organisation",
     headcount: 480,
