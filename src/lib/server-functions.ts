@@ -422,14 +422,15 @@ export const resetDatabase = createServerFn({ method: "POST" }).handler(async ()
     await query("DELETE FROM automations WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM automation_runs WHERE organization_id = $1", [ctx.organizationId]);
 
-    // Reset company / organization details back to initial defaults
+    // Reset assessment metadata (organisation name is kept)
     await query(
-      "UPDATE organizations SET name = 'Northwind Enterprise', headcount = 350, departments = 4, analyst = 'Analyst Desk', assessed_on = $1 WHERE id = $2",
+      "UPDATE organizations SET headcount = 0, departments = 0, analyst = 'Analyst Desk', assessed_on = $1 WHERE id = $2",
       [
         new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
         ctx.organizationId,
       ],
     );
+
 
     // Re-populate template records
     await initializeOrgTemplates(ctx.organizationId);
