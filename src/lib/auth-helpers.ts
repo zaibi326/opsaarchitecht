@@ -37,45 +37,18 @@ export function generateToken(): string {
 // Authenticate current session request against database with resilient fallbacks
 export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
   try {
-    let sessionToken = getCookie("session_token");
-
-    // Fallback: If sessionToken cookie was suppressed by browser in cross-site iframe,
-    // query database for the active unexpired session.
-    if (!sessionToken) {
-      try {
-        const activeSessRes = await query(
-          "SELECT s.id, s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id ORDER BY s.expires_at DESC LIMIT 1",
-          [],
-        );
-        if ((activeSessRes.rowCount ?? 0) > 0) {
-          const latestSess = activeSessRes.rows[0];
-          if (new Date(latestSess.expires_at).getTime() > Date.now()) {
-            sessionToken = latestSess.id;
-            console.log(`[AUTH_SESSION_FALLBACK] Using active database session token: ${sessionToken.substring(0, 10)}...`);
-          }
-        }
-      } catch (e) {}
-    }
+    const sessionToken = getCookie("session_token");
 
     if (!sessionToken) {
       return null;
     }
 
-    console.log(`[AUTH_SESSION_CHECK] Validating session token in database: ${sessionToken ? sessionToken.substring(0, 10) + "..." : "Fallback Active"}`);
+    console.log(`[AUTH_SESSION_CHECK] Validating session token in database: ${sessionToken.substring(0, 10)}...`);
 
-    // Query active session (if sessionToken is set, match by token; if not, query latest active session)
-    let sessionRes;
-    if (sessionToken) {
-      sessionRes = await query(
-        "SELECT s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.id = $1",
-        [sessionToken],
-      );
-    } else {
-      sessionRes = await query(
-        "SELECT s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id ORDER BY s.expires_at DESC LIMIT 1",
-        [],
-      );
-    }
+    const sessionRes = await query(
+      "SELECT s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.id = $1",
+      [sessionToken],
+    );
 
     if ((sessionRes.rowCount ?? 0) === 0) {
       console.warn("[AUTH_SESSION_FAIL] Active session not found in database.");
