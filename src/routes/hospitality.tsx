@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   getHospitalityCases,
   runHospitalityStressTest,
   getOperationalFingerprint,
   evaluateHospitalityDecision,
+  evaluateLiveHospitalityDecision,
+  importHospitalityData,
+  getHospitalityOperationalData,
   recordHospitalityFeedback,
   getHospitalityFailureModes,
 } from "@/lib/api";
@@ -15,6 +18,9 @@ import type {
   DecisionStatus,
   FailureModeCode,
   StressTestScenario,
+  OperationMode,
+  LiveDecisionInput,
+  LiveDecisionOutput,
 } from "@/lib/hospitality/types";
 import {
   Building2,
@@ -30,20 +36,20 @@ import {
   TrendingDown,
   ArrowRight,
   UserCheck,
-  FileSpreadsheet,
   Clock,
-  Coffee,
-  BedDouble,
-  RotateCcw,
   Send,
-  HelpCircle,
-  Info,
+  UploadCloud,
+  FileText,
+  Database,
+  Layers,
+  Check,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 
 const TITLE = "Hospitality Decision Intelligence — OpsArchitect AI";
 const DESC =
-  "Charles Tan's Real-World Hospitality Operational Friction Scenarios, 4-State Human Judgment Gate, Failure Mode Matrix, and Dynamic Stress Testing Lab.";
+  "Dynamic Real-Data Hospitality Decision Intelligence, 4-State Human Judgment Gate, Failure Mode Matrix, and Operational Stress Testing Lab.";
 
 export const Route = createFileRoute("/hospitality")({
   head: () => ({
@@ -58,8 +64,10 @@ export const Route = createFileRoute("/hospitality")({
 });
 
 export function HospitalityPage() {
+  const queryClient = useQueryClient();
+  const [operationMode, setOperationMode] = useState<OperationMode>("REAL");
   const [activeTab, setActiveTab] = useState<
-    "cases" | "gate" | "stress" | "failures" | "fingerprint"
+    "cases" | "live_workbench" | "intake" | "gate" | "stress" | "failures" | "fingerprint"
   >("cases");
 
   const [selectedCaseIndex, setSelectedCaseIndex] = useState(0);
@@ -78,6 +86,98 @@ export function HospitalityPage() {
   const { data: failureModes = [] } = useQuery({
     queryKey: ["hospitalityFailures"],
     queryFn: () => getHospitalityFailureModes(),
+  });
+
+  const { data: importedDataList = [] } = useQuery({
+    queryKey: ["hospitalityOperationalData"],
+    queryFn: () => getHospitalityOperationalData(),
+  });
+
+  // Real Operation Live Input State
+  const [liveInput, setLiveInput] = useState<LiveDecisionInput>({
+    domain: "FB_CAPACITY",
+    propertyContext: {
+      hotelName: "The Grand Opus Hotel & Suites",
+      totalRooms: 350,
+      currentOccupancyPercent: 94,
+    },
+    fbDemandCovers: 380,
+    fbCapacityPerHour: 250,
+    fbRosteredLaborHours: 40,
+    fbActualLaborHours: 51.2,
+    fbHourlyLaborRate: 28,
+    fbWholesaleGroupPercent: 48,
+    fbVipGuestsAffectedCount: 14,
+    fbFoodCostAmount: 3200,
+    // Housekeeping
+    hkDeparturesCount: 140,
+    hkLateCheckoutsCount: 12,
+    hkVipArrivalsCount: 14,
+    hkTurnaroundTimeMinutes: 35,
+    hkAvailableAttendants: 16,
+    hkUnresolvedMaintenanceHolds: 3,
+    // Revenue Pickup
+    pickupCurrentPaceIndex: 85,
+    pickupHistoricalPaceIndex: 100,
+    pickupLeadTimeDays: 14,
+    pickupEventShiftDays: 7,
+    pickupMarketEventNotes: "City FinTech Global Summit shifted official dates by 7 days",
+    pickupCurrentADR: 240,
+    // Room Reconciliation
+    roomPmsStatus: "VACANT_CLEAN",
+    roomHousekeepingStatus: "INSPECTION_PENDING",
+    roomMaintenanceStatus: "OPEN_LOCKOUT",
+    roomAuthorizedReleaseOwner: "",
+    // Reservation Policy
+    resGuestTier: "VIP_TIER_1",
+    resCorporateAccountAnnualValue: 140000,
+    resFlightDelayedOrCancelled: true,
+    resHasSevereWeatherClause: true,
+    resRoomNightRate: 320,
+    isDemo: false,
+  });
+
+  const [liveResult, setLiveResult] = useState<LiveDecisionOutput | null>(null);
+
+  // Live Decision Mutation
+  const liveDecisionMutation = useMutation({
+    mutationFn: (input: LiveDecisionInput) =>
+      evaluateLiveHospitalityDecision({ input, mode: operationMode }),
+    onSuccess: (res) => {
+      setLiveResult(res);
+    },
+    onError: (err: any) => {
+      toast.error("Evaluation error: " + err.message);
+    },
+  });
+
+  // Evaluate whenever liveInput changes or domain switches
+  useEffect(() => {
+    liveDecisionMutation.mutate(liveInput);
+  }, [liveInput.domain, liveInput.fbDemandCovers, liveInput.fbCapacityPerHour, liveInput.hkLateCheckoutsCount, liveInput.hkVipArrivalsCount, liveInput.pickupEventShiftDays, liveInput.pickupCurrentPaceIndex, liveInput.roomPmsStatus, liveInput.roomHousekeepingStatus, liveInput.roomMaintenanceStatus, liveInput.resFlightDelayedOrCancelled]);
+
+  // Data Import State
+  const [importFormat, setImportFormat] = useState<"CSV" | "JSON" | "MANUAL">("CSV");
+  const [importDatasetType, setImportDatasetType] = useState<
+    "FB_OPERATIONS" | "HOUSEKEEPING_ROOMS" | "PICKUP_PACING" | "RESERVATIONS"
+  >("FB_OPERATIONS");
+  const [rawImportText, setRawImportText] = useState(
+    `timestamp,meal_period,actual_covers,capacity_per_hour,rostered_hours,actual_hours,labor_rate,vip_affected\n2026-08-31T08:30:00Z,Breakfast,380,250,40,51.2,28,14\n2026-08-31T12:30:00Z,Lunch,160,250,30,29.5,28,0`,
+  );
+  const [importValidation, setImportValidation] = useState<any>(null);
+
+  const importMutation = useMutation({
+    mutationFn: (data: { format: any; datasetType: any; rawData: string }) =>
+      importHospitalityData(data),
+    onSuccess: (res) => {
+      setImportValidation(res);
+      queryClient.invalidateQueries({ queryKey: ["hospitalityOperationalData"] });
+      if (res.success) {
+        toast.success(`Successfully ingested ${res.recordsValidated} operational records`);
+      } else {
+        toast.error(`Import warnings: ${res.validationErrors.join(", ")}`);
+      }
+    },
   });
 
   // Stress Test Lab State
@@ -102,46 +202,18 @@ export function HospitalityPage() {
     mutationFn: (params: StressTestScenario) => runHospitalityStressTest(params),
     onSuccess: (res) => {
       setStressResult(res);
-      toast.success("Stress test executed successfully");
-    },
-    onError: (err: any) => {
-      toast.error("Failed to run stress test: " + err.message);
+      toast.success("Stress test simulation complete");
     },
   });
 
-  // Judgment Gate Interactive Sandbox State
-  const [gateInput, setGateInput] = useState({
-    occupancyPercent: 94,
-    demandRate: 380,
-    capacityPerHour: 250,
-    laborVariancePercent: 28,
-    pmsStatus: "VACANT_CLEAN",
-    housekeepingStatus: "INSPECTION_PENDING",
-    maintenanceStatus: "OPEN_LOCKOUT",
-    isVipImpacted: true,
-    contractualException: false,
-    missingContext: false,
-    conflictingSignals: false,
-  });
-
-  const [gateEvaluation, setGateEvaluation] = useState<any>(null);
-
-  const evaluateGateMutation = useMutation({
-    mutationFn: (input: any) => evaluateHospitalityDecision(input),
-    onSuccess: (res) => {
-      setGateEvaluation(res);
-      toast.success("Decision Gate Evaluated");
-    },
-  });
-
-  // Post-Feedback State
+  // Feedback State
   const [feedbackNote, setFeedbackNote] = useState("");
   const [feedbackOutcome, setFeedbackOutcome] = useState("");
 
   const submitFeedbackMutation = useMutation({
     mutationFn: (data: any) => recordHospitalityFeedback(data),
     onSuccess: () => {
-      toast.success("Operational feedback captured. System learned behavioral adjustment.");
+      toast.success("Operational outcome captured into learning engine.");
       setFeedbackNote("");
       setFeedbackOutcome("");
     },
@@ -181,42 +253,85 @@ export function HospitalityPage() {
   return (
     <AppShell>
       <div className="space-y-6 pb-12">
-        <PageHeader
-          title="Hospitality Decision Intelligence"
-          subtitle="Real-world operational friction modeling, 4-state human judgment gate, and stress-testing for Charles Tan's hospitality operations."
-          eyebrow="MODULE 11 — HOSPITALITY INTELLIGENCE"
-        />
+        {/* Header with Mode Selector */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/80 pb-4">
+          <div>
+            <div className="label-eyebrow text-primary font-mono uppercase tracking-wider">
+              MODULE 11 — HOSPITALITY INTELLIGENCE
+            </div>
+            <h1 className="text-2xl font-bold text-foreground tracking-tight mt-1">
+              Hospitality Decision Intelligence
+            </h1>
+            <p className="text-xs text-muted-foreground mt-0.5 max-w-3xl">
+              Real-world operational friction modeling, 4-state human judgment gate, and live mathematical decision calculation.
+            </p>
+          </div>
 
-        {/* Executive Banner */}
-        <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-background to-secondary/10 p-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-primary text-primary-foreground font-bold">
-                  CORE PHILOSOPHY
-                </span>
-                <h2 className="text-base font-semibold text-foreground">
-                  Occupancy Success ≠ Operational Success (Don't Automate Chaos)
-                </h2>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 max-w-3xl">
-                Real floor reality defies clean spreadsheet assumptions. OpsArchitect AI enforces a strict 4-way decision gate to prevent blind automation when physical readiness, room status, F&B throughput, or guest relationships conflict.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
-                  setActiveTab("stress");
-                  runStressMutation.mutate(stressParams);
-                }}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition shadow-sm flex items-center gap-2"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                Launch Stress Lab
-              </button>
-            </div>
+          {/* Operation Mode Toggle */}
+          <div className="flex items-center p-1 rounded-xl bg-secondary/40 border border-border shrink-0">
+            <button
+              onClick={() => {
+                setOperationMode("REAL");
+                toast.info("Switched to Real Operation Mode (Dynamic Mathematical Engine)");
+              }}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 ${
+                operationMode === "REAL"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              Real Operation Mode
+            </button>
+            <button
+              onClick={() => {
+                setOperationMode("DEMO");
+                toast.info("Switched to Demo Mode (Illustrative Reference Scenarios)");
+              }}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 ${
+                operationMode === "DEMO"
+                  ? "bg-amber-500/20 text-amber-400 border border-amber-500/30 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Demo Mode
+            </button>
           </div>
         </div>
+
+        {/* Mode Status Callout */}
+        {operationMode === "DEMO" ? (
+          <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-300 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                <strong>Demo Mode Active:</strong> Displaying illustrative reference scenarios for executive demonstration and workflow explanation.
+              </span>
+            </div>
+            <button
+              onClick={() => setOperationMode("REAL")}
+              className="text-xs underline font-semibold text-amber-200 hover:text-white"
+            >
+              Switch to Live Dynamic Engine →
+            </button>
+          </div>
+        ) : (
+          <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-300 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                <strong>Real Operation Mode Active:</strong> Decisions, confidence scores, and financial exposures are calculated dynamically from live organizational inputs.
+              </span>
+            </div>
+            <button
+              onClick={() => setActiveTab("live_workbench")}
+              className="text-xs underline font-semibold text-emerald-200 hover:text-white"
+            >
+              Open Live Decision Workbench →
+            </button>
+          </div>
+        )}
 
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
@@ -229,21 +344,29 @@ export function HospitalityPage() {
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            Charles Tan Cases ({cases.length})
+            Hospitality Decision Cases ({cases.length})
           </button>
           <button
-            onClick={() => {
-              setActiveTab("gate");
-              if (!gateEvaluation) evaluateGateMutation.mutate(gateInput);
-            }}
+            onClick={() => setActiveTab("live_workbench")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
-              activeTab === "gate"
+              activeTab === "live_workbench"
                 ? "bg-primary/15 text-primary border border-primary/30"
                 : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
             }`}
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Human Judgment Gate
+            <Zap className="w-3.5 h-3.5 text-primary" />
+            Live Decision Workbench
+          </button>
+          <button
+            onClick={() => setActiveTab("intake")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
+              activeTab === "intake"
+                ? "bg-primary/15 text-primary border border-primary/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            Data Intake & CSV Ingestion
           </button>
           <button
             onClick={() => {
@@ -279,12 +402,12 @@ export function HospitalityPage() {
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            Operational Fingerprint & Traces
+            Operational Fingerprint & Learning
           </button>
         </div>
 
         {/* ========================================== */}
-        {/* TAB 1: CHARLES TAN CASES & DECISION TRACE  */}
+        {/* TAB 1: HOSPITALITY DECISION CASES          */}
         {/* ========================================== */}
         {activeTab === "cases" && (
           <div className="space-y-6">
@@ -452,7 +575,6 @@ export function HospitalityPage() {
                   <div className="relative border-l border-primary/30 ml-4 pl-6 space-y-6 pt-2">
                     {currentCase.evaluation.decisionTrace.steps.map((step, sIdx) => (
                       <div key={sIdx} className="relative group">
-                        {/* Dot indicator */}
                         <div className="absolute -left-[31px] top-1.5 w-3.5 h-3.5 rounded-full bg-background border-2 border-primary group-hover:scale-125 transition" />
                         <div className="flex flex-col sm:flex-row sm:items-baseline gap-2">
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary/10 text-primary border border-primary/20">
@@ -469,303 +591,341 @@ export function HospitalityPage() {
                     ))}
                   </div>
                 </div>
-
-                {/* Financial Exposure & Cost Breakdown */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-                    <h3 className="text-sm font-bold text-foreground">
-                      Cost of Inaction & Margin Exposure
-                    </h3>
-                    <div className="space-y-2.5">
-                      {currentCase.evaluation.costOfInaction.calculationBreakdown.map((item, bIdx) => (
-                        <div
-                          key={bIdx}
-                          className="flex items-center justify-between p-3 rounded-lg bg-secondary/30 text-xs border border-border/40"
-                        >
-                          <div>
-                            <div className="font-medium text-foreground">{item.factor}</div>
-                            <div className="text-[11px] text-muted-foreground">{item.formula}</div>
-                          </div>
-                          <span className="font-mono font-semibold text-rose-400">{item.amount}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Learning Loop & Feedback Capture */}
-                  <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-                    <h3 className="text-sm font-bold text-foreground">
-                      Continuous Operational Learning Loop
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      Record post-incident actual outcome to reinforce organization-specific decision rules.
-                    </p>
-
-                    <div className="space-y-3">
-                      <div>
-                        <label className="text-[11px] font-mono text-muted-foreground uppercase">
-                          Intervention Applied
-                        </label>
-                        <input
-                          type="text"
-                          value={feedbackOutcome}
-                          onChange={(e) => setFeedbackOutcome(e.target.value)}
-                          placeholder="e.g. Reassigned 3 banquet stewards; launched satellite coffee counter"
-                          className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:border-primary"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-mono text-muted-foreground uppercase">
-                          Observed Outcome & Learning
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={feedbackNote}
-                          onChange={(e) => setFeedbackNote(e.target.value)}
-                          placeholder="e.g. Wait times dropped to 5 mins; total OT saved £1,200."
-                          className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:border-primary"
-                        />
-                      </div>
-                      <button
-                        onClick={() =>
-                          submitFeedbackMutation.mutate({
-                            caseId: currentCase.id,
-                            decisionStatus: currentCase.evaluation.gateResult.decision_status,
-                            intervention: feedbackOutcome || "Default intervention applied",
-                            actualOutcome: feedbackNote || "Variance captured within threshold",
-                          })
-                        }
-                        disabled={submitFeedbackMutation.isPending}
-                        className="w-full py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition flex items-center justify-center gap-2"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        Capture Operational Feedback
-                      </button>
-                    </div>
-                  </div>
-                </div>
               </div>
             )}
           </div>
         )}
 
         {/* ========================================== */}
-        {/* TAB 2: HUMAN JUDGMENT GATE WORKBENCH       */}
+        {/* TAB 2: LIVE DECISION WORKBENCH (DYNAMIC)   */}
         {/* ========================================== */}
-        {activeTab === "gate" && (
+        {activeTab === "live_workbench" && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <h2 className="text-lg font-bold text-foreground">
-                Human Judgment Gate Workbench
-              </h2>
-              <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
-                Test the AI's stoppage threshold in real-time. The system evaluates whether signals conflict, context is missing, contractual exceptions exist, or physical verification is unconfirmed.
-              </p>
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/80 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">
+                    Live Dynamic Decision Workbench
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Modifying operational parameters dynamically recalculates capacity pressure, labor variance, data confidence, and gate decisions in real time.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={liveInput.domain}
+                    onChange={(e) => setLiveInput({ ...liveInput, domain: e.target.value as any })}
+                    className="px-3 py-1.5 text-xs rounded-lg border border-border bg-secondary text-foreground font-semibold"
+                  >
+                    <option value="FB_CAPACITY">F&B Capacity vs Demand</option>
+                    <option value="HOUSEKEEPING_TURNOVER">Housekeeping & Late Checkouts</option>
+                    <option value="REVENUE_PICKUP">Revenue & Pickup Pacing</option>
+                    <option value="ROOM_RECONCILIATION">4-Way Room Status Reconciliation</option>
+                    <option value="RESERVATION_POLICY">Reservation & No-Show Policy</option>
+                  </select>
+                </div>
+              </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
-                {/* Inputs & Conflict Toggles */}
-                <div className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Inputs Column */}
+                <div className="lg:col-span-5 space-y-4">
                   <h3 className="text-xs font-bold text-primary uppercase tracking-wider">
-                    Operational Telemetry & Signal States
+                    Dynamic Floor Inputs
                   </h3>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-[11px] font-mono text-muted-foreground">
-                        PMS Status
-                      </label>
-                      <select
-                        value={gateInput.pmsStatus}
-                        onChange={(e) =>
-                          setGateInput({ ...gateInput, pmsStatus: e.target.value })
-                        }
-                        className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
-                      >
-                        <option value="VACANT_CLEAN">Vacant Clean (VC)</option>
-                        <option value="VACANT_DIRTY">Vacant Dirty (VD)</option>
-                        <option value="OCCUPIED">Occupied</option>
-                      </select>
+                  {liveInput.domain === "FB_CAPACITY" && (
+                    <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <div>
+                        <div className="flex justify-between font-mono">
+                          <span className="text-muted-foreground">Demand Covers (90 min window)</span>
+                          <span className="font-bold text-foreground">{liveInput.fbDemandCovers} covers</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={150}
+                          max={500}
+                          step={10}
+                          value={liveInput.fbDemandCovers}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, fbDemandCovers: Number(e.target.value) })
+                          }
+                          className="w-full mt-1.5 accent-primary"
+                        />
+                        <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5 font-mono">
+                          <span>150 (Quiet)</span>
+                          <span>250 (Capacity)</span>
+                          <span>380 (Surge Squeeze)</span>
+                          <span>500 (Overload)</span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 pt-2">
+                        <div>
+                          <label className="text-[11px] font-mono text-muted-foreground">
+                            Hourly Throughput Cap
+                          </label>
+                          <input
+                            type="number"
+                            value={liveInput.fbCapacityPerHour}
+                            onChange={(e) =>
+                              setLiveInput({ ...liveInput, fbCapacityPerHour: Number(e.target.value) })
+                            }
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-mono text-muted-foreground">
+                            VIP Guests Affected
+                          </label>
+                          <input
+                            type="number"
+                            value={liveInput.fbVipGuestsAffectedCount}
+                            onChange={(e) =>
+                              setLiveInput({
+                                ...liveInput,
+                                fbVipGuestsAffectedCount: Number(e.target.value),
+                              })
+                            }
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                          />
+                        </div>
+                      </div>
                     </div>
+                  )}
 
-                    <div>
-                      <label className="text-[11px] font-mono text-muted-foreground">
-                        Housekeeping Floor State
-                      </label>
-                      <select
-                        value={gateInput.housekeepingStatus}
-                        onChange={(e) =>
-                          setGateInput({
-                            ...gateInput,
-                            housekeepingStatus: e.target.value as any,
-                          })
-                        }
-                        className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
-                      >
-                        <option value="CLEAN_VERIFIED">Clean & Inspected</option>
-                        <option value="INSPECTION_PENDING">Inspection Pending</option>
-                        <option value="DEEP_CLEAN_REQUIRED">Deep Clean Required</option>
-                        <option value="DIRTY">Dirty</option>
-                      </select>
+                  {liveInput.domain === "HOUSEKEEPING_TURNOVER" && (
+                    <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <div>
+                        <div className="flex justify-between font-mono">
+                          <span className="text-muted-foreground">Late Checkouts Granted (until 14:00)</span>
+                          <span className="font-bold text-foreground">{liveInput.hkLateCheckoutsCount} rooms</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={30}
+                          value={liveInput.hkLateCheckoutsCount}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, hkLateCheckoutsCount: Number(e.target.value) })
+                          }
+                          className="w-full mt-1.5 accent-primary"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between font-mono">
+                          <span className="text-muted-foreground">VIP Arrivals Queued at 14:00</span>
+                          <span className="font-bold text-foreground">{liveInput.hkVipArrivalsCount} VIPs</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={25}
+                          value={liveInput.hkVipArrivalsCount}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, hkVipArrivalsCount: Number(e.target.value) })
+                          }
+                          className="w-full mt-1.5 accent-primary"
+                        />
+                      </div>
                     </div>
+                  )}
 
-                    <div>
-                      <label className="text-[11px] font-mono text-muted-foreground">
-                        Maintenance CMMS Status
-                      </label>
-                      <select
-                        value={gateInput.maintenanceStatus}
-                        onChange={(e) =>
-                          setGateInput({
-                            ...gateInput,
-                            maintenanceStatus: e.target.value as any,
-                          })
-                        }
-                        className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
-                      >
-                        <option value="CLEAR">Clear / Resolved</option>
-                        <option value="OPEN_LOCKOUT">Open Lockout Ticket</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                      </select>
+                  {liveInput.domain === "REVENUE_PICKUP" && (
+                    <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <div>
+                        <div className="flex justify-between font-mono">
+                          <span className="text-muted-foreground">Event Calendar Shift</span>
+                          <span className="font-bold text-foreground">{liveInput.pickupEventShiftDays} days</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={14}
+                          value={liveInput.pickupEventShiftDays}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, pickupEventShiftDays: Number(e.target.value) })
+                          }
+                          className="w-full mt-1.5 accent-primary"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between font-mono">
+                          <span className="text-muted-foreground">Current Pickup Pacing Index</span>
+                          <span className="font-bold text-foreground">{liveInput.pickupCurrentPaceIndex}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={50}
+                          max={120}
+                          value={liveInput.pickupCurrentPaceIndex}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, pickupCurrentPaceIndex: Number(e.target.value) })
+                          }
+                          className="w-full mt-1.5 accent-primary"
+                        />
+                      </div>
                     </div>
+                  )}
 
-                    <div>
-                      <label className="text-[11px] font-mono text-muted-foreground">
-                        F&B Demand vs Capacity
-                      </label>
-                      <select
-                        value={gateInput.demandRate > gateInput.capacityPerHour ? "over" : "normal"}
-                        onChange={(e) =>
-                          setGateInput({
-                            ...gateInput,
-                            demandRate: e.target.value === "over" ? 380 : 220,
-                          })
-                        }
-                        className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
-                      >
-                        <option value="normal">Normal (220 covers/hr)</option>
-                        <option value="over">Surge Squeeze (380 covers/hr)</option>
-                      </select>
+                  {liveInput.domain === "ROOM_RECONCILIATION" && (
+                    <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <div>
+                        <label className="text-[11px] font-mono text-muted-foreground">PMS Status</label>
+                        <select
+                          value={liveInput.roomPmsStatus}
+                          onChange={(e) => setLiveInput({ ...liveInput, roomPmsStatus: e.target.value })}
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                        >
+                          <option value="VACANT_CLEAN">Vacant Clean (VC)</option>
+                          <option value="OCCUPIED">Occupied</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-mono text-muted-foreground">Housekeeping Floor Status</label>
+                        <select
+                          value={liveInput.roomHousekeepingStatus}
+                          onChange={(e) => setLiveInput({ ...liveInput, roomHousekeepingStatus: e.target.value as any })}
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                        >
+                          <option value="CLEAN_VERIFIED">Clean Verified & Inspected</option>
+                          <option value="INSPECTION_PENDING">Inspection Incomplete / Pending</option>
+                          <option value="DIRTY">Dirty</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-mono text-muted-foreground">Maintenance Status</label>
+                        <select
+                          value={liveInput.roomMaintenanceStatus}
+                          onChange={(e) => setLiveInput({ ...liveInput, roomMaintenanceStatus: e.target.value as any })}
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                        >
+                          <option value="CLEAR">Clear / Resolved</option>
+                          <option value="OPEN_LOCKOUT">Open Lockout Ticket Active</option>
+                        </select>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Checkbox Exception Toggles */}
-                  <div className="space-y-2 pt-3 border-t border-border/60">
-                    <label className="flex items-center gap-2.5 text-xs text-foreground cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={gateInput.isVipImpacted}
-                        onChange={(e) =>
-                          setGateInput({ ...gateInput, isVipImpacted: e.target.checked })
-                        }
-                        className="rounded border-border"
-                      />
-                      <span>VIP or Long-Stay Guest is in the queue</span>
-                    </label>
-
-                    <label className="flex items-center gap-2.5 text-xs text-foreground cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={gateInput.contractualException}
-                        onChange={(e) =>
-                          setGateInput({
-                            ...gateInput,
-                            contractualException: e.target.checked,
-                          })
-                        }
-                        className="rounded border-border"
-                      />
-                      <span>Contractual MSA / Severe Weather Exception clause active</span>
-                    </label>
-
-                    <label className="flex items-center gap-2.5 text-xs text-foreground cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={gateInput.conflictingSignals}
-                        onChange={(e) =>
-                          setGateInput({
-                            ...gateInput,
-                            conflictingSignals: e.target.checked,
-                          })
-                        }
-                        className="rounded border-border"
-                      />
-                      <span>Simulate Corrupt or Contradictory Sensor Signals</span>
-                    </label>
-                  </div>
-
-                  <button
-                    onClick={() => evaluateGateMutation.mutate(gateInput)}
-                    className="w-full py-2.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition flex items-center justify-center gap-2"
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                    Evaluate Decision Gate Output
-                  </button>
+                  {liveInput.domain === "RESERVATION_POLICY" && (
+                    <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={liveInput.resFlightDelayedOrCancelled}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, resFlightDelayedOrCancelled: e.target.checked })
+                          }
+                          className="rounded border-border"
+                        />
+                        <span>Inbound Flight Delay / Severe Weather Disruption Active</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={liveInput.resHasSevereWeatherClause}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, resHasSevereWeatherClause: e.target.checked })
+                          }
+                          className="rounded border-border"
+                        />
+                        <span>Corporate MSA Force-Majeure Waiver Applies</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
 
-                {/* Gate Evaluation Output */}
-                <div className="p-5 rounded-xl bg-secondary/30 border border-border flex flex-col justify-between space-y-4">
-                  {gateEvaluation ? (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono uppercase text-muted-foreground">
-                          Decision Status
-                        </span>
-                        {getStatusBadge(gateEvaluation.decision_status)}
+                {/* Live Output Column */}
+                <div className="lg:col-span-7 space-y-4">
+                  <h3 className="text-xs font-bold text-primary uppercase tracking-wider">
+                    Dynamic Engine Output
+                  </h3>
+
+                  {liveResult ? (
+                    <div className="p-5 rounded-xl bg-secondary/20 border border-border space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+                        <div>
+                          <div className="text-[11px] font-mono text-muted-foreground uppercase">
+                            Calculated Decision Gate
+                          </div>
+                          <div className="mt-1">{getStatusBadge(liveResult.gateResult.decision_status)}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[11px] font-mono text-muted-foreground uppercase">
+                            Data Confidence
+                          </div>
+                          <div className="text-xl font-mono font-bold text-foreground">
+                            {liveResult.dataQuality.overallScore}%
+                          </div>
+                        </div>
                       </div>
 
-                      <div>
-                        <div className="text-xs font-mono text-muted-foreground">
-                          Confidence Rating
-                        </div>
-                        <div className="text-2xl font-mono font-bold text-foreground">
-                          {gateEvaluation.confidence_score}%
+                      {/* Rationale & Action */}
+                      <div className="p-3.5 rounded-lg bg-background border border-border text-xs space-y-1.5">
+                        <div className="font-semibold text-foreground">Calculated Floor Rationale:</div>
+                        <p className="text-muted-foreground leading-relaxed">{liveResult.gateResult.reason}</p>
+                        <div className="text-primary font-medium pt-1">
+                          <strong>Directive:</strong> {liveResult.recommendedAction}
                         </div>
                       </div>
 
-                      <div className="p-3 rounded-lg bg-background border border-border/80 text-xs">
-                        <div className="font-semibold text-foreground mb-1">
-                          Evaluated Rationale:
+                      {/* Financial Exposure Math */}
+                      <div className="p-3.5 rounded-lg bg-secondary/40 border border-border/80 text-xs space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="font-semibold text-foreground">Dynamic Financial Exposure:</span>
+                          <span className="font-mono font-bold text-rose-400">
+                            {liveResult.financialExposure.calculable
+                              ? `£${liveResult.financialExposure.estimatedExposure.toLocaleString()}`
+                              : "Uncalculated"}
+                          </span>
                         </div>
-                        <p className="text-muted-foreground leading-relaxed">
-                          {gateEvaluation.reason}
-                        </p>
+                        {!liveResult.financialExposure.calculable ? (
+                          <div className="text-[11px] text-muted-foreground italic">
+                            {liveResult.financialExposure.uncalculatedReason}
+                          </div>
+                        ) : (
+                          <div className="space-y-1 pt-1">
+                            {liveResult.financialExposure.calculationBreakdown.map((item, bIdx) => (
+                              <div key={bIdx} className="flex justify-between text-[11px] text-muted-foreground">
+                                <span>{item.factor} ({item.formula})</span>
+                                <span className="font-mono text-foreground">{item.amount}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
+                      {/* Data Quality Factor Breakdown */}
                       <div>
                         <div className="text-xs font-semibold text-foreground mb-1.5">
-                          Evidence Considered:
+                          Data Confidence Drivers:
                         </div>
-                        <ul className="space-y-1">
-                          {gateEvaluation.evidence.map((ev: string, idx: number) => (
-                            <li
-                              key={idx}
-                              className="text-xs text-muted-foreground flex items-start gap-1.5"
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {liveResult.dataQuality.confidenceDrivers.map((driver, dIdx) => (
+                            <div
+                              key={dIdx}
+                              className="p-2 rounded-md bg-background border border-border/60 text-[11px] flex items-start gap-1.5"
                             >
-                              <span className="text-primary">•</span> {ev}
-                            </li>
+                              <span
+                                className={`w-2 h-2 rounded-full mt-1 shrink-0 ${
+                                  driver.status === "good"
+                                    ? "bg-emerald-400"
+                                    : driver.status === "warn"
+                                    ? "bg-amber-400"
+                                    : "bg-rose-400"
+                                }`}
+                              />
+                              <div>
+                                <div className="font-medium text-foreground">{driver.factor}</div>
+                                <div className="text-muted-foreground text-[10px]">{driver.detail}</div>
+                              </div>
+                            </div>
                           ))}
-                        </ul>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-border/40">
-                        <div>
-                          <span className="text-muted-foreground">Decision Owner:</span>
-                          <div className="font-semibold text-foreground">
-                            {gateEvaluation.decision_owner}
-                          </div>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground">Authority Required:</span>
-                          <div className="font-semibold text-foreground">
-                            {gateEvaluation.authority_owner}
-                          </div>
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center p-6 text-muted-foreground text-xs">
-                      <ShieldAlert className="w-8 h-8 text-primary mb-2 opacity-50" />
-                      Adjust telemetry and click "Evaluate Decision Gate" to view real-time governance output.
+                    <div className="flex items-center justify-center p-12 text-xs text-muted-foreground">
+                      Calculating real-time decision...
                     </div>
                   )}
                 </div>
@@ -775,7 +935,197 @@ export function HospitalityPage() {
         )}
 
         {/* ========================================== */}
-        {/* TAB 3: STRESS TESTING LAB                  */}
+        {/* TAB 3: DATA INTAKE & CSV INGESTION         */}
+        {/* ========================================== */}
+        {activeTab === "intake" && (
+          <div className="space-y-6">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-6">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  Operational Data Intake & Ingestion Layer
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Import real hospitality telemetry via CSV, structured JSON, or manual scenario entry.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-mono text-muted-foreground">
+                        Data Format
+                      </label>
+                      <select
+                        value={importFormat}
+                        onChange={(e) => setImportFormat(e.target.value as any)}
+                        className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-secondary text-foreground font-semibold"
+                      >
+                        <option value="CSV">CSV Tabular Format</option>
+                        <option value="JSON">Structured JSON Array</option>
+                        <option value="MANUAL">Manual Scenario Payload</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-mono text-muted-foreground">
+                        Target Operational Domain
+                      </label>
+                      <select
+                        value={importDatasetType}
+                        onChange={(e) => setImportDatasetType(e.target.value as any)}
+                        className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-border bg-secondary text-foreground font-semibold"
+                      >
+                        <option value="FB_OPERATIONS">F&B Operations / Covers</option>
+                        <option value="HOUSEKEEPING_ROOMS">Housekeeping & Room Status</option>
+                        <option value="PICKUP_PACING">Revenue & Pickup Pace</option>
+                        <option value="RESERVATIONS">Reservations & Guest Profiles</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-mono text-muted-foreground uppercase flex justify-between">
+                      <span>Raw Payload (Paste CSV / JSON)</span>
+                      <button
+                        onClick={() =>
+                          setRawImportText(
+                            importFormat === "JSON"
+                              ? JSON.stringify(
+                                  [
+                                    { timestamp: "2026-08-31T08:30:00Z", covers: 380, capacity: 250, ot_hours: 11.2 },
+                                    { timestamp: "2026-08-31T12:30:00Z", covers: 160, capacity: 250, ot_hours: 0 },
+                                  ],
+                                  null,
+                                  2,
+                                )
+                              : `timestamp,meal_period,actual_covers,capacity_per_hour,rostered_hours,actual_hours,labor_rate,vip_affected\n2026-08-31T08:30:00Z,Breakfast,380,250,40,51.2,28,14\n2026-08-31T12:30:00Z,Lunch,160,250,30,29.5,28,0`,
+                          )
+                        }
+                        className="text-primary hover:underline text-[10px]"
+                      >
+                        Load Sample Data
+                      </button>
+                    </label>
+                    <textarea
+                      rows={8}
+                      value={rawImportText}
+                      onChange={(e) => setRawImportText(e.target.value)}
+                      className="mt-1.5 w-full p-3 font-mono text-xs rounded-xl border border-border bg-secondary/30 text-foreground focus:outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  <button
+                    onClick={() =>
+                      importMutation.mutate({
+                        format: importFormat,
+                        datasetType: importDatasetType,
+                        rawData: rawImportText,
+                      })
+                    }
+                    disabled={importMutation.isPending}
+                    className="w-full py-2.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    Validate & Ingest Operational Dataset
+                  </button>
+                </div>
+
+                {/* Validation Diagnostics Column */}
+                <div className="lg:col-span-5 space-y-4">
+                  <h3 className="text-xs font-bold text-primary uppercase tracking-wider">
+                    Intake Diagnostics & Verification
+                  </h3>
+
+                  {importValidation ? (
+                    <div className="p-4 rounded-xl bg-secondary/20 border border-border text-xs space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">Validation Status</span>
+                        {importValidation.success ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                            VALIDATED
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/10 text-rose-400 border border-rose-500/30">
+                            REJECTED / WARN
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                        <div className="p-2 rounded-lg bg-background border border-border/60">
+                          <div className="text-[10px] text-muted-foreground">Received</div>
+                          <div className="text-base font-mono font-bold text-foreground">
+                            {importValidation.recordsReceived}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-background border border-border/60">
+                          <div className="text-[10px] text-muted-foreground">Validated</div>
+                          <div className="text-base font-mono font-bold text-emerald-400">
+                            {importValidation.recordsValidated}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-background border border-border/60">
+                          <div className="text-[10px] text-muted-foreground">Rejected</div>
+                          <div className="text-base font-mono font-bold text-rose-400">
+                            {importValidation.recordsRejected}
+                          </div>
+                        </div>
+                      </div>
+
+                      {importValidation.validationErrors.length > 0 && (
+                        <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[11px] text-rose-300">
+                          <strong>Errors:</strong>
+                          <ul className="list-disc ml-4 mt-1">
+                            {importValidation.validationErrors.map((err: string, eIdx: number) => (
+                              <li key={eIdx}>{err}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-8 rounded-xl bg-secondary/20 border border-border text-center text-xs text-muted-foreground">
+                      <Database className="w-8 h-8 text-primary opacity-50 mb-2" />
+                      Paste operational data and click validate to inspect records.
+                    </div>
+                  )}
+
+                  {/* Historical Ingestion Logs */}
+                  <div className="pt-2">
+                    <div className="text-xs font-semibold text-foreground mb-2 flex items-center justify-between">
+                      <span>Ingestion Audit Log</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {importedDataList.length} batches
+                      </span>
+                    </div>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {importedDataList.map((item: any, iIdx: number) => (
+                        <div
+                          key={iIdx}
+                          className="p-2.5 rounded-lg bg-secondary/30 border border-border/40 text-[11px] flex justify-between items-center"
+                        >
+                          <div>
+                            <div className="font-semibold text-foreground">{item.datasetType}</div>
+                            <div className="text-muted-foreground text-[10px]">
+                              {new Date(item.importedAt).toLocaleTimeString()} • {item.format}
+                            </div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary/10 text-primary">
+                            {item.recordCount} rows
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================== */}
+        {/* TAB 4: STRESS TESTING LAB                  */}
         {/* ========================================== */}
         {activeTab === "stress" && (
           <div className="space-y-6">
@@ -889,9 +1239,7 @@ export function HospitalityPage() {
                       <div className="text-[11px] font-mono text-muted-foreground uppercase">
                         AI Gate Status
                       </div>
-                      <div className="mt-1">
-                        {getStatusBadge(stressResult.decision_status)}
-                      </div>
+                      <div className="mt-1">{getStatusBadge(stressResult.decision_status)}</div>
                       <div className="text-xs text-muted-foreground mt-1">
                         Demand: {stressResult.contextual_interpretation.demandType}
                       </div>
@@ -952,7 +1300,7 @@ export function HospitalityPage() {
         )}
 
         {/* ========================================== */}
-        {/* TAB 4: FAILURE MODE MATRIX                 */}
+        {/* TAB 5: FAILURE MODE MATRIX                 */}
         {/* ========================================== */}
         {activeTab === "failures" && (
           <div className="space-y-6">
@@ -979,12 +1327,8 @@ export function HospitalityPage() {
                           {fm.affectedDepartment}
                         </span>
                       </div>
-                      <h4 className="font-semibold text-foreground text-sm mt-2">
-                        {fm.title}
-                      </h4>
-                      <p className="text-muted-foreground mt-1 line-clamp-2">
-                        {fm.context}
-                      </p>
+                      <h4 className="font-semibold text-foreground text-sm mt-2">{fm.title}</h4>
+                      <p className="text-muted-foreground mt-1 line-clamp-2">{fm.context}</p>
                     </div>
 
                     <div className="space-y-1.5 pt-2 border-t border-border/40">
@@ -1004,7 +1348,7 @@ export function HospitalityPage() {
         )}
 
         {/* ========================================== */}
-        {/* TAB 5: OPERATIONAL FINGERPRINT & TRACES   */}
+        {/* TAB 6: OPERATIONAL FINGERPRINT & LEARNING  */}
         {/* ========================================== */}
         {activeTab === "fingerprint" && fingerprint && (
           <div className="space-y-6">
@@ -1087,6 +1431,44 @@ export function HospitalityPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Feedback Loop Capture */}
+              <div className="p-4 rounded-xl bg-secondary/30 border border-border/60 space-y-3">
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
+                  Submit Operational Feedback / Learned Post-Mortem
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={feedbackOutcome}
+                    onChange={(e) => setFeedbackOutcome(e.target.value)}
+                    placeholder="Intervention applied (e.g. Added 2 floor runners; opened satellite counter)"
+                    className="px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
+                  />
+                  <input
+                    type="text"
+                    value={feedbackNote}
+                    onChange={(e) => setFeedbackNote(e.target.value)}
+                    placeholder="Observed outcome (e.g. Cleared wait queue in 4 mins, saved £800 overtime)"
+                    className="px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
+                  />
+                </div>
+                <button
+                  onClick={() =>
+                    submitFeedbackMutation.mutate({
+                      caseId: "OPERATIONAL_FEEDBACK",
+                      decisionStatus: "LEARNED",
+                      intervention: feedbackOutcome || "Intervention recorded",
+                      actualOutcome: feedbackNote || "Variance within threshold",
+                    })
+                  }
+                  disabled={submitFeedbackMutation.isPending}
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition flex items-center gap-2"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Record Feedback to Organization Learning Engine
+                </button>
               </div>
             </div>
           </div>

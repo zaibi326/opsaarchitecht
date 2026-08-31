@@ -8,6 +8,7 @@ export const HOSPITALITY_CASES: HospitalityCase[] = [
     title: "F&B Capacity vs High-Occupancy Paper Profit",
     category: "F&B Operations",
     subtitle: "Occupancy success ≠ operational success: Wholesale volume breakfast surge",
+    isDemo: true,
     baseline: {
       occupancyPercent: 94,
       capacityPerHour: 250,
@@ -125,6 +126,7 @@ export const HOSPITALITY_CASES: HospitalityCase[] = [
     title: "Housekeeping vs Late Checkout / VIP Clash",
     category: "Housekeeping & Front Office",
     subtitle: "Front Office accommodation disconnected from physical room readiness and housekeeping pacing",
+    isDemo: true,
     baseline: {
       occupancyPercent: 88,
       turnaroundMinutes: 35,
@@ -242,6 +244,7 @@ export const HOSPITALITY_CASES: HospitalityCase[] = [
     title: "Ghost Pickup / Last-Minute Corporate Squeeze",
     category: "Revenue & Pickup",
     subtitle: "Distinguishing delayed/compressed demand from true demand weakness",
+    isDemo: true,
     baseline: {
       occupancyPercent: 64,
       historicalPickupPaceIndex: 100,
@@ -357,6 +360,7 @@ export const HOSPITALITY_CASES: HospitalityCase[] = [
     title: "Room Status Reconciliation",
     category: "Room Release & Maintenance",
     subtitle: "Multi-signal physical state verification vs paper PMS status",
+    isDemo: true,
     baseline: {
       occupancyPercent: 91,
       pmsStatus: "VC (Vacant Clean)",
@@ -473,6 +477,7 @@ export const HOSPITALITY_CASES: HospitalityCase[] = [
     title: "No-Show / Cancellation Context",
     category: "Reservations & Policy",
     subtitle: "Governed policy exception vs rigid robotic penalty enforcement",
+    isDemo: true,
     baseline: {
       occupancyPercent: 96,
       pmsStatus: "SOLD_OUT_PEAK",

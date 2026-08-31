@@ -175,6 +175,12 @@ function defaultDbStructure() {
       bookings: [],
       automations: [],
       automation_runs: [],
+      hospitality_operational_data: [],
+      hospitality_real_decisions: [],
+      hospitality_scenarios: [],
+      hospitality_traces: [],
+      hospitality_fingerprints: [],
+      hospitality_feedback: [],
   };
 }
 
@@ -640,6 +646,50 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           status: params[2],
           payload: JSON.parse(JSON.stringify(params[3])),
           result: params[4],
+          created_at: new Date().toISOString(),
+        });
+        await saveJsonDb(db);
+        return { rows: [{ id }], rowCount: 1 };
+      } else if (tableName === "hospitality_operational_data") {
+        const id = `hop-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+        db.hospitality_operational_data.push({
+          id,
+          organization_id: params[0],
+          dataset_type: params[1],
+          format: params[2],
+          payload: typeof params[3] === "string" ? JSON.parse(params[3]) : params[3],
+          record_count: params[4] || 0,
+          imported_at: new Date().toISOString(),
+        });
+        await saveJsonDb(db);
+        return { rows: [{ id }], rowCount: 1 };
+      } else if (tableName === "hospitality_real_decisions") {
+        const id = `dec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+        db.hospitality_real_decisions.push({
+          id,
+          organization_id: params[0],
+          domain: params[1],
+          decision_status: params[2],
+          confidence_score: params[3],
+          data_quality: typeof params[4] === "string" ? JSON.parse(params[4]) : params[4],
+          financial_exposure: typeof params[5] === "string" ? JSON.parse(params[5]) : params[5],
+          input_payload: typeof params[6] === "string" ? JSON.parse(params[6]) : params[6],
+          output_payload: typeof params[7] === "string" ? JSON.parse(params[7]) : params[7],
+          evaluated_at: new Date().toISOString(),
+        });
+        await saveJsonDb(db);
+        return { rows: [{ id }], rowCount: 1 };
+      } else if (tableName === "hospitality_feedback") {
+        const id = `fb-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+        db.hospitality_feedback.push({
+          id,
+          organization_id: params[0],
+          case_id: params[1],
+          decision_status: params[2],
+          intervention: params[3],
+          actual_outcome: params[4],
+          financial_variance: params[5] || 0,
+          learning_note: params[6] || "",
           created_at: new Date().toISOString(),
         });
         await saveJsonDb(db);

@@ -234,6 +234,35 @@ export async function runMigrations() {
       )
     `);
 
+    // 18. Hospitality Ingested Real Operational Data Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_operational_data (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        dataset_type VARCHAR(100) NOT NULL,
+        format VARCHAR(50) NOT NULL,
+        payload JSONB NOT NULL DEFAULT '{}',
+        record_count INTEGER DEFAULT 0,
+        imported_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // 19. Hospitality Real Dynamic Decisions Audit Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_real_decisions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        domain VARCHAR(100) NOT NULL,
+        decision_status VARCHAR(50) NOT NULL,
+        confidence_score INTEGER NOT NULL,
+        data_quality JSONB NOT NULL DEFAULT '{}',
+        financial_exposure JSONB NOT NULL DEFAULT '{}',
+        input_payload JSONB NOT NULL DEFAULT '{}',
+        output_payload JSONB NOT NULL DEFAULT '{}',
+        evaluated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     console.log("Database Migration: PostgreSQL schema initialized successfully.");
   } catch (error: any) {
     console.error("Database Migration Error: Failed to execute migration:", error.message);

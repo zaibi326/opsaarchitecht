@@ -68,4 +68,19 @@ export const getOperationalFingerprint = async (hotelName?: string) => (fn.getOp
 export const recordHospitalityFeedback = async (data: any) => (fn.recordHospitalityFeedback as any)({ data });
 export const getHospitalityFailureModes = () => fn.getHospitalityFailureModes();
 
+export const importHospitalityData = async (data: {
+  format: "CSV" | "JSON" | "MANUAL";
+  datasetType: "FB_OPERATIONS" | "HOUSEKEEPING_ROOMS" | "PICKUP_PACING" | "RESERVATIONS";
+  rawData: string;
+}) => (fn.importHospitalityData as any)({ data });
+
+export const getHospitalityOperationalData = () => fn.getHospitalityOperationalData();
+
+export const evaluateLiveHospitalityDecision = async (data: { input: any; mode?: "DEMO" | "REAL" }) =>
+  (fn.evaluateLiveHospitalityDecision as any)({ data });
+
+export const getDataQualityMetrics = async (data: { input: any }) =>
+  (fn.getDataQualityMetrics as any)({ data });
+
+
 

@@ -1065,4 +1065,82 @@ export const getHospitalityFailureModes = createServerFn({ method: "GET" }).hand
   return allFailures;
 });
 
+export const importHospitalityData = createServerFn({ method: "POST" })
+  .validator((d: {
+    format: "CSV" | "JSON" | "MANUAL";
+    datasetType: "FB_OPERATIONS" | "HOUSEKEEPING_ROOMS" | "PICKUP_PACING" | "RESERVATIONS";
+    rawData: string;
+  }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const { parseAndValidateImportData } = await import("./hospitality/engine");
+    const validation = parseAndValidateImportData(data.rawData, data.format, data.datasetType);
+
+    if (validation.recordsValidated > 0) {
+      await query(
+        `INSERT INTO hospitality_operational_data (organization_id, dataset_type, format, payload, record_count)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          ctx.organizationId,
+          data.datasetType,
+          data.format,
+          JSON.stringify(validation.parsedSummary),
+          validation.recordsValidated,
+        ],
+      );
+    }
+
+    return validation;
+  });
+
+export const getHospitalityOperationalData = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) throw new Error("Unauthenticated");
+
+  const res = await query(
+    `SELECT id, dataset_type as "datasetType", format, payload, record_count as "recordCount", imported_at as "importedAt"
+     FROM hospitality_operational_data WHERE organization_id = $1 ORDER BY imported_at DESC`,
+    [ctx.organizationId],
+  );
+
+  return res.rows;
+});
+
+export const evaluateLiveHospitalityDecision = createServerFn({ method: "POST" })
+  .validator((d: { input: any; mode?: "DEMO" | "REAL" }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const { evaluateDynamicDecision } = await import("./hospitality/engine");
+    const output = evaluateDynamicDecision(data.input, data.mode || "REAL");
+
+    if (ctx) {
+      await query(
+        `INSERT INTO hospitality_real_decisions (organization_id, domain, decision_status, confidence_score, data_quality, financial_exposure, input_payload, output_payload)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          ctx.organizationId,
+          data.input.domain || "GENERAL",
+          output.gateResult.decision_status,
+          output.gateResult.confidence_score,
+          JSON.stringify(output.dataQuality),
+          JSON.stringify(output.financialExposure),
+          JSON.stringify(data.input),
+          JSON.stringify(output),
+        ],
+      );
+    }
+
+    return output;
+  });
+
+export const getDataQualityMetrics = createServerFn({ method: "POST" })
+  .validator((d: { input: any }) => d)
+  .handler(async ({ data }) => {
+    const { calculateDataQuality } = await import("./hospitality/engine");
+    return calculateDataQuality(data.input);
+  });
+
+
 
