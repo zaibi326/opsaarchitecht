@@ -15,6 +15,7 @@ import {
   Layers,
   Cpu,
   LogOut,
+  Building2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -38,6 +39,7 @@ const nav = [
   { to: "/blueprint", label: "Automation Blueprint", index: "08", icon: Layers },
   { to: "/automations", label: "Automation Engine", index: "09", icon: Cpu },
   { to: "/report", label: "Executive Report", index: "10", icon: FileText },
+  { to: "/hospitality", label: "Hospitality Intelligence", index: "11", icon: Building2 },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

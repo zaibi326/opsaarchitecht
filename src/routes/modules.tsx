@@ -20,6 +20,7 @@ import {
   Sliders,
   X,
   Search,
+  Building2,
 } from "lucide-react";
 
 export const Route = createFileRoute("/modules")({
@@ -116,6 +117,16 @@ const ALL_MODULES = [
     desc: "Comprehensive C-suite report compiler incorporating overall health score, RACI matrix, bottleneck heatmaps, and financial friction summaries.",
     outcome:
       "Generates a polished, printable executive presentation deck suitable for board reviews and strategic alignment.",
+  },
+  {
+    n: "09",
+    title: "Hospitality Intelligence",
+    path: "/hospitality",
+    icon: Building2,
+    badge: "Floor Reality & Decision Gate",
+    desc: "Charles Tan's real-world operational friction models, 4-state human judgment gate, and live multi-variable stress testing lab.",
+    outcome:
+      "Prevents automating chaos by enforcing physical readiness reconciliation, F&B load checks, and context-aware revenue governance.",
   },
 ] as const;
 

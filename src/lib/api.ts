@@ -60,3 +60,12 @@ export const getBenchmarkingData = () => fn.getBenchmarkingData();
 export const getRoleInsights = async (role?: string) => (fn.getRoleInsights as any)({ data: { role } });
 export const getMeasurableOutcomes = () => fn.getMeasurableOutcomes();
 
+export const getHospitalityCases = () => fn.getHospitalityCases();
+export const getHospitalityCase = async (caseId: string) => (fn.getHospitalityCase as any)({ data: { caseId } });
+export const evaluateHospitalityDecision = async (data: any) => (fn.evaluateHospitalityDecision as any)({ data });
+export const runHospitalityStressTest = async (data: any) => (fn.runHospitalityStressTest as any)({ data });
+export const getOperationalFingerprint = async (hotelName?: string) => (fn.getOperationalFingerprint as any)({ data: { hotelName } });
+export const recordHospitalityFeedback = async (data: any) => (fn.recordHospitalityFeedback as any)({ data });
+export const getHospitalityFailureModes = () => fn.getHospitalityFailureModes();
+
+

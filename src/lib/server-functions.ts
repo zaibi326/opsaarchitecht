@@ -961,3 +961,108 @@ export const getMeasurableOutcomes = createServerFn({ method: "GET" }).handler(a
   return metrics.measurableOutcomes;
 });
 
+// ==========================================
+// HOSPITALITY DECISION INTELLIGENCE ENDPOINTS
+// ==========================================
+
+export const getHospitalityCases = createServerFn({ method: "GET" }).handler(async () => {
+  const { getHospitalityCasesList } = await import("./hospitality/engine");
+  return getHospitalityCasesList();
+});
+
+export const getHospitalityCase = createServerFn({ method: "GET" })
+  .validator((d: { caseId: string }) => d)
+  .handler(async ({ data }) => {
+    const { evaluateHospitalityCase } = await import("./hospitality/engine");
+    return evaluateHospitalityCase(data.caseId);
+  });
+
+export const evaluateHospitalityDecision = createServerFn({ method: "POST" })
+  .validator((d: {
+    caseId?: string;
+    occupancyPercent?: number;
+    demandRate?: number;
+    capacityPerHour?: number;
+    laborVariancePercent?: number;
+    pmsStatus?: string;
+    housekeepingStatus?: "CLEAN_VERIFIED" | "INSPECTION_PENDING" | "DEEP_CLEAN_REQUIRED" | "DIRTY";
+    maintenanceStatus?: "RESOLVED" | "OPEN_LOCKOUT" | "IN_PROGRESS" | "CLEAR";
+    authorizedReleaseOwner?: string;
+    pacingVariancePercent?: number;
+    eventShiftDays?: number;
+    isVipImpacted?: boolean;
+    contractualException?: boolean;
+    missingContext?: boolean;
+    conflictingSignals?: boolean;
+  }) => d)
+  .handler(async ({ data }) => {
+    const { evaluateDecisionGate } = await import("./hospitality/engine");
+    return evaluateDecisionGate(data);
+  });
+
+export const runHospitalityStressTest = createServerFn({ method: "POST" })
+  .validator((d: {
+    occupancyPercent: number;
+    demandVelocityIndex: number;
+    fbCapacityPerHour: number;
+    laborAvailabilityPercent: number;
+    roomReadinessSpeedMinutes: number;
+    maintenanceBacklogCount: number;
+    pickupPaceVariancePercent: number;
+    eventContextShiftDays: number;
+    vipGuestRatioPercent: number;
+    responseLatencyMinutes: number;
+    decisionConfidenceThreshold: number;
+    humanOverrideAvailable: boolean;
+  }) => d)
+  .handler(async ({ data }) => {
+    const { runStressTest } = await import("./hospitality/engine");
+    return runStressTest(data);
+  });
+
+export const getOperationalFingerprint = createServerFn({ method: "GET" })
+  .validator((d?: { hotelName?: string }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const orgId = ctx?.organizationId || "default-org";
+    const { computeOperationalFingerprint } = await import("./hospitality/engine");
+    return computeOperationalFingerprint(orgId, data?.hotelName);
+  });
+
+export const recordHospitalityFeedback = createServerFn({ method: "POST" })
+  .validator((d: {
+    caseId: string;
+    decisionStatus: string;
+    intervention: string;
+    actualOutcome: string;
+    financialVariance?: number;
+    learningNote?: string;
+  }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      `INSERT INTO hospitality_feedback (organization_id, case_id, decision_status, intervention, actual_outcome, financial_variance, learning_note)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        ctx.organizationId,
+        data.caseId,
+        data.decisionStatus,
+        data.intervention,
+        data.actualOutcome,
+        data.financialVariance || 0,
+        data.learningNote || "",
+      ],
+    );
+
+    return { success: true };
+  });
+
+export const getHospitalityFailureModes = createServerFn({ method: "GET" }).handler(async () => {
+  const { HOSPITALITY_CASES } = await import("./hospitality/cases");
+  const allFailures = HOSPITALITY_CASES.flatMap((c) => c.evaluation.failureModes);
+  return allFailures;
+});
+
+

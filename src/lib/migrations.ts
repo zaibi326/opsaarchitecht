@@ -179,6 +179,61 @@ export async function runMigrations() {
       )
     `);
 
+    // 14. Hospitality Decision Intelligence Scenarios Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_scenarios (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        case_id VARCHAR(255) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        parameters JSONB NOT NULL DEFAULT '{}',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(organization_id, case_id)
+      )
+    `);
+
+    // 15. Hospitality Decision Traces Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_traces (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        case_id VARCHAR(255) NOT NULL,
+        decision_status VARCHAR(50) NOT NULL,
+        confidence_score INTEGER NOT NULL,
+        steps JSONB NOT NULL DEFAULT '[]',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // 16. Hospitality Operational Fingerprints Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_fingerprints (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        hotel_name VARCHAR(255) NOT NULL,
+        metrics JSONB NOT NULL DEFAULT '{}',
+        recurring_failure_modes JSONB NOT NULL DEFAULT '[]',
+        learned_rules JSONB NOT NULL DEFAULT '[]',
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(organization_id)
+      )
+    `);
+
+    // 17. Hospitality Feedback & Outcomes Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_feedback (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        case_id VARCHAR(255) NOT NULL,
+        decision_status VARCHAR(50) NOT NULL,
+        intervention TEXT NOT NULL,
+        actual_outcome TEXT NOT NULL,
+        financial_variance NUMERIC DEFAULT 0,
+        learning_note TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     console.log("Database Migration: PostgreSQL schema initialized successfully.");
   } catch (error: any) {
     console.error("Database Migration Error: Failed to execute migration:", error.message);
