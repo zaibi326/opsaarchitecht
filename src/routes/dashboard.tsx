@@ -298,6 +298,119 @@ export function Dashboard() {
 
         <ReadinessGate />
 
+        {/* Operating Model Health Strip */}
+        <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="label-eyebrow text-accent">3-Layer Architecture Overview</div>
+              <h2 className="text-xl font-bold tracking-tight text-foreground">
+                Operating Model Health &amp; Readiness
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`px-2.5 py-1 rounded text-xs font-mono font-bold uppercase ${
+                computed.operatingModelHealth.riskLevel === "CRITICAL"
+                  ? "bg-signal-bad/20 text-signal-bad"
+                  : computed.operatingModelHealth.riskLevel === "HIGH"
+                  ? "bg-signal-warn/20 text-signal-warn"
+                  : "bg-signal-good/20 text-signal-good"
+              }`}>
+                Risk: {computed.operatingModelHealth.riskLevel}
+              </span>
+              <span className="px-2.5 py-1 rounded bg-secondary text-foreground text-xs font-mono font-medium">
+                Trend: {computed.operatingModelHealth.outcomeTrend}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs font-mono">
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">1. Operational Readiness</span>
+              <span className="text-lg font-bold text-foreground mt-1 block">{computed.readinessScore}/100</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">2. Ownership Health</span>
+              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.ownershipHealth}%</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">3. Decision Authority</span>
+              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.decisionAuthorityHealth}/100</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">4. Workflow Health</span>
+              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.workflowHealth}/100</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">5. Signal Health</span>
+              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.signalHealth}/100</span>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">6. Cost of Friction</span>
+              <span className="text-lg font-bold text-signal-bad mt-1 block">£{(computed.operatingModelHealth.costOfFriction / 1000).toFixed(0)}k/yr</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Executive Attention Queue */}
+        <section className="panel p-6 bg-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <div>
+              <div className="label-eyebrow text-signal-bad flex items-center gap-1.5">
+                <AlertTriangle className="size-4" />
+                <span>Executive Attention Queue</span>
+              </div>
+              <h3 className="text-base font-bold text-foreground mt-0.5">
+                What requires executive decision now?
+              </h3>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              {computed.executiveAttentionQueue.length} Time-Sensitive Items
+            </span>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {computed.executiveAttentionQueue.map((item) => (
+              <div
+                key={item.id}
+                className="p-4 rounded-xl border border-border bg-background/60 space-y-3 text-xs flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className={`px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${
+                      item.risk === "Critical"
+                        ? "bg-signal-bad/20 text-signal-bad"
+                        : "bg-signal-warn/20 text-signal-warn"
+                    }`}>
+                      {item.risk} Risk · {item.timeSensitivity}
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Owner: <strong className="text-foreground">{item.owner}</strong>
+                    </span>
+                  </div>
+
+                  <h4 className="font-bold text-foreground text-sm leading-snug">{item.issue}</h4>
+                  <p className="text-muted-foreground text-xs leading-relaxed">{item.signal}</p>
+                </div>
+
+                <div className="pt-2 border-t border-border space-y-2">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground">Decision Authority:</span>
+                    <span className="font-mono text-accent font-semibold">{item.authority}</span>
+                  </div>
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground">Potential Impact:</span>
+                    <span className="font-mono text-signal-bad font-semibold">{item.impact}</span>
+                  </div>
+                  <div className="p-2.5 rounded bg-accent/10 text-accent-foreground border border-accent/20 space-y-0.5">
+                    <strong className="text-accent font-mono text-[9px] uppercase block">Recommended Action:</strong>
+                    <span className="text-xs font-medium text-foreground">{item.recommendedAction}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Executive Hierarchy Banner */}
         <section className="panel p-6 bg-card/60 border-l-4 border-l-accent space-y-3">
           <div className="flex items-center justify-between">

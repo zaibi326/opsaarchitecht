@@ -16,6 +16,11 @@ import {
   Cpu,
   LogOut,
   Building2,
+  HeartPulse,
+  Target,
+  Scale,
+  Activity,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -27,26 +32,67 @@ import {
   CommandItem,
 } from "@/components/ui/command";
 
-const nav = [
-  { to: "/dashboard", label: "Executive Dashboard", index: "00", icon: Layers },
-  { to: "/modules", label: "Platform Modules", index: "01", icon: Layers },
-  { to: "/diagnostics", label: "Operational Diagnostics", index: "02", icon: Sparkles },
-  { to: "/workflow", label: "Workflow Mapping", index: "03", icon: Workflow },
-  { to: "/ownership", label: "Ownership Engine", index: "04", icon: ShieldAlert },
-  { to: "/bottlenecks", label: "Bottleneck Detection", index: "05", icon: ShieldAlert },
-  { to: "/readiness", label: "AI Readiness", index: "06", icon: CheckSquare },
-  { to: "/recommendations", label: "Recommendations", index: "07", icon: CheckSquare },
-  { to: "/blueprint", label: "Automation Blueprint", index: "08", icon: Layers },
-  { to: "/automations", label: "Automation Engine", index: "09", icon: Cpu },
-  { to: "/report", label: "Executive Report", index: "10", icon: FileText },
-  { to: "/hospitality", label: "Hospitality Intelligence", index: "11", icon: Building2 },
-] as const;
+export interface NavGroup {
+  groupName: string;
+  items: Array<{
+    to: string;
+    label: string;
+    index: string;
+    icon: any;
+    badge?: string;
+  }>;
+}
+
+const navGroups: NavGroup[] = [
+  {
+    groupName: "Core Intelligence (Layer 1)",
+    items: [
+      { to: "/dashboard", label: "Executive Dashboard", index: "00", icon: Layers },
+      { to: "/diagnostics", label: "Operational Diagnostics", index: "01", icon: Sparkles },
+      { to: "/process-reality", label: "Process Reality", index: "02", icon: Workflow, badge: "Ariana" },
+      { to: "/workflow", label: "Workflow Mapping", index: "03", icon: Workflow },
+      { to: "/ownership", label: "Ownership Engine", index: "04", icon: ShieldAlert },
+      { to: "/decision-intelligence", label: "Decision Intelligence", index: "05", icon: Target, badge: "New" },
+      { to: "/bottlenecks", label: "Bottleneck Detection", index: "06", icon: ShieldAlert },
+      { to: "/recommendations", label: "Recommendations", index: "07", icon: CheckSquare },
+    ],
+  },
+  {
+    groupName: "Execution & Automation",
+    items: [
+      { to: "/blueprint", label: "Automation Blueprint", index: "08", icon: Layers },
+      { to: "/automations", label: "Automation Engine", index: "09", icon: Cpu },
+    ],
+  },
+  {
+    groupName: "Domain Intelligence (Layers 2 & 3)",
+    items: [
+      { to: "/healthcare", label: "Healthcare Intelligence", index: "10", icon: HeartPulse, badge: "Giovanni" },
+      { to: "/hospitality", label: "Hospitality Intelligence", index: "11", icon: Building2, badge: "Charles" },
+    ],
+  },
+  {
+    groupName: "Governance & Gates",
+    items: [
+      { to: "/governance", label: "Governance & Gate", index: "12", icon: Scale, badge: "Risk Gate" },
+      { to: "/readiness", label: "AI Readiness Assessment", index: "13", icon: CheckSquare },
+    ],
+  },
+  {
+    groupName: "Executive & Board",
+    items: [
+      { to: "/report", label: "Executive Report", index: "14", icon: FileText, badge: "Board" },
+      { to: "/modules", label: "Platform Architecture", index: "15", icon: Layers },
+    ],
+  },
+];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [operatingContext, setOperatingContext] = useState<string>("enterprise");
 
   const { data: dbState, isLoading, isFetching, isFetchedAfterMount } = useQuery({
     queryKey: ["dbState"],
@@ -67,6 +113,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Context & role state loading
+  useEffect(() => {
+    const savedContext = localStorage.getItem("operating_context") || "enterprise";
+    setOperatingContext(savedContext);
+
+    const handleContextChange = () => {
+      setOperatingContext(localStorage.getItem("operating_context") || "enterprise");
+    };
+
+    window.addEventListener("operating_context_changed", handleContextChange);
+    return () => window.removeEventListener("operating_context_changed", handleContextChange);
+  }, []);
+
   // Redirect to login if not authenticated
   useEffect(() => {
     if (isFetchedAfterMount && !isFetching && (!dbState || !dbState.authenticated)) {
@@ -85,7 +144,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         document.documentElement.classList.remove("dark");
       }
     } else {
-      // Default to dark mode
       document.documentElement.classList.add("dark");
       localStorage.setItem("theme", "dark");
     }
@@ -124,20 +182,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const { isAiReady, readinessScore, computedBottlenecks } = computeMetrics(dbState as any);
-
+  const { isAiReady, readinessScore } = computeMetrics(dbState as any);
 
   const handleNavigate = (path: string) => {
     setOpen(false);
     navigate({ to: path });
   };
-
-  // Search items collection
-  const modulesSearch = nav;
-  const workflowNodesSearch = dbState?.workflow_nodes || [];
-  const activeBottlenecksSearch = computedBottlenecks.filter((b) => !b.resolved) || [];
-  const ownershipIssuesSearch = dbState?.ownership.filter((r) => r.issue !== "none") || [];
-  const recommendationsSearch = dbState?.remediation_completed || [];
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
@@ -146,18 +196,48 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
           <Link
             to="/dashboard"
-            className="border-b border-border px-6 py-6 flex items-center justify-between"
+            className="border-b border-border px-6 py-5 flex items-center justify-between"
           >
             <div>
-              <div className="text-sm font-semibold tracking-tight text-foreground">
-                OpsArchitect AI
+              <div className="text-sm font-bold tracking-tight text-foreground flex items-center gap-2">
+                <span>OpsArchitect AI</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-accent/20 text-accent uppercase">
+                  3-Layer
+                </span>
               </div>
-              <div className="label-eyebrow mt-1">Operational Intelligence</div>
+              <div className="label-eyebrow mt-1 text-[10px]">Decision Intelligence Platform</div>
             </div>
           </Link>
 
+          {/* Operating Context Selector */}
+          <div className="px-4 py-2.5 border-b border-border bg-card/30">
+            <div className="label-eyebrow mb-1 text-[9px] flex items-center gap-1.5">
+              <Globe className="size-3 text-accent" />
+              <span>Operating Context</span>
+            </div>
+            <select
+              value={operatingContext}
+              onChange={(e) => {
+                const ctx = e.target.value;
+                setOperatingContext(ctx);
+                localStorage.setItem("operating_context", ctx);
+                window.dispatchEvent(new Event("operating_context_changed"));
+                toast.info(`Switched domain context to ${ctx.toUpperCase()}`);
+                if (ctx === "healthcare") navigate({ to: "/healthcare" });
+                else if (ctx === "hospitality") navigate({ to: "/hospitality" });
+                else navigate({ to: "/dashboard" });
+              }}
+              className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs text-foreground font-semibold focus:ring-1 focus:ring-accent cursor-pointer"
+            >
+              <option value="enterprise">Core Enterprise (Layer 1)</option>
+              <option value="healthcare">Healthcare Intelligence (Layer 3)</option>
+              <option value="hospitality">Hospitality Intelligence (Layer 2)</option>
+              <option value="custom">Custom Industry Model</option>
+            </select>
+          </div>
+
           {/* Search Trigger Button */}
-          <div className="px-4 py-3">
+          <div className="px-4 py-2.5">
             <button
               onClick={() => setOpen(true)}
               className="flex w-full items-center justify-between rounded border border-border bg-background/50 px-3 py-2 text-xs text-muted-foreground hover:bg-secondary/50 hover:text-foreground transition-all cursor-pointer"
@@ -172,44 +252,57 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="flex-1 overflow-y-auto py-2">
-            {nav.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  activeProps={{
-                    className:
-                      "bg-sidebar-accent text-sidebar-accent-foreground border-l-accent font-medium",
-                  }}
-                  inactiveProps={{ className: "border-l-transparent text-muted-foreground" }}
-                  className="flex items-center gap-3 border-l-2 px-6 py-2.5 text-sm transition-all hover:text-foreground hover:bg-secondary/30"
-                >
-                  <span className="font-mono text-[10px] opacity-60">{item.index}</span>
-                  <Icon className="size-4 shrink-0 opacity-80" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+          {/* Grouped Navigation Links */}
+          <nav className="flex-1 overflow-y-auto py-1 space-y-4 px-2">
+            {navGroups.map((group, gIdx) => (
+              <div key={gIdx} className="space-y-1">
+                <div className="px-3 text-[10px] font-mono font-bold uppercase tracking-wider text-muted-foreground/70">
+                  {group.groupName}
+                </div>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      activeProps={{
+                        className:
+                          "bg-sidebar-accent text-sidebar-accent-foreground border-l-accent font-medium shadow-sm",
+                      }}
+                      inactiveProps={{ className: "border-l-transparent text-muted-foreground" }}
+                      className="flex items-center justify-between border-l-2 px-3 py-2 text-xs transition-all hover:text-foreground hover:bg-secondary/30 rounded-r"
+                    >
+                      <div className="flex items-center gap-2.5 truncate">
+                        <Icon className="size-3.5 shrink-0 opacity-80" />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {item.badge && (
+                        <span className="ml-auto text-[9px] px-1.5 py-0.2 rounded font-mono bg-muted/60 text-muted-foreground shrink-0">
+                          {item.badge}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           {/* Theme switcher, Executive Role & Readiness Gate */}
-          <div className="border-t border-border px-6 py-4 flex flex-col gap-4">
+          <div className="border-t border-border px-5 py-3.5 flex flex-col gap-3">
             <div>
-              <div className="label-eyebrow mb-1">Executive Perspective</div>
+              <div className="label-eyebrow mb-1 text-[9px]">Executive Perspective</div>
               <select
                 value={typeof window !== "undefined" ? localStorage.getItem("executive_role") || "CEO" : "CEO"}
                 onChange={(e) => {
                   const role = e.target.value;
                   localStorage.setItem("executive_role", role);
                   window.dispatchEvent(new Event("executive_role_changed"));
-                  toast.info(`Switched executive view to ${role}`);
+                  toast.info(`Switched executive perspective to ${role}`);
                 }}
-                className="w-full rounded border border-border bg-background px-2.5 py-1.5 text-xs text-foreground font-medium focus:ring-1 focus:ring-accent cursor-pointer"
+                className="w-full rounded border border-border bg-background px-2 py-1 text-xs text-foreground font-medium focus:ring-1 focus:ring-accent cursor-pointer"
               >
-                <option value="CEO">CEO — Strategic & Governance</option>
+                <option value="CEO">CEO — Strategic &amp; Governance</option>
                 <option value="COO">COO — Operational Execution</option>
                 <option value="Operations Manager">Operations Manager — Tactical</option>
                 <option value="Department Manager">Department Manager — RACI Focus</option>
@@ -217,31 +310,31 @@ export function AppShell({ children }: { children: ReactNode }) {
               </select>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="label-eyebrow">Aesthetics</span>
+            <div className="flex items-center justify-between text-xs">
+              <span className="label-eyebrow text-[9px]">Aesthetics</span>
               <button
                 onClick={toggleTheme}
-                className="rounded-full p-2 border border-border bg-background/40 hover:bg-secondary transition-all cursor-pointer"
+                className="rounded-full p-1.5 border border-border bg-background/40 hover:bg-secondary transition-all cursor-pointer"
                 title="Toggle Light / Dark mode"
                 aria-label="Toggle Light / Dark mode"
               >
                 {theme === "dark" ? (
-                  <Sun className="size-4 text-amber-400" />
+                  <Sun className="size-3.5 text-amber-400" />
                 ) : (
-                  <Moon className="size-4 text-indigo-600" />
+                  <Moon className="size-3.5 text-indigo-600" />
                 )}
               </button>
             </div>
 
             <div>
-              <div className="label-eyebrow">Readiness gate</div>
-              <div className="mt-2 flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="label-eyebrow text-[9px]">Readiness Gate</div>
+              <div className="mt-1 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
                   <span
-                    className={`inline-block size-2.5 rounded-full animate-pulse ${isAiReady ? "bg-signal-good" : "bg-signal-bad"}`}
+                    className={`inline-block size-2 rounded-full animate-pulse ${isAiReady ? "bg-signal-good" : "bg-signal-bad"}`}
                   />
-                  <span className="text-sm font-medium">
-                    {isAiReady ? "AI Ready" : "Remediation Required"}
+                  <span className="text-xs font-medium">
+                    {isAiReady ? "AI Ready" : "Gated (Remediate First)"}
                   </span>
                 </div>
                 <span className="font-mono text-xs text-muted-foreground">
@@ -250,8 +343,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
 
-            <div className="border-t border-border pt-3 mt-1 flex items-center justify-between">
-              <span className="label-eyebrow text-muted-foreground">Session</span>
+            <div className="border-t border-border pt-2 flex items-center justify-between">
+              <span className="label-eyebrow text-muted-foreground text-[9px]">Session</span>
               <button
                 onClick={async () => {
                   try {
@@ -280,7 +373,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Mobile Header */}
           <div className="flex flex-col lg:hidden border-b border-border bg-sidebar">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <span className="text-sm font-bold text-foreground">OpsArchitect AI</span>
+              <span className="text-sm font-bold text-foreground flex items-center gap-2">
+                <span>OpsArchitect AI</span>
+                <span className="text-[10px] font-mono text-accent">3-Layer</span>
+              </span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setOpen(true)}
@@ -298,8 +394,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-4 overflow-x-auto px-5 py-3.5">
-              {nav.map((item) => (
+            <div className="flex items-center gap-4 overflow-x-auto px-5 py-3">
+              {navGroups.flatMap((g) => g.items).map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
@@ -321,83 +417,24 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Global Command Palette Dialog */}
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Search modules, workflows, reports, ownership gaps..." />
+        <CommandInput placeholder="Search decision objects, healthcare, hospitality, process reality, RACI..." />
         <CommandList>
           <CommandEmpty>No results found.</CommandEmpty>
 
-          <CommandGroup heading="Platform Modules">
-            {modulesSearch.map((m) => {
-              const Icon = m.icon;
-              return (
-                <CommandItem key={m.to} onSelect={() => handleNavigate(m.to)}>
-                  <Icon className="mr-2 size-4 text-accent" />
-                  <span>{m.label}</span>
-                  <span className="ml-auto text-[10px] font-mono opacity-50">{m.index}</span>
-                </CommandItem>
-              );
-            })}
-          </CommandGroup>
-
-          {workflowNodesSearch.length > 0 && (
-            <CommandGroup heading="Workflow Steps / Nodes">
-              {workflowNodesSearch.map((node) => (
-                <CommandItem key={node.id} onSelect={() => handleNavigate("/workflow")}>
-                  <Workflow className="mr-2 size-4 text-muted-foreground" />
-                  <span>Step: {node.label}</span>
-                  <span className="ml-auto text-[9px] border border-border px-1.5 py-0.5 font-mono rounded bg-muted/40 text-muted-foreground">
-                    {node.layer}
-                  </span>
-                </CommandItem>
-              ))}
+          {navGroups.map((group, i) => (
+            <CommandGroup key={i} heading={group.groupName}>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <CommandItem key={item.to} onSelect={() => handleNavigate(item.to)}>
+                    <Icon className="mr-2 size-4 text-accent" />
+                    <span>{item.label}</span>
+                    <span className="ml-auto text-[10px] font-mono opacity-50">{item.index}</span>
+                  </CommandItem>
+                );
+              })}
             </CommandGroup>
-          )}
-
-          {activeBottlenecksSearch.length > 0 && (
-            <CommandGroup heading="Active Bottlenecks">
-              {activeBottlenecksSearch.map((b) => (
-                <CommandItem key={b.title} onSelect={() => handleNavigate("/bottlenecks")}>
-                  <ShieldAlert className="mr-2 size-4 text-signal-bad" />
-                  <span>{b.title}</span>
-                  <span className="ml-auto text-[9px] text-signal-bad font-mono">{b.priority}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-
-          {ownershipIssuesSearch.length > 0 && (
-            <CommandGroup heading="Accountability Gaps">
-              {ownershipIssuesSearch.map((r) => (
-                <CommandItem key={r.step} onSelect={() => handleNavigate("/ownership")}>
-                  <ShieldAlert className="mr-2 size-4 text-signal-warn" />
-                  <span>Ownership Gap: {r.step}</span>
-                  <span className="ml-auto text-[9px] text-signal-warn font-mono">{r.issue}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-
-          <CommandGroup heading="Executive Report Chapters">
-            <CommandItem onSelect={() => handleNavigate("/report")}>
-              <FileText className="mr-2 size-4 text-muted-foreground" />
-              <span>01 Cover Page</span>
-            </CommandItem>
-            <CommandItem onSelect={() => handleNavigate("/report")}>
-              <FileText className="mr-2 size-4 text-muted-foreground" />
-              <span>02 Executive Summary</span>
-            </CommandItem>
-            <CommandItem onSelect={() => handleNavigate("/report")}>
-              <FileText className="mr-2 size-4 text-muted-foreground" />
-              <span>03 Diagnostic Area Assessments</span>
-            </CommandItem>
-            <CommandItem onSelect={() => handleNavigate("/report")}>
-              <FileText className="mr-2 size-4 text-muted-foreground" />
-              <span>04 RACI Matrix</span>
-            </CommandItem>
-            <CommandItem onSelect={() => handleNavigate("/report")}>
-              <FileText className="mr-2 size-4 text-muted-foreground" />
-              <span>05 Bottlenecks &amp; Roadmap</span>
-            </CommandItem>
-          </CommandGroup>
+          ))}
         </CommandList>
       </CommandDialog>
     </div>
@@ -416,15 +453,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="border-b border-border px-6 py-8 md:px-10 bg-card/10 backdrop-blur-sm">
-      <div className="label-eyebrow">{module}</div>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-6">
+    <header className="border-b border-border px-6 py-7 md:px-10 bg-card/10 backdrop-blur-sm">
+      <div className="label-eyebrow text-accent">{module}</div>
+      <div className="mt-2.5 flex flex-wrap items-end justify-between gap-6">
         <h1 className="max-w-3xl text-2xl font-bold tracking-tight md:text-3xl text-foreground">
           {title}
         </h1>
         {actions}
       </div>
-      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">{intro}</p>
+      <p className="mt-2.5 max-w-3xl text-xs md:text-sm leading-relaxed text-muted-foreground">{intro}</p>
     </header>
   );
 }

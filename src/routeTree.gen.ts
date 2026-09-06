@@ -15,10 +15,14 @@ import { Route as AutomationsRouteImport } from './routes/automations'
 import { Route as BlueprintRouteImport } from './routes/blueprint'
 import { Route as BottlenecksRouteImport } from './routes/bottlenecks'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DecisionIntelligenceRouteImport } from './routes/decision-intelligence'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
+import { Route as GovernanceRouteImport } from './routes/governance'
+import { Route as HealthcareRouteImport } from './routes/healthcare'
 import { Route as HospitalityRouteImport } from './routes/hospitality'
 import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as OwnershipRouteImport } from './routes/ownership'
+import { Route as ProcessRealityRouteImport } from './routes/process-reality'
 import { Route as ReadinessRouteImport } from './routes/readiness'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
 import { Route as ReportRouteImport } from './routes/report'
@@ -55,9 +59,24 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DecisionIntelligenceRoute = DecisionIntelligenceRouteImport.update({
+  id: '/decision-intelligence',
+  path: '/decision-intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DiagnosticsRoute = DiagnosticsRouteImport.update({
   id: '/diagnostics',
   path: '/diagnostics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GovernanceRoute = GovernanceRouteImport.update({
+  id: '/governance',
+  path: '/governance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealthcareRoute = HealthcareRouteImport.update({
+  id: '/healthcare',
+  path: '/healthcare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HospitalityRoute = HospitalityRouteImport.update({
@@ -73,6 +92,11 @@ const ModulesRoute = ModulesRouteImport.update({
 const OwnershipRoute = OwnershipRouteImport.update({
   id: '/ownership',
   path: '/ownership',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProcessRealityRoute = ProcessRealityRouteImport.update({
+  id: '/process-reality',
+  path: '/process-reality',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReadinessRoute = ReadinessRouteImport.update({
@@ -108,10 +132,14 @@ export interface FileRoutesByFullPath {
   '/blueprint': typeof BlueprintRoute
   '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
+  '/decision-intelligence': typeof DecisionIntelligenceRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/governance': typeof GovernanceRoute
+  '/healthcare': typeof HealthcareRoute
   '/hospitality': typeof HospitalityRoute
   '/modules': typeof ModulesRoute
   '/ownership': typeof OwnershipRoute
+  '/process-reality': typeof ProcessRealityRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
   '/report': typeof ReportRoute
@@ -125,10 +153,14 @@ export interface FileRoutesByTo {
   '/blueprint': typeof BlueprintRoute
   '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
+  '/decision-intelligence': typeof DecisionIntelligenceRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/governance': typeof GovernanceRoute
+  '/healthcare': typeof HealthcareRoute
   '/hospitality': typeof HospitalityRoute
   '/modules': typeof ModulesRoute
   '/ownership': typeof OwnershipRoute
+  '/process-reality': typeof ProcessRealityRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
   '/report': typeof ReportRoute
@@ -143,10 +175,14 @@ export interface FileRoutesById {
   '/blueprint': typeof BlueprintRoute
   '/bottlenecks': typeof BottlenecksRoute
   '/dashboard': typeof DashboardRoute
+  '/decision-intelligence': typeof DecisionIntelligenceRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/governance': typeof GovernanceRoute
+  '/healthcare': typeof HealthcareRoute
   '/hospitality': typeof HospitalityRoute
   '/modules': typeof ModulesRoute
   '/ownership': typeof OwnershipRoute
+  '/process-reality': typeof ProcessRealityRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
   '/report': typeof ReportRoute
@@ -162,10 +198,14 @@ export interface FileRouteTypes {
     | '/blueprint'
     | '/bottlenecks'
     | '/dashboard'
+    | '/decision-intelligence'
     | '/diagnostics'
+    | '/governance'
+    | '/healthcare'
     | '/hospitality'
     | '/modules'
     | '/ownership'
+    | '/process-reality'
     | '/readiness'
     | '/recommendations'
     | '/report'
@@ -179,10 +219,14 @@ export interface FileRouteTypes {
     | '/blueprint'
     | '/bottlenecks'
     | '/dashboard'
+    | '/decision-intelligence'
     | '/diagnostics'
+    | '/governance'
+    | '/healthcare'
     | '/hospitality'
     | '/modules'
     | '/ownership'
+    | '/process-reality'
     | '/readiness'
     | '/recommendations'
     | '/report'
@@ -196,10 +240,14 @@ export interface FileRouteTypes {
     | '/blueprint'
     | '/bottlenecks'
     | '/dashboard'
+    | '/decision-intelligence'
     | '/diagnostics'
+    | '/governance'
+    | '/healthcare'
     | '/hospitality'
     | '/modules'
     | '/ownership'
+    | '/process-reality'
     | '/readiness'
     | '/recommendations'
     | '/report'
@@ -214,10 +262,14 @@ export interface RootRouteChildren {
   BlueprintRoute: typeof BlueprintRoute
   BottlenecksRoute: typeof BottlenecksRoute
   DashboardRoute: typeof DashboardRoute
+  DecisionIntelligenceRoute: typeof DecisionIntelligenceRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
+  GovernanceRoute: typeof GovernanceRoute
+  HealthcareRoute: typeof HealthcareRoute
   HospitalityRoute: typeof HospitalityRoute
   ModulesRoute: typeof ModulesRoute
   OwnershipRoute: typeof OwnershipRoute
+  ProcessRealityRoute: typeof ProcessRealityRoute
   ReadinessRoute: typeof ReadinessRoute
   RecommendationsRoute: typeof RecommendationsRoute
   ReportRoute: typeof ReportRoute
@@ -269,11 +321,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/decision-intelligence': {
+      id: '/decision-intelligence'
+      path: '/decision-intelligence'
+      fullPath: '/decision-intelligence'
+      preLoaderRoute: typeof DecisionIntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/diagnostics': {
       id: '/diagnostics'
       path: '/diagnostics'
       fullPath: '/diagnostics'
       preLoaderRoute: typeof DiagnosticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/governance': {
+      id: '/governance'
+      path: '/governance'
+      fullPath: '/governance'
+      preLoaderRoute: typeof GovernanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/healthcare': {
+      id: '/healthcare'
+      path: '/healthcare'
+      fullPath: '/healthcare'
+      preLoaderRoute: typeof HealthcareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hospitality': {
@@ -295,6 +368,13 @@ declare module '@tanstack/react-router' {
       path: '/ownership'
       fullPath: '/ownership'
       preLoaderRoute: typeof OwnershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/process-reality': {
+      id: '/process-reality'
+      path: '/process-reality'
+      fullPath: '/process-reality'
+      preLoaderRoute: typeof ProcessRealityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/readiness': {
@@ -342,10 +422,14 @@ const rootRouteChildren: RootRouteChildren = {
   BlueprintRoute: BlueprintRoute,
   BottlenecksRoute: BottlenecksRoute,
   DashboardRoute: DashboardRoute,
+  DecisionIntelligenceRoute: DecisionIntelligenceRoute,
   DiagnosticsRoute: DiagnosticsRoute,
+  GovernanceRoute: GovernanceRoute,
+  HealthcareRoute: HealthcareRoute,
   HospitalityRoute: HospitalityRoute,
   ModulesRoute: ModulesRoute,
   OwnershipRoute: OwnershipRoute,
+  ProcessRealityRoute: ProcessRealityRoute,
   ReadinessRoute: ReadinessRoute,
   RecommendationsRoute: RecommendationsRoute,
   ReportRoute: ReportRoute,

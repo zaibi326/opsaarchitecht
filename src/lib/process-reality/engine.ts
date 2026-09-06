@@ -1,0 +1,211 @@
+import type { ProcessRealityAssessment, ProcessStepComparison } from "../enterprise/types";
+
+export const DEFAULT_PROCESS_REALITY_ASSESSMENTS: ProcessRealityAssessment[] = [
+  {
+    processName: "Commercial Quote & Custom Pricing Approval",
+    department: "Sales & Finance Operations",
+    designedVsActualFrictionScore: 68,
+    stepsCount: 6,
+    unfollowedStepsCount: 3,
+    shadowProcessDetected: true,
+    shadowProcessDescription:
+      "Informal deal desk operated via direct WhatsApp message and Slack side-threads to bypass standard 4.2-day ERP queue for urgent customer commitments.",
+    keyEmployeeDependencies: [
+      "Senior Commercial Controller (manually re-validates margins out of hours)",
+      "Regional Sales Director (provides verbal approvals before formal system entry)",
+    ],
+    totalAnnualCompensationCost: 142000,
+    workarounds: [
+      {
+        title: "WhatsApp Shadow Expedite Channel",
+        type: "Shadow Channel",
+        compensatedBy: "Senior Commercial Controller",
+        trigger: "Official ERP approval queue exceeds 72 hours",
+        costImpact: 48000,
+      },
+      {
+        title: "Manual Spreadsheets for Margin Recalculation",
+        type: "Duplicate Entry",
+        compensatedBy: "Sales Operations Analysts",
+        trigger: "CRM price book is out of sync with ERP supplier index",
+        costImpact: 52000,
+      },
+      {
+        title: "Routine Discount Escalations to COO",
+        type: "Senior Intervention",
+        compensatedBy: "Chief Operating Officer",
+        trigger: "Delegated authority band threshold is set too low (<£10k)",
+        costImpact: 42000,
+      },
+    ],
+    steps: [
+      {
+        id: "pr-1",
+        stepName: "Opportunity Scoping & Margin Draft",
+        designedFlow: "Account Exec selects standard price book in CRM; system calculates tiered margin automatically.",
+        actualFlow: "Account Exec exports draft into personal Excel model to test custom discounting curves because CRM price rules fail on bundled SKUs.",
+        isCompliant: false,
+        hasWorkaround: true,
+        whoCompensates: "Account Executives & Sales Ops",
+        frequency: "Frequent",
+        whyItHappens: "Bundled discounts not configurable in legacy CRM catalog.",
+        operationalConsequence: "1.5 hours added per quote; 14% manual transcription error rate into quote PDF.",
+        decisionConsequence: "Pricing decisions made on offline spreadsheets rather than auditable price engine.",
+        financialConsequence: 28000,
+        recommendedRemediation: "Upgrade CRM product configurator with bundled discount rules and lock offline exports.",
+        evidence: {
+          quality: "HIGH",
+          confidence: "HIGH",
+          type: "Measured",
+          source: "Audit of 140 commercial quote logs and AE interviews",
+          assumptions: ["Average blended AE cost £45/hr", "140 quotes/month"],
+        },
+      },
+      {
+        id: "pr-2",
+        stepName: "Tier-1 Commercial Validation",
+        designedFlow: "Regional Sales Manager reviews deal margin within 4 hours and signs off in CRM.",
+        actualFlow: "Sales Manager is routinely in field; Account Exec texts Controller directly on WhatsApp to get verbal sign-off.",
+        isCompliant: false,
+        hasWorkaround: true,
+        whoCompensates: "Finance Controller",
+        frequency: "Frequent",
+        whyItHappens: "No mobile approval interface for field managers; strict customer SLAs force bypass.",
+        operationalConsequence: "Verbal commitments given to clients before formal credit check or inventory reservation.",
+        decisionConsequence: "Finance acts as de-facto sales manager without localized deal context.",
+        financialConsequence: 36000,
+        recommendedRemediation: "Implement mobile-first approval workflow with delegated peer authority when manager is away.",
+        evidence: {
+          quality: "HIGH",
+          confidence: "HIGH",
+          type: "Measured",
+          source: "ERP time-stamp logs vs CRM opportunity creation dates",
+          assumptions: ["Average quote delay cost calculated from slip rates"],
+        },
+      },
+      {
+        id: "pr-3",
+        stepName: "Finance Secondary Review & Credit Check",
+        designedFlow: "Finance automated rule-engine checks client credit threshold and validates gross margin >32%.",
+        actualFlow: "Finance Analyst manually logs into three credit databases, re-keys client company number, and re-computes VAT rules.",
+        isCompliant: true,
+        hasWorkaround: true,
+        whoCompensates: "Finance Credit Analyst",
+        frequency: "Constant",
+        whyItHappens: "Credit rating API not integrated with ERP; credit limits stored in disconnected database.",
+        operationalConsequence: "48-hour latency added to credit approvals; backlogs spike at month-end.",
+        decisionConsequence: "Deals delayed at the final hurdle; cash flow forecasting compromised.",
+        financialConsequence: 38000,
+        recommendedRemediation: "Integrate automated credit verification API directly into ERP quote submission gate.",
+        evidence: {
+          quality: "HIGH",
+          confidence: "MEDIUM",
+          type: "Estimated",
+          source: "Finance Ops time-motion study",
+          assumptions: ["Credit analyst spends 18 min per manual lookup"],
+        },
+      },
+      {
+        id: "pr-4",
+        stepName: "Final Order Entry into ERP",
+        designedFlow: "Approved CRM opportunity triggers automatic webhook creating Sales Order in SAP ERP.",
+        actualFlow: "Sales Ops Analyst prints CRM summary and manually re-keys line items into SAP to prevent duplicate line errors.",
+        isCompliant: false,
+        hasWorkaround: true,
+        whoCompensates: "Sales Ops Coordinator",
+        frequency: "Constant",
+        whyItHappens: "Field mapping failure between CRM custom fields and SAP line item tables was never resolved.",
+        operationalConsequence: "61 hours/week spent on manual data entry across 4 analysts; 3.4% order entry typo rate.",
+        decisionConsequence: "Fulfillment commitments made on wrong SKU codes causing warehouse dispatch halts.",
+        financialConsequence: 40000,
+        recommendedRemediation: "Fix API schema field mapping contract and establish strict data owner for customer master.",
+        evidence: {
+          quality: "HIGH",
+          confidence: "HIGH",
+          type: "Measured",
+          source: "Warehouse return error audit & SAP error logs",
+          assumptions: ["Blended rework cost £120 per corrupted order"],
+        },
+      },
+    ],
+  },
+  {
+    processName: "Urgent Materials Procurement & Purchase Order Sign-off",
+    department: "Operations & Plant Logistics",
+    designedVsActualFrictionScore: 74,
+    stepsCount: 5,
+    unfollowedStepsCount: 3,
+    shadowProcessDetected: true,
+    shadowProcessDescription:
+      "Plant leads maintain an unrecorded 'safety stash' of high-turnover spare parts and use corporate p-cards to bypass standard 5-signature procurement approval flow.",
+    keyEmployeeDependencies: [
+      "Plant Maintenance Lead (informally calls suppliers for urgent delivery on personal credit)",
+      "Head of Operations (retroactively signs off batch purchase orders every Friday)",
+    ],
+    totalAnnualCompensationCost: 118000,
+    workarounds: [
+      {
+        title: "Emergency Corporate Card Purchasing",
+        type: "Manual Workaround",
+        compensatedBy: "Plant Maintenance Lead",
+        trigger: "Official PO approval takes 6 business days",
+        costImpact: 44000,
+      },
+      {
+        title: "Retroactive Bulk Approval Sessions",
+        type: "Unnecessary Escalation",
+        compensatedBy: "Head of Operations",
+        trigger: "Plant will halt if spare parts are delayed past 12 hours",
+        costImpact: 38000,
+      },
+      {
+        title: "Information Chasing for Delivery ETA",
+        type: "Information Chasing",
+        compensatedBy: "Production Shift Supervisors",
+        trigger: "Procurement system provides no live carrier tracking",
+        costImpact: 36000,
+      },
+    ],
+    steps: [
+      {
+        id: "pr-5",
+        stepName: "PO Requisition Submission",
+        designedFlow: "Plant technician raises digital requisition with part number, cost center, and machinery ID in ERP.",
+        actualFlow: "Technician emails Plant Lead directly or writes on white-board; Lead enters batch requisitions on Friday afternoon.",
+        isCompliant: false,
+        hasWorkaround: true,
+        whoCompensates: "Plant Lead",
+        frequency: "Frequent",
+        whyItHappens: "ERP interface requires 18 mandatory fields not accessible on shop floor tablets.",
+        operationalConsequence: "Part ordering delayed by up to 4 days; plant down-time risk increases.",
+        decisionConsequence: "Spend visibility invisible to Finance until weeks after part is installed.",
+        financialConsequence: 45000,
+        recommendedRemediation: "Deploy simplified mobile requisition app with barcode scanning for shop floor personnel.",
+        evidence: {
+          quality: "MEDIUM",
+          confidence: "HIGH",
+          type: "Measured",
+          source: "Shop floor workflow observation & ERP log audit",
+          assumptions: ["Machinery downtime cost £850/hr"],
+        },
+      },
+    ],
+  },
+];
+
+export function getProcessRealityAnalysis(assessments: ProcessRealityAssessment[] = DEFAULT_PROCESS_REALITY_ASSESSMENTS) {
+  const totalCost = assessments.reduce((acc, a) => acc + a.totalAnnualCompensationCost, 0);
+  const avgFriction = Math.round(
+    assessments.reduce((acc, a) => acc + a.designedVsActualFrictionScore, 0) / (assessments.length || 1),
+  );
+  const totalWorkarounds = assessments.reduce((acc, a) => acc + a.workarounds.length, 0);
+  const totalUnfollowedSteps = assessments.reduce((acc, a) => acc + a.unfollowedStepsCount, 0);
+
+  return {
+    totalAnnualCompensationCost: totalCost,
+    averageFrictionScore: avgFriction,
+    totalWorkaroundsCount: totalWorkarounds,
+    unfollowedStepsCount: totalUnfollowedSteps,
+    assessments,
+  };
+}

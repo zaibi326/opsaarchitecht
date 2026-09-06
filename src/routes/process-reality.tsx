@@ -1,0 +1,256 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { AppShell, PageHeader } from "@/components/app-shell";
+import {
+  DEFAULT_PROCESS_REALITY_ASSESSMENTS,
+  getProcessRealityAnalysis,
+} from "@/lib/process-reality/engine";
+import {
+  Sparkles,
+  Workflow,
+  AlertTriangle,
+  Clock,
+  DollarSign,
+  Users,
+  CheckCircle2,
+  ArrowRight,
+  ShieldAlert,
+  FileSpreadsheet,
+  Layers,
+  HelpCircle,
+} from "lucide-react";
+
+const TITLE = "Process Reality Intelligence — OpsArchitect AI";
+const DESC =
+  "Ariana Malusa Process Reality: Designed Process vs. Actual Process, identifying where processes break and where employees compensate without blame.";
+
+export const Route = createFileRoute("/process-reality")({
+  head: () => ({
+    meta: [
+      { title: TITLE },
+      { name: "description", content: DESC },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESC },
+    ],
+  }),
+  component: ProcessRealityPage,
+});
+
+function ProcessRealityPage() {
+  const [selectedProcessIdx, setSelectedProcessIdx] = useState<number>(0);
+  const realityData = getProcessRealityAnalysis();
+  const selectedAssessment = realityData.assessments[selectedProcessIdx] || realityData.assessments[0];
+
+  return (
+    <AppShell>
+      <PageHeader
+        module="Layer 1 — Core Enterprise Operating Intelligence"
+        title="Process Reality Assessment"
+        intro="Designed Process vs. Actual Process. Identifies where documented workflows break and where experienced employees compensate for structural friction (framed as operating model friction, never employee blame)."
+        actions={
+          <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
+            <Sparkles className="size-3.5 text-accent" />
+            <span className="text-muted-foreground">Analysis:</span>
+            <span className="font-semibold text-foreground">Ariana Malusa Reality Framework</span>
+          </div>
+        }
+      />
+
+      <div className="space-y-8 px-6 py-8 md:px-10">
+        {/* Top Summary Banner */}
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="panel p-5 bg-card border border-border space-y-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Reality Divergence Score</span>
+              <Workflow className="size-4 text-signal-bad" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-signal-bad">
+              {realityData.averageFrictionScore}/100 Friction
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {realityData.unfollowedStepsCount} documented steps routinely bypassed in practice.
+            </p>
+          </div>
+
+          <div className="panel p-5 bg-card border border-border space-y-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Employee Compensation Cost</span>
+              <DollarSign className="size-4 text-signal-warn" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-signal-warn">
+              £{(realityData.totalAnnualCompensationCost / 1000).toFixed(0)}k / year
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Estimated labor time spent manually bridging broken handoffs.
+            </p>
+          </div>
+
+          <div className="panel p-5 bg-card border border-border space-y-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Active Workarounds Detected</span>
+              <AlertTriangle className="size-4 text-accent" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-accent">
+              {realityData.totalWorkaroundsCount} Informal Workarounds
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Includes spreadsheets, WhatsApp expedite lanes, and offline deal desks.
+            </p>
+          </div>
+
+          <div className="panel p-5 bg-card border border-border space-y-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Governance Philosophy</span>
+              <ShieldAlert className="size-4 text-signal-good" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-signal-good">Zero Worker Blame</div>
+            <p className="text-[11px] text-muted-foreground">
+              Workarounds are treated as empirical evidence of operating model defects.
+            </p>
+          </div>
+        </section>
+
+        {/* Process Selector */}
+        <div className="panel p-6 bg-card border border-border space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
+            <div>
+              <span className="label-eyebrow text-accent">Select Process to Inspect</span>
+              <h3 className="text-lg font-bold text-foreground mt-1">
+                {selectedAssessment.processName}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Department: <strong className="text-foreground">{selectedAssessment.department}</strong> · Friction Score: <strong className="text-signal-bad">{selectedAssessment.designedVsActualFrictionScore}/100</strong>
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {realityData.assessments.map((proc, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setSelectedProcessIdx(idx)}
+                  className={`px-3 py-2 text-xs font-semibold rounded border transition-all cursor-pointer ${
+                    selectedProcessIdx === idx
+                      ? "bg-accent text-accent-foreground border-accent shadow-sm"
+                      : "bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
+                  }`}
+                >
+                  Process #{idx + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Shadow Process Callout if detected */}
+          {selectedAssessment.shadowProcessDetected && (
+            <div className="p-4 rounded-xl border border-signal-warn/30 bg-signal-warn/5 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-signal-warn font-bold">
+                <AlertTriangle className="size-4" />
+                <span>Informal Shadow Process Detected in Active Use</span>
+              </div>
+              <p className="text-foreground leading-relaxed">
+                {selectedAssessment.shadowProcessDescription}
+              </p>
+              <div className="pt-2 border-t border-signal-warn/20 flex flex-wrap items-center gap-4 text-[11px]">
+                <span className="text-muted-foreground">Key Employee Dependencies:</span>
+                {selectedAssessment.keyEmployeeDependencies.map((dep, i) => (
+                  <span key={i} className="px-2 py-0.5 rounded bg-background border border-border font-mono text-foreground font-medium">
+                    {dep}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Step-by-Step Comparison: Designed vs Actual */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
+                <Layers className="size-4 text-accent" />
+                <span>Process Step Deep-Dive: Designed vs. Actual Execution</span>
+              </h4>
+              <span className="text-xs font-mono text-muted-foreground">
+                {selectedAssessment.steps.length} Documented Steps Mapped
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              {selectedAssessment.steps.map((step) => (
+                <div
+                  key={step.id}
+                  className="p-5 rounded-xl border border-border bg-background/60 space-y-4 text-xs"
+                >
+                  {/* Step Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                    <div className="flex items-center gap-3">
+                      <span className="px-2.5 py-1 rounded bg-secondary text-foreground font-mono text-xs font-bold">
+                        {step.stepName}
+                      </span>
+                      {step.hasWorkaround ? (
+                        <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-signal-bad/20 text-signal-bad uppercase">
+                          Workaround Active ({step.frequency})
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-signal-good/20 text-signal-good uppercase">
+                          Compliant Flow
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-right font-mono">
+                      <span className="text-[10px] text-muted-foreground uppercase block">Annual Friction Impact</span>
+                      <span className="text-base font-bold text-signal-bad">
+                        £{step.financialConsequence.toLocaleString()}/yr
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Designed vs Actual Grid */}
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="p-3.5 rounded-lg bg-card border border-border space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-accent font-semibold text-xs">
+                        <CheckCircle2 className="size-3.5" />
+                        <span>Designed Process (On Paper)</span>
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">{step.designedFlow}</p>
+                    </div>
+
+                    <div className="p-3.5 rounded-lg bg-card border border-signal-warn/30 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-signal-warn font-semibold text-xs">
+                        <AlertTriangle className="size-3.5" />
+                        <span>Actual Process (Floor Reality)</span>
+                      </div>
+                      <p className="text-foreground leading-relaxed">{step.actualFlow}</p>
+                    </div>
+                  </div>
+
+                  {/* Impact & Remediation Footer */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-1 text-[11px]">
+                    <div className="p-2.5 rounded bg-card border border-border space-y-1">
+                      <strong className="text-muted-foreground block text-[10px] uppercase">Who Compensates:</strong>
+                      <span className="font-medium text-foreground">{step.whoCompensates}</span>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-card border border-border space-y-1">
+                      <strong className="text-muted-foreground block text-[10px] uppercase">Why It Happens:</strong>
+                      <span className="text-muted-foreground">{step.whyItHappens}</span>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-card border border-border space-y-1">
+                      <strong className="text-signal-bad block text-[10px] uppercase">Operational Impact:</strong>
+                      <span className="text-muted-foreground">{step.operationalConsequence}</span>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-card border border-accent/30 space-y-1">
+                      <strong className="text-accent block text-[10px] uppercase">Remediation:</strong>
+                      <span className="text-foreground font-medium">{step.recommendedRemediation}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

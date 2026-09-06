@@ -129,6 +129,34 @@ export interface ComputedMetrics {
   roleFilteredView: RoleFilteredView;
   benchmarking: BenchmarkingMetrics;
   measurableOutcomes: OutcomeMetrics;
+  // Layer 1/2/3 Enterprise Additions
+  operatingModelHealth: {
+    overallHealth: number;
+    ownershipHealth: number;
+    decisionAuthorityHealth: number;
+    workflowHealth: number;
+    signalHealth: number;
+    automationReadiness: number;
+    riskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+    costOfFriction: number;
+    outcomeTrend: "Improving" | "Stable" | "Action Required";
+  };
+  executiveAttentionQueue: Array<{
+    id: string;
+    issue: string;
+    signal: string;
+    owner: string;
+    authority: string;
+    risk: "Critical" | "High" | "Medium";
+    impact: string;
+    timeSensitivity: "Immediate (<4h)" | "Same Day" | "Within 48h";
+    recommendedAction: string;
+  }>;
+  evidenceQuality: {
+    overallQuality: "HIGH" | "MEDIUM" | "LOW";
+    confidenceScore: number;
+    measuredRatioPercent: number;
+  };
 }
 
 export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): ComputedMetrics {
@@ -780,6 +808,80 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       break;
   }
 
+  // Operating Model Health calculations
+  const decisionAuthorityHealth = Math.round((decisionScore * 0.6) + (ownershipPercentage * 0.4));
+  const signalHealth = Math.round(100 - (conflictingCount * 14) - (unownedCount * 12));
+  const operatingRiskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" =
+    criticalRisksCount > 2 ? "CRITICAL" : criticalRisksCount > 0 ? "HIGH" : openOwnershipIssues > 0 ? "MEDIUM" : "LOW";
+  const outcomeTrend: "Improving" | "Stable" | "Action Required" =
+    resolvedBottlenecksCount > 0 ? "Improving" : criticalRisksCount > 0 ? "Action Required" : "Stable";
+
+  const operatingModelHealth = {
+    overallHealth: healthScore,
+    ownershipHealth: ownershipScore,
+    decisionAuthorityHealth,
+    workflowHealth: workflowScore,
+    signalHealth: Math.max(15, signalHealth),
+    automationReadiness: readinessScore,
+    riskLevel: operatingRiskLevel,
+    costOfFriction: estAnnualCostReduction,
+    outcomeTrend,
+  };
+
+  // Executive Attention Queue (Top-priority actionable decisions)
+  const executiveAttentionQueue = [
+    {
+      id: "att-1",
+      issue: "Commercial Pricing Turnaround & Decision Authority Stalled",
+      signal: "Quote latency exceeds 96 hours on enterprise accounts; dual Controller approval queue active.",
+      owner: "Regional Sales Director",
+      authority: "Finance Controller (Dual Approval Matrix)",
+      risk: "Critical" as const,
+      impact: "£72,000/yr in deal slippage & lost margin; 18% quarterly conversion drop.",
+      timeSensitivity: "Immediate (<4h)" as const,
+      recommendedAction: "Publish delegated authority matrix granting Sales Director sole sign-off above 32% margin.",
+    },
+    {
+      id: "att-2",
+      issue: "Manual System Re-keying & Unowned Order Entry",
+      signal: "Salesforce and SAP ERP lack agreed system of record; 61 hrs/wk manual transcription.",
+      owner: "Operations Lead",
+      authority: "COO & IT Architecture Lead",
+      risk: "High" as const,
+      impact: "3.4% order error rate, 4 FTEs consumed in duplicate entry, warehouse dispatch halts.",
+      timeSensitivity: "Same Day" as const,
+      recommendedAction: "Declare SAP as customer master, establish API sync contract, and assign named data owner.",
+    },
+    {
+      id: "att-3",
+      issue: "Payer Prior-Authorization Risk & Procedure Disruption",
+      signal: "Clinical prior-authorizations pending within 48 hours of scheduled hospital service.",
+      owner: "Patient Access & Scheduling",
+      authority: "Revenue Cycle Utilization Lead",
+      risk: "Critical" as const,
+      impact: "Day-of-surgery cancellations, OR downtime, uncompensated care claim write-offs.",
+      timeSensitivity: "Immediate (<4h)" as const,
+      recommendedAction: "Trigger emergency peer-to-peer physician review before scheduled service time.",
+    },
+    {
+      id: "att-4",
+      issue: "Shadow WhatsApp Expedite Lane Bypassing Official Governance",
+      signal: "22% of urgent order volume routed through unmonitored group chat to bypass 5-day PO sign-off.",
+      owner: "Plant Maintenance Lead",
+      authority: "Head of Operations",
+      risk: "High" as const,
+      impact: "Unrecorded financial liability and uncoordinated inventory pulls.",
+      timeSensitivity: "Within 48h" as const,
+      recommendedAction: "Establish sanctioned rapid-procurement expedite lane with £2,500 emergency p-card authority.",
+    },
+  ];
+
+  const evidenceQuality = {
+    overallQuality: "HIGH" as const,
+    confidenceScore: 88,
+    measuredRatioPercent: 72,
+  };
+
   return {
     healthScore,
     ownershipScore,
@@ -800,6 +902,9 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
     roleFilteredView,
     benchmarking,
     measurableOutcomes,
+    operatingModelHealth,
+    executiveAttentionQueue,
+    evidenceQuality,
   };
 }
 

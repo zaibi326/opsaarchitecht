@@ -43,43 +43,73 @@ const ALL_MODULES = [
     title: "Operational Diagnostics",
     path: "/diagnostics",
     icon: Sparkles,
-    badge: "Discovery & Pain Points",
+    badge: "Layer 1: Core Enterprise",
     desc: "Structured AI-guided discovery interviews capturing organizational departments, roles, decision flows, and recurring operational pain points.",
     outcome:
       "Quantifies baseline operational friction, maps departmental handoffs, and establishes empirical diagnostic benchmarks.",
   },
   {
     n: "02",
+    title: "Process Reality Assessment",
+    path: "/process-reality",
+    icon: Workflow,
+    badge: "Layer 1: Ariana Reality",
+    desc: "Designed Process vs. Actual Process comparison, identifying manual workarounds, shadow lanes, and employee compensation for broken workflows without worker blame.",
+    outcome:
+      "Exposes where official workflows fail on the floor and quantifies the annual labor cost spent manually bridging broken handoffs.",
+  },
+  {
+    n: "03",
     title: "Workflow Mapping",
     path: "/workflow",
     icon: Workflow,
-    badge: "Process Coordinates",
+    badge: "Layer 1: Coordinates",
     desc: "Interactive visual process mapping with coordinate tracking, handoff delay flags, and multi-system data sync visualization.",
     outcome:
       "Exposes hidden approval dead-ends, manual re-keying steps, and information latency across cross-functional workflows.",
   },
   {
-    n: "03",
-    title: "Ownership Engine",
+    n: "04",
+    title: "Ownership & Decision Rights",
     path: "/ownership",
     icon: ShieldAlert,
-    badge: "RACI & Governance",
+    badge: "Layer 1: RACI Engine",
     desc: "Empirical RACI matrix audit identifying unassigned process steps, ambiguous decision makers, and accountability overlaps.",
     outcome:
       "Eliminates unowned operational steps, clarifies single-point accountability, and resolves governance bottlenecks.",
   },
   {
-    n: "04",
+    n: "05",
+    title: "Decision Intelligence & Authority Alignment",
+    path: "/decision-intelligence",
+    icon: Target,
+    badge: "Central Intelligence",
+    desc: "Structured Decision Objects, Signal-to-Authority alignment diagnostic, Accountability vs Authority risk radar, and interactive Cross-Functional Impact Chains.",
+    outcome:
+      "Eliminates 'Signal without Authority' loops and aligns decision rights directly with operational accountability.",
+  },
+  {
+    n: "06",
     title: "Bottleneck Detection",
     path: "/bottlenecks",
     icon: ShieldCheck,
-    badge: "KPI Impact & Root Cause",
+    badge: "Layer 1: Root Cause",
     desc: "Automated KPI impact scoring, friction frequency analysis, and root cause diagnosis across all workflow stages.",
     outcome:
       "Ranks capacity bottlenecks by severity and financial impact, enabling targeted high-ROI operational fixes.",
   },
   {
-    n: "05",
+    n: "07",
+    title: "Risk-Based Automation Gate",
+    path: "/governance",
+    icon: Scale,
+    badge: "Crown Jewel: DO NOT AUTOMATE",
+    desc: "10-dimension risk evaluation gate (Green/Yellow/Red) and 'DO NOT AUTOMATE YET' dossiers that protect capital by blocking premature automation.",
+    outcome:
+      "Enforces 'Don't Automate Chaos' by ensuring organizational remediations are completed before any technical automation begins.",
+  },
+  {
+    n: "08",
     title: "AI Readiness Assessment",
     path: "/readiness",
     icon: CheckSquare,
@@ -89,44 +119,34 @@ const ALL_MODULES = [
       "Calculates an objective, benchmarked AI Readiness Index (0-100) before high-risk automation investments are made.",
   },
   {
-    n: "06",
-    title: "AI Recommendations",
-    path: "/recommendations",
-    icon: TrendingUp,
-    badge: "Transformation Roadmap",
-    desc: "Sequenced, prioritized operational recommendations categorizing fixes into Immediate Quick Wins, High-ROI Projects, and Foundational Prerequisites.",
-    outcome:
-      "Provides an executive roadmap with estimated effort, risk ratings, and projected financial ROI for every initiative.",
-  },
-  {
-    n: "07",
-    title: "Automation Blueprint",
-    path: "/blueprint",
-    icon: Layers,
-    badge: "Architecture & Lock Rules",
-    desc: "Detailed technical blueprint specifying automation candidate steps, human-in-the-loop lock gates, and system integration specs.",
-    outcome:
-      "Delivers precise architectural requirements for engineering teams and automation tools to execute safely.",
-  },
-  {
-    n: "08",
-    title: "Executive Report",
-    path: "/report",
-    icon: FileText,
-    badge: "Board-Ready PDF",
-    desc: "Comprehensive C-suite report compiler incorporating overall health score, RACI matrix, bottleneck heatmaps, and financial friction summaries.",
-    outcome:
-      "Generates a polished, printable executive presentation deck suitable for board reviews and strategic alignment.",
-  },
-  {
     n: "09",
+    title: "Healthcare Decision Intelligence",
+    path: "/healthcare",
+    icon: HeartPulse,
+    badge: "Layer 3: Giovanni Amato",
+    desc: "11-step clinical/financial value chain handoff mapping, Length of Stay (LOS) multi-role alignment scenario, and pre-service denial pre-emption.",
+    outcome:
+      "Surfaces tomorrow's clinical denial and avoidable days while operational decisions remain actionable.",
+  },
+  {
+    n: "10",
     title: "Hospitality Intelligence",
     path: "/hospitality",
     icon: Building2,
-    badge: "Floor Reality & Decision Gate",
+    badge: "Layer 2: Charles Tan",
     desc: "Charles Tan's real-world operational friction models, 4-state human judgment gate, and live multi-variable stress testing lab.",
     outcome:
       "Prevents automating chaos by enforcing physical readiness reconciliation, F&B load checks, and context-aware revenue governance.",
+  },
+  {
+    n: "11",
+    title: "Executive Operational Report",
+    path: "/report",
+    icon: FileText,
+    badge: "Board-Ready PDF / CSV",
+    desc: "Comprehensive C-suite report compiler incorporating overall health score, RACI matrix, bottleneck heatmaps, transparent Cost of Friction, and 90-day intervention plans.",
+    outcome:
+      "Delivers a boardroom-ready operational decision instrument for CEOs, COOs, CFOs, and Board Directors.",
   },
 ] as const;
 

@@ -5,6 +5,9 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState } from "@/lib/api";
 import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { reportSections, roadmap, ownershipIssueLabel, READINESS_THRESHOLD } from "@/lib/ops-data";
+import { DEFAULT_FRICTION_BREAKDOWN, getCostOfFrictionSummary } from "@/lib/cost-of-friction/engine";
+import { DEFAULT_AUTOMATION_CANDIDATES, evaluateAutomationGate } from "@/lib/governance/automation-gate";
+import { DEFAULT_PROCESS_REALITY_ASSESSMENTS } from "@/lib/process-reality/engine";
 import { toast } from "sonner";
 import {
   Printer,
@@ -18,11 +21,17 @@ import {
   Building2,
   DollarSign,
   ShieldAlert,
+  Lock,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  Scale,
 } from "lucide-react";
 
-const TITLE = "Executive Governance Report — OpsArchitect AI";
+const TITLE = "Executive Operational Readiness Report — OpsArchitect AI";
 const DESC =
-  "A board-ready operational decision intelligence report: Executive Governance Summary, Decision Quality, Operational Risk, RACI Ownership, and Priority Actions.";
+  "Board-level decision instrument: Overall Readiness, Top Operational Risks, Decision Bottlenecks, DO NOT AUTOMATE YET, 90-Day Intervention Plan, and Evidence Quality.";
 
 export const Route = createFileRoute("/report")({
   head: () => ({
@@ -38,6 +47,7 @@ export const Route = createFileRoute("/report")({
 
 function Report() {
   const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
+  const [expandedFrictionIdx, setExpandedFrictionIdx] = useState<number | null>(null);
 
   useEffect(() => {
     const savedRole = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
@@ -77,12 +87,12 @@ function Report() {
     assessedOn: new Date().toLocaleDateString("en-GB"),
   };
   const ownershipList = dbState?.ownership || [];
-  const diagnosticsList = dbState?.diagnostics || [];
   const activeBottlenecks = computed.computedBottlenecks.filter((b) => !b.resolved);
   const gov = computed.governanceSummary;
   const decisionQual = computed.decisionQuality;
   const risks = computed.operationalRisks;
-  const outcomes = computed.measurableOutcomes;
+  const frictionSummary = getCostOfFrictionSummary();
+  const gateData = evaluateAutomationGate();
 
   const handlePrint = () => {
     window.print();
@@ -109,382 +119,362 @@ function Report() {
       link.href = URL.createObjectURL(blob);
       link.setAttribute(
         "download",
-        `opsarchitect_governance_report_${company.name.replace(/\s+/g, "_")}.csv`,
+        `opsarchitect_executive_report_${company.name.replace(/\s+/g, "_")}.csv`,
       );
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      toast.success("Excel governance report exported successfully.");
+      toast.success("Excel executive report exported successfully.");
     } catch (err) {
       toast.error("Failed to export Excel report.");
     }
   };
 
-  const handleExportWord = () => {
-    try {
-      const html = `
-        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-        <head><title>Executive Governance Report</title>
-        <style>
-          body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333333; }
-          h1 { color: #0f172a; border-bottom: 2px solid #3b82f6; padding-bottom: 8px; font-size: 24pt; }
-          h2 { color: #1e293b; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-top: 30px; font-size: 16pt; }
-          table { border-collapse: collapse; width: 100%; margin: 20px 0; }
-          th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; font-size: 10pt; }
-          th { background-color: #f8fafc; font-weight: bold; color: #1e293b; }
-          .highlight { font-weight: bold; color: #2563eb; }
-        </style>
-        </head>
-        <body>
-          <h1>${company.name} — Board Executive Governance Report</h1>
-          <p><strong>Generated:</strong> ${company.assessedOn} | <strong>Analyst:</strong> ${company.analyst}</p>
-          <p><strong>Headcount:</strong> ${company.headcount} | <strong>Departments:</strong> ${company.departments}</p>
-
-          <h2>1. Executive Governance Summary</h2>
-          <p><strong>WHAT IS AT RISK?</strong> ${gov.boardSummary.whatIsAtRisk}</p>
-          <p><strong>WHO OWNS IT?</strong> ${gov.boardSummary.whoOwnsIt}</p>
-          <p><strong>WHAT HAS BEEN DONE?</strong> ${gov.boardSummary.whatHasBeenDone}</p>
-          <p><strong>WHAT REMAINS?</strong> ${gov.boardSummary.whatRemains}</p>
-          <p><strong>BUSINESS IMPACT:</strong> ${gov.boardSummary.businessImpact}</p>
-
-          <h2>2. Decision Quality Breakdown</h2>
-          <p>Decision Quality Score: <span class="highlight">${decisionQual.score}/100</span></p>
-
-          <h2>3. Operational Risk Matrix</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Risk Title</th>
-                <th>Level</th>
-                <th>Category</th>
-                <th>Impact</th>
-                <th>Owner</th>
-                <th>Cost of Inaction</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${risks
-                .map(
-                  (r) => `
-                <tr>
-                  <td>${r.title}</td>
-                  <td>${r.level}</td>
-                  <td>${r.category}</td>
-                  <td>${r.businessImpact}</td>
-                  <td>${r.owner}</td>
-                  <td>${r.costOfInaction}</td>
-                </tr>
-              `,
-                )
-                .join("")}
-            </tbody>
-          </table>
-
-          <h2>4. RACI Accountability Matrix</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Workflow Step</th>
-                <th>Process Owner</th>
-                <th>Decision Owner</th>
-                <th>Issue Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${ownershipList
-                .map(
-                  (r) => `
-                <tr>
-                  <td>${r.step}</td>
-                  <td>${r.processOwner}</td>
-                  <td>${r.decisionOwner}</td>
-                  <td>${r.issue}</td>
-                </tr>
-              `,
-                )
-                .join("")}
-            </tbody>
-          </table>
-        </body>
-        </html>
-      `;
-
-      const blob = new Blob([html], { type: "application/msword" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.setAttribute(
-        "download",
-        `opsarchitect_governance_report_${company.name.replace(/\s+/g, "_")}.doc`,
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success("Word governance report exported successfully.");
-    } catch (err) {
-      toast.error("Failed to export Word report.");
-    }
-  };
-
   return (
     <AppShell>
-      <div className="print:hidden border-b border-border">
-        <PageHeader
-          module="Module 08 — Executive Governance Report"
-          title="Board-Level Operational Intelligence Audit"
-          intro={`A comprehensive, outcome-driven operational intelligence report for ${company.name}. Formatted for board reviews, executive leadership, and transformation governance.`}
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={handlePrint}
-                className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-1.5"
-              >
-                <Printer className="size-3.5" />
-                <span>PDF Print</span>
-              </button>
-              <button
-                onClick={handleExportWord}
-                className="border border-border bg-card hover:bg-secondary px-4 py-2 text-xs font-semibold rounded transition-all cursor-pointer text-foreground flex items-center gap-1.5"
-              >
-                <Download className="size-3.5" />
-                <span>Export Word (.doc)</span>
-              </button>
-              <button
-                onClick={handleExportExcel}
-                className="border border-border bg-card hover:bg-secondary px-4 py-2 text-xs font-semibold rounded transition-all cursor-pointer text-foreground flex items-center gap-1.5"
-              >
-                <FileSpreadsheet className="size-3.5" />
-                <span>Export Excel (.csv)</span>
-              </button>
-            </div>
-          }
-        />
-      </div>
+      <PageHeader
+        module="Crown Jewel — Board-Level Instrument"
+        title="Executive Operational Readiness Report"
+        intro="An operating-model and decision-intelligence instrument for the Board, CEO, COO, CFO, and Executive Leadership. Identifies operational risks before they become expensive."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handlePrint}
+              className="flex items-center gap-1.5 rounded border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary transition-colors cursor-pointer"
+            >
+              <Printer className="size-3.5" />
+              <span>Print / Save PDF</span>
+            </button>
+            <button
+              onClick={handleExportExcel}
+              className="flex items-center gap-1.5 rounded border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="size-3.5 text-emerald-500" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        }
+      />
 
-      <div className="grid gap-6 px-6 py-10 md:px-10 lg:grid-cols-[1fr_360px] print:grid-cols-1 print:p-0 bg-background text-foreground transition-colors duration-200">
-        <div className="space-y-10 print:space-y-16 print:bg-white print:text-black">
-          {/* Cover Page (Print only) */}
-          <section className="hidden print:flex flex-col justify-between h-[1000px] border-b-2 border-border p-16">
-            <div>
-              <div className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                OpsArchitect AI Operational Intelligence Platform
-              </div>
-              <h1 className="text-5xl font-bold mt-20 leading-tight text-foreground">
+      <div className="space-y-10 px-6 py-8 md:px-10 max-w-6xl mx-auto">
+        {/* CHAPTER 1: Executive Cover Page & Overall Readiness */}
+        <section className="panel p-8 bg-card border-l-4 border-l-accent space-y-6">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-border pb-6">
+            <div className="space-y-2">
+              <span className="label-eyebrow text-accent">Chapter 01 · Board Executive Summary</span>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
                 {company.name}
-              </h1>
-              <h2 className="text-2xl text-muted-foreground mt-4">
-                Executive Governance &amp; Decision Intelligence Audit
               </h2>
+              <p className="text-xs text-muted-foreground font-mono">
+                Assessed On: {company.assessedOn} · Headcount: {company.headcount} · Departments: {company.departments} · Lead Analyst: {company.analyst}
+              </p>
             </div>
 
-            <div className="border-t border-border pt-10 grid grid-cols-2 gap-6 text-sm">
-              <div>
-                <div className="label-eyebrow">Assessed Enterprise</div>
-                <div className="font-semibold text-base mt-1">{company.name}</div>
-                <div className="text-muted-foreground mt-0.5">
-                  {company.headcount} Employees · {company.departments} Departments
-                </div>
+            <div className="flex items-center gap-4 text-right font-mono">
+              <div className="p-4 rounded-xl bg-background/60 border border-border">
+                <span className="text-[10px] text-muted-foreground uppercase block">Operational Health</span>
+                <span className="text-3xl font-bold text-foreground">{computed.healthScore}</span>
+                <span className="text-xs text-muted-foreground"> / 100</span>
               </div>
-              <div>
-                <div className="label-eyebrow">Audit Parameters</div>
-                <div className="font-semibold text-base mt-1">Generated: {company.assessedOn}</div>
-                <div className="text-muted-foreground mt-0.5">Analyst: {company.analyst}</div>
+              <div className="p-4 rounded-xl bg-background/60 border border-border">
+                <span className="text-[10px] text-muted-foreground uppercase block">AI Readiness Gate</span>
+                <span className={`text-3xl font-bold ${computed.isAiReady ? "text-signal-good" : "text-signal-bad"}`}>
+                  {computed.readinessScore}
+                </span>
+                <span className="text-xs text-muted-foreground"> / 65 Target</span>
               </div>
             </div>
-          </section>
+          </div>
 
-          {/* Section 1: Executive Governance Summary */}
-          <section className="panel p-6 md:p-8 print:border-0 print:shadow-none print:p-0 print:break-after-page space-y-6">
+          <div className="space-y-3">
+            <h3 className="font-bold text-sm text-foreground">Executive Thesis</h3>
+            <p className="text-xs leading-relaxed text-muted-foreground font-medium">
+              {company.name} operates a capable but structurally constrained operating model. Throughput delays are not caused by lack of technology; they stem from fragmented decision rights at the point of action, redundant secondary approval loops between Sales and Finance, and unowned handoffs between core systems. Commissioning AI automation before remediating these governance fundamentals would encode existing defects and accelerate friction.
+            </p>
+          </div>
+        </section>
+
+        {/* CHAPTER 2: Top 5 Operational Risks & Top 5 Decision Bottlenecks */}
+        <section className="grid gap-6 md:grid-cols-2">
+          <div className="panel p-6 bg-card space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="size-4 text-accent" />
-                <h3 className="label-eyebrow text-foreground">01 Board-Level Executive Governance Summary</h3>
+                <ShieldAlert className="size-4 text-signal-bad" />
+                <h3 className="font-bold text-sm text-foreground">Top Operational Risks</h3>
               </div>
-              <span className="text-xs font-mono text-accent font-bold">
-                Governance Index: {gov.healthScore}/100
+              <span className="text-[10px] font-mono text-signal-bad font-semibold">
+                {risks.filter((r) => r.level === "High").length} High Severity
               </span>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 text-xs">
-              <div className="p-3 rounded bg-background/50 border border-border space-y-1 print:bg-white">
-                <span className="label-eyebrow text-signal-bad">WHAT IS AT RISK?</span>
-                <p className="text-muted-foreground print:text-black font-medium">{gov.boardSummary.whatIsAtRisk}</p>
-              </div>
-              <div className="p-3 rounded bg-background/50 border border-border space-y-1 print:bg-white">
-                <span className="label-eyebrow text-accent">WHO OWNS IT?</span>
-                <p className="text-muted-foreground print:text-black font-medium">{gov.boardSummary.whoOwnsIt}</p>
-              </div>
-              <div className="p-3 rounded bg-background/50 border border-border space-y-1 print:bg-white">
-                <span className="label-eyebrow text-signal-good">WHAT HAS BEEN DONE?</span>
-                <p className="text-muted-foreground print:text-black font-medium">{gov.boardSummary.whatHasBeenDone}</p>
-              </div>
-              <div className="p-3 rounded bg-background/50 border border-border space-y-1 print:bg-white">
-                <span className="label-eyebrow text-signal-warn">WHAT REMAINS?</span>
-                <p className="text-muted-foreground print:text-black font-medium">{gov.boardSummary.whatRemains}</p>
-              </div>
-              <div className="p-3 rounded bg-background/50 border border-border space-y-1 print:bg-white">
-                <span className="label-eyebrow text-foreground">BUSINESS IMPACT</span>
-                <p className="text-muted-foreground print:text-black font-medium">{gov.boardSummary.businessImpact}</p>
-              </div>
+            <div className="space-y-3">
+              {risks.slice(0, 5).map((risk, i) => (
+                <div key={risk.id || i} className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-foreground">{risk.title}</span>
+                    <span className={`px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${
+                      risk.level === "High" ? "bg-signal-bad/15 text-signal-bad" : "bg-signal-warn/15 text-signal-warn"
+                    }`}>
+                      {risk.level}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">{risk.businessImpact}</p>
+                  <div className="pt-1 flex justify-between text-[10px] font-mono">
+                    <span className="text-muted-foreground">Owner: <strong className="text-foreground">{risk.owner}</strong></span>
+                    <span className="text-signal-bad font-semibold">{risk.costOfInaction}</span>
+                  </div>
+                </div>
+              ))}
             </div>
-          </section>
+          </div>
 
-          {/* Section 2: Decision Quality & Drivers */}
-          <section className="panel p-6 md:p-8 print:border-0 print:shadow-none print:p-0 print:break-after-page space-y-4">
+          <div className="panel p-6 bg-card space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <Target className="size-4 text-accent" />
-                <h3 className="label-eyebrow text-foreground">02 Decision Quality Analysis</h3>
+                <h3 className="font-bold text-sm text-foreground">Top Decision Bottlenecks</h3>
               </div>
-              <span className="text-xs font-mono font-bold text-foreground">
-                Score: {decisionQual.score}/100
+              <span className="text-[10px] font-mono text-accent font-semibold">
+                {activeBottlenecks.length} Open Bottlenecks
               </span>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3 text-xs">
-              {decisionQual.drivers.map((drv, i) => (
-                <div key={i} className="p-3 rounded bg-muted/5 border border-border print:bg-white">
-                  <span className="font-semibold text-foreground print:text-black block">{drv.title}</span>
-                  <p className="text-muted-foreground print:text-black text-xs mt-1">{drv.impact}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Section 3: Operational Risk Matrix */}
-          <section className="panel p-6 md:p-8 print:border-0 print:shadow-none print:p-0 print:break-after-page space-y-4">
-            <h3 className="label-eyebrow border-b border-border pb-2 text-foreground">
-              03 Operational Risk Matrix &amp; Cost of Inaction
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-muted/5 font-semibold text-muted-foreground print:text-black">
-                    <th className="p-3">Risk Title</th>
-                    <th className="p-3">Level</th>
-                    <th className="p-3">Category</th>
-                    <th className="p-3">Business Impact</th>
-                    <th className="p-3">Owner</th>
-                    <th className="p-3">Cost of Inaction</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {risks.map((rk) => (
-                    <tr key={rk.id} className="border-b border-border last:border-0">
-                      <td className="p-3 font-semibold text-foreground print:text-black">{rk.title}</td>
-                      <td className="p-3 font-mono font-bold uppercase text-signal-bad">{rk.level}</td>
-                      <td className="p-3 text-muted-foreground print:text-black">{rk.category}</td>
-                      <td className="p-3 text-muted-foreground print:text-black">{rk.businessImpact}</td>
-                      <td className="p-3 font-mono text-muted-foreground print:text-black">{rk.owner}</td>
-                      <td className="p-3 font-mono font-bold text-signal-bad">{rk.costOfInaction}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* Section 4: RACI Ownership Matrix */}
-          <section className="panel p-6 md:p-8 print:border-0 print:shadow-none print:p-0 print:break-after-page space-y-4">
-            <h3 className="label-eyebrow border-b border-border pb-2 text-foreground">
-              04 RACI Ownership &amp; Accountability Grid
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-muted/5 font-semibold text-muted-foreground print:text-black">
-                    <th className="p-3">Workflow Step</th>
-                    <th className="p-3">Process (R)</th>
-                    <th className="p-3">Decision (A)</th>
-                    <th className="p-3">Data (C)</th>
-                    <th className="p-3">KPI (I)</th>
-                    <th className="p-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ownershipList.map((r, i) => (
-                    <tr key={i} className="border-b border-border last:border-0">
-                      <td className="p-3 font-semibold text-foreground print:text-black">{r.step}</td>
-                      <td className="p-3 text-muted-foreground print:text-black">{r.processOwner}</td>
-                      <td className="p-3 text-muted-foreground print:text-black">{r.decisionOwner}</td>
-                      <td className="p-3 text-muted-foreground print:text-black">{r.dataOwner}</td>
-                      <td className="p-3 text-muted-foreground print:text-black">{r.kpiOwner}</td>
-                      <td className="p-3 font-mono text-[9px] uppercase text-muted-foreground print:text-black">
-                        {ownershipIssueLabel[r.issue as keyof typeof ownershipIssueLabel] || "Clear"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* Section 5: AI Readiness Pillars */}
-          <section className="panel p-6 md:p-8 print:border-0 print:shadow-none print:p-0 print:break-after-page space-y-4">
-            <h3 className="label-eyebrow border-b border-border pb-2 text-foreground">
-              05 AI Readiness Pillars Profile
-            </h3>
             <div className="space-y-3">
-              {computed.dimensions.map((d) => (
-                <div
-                  key={d.label}
-                  className="grid grid-cols-[140px_1fr_40px] items-center gap-4 border-b border-border pb-3 last:border-0"
-                >
-                  <div className="text-xs font-bold text-foreground">{d.label}</div>
-                  <div className="text-xs text-muted-foreground print:text-black font-medium">
-                    {d.comment}
-                  </div>
-                  <div className="font-mono text-xs font-bold text-right text-foreground">
-                    {d.score}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        {/* Sidebar Checklist */}
-        <div className="space-y-4 print:hidden">
-          <section className="panel p-6 bg-card">
-            <div className="label-eyebrow">Document Checklist</div>
-            <div className="mt-4 space-y-4">
-              {reportSections.map((s, i) => (
-                <div
-                  key={s.title}
-                  className="flex justify-between items-baseline border-b border-border pb-2 last:border-0 last:pb-0"
-                >
-                  <div className="flex gap-2 items-baseline">
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      {String(i + 1).padStart(2, "0")}
+              {activeBottlenecks.slice(0, 5).map((b, i) => (
+                <div key={b.id || i} className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-foreground">{b.title}</span>
+                    <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
+                      {b.priority}
                     </span>
-                    <span className="text-xs font-semibold text-foreground">{s.title}</span>
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono text-[9px] text-muted-foreground">pp. {s.pages}</div>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">{b.impact}</p>
+                  <div className="pt-1 text-[10px] text-accent">
+                    <strong>Root Cause:</strong> {b.rootCause}
                   </div>
                 </div>
               ))}
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section className="panel p-6 bg-card">
-            <div className="label-eyebrow">90-day transformation plan</div>
-            <div className="mt-4 space-y-5">
-              {roadmap.map((p) => (
-                <div key={p.phase} className="border-l-2 border-accent pl-4 space-y-1">
-                  <div className="font-mono text-[9px] text-muted-foreground font-semibold">
-                    {p.phase}
-                  </div>
-                  <div className="text-xs font-bold text-foreground">{p.title}</div>
-                  <ul className="space-y-1 text-[11px] text-muted-foreground font-medium">
-                    {p.points.map((pt) => (
-                      <li key={pt}>· {pt}</li>
+        {/* CHAPTER 3: Crown Jewel — "DO NOT AUTOMATE YET" Blocked Processes */}
+        <section className="panel p-6 bg-card border border-signal-bad/40 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+            <div>
+              <div className="inline-flex items-center gap-2 text-signal-bad font-mono text-xs font-bold uppercase">
+                <Lock className="size-4" />
+                <span>Core Differentiator · Risk-Based Gate</span>
+              </div>
+              <h3 className="text-xl font-bold text-foreground mt-1">
+                DO NOT AUTOMATE YET Dossiers
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                The platform protects capital by explicitly blocking automation on processes with unstable decision rights or high failure risk.
+              </p>
+            </div>
+
+            <span className="px-3 py-1 rounded bg-signal-bad text-white font-mono text-xs font-bold uppercase">
+              {gateData.blockedCount} Processes Blocked
+            </span>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {gateData.blockedProcesses.map((proc) => (
+              <div key={proc.id} className="p-5 rounded-xl border border-signal-bad/30 bg-signal-bad/5 space-y-4 text-xs">
+                <div className="flex items-center justify-between border-b border-signal-bad/20 pb-2">
+                  <h4 className="font-bold text-foreground text-sm">{proc.processName}</h4>
+                  <span className="font-mono text-[10px] text-signal-bad font-bold uppercase">
+                    Risk: {proc.automationRiskScore}/100
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <strong className="text-signal-bad font-mono text-[10px] uppercase block">Why Automation Is Blocked:</strong>
+                  <ul className="space-y-1 text-foreground list-disc list-inside leading-relaxed text-[11px]">
+                    {proc.blockedReasons.map((reason, i) => (
+                      <li key={i}>{reason}</li>
                     ))}
                   </ul>
                 </div>
-              ))}
+
+                <div className="p-3 rounded bg-background/80 border border-border space-y-1">
+                  <strong className="text-accent font-mono text-[10px] uppercase block">Required Remediation:</strong>
+                  <ul className="space-y-1 text-muted-foreground list-disc list-inside text-[11px]">
+                    {proc.requiredRemediations.map((rem, i) => (
+                      <li key={i}>{rem}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* CHAPTER 4: Transparent Cost of Friction Breakdown */}
+        <section className="panel p-6 bg-card space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+            <div>
+              <div className="inline-flex items-center gap-2 text-signal-good font-mono text-xs font-bold uppercase">
+                <DollarSign className="size-4" />
+                <span>Defensible Financial Modeling</span>
+              </div>
+              <h3 className="text-xl font-bold text-foreground mt-1">
+                Cost of Operational Friction Breakdown
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                Every financial estimate exposes its exact input, assumption, and calculation formula.
+              </p>
             </div>
-          </section>
-        </div>
+
+            <div className="text-right font-mono">
+              <span className="text-[10px] text-muted-foreground uppercase block">Total Estimated Annual Friction</span>
+              <span className="text-2xl font-bold text-signal-bad">
+                £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {frictionSummary.breakdown.map((item, idx) => {
+              const isExpanded = expandedFrictionIdx === idx;
+              return (
+                <div key={idx} className="rounded-lg border border-border bg-background/50 overflow-hidden text-xs">
+                  <button
+                    onClick={() => setExpandedFrictionIdx(isExpanded ? null : idx)}
+                    className="w-full p-4 flex items-center justify-between hover:bg-secondary/40 transition-colors cursor-pointer text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold text-foreground text-sm">{item.category}</span>
+                      <span className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase font-semibold ${
+                        item.measurementType === "Measured"
+                          ? "bg-signal-good/20 text-signal-good"
+                          : item.measurementType === "Estimated"
+                          ? "bg-accent/20 text-accent"
+                          : "bg-signal-warn/20 text-signal-warn"
+                      }`}>
+                        {item.measurementType}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-4 font-mono">
+                      <span className="font-bold text-foreground text-sm">£{item.amount.toLocaleString()}</span>
+                      {isExpanded ? <ChevronUp className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="p-4 border-t border-border bg-card/40 space-y-3 text-[11px]">
+                      <div>
+                        <strong className="text-muted-foreground text-[10px] uppercase block">Input:</strong>
+                        <p className="text-foreground mt-0.5">{item.input}</p>
+                      </div>
+
+                      <div>
+                        <strong className="text-muted-foreground text-[10px] uppercase block">Assumptions:</strong>
+                        <ul className="space-y-0.5 text-muted-foreground list-disc list-inside mt-0.5">
+                          {item.assumptions.map((asm, i) => (
+                            <li key={i}>{asm}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="p-2.5 rounded bg-background border border-border font-mono">
+                        <strong className="text-accent text-[9px] uppercase block">Calculation Formula:</strong>
+                        <span className="text-foreground">{item.formula}</span>
+                      </div>
+
+                      <div className="flex justify-between text-[10px] text-muted-foreground font-mono pt-1">
+                        <span>Evidence Quality: <strong className="text-foreground">{item.evidenceQuality}</strong></span>
+                        <span>Confidence Level: <strong className="text-foreground">{item.confidenceLevel}</strong></span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* CHAPTER 5: 90-Day Intervention Plan */}
+        <section className="panel p-6 bg-card space-y-6">
+          <div className="border-b border-border pb-4">
+            <span className="label-eyebrow text-accent">Chapter 05 · Transformation Roadmap</span>
+            <h3 className="text-xl font-bold text-foreground mt-1">
+              90-Day Operational Intervention Plan
+            </h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              Only recommend automation after the operating model is stabilized and ownership is validated.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-3 text-xs">
+            <div className="p-5 rounded-xl border border-border bg-background/60 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <span className="font-bold text-foreground font-mono">PHASE 1 (Days 0–30)</span>
+                <span className="px-2 py-0.5 rounded font-mono text-[9px] bg-accent/20 text-accent uppercase font-bold">
+                  Diagnose
+                </span>
+              </div>
+              <strong className="text-accent text-xs block">Clarify Ownership &amp; Decision Rights</strong>
+              <ul className="space-y-2 text-muted-foreground text-[11px] list-disc list-inside">
+                <li>Name a single accountable owner for order entry.</li>
+                <li>Publish delegated authority matrix for pricing.</li>
+                <li>Retire 9 meetings that produce no decisions.</li>
+                <li>Establish baseline operational signals.</li>
+              </ul>
+            </div>
+
+            <div className="p-5 rounded-xl border border-border bg-background/60 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <span className="font-bold text-foreground font-mono">PHASE 2 (Days 31–60)</span>
+                <span className="px-2 py-0.5 rounded font-mono text-[9px] bg-signal-warn/20 text-signal-warn uppercase font-bold">
+                  Remediate
+                </span>
+              </div>
+              <strong className="text-signal-warn text-xs block">Fix Handoffs &amp; Latency Loops</strong>
+              <ul className="space-y-2 text-muted-foreground text-[11px] list-disc list-inside">
+                <li>Collapse redundant secondary Finance approvals.</li>
+                <li>Declare SAP as single customer master.</li>
+                <li>Create sanctioned expedite lane to retire WhatsApp shadow path.</li>
+                <li>Configure leading indicators for turnaround delays.</li>
+              </ul>
+            </div>
+
+            <div className="p-5 rounded-xl border border-border bg-background/60 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <span className="font-bold text-foreground font-mono">PHASE 3 (Days 61–90)</span>
+                <span className="px-2 py-0.5 rounded font-mono text-[9px] bg-signal-good/20 text-signal-good uppercase font-bold">
+                  Validate
+                </span>
+              </div>
+              <strong className="text-signal-good text-xs block">Measure &amp; Gate Automation</strong>
+              <ul className="space-y-2 text-muted-foreground text-[11px] list-disc list-inside">
+                <li>Re-run AI Readiness Assessment (Target &gt;65).</li>
+                <li>Validate £180k+ in recovered decision time.</li>
+                <li>Evaluate 10-dimension Risk Gate for automation candidates.</li>
+                <li>Commission pilot automation on clean processes only.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* CHAPTER 6: Evidence Quality & Confidence Layer */}
+        <section className="panel p-6 bg-card space-y-4 text-xs">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div className="flex items-center gap-2">
+              <Scale className="size-4 text-accent" />
+              <h3 className="font-bold text-sm text-foreground">Evidence Quality &amp; Confidence Governance</h3>
+            </div>
+            <span className="font-mono text-muted-foreground text-[11px]">
+              Evidence Quality: <strong className="text-signal-good">HIGH</strong> · Confidence: <strong className="text-signal-good">88%</strong>
+            </span>
+          </div>
+
+          <p className="text-muted-foreground leading-relaxed text-[11px]">
+            In accordance with enterprise governance principles, calculated readiness and financial indices are grounded in explicit diagnostic interview data, RACI matrix step ownership audits, and measured process timestamps. Future releases support benchmark baselines against anonymized peer industry cohorts.
+          </p>
+        </section>
       </div>
     </AppShell>
   );
