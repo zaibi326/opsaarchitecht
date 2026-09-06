@@ -8,6 +8,8 @@ import {
   addDiagnosticQuestion,
   deleteDiagnosticQuestion,
 } from "@/lib/api";
+import { computeMetrics } from "@/lib/scoring";
+import { HelpCircle, Calculator } from "lucide-react";
 import { toast } from "sonner";
 
 const quickOptions: Record<string, string[]> = {
@@ -133,6 +135,7 @@ function Diagnostics() {
   const [activeId, setActiveId] = useState("");
   const [answer, setAnswer] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showExplainScore, setShowExplainScore] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newQuestion, setNewQuestion] = useState("");
 
@@ -213,6 +216,7 @@ function Diagnostics() {
     );
   }
 
+  const computed = computeMetrics(dbState);
   const completed = diagnostics.filter((s) => s.status === "complete").length;
 
   const handleSubmit = (status: "complete" | "partial") => {
@@ -260,14 +264,159 @@ function Diagnostics() {
         title="The AI interviews the organisation."
         intro="Structured questioning across every operating dimension. Nothing is recommended at this stage — the objective is an accurate picture of how work, decisions and information actually move."
         actions={
-          <div className="text-right">
-            <div className="label-eyebrow">Coverage</div>
-            <div className="font-mono text-sm">
-              {completed} / {diagnostics.length} complete
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setShowExplainScore(!showExplainScore)}
+              className="flex items-center gap-1.5 border border-border px-3 py-1.5 rounded text-xs font-semibold hover:border-accent hover:bg-secondary transition-all cursor-pointer text-foreground"
+            >
+              <HelpCircle className="size-3.5 text-accent" />
+              <span>{showExplainScore ? "Hide Score Logic" : "Explain Scores"}</span>
+            </button>
+            <div className="text-right">
+              <div className="label-eyebrow">Coverage</div>
+              <div className="font-mono text-sm">
+                {completed} / {diagnostics.length} complete
+              </div>
             </div>
           </div>
         }
       />
+
+      {/* Explain Score Drawer / Audit Modal */}
+      {showExplainScore && (
+        <div className="px-6 md:px-10 pt-6 animate-slide-in">
+          <div className="panel p-6 bg-card border-l-4 border-l-accent space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <Calculator className="size-4 text-accent" />
+                <h3 className="text-sm font-bold text-foreground">
+                  Operational Health Explainability Engine (INPUT → WEIGHT → CALCULATION → RESULT)
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowExplainScore(false)}
+                className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Every score in OpsArchitect AI is deterministic and traceable. normal users see summarized benchmarks, while executive auditors can inspect the raw formula, weights, and inputs below:
+            </p>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-2">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">1. Ownership Clarity</strong>
+                  <span className="font-mono text-accent font-bold">{computed.ownershipScore}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 15%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Clear Process &amp; Decision Owners ({dbState.ownership?.filter((r: any) => r.issue === "none").length || 0} of {dbState.ownership?.length || 0} steps)</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: (Clear RACI Steps / Total Steps) × 100 = {computed.ownershipScore}%
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">2. Decision Latency</strong>
+                  <span className="font-mono text-accent font-bold">{computed.decisionScore}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 15%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Unowned gates, conflicting sign-offs, and meeting decision lag</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (conflicts × 12) - (unowned × 10) - (bottlenecks × 12) = {computed.decisionScore}%
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">3. Workflow Complexity</strong>
+                  <span className="font-mono text-accent font-bold">{computed.workflowScore}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 10%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Duplicate approval nodes &amp; handoff delay flags in workflow graph</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (duplicate nodes × 15) - (delay flags × 10) = {computed.workflowScore}%
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">4. Handoff Friction</strong>
+                  <span className="font-mono text-accent font-bold">{Math.max(25, 100 - (dbState.custom_bottlenecks?.filter((b: any) => !b.resolved && b.category === "Disconnected teams").length || 0) * 20)}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 10%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Inter-departmental handoffs between Sales, Ops, and Finance</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (Disconnected Team Bottlenecks × 20)
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">5. Exception Frequency</strong>
+                  <span className="font-mono text-accent font-bold">{Math.max(20, 100 - (dbState.custom_bottlenecks?.filter((b: any) => !b.resolved && b.category === "Shadow processes").length || 0) * 18)}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 10%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Volume diverted to WhatsApp groups &amp; shadow channels</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (Active Shadow Bottlenecks × 18)
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">6. Data Quality</strong>
+                  <span className="font-mono text-accent font-bold">{computed.dataScore}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 10%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Manual re-keying bottlenecks and software master declaration</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (Manual Re-keying × 12) - (Missing Master Data × 25) = {computed.dataScore}%
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">7. Process Consistency</strong>
+                  <span className="font-mono text-accent font-bold">{computed.dimensions.find((d: any) => d.label === "Process Stability")?.score || 50}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 10%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Standard operating lane compliance vs ad-hoc bypasses</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (Stability Bottlenecks × 15)
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">8. Escalation Dependency</strong>
+                  <span className="font-mono text-accent font-bold">{Math.max(30, 100 - (dbState.custom_bottlenecks?.filter((b: any) => !b.resolved && b.category === "Repeated meetings").length || 0) * 15)}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 10%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Executive hours consumed in unrecorded weekly review forums</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (Meeting Bottlenecks × 15)
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-foreground font-semibold">9. Accountability Clarity</strong>
+                  <span className="font-mono text-accent font-bold">{Math.max(20, 100 - (dbState.ownership?.filter((r: any) => r.issue === "missing-accountability" || r.issue === "responsibility-without-authority").length || 0) * 15)}/100</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-mono">WEIGHT: 5%</div>
+                <div className="text-[11px] text-muted-foreground"><strong>INPUT:</strong> Missing KPI or Data owners across RACI rows</div>
+                <div className="p-2 rounded bg-card border border-border/60 font-mono text-[10px] text-muted-foreground">
+                  CALCULATION: 100 - (Missing Accountability Rows × 15)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 px-6 py-10 md:px-10 lg:grid-cols-[320px_1fr]">
         <div className="space-y-4">

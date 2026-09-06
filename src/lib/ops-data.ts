@@ -248,10 +248,22 @@ export type OwnershipRow = {
   step: string;
   processOwner: string;
   decisionOwner: string;
+  responsible?: string;
+  accountable?: string;
+  consulted?: string;
+  informed?: string;
   dataOwner: string;
   kpiOwner: string;
   aiOwner: string;
-  issue: "none" | "no-owner" | "multiple" | "conflicting" | "missing-accountability";
+  issue:
+    | "none"
+    | "no-owner"
+    | "multiple"
+    | "conflicting"
+    | "missing-accountability"
+    | "multiple-accountable"
+    | "unclear-decision-rights"
+    | "responsibility-without-authority";
 };
 
 export const ownershipRows: OwnershipRow[] = [
@@ -259,6 +271,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Lead qualification",
     processOwner: "Sales Director",
     decisionOwner: "Sales Director",
+    responsible: "Sales Director",
+    accountable: "Sales Director",
+    consulted: "Marketing Ops",
+    informed: "Sales Director",
     dataOwner: "Marketing Ops",
     kpiOwner: "Sales Director",
     aiOwner: "—",
@@ -268,6 +284,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Quote preparation",
     processOwner: "Regional Sales Mgr",
     decisionOwner: "Sales Director / Controller",
+    responsible: "Regional Sales Mgr",
+    accountable: "Sales Director / Controller",
+    consulted: "—",
+    informed: "Sales Director",
     dataOwner: "—",
     kpiOwner: "Sales Director",
     aiOwner: "—",
@@ -277,6 +297,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Pricing approval",
     processOwner: "Controller",
     decisionOwner: "Controller, COO",
+    responsible: "Controller",
+    accountable: "Controller, COO",
+    consulted: "Finance",
+    informed: "—",
     dataOwner: "Finance",
     kpiOwner: "—",
     aiOwner: "—",
@@ -286,6 +310,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Order entry (SAP)",
     processOwner: "—",
     decisionOwner: "—",
+    responsible: "—",
+    accountable: "—",
+    consulted: "—",
+    informed: "Ops Manager",
     dataOwner: "—",
     kpiOwner: "Ops Manager",
     aiOwner: "—",
@@ -295,6 +323,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Production scheduling",
     processOwner: "Plant Lead",
     decisionOwner: "Plant Lead",
+    responsible: "Plant Lead",
+    accountable: "Plant Lead",
+    consulted: "Production Analyst",
+    informed: "COO",
     dataOwner: "Production Analyst",
     kpiOwner: "COO",
     aiOwner: "—",
@@ -304,6 +336,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Dispatch confirmation",
     processOwner: "Logistics Coord.",
     decisionOwner: "Logistics Coord.",
+    responsible: "Logistics Coord.",
+    accountable: "Logistics Coord.",
+    consulted: "—",
+    informed: "—",
     dataOwner: "—",
     kpiOwner: "—",
     aiOwner: "—",
@@ -313,6 +349,10 @@ export const ownershipRows: OwnershipRow[] = [
     step: "Invoice & credit control",
     processOwner: "Finance Ops",
     decisionOwner: "Controller",
+    responsible: "Finance Ops",
+    accountable: "Controller",
+    consulted: "Finance Ops",
+    informed: "Controller",
     dataOwner: "Finance Ops",
     kpiOwner: "Controller",
     aiOwner: "—",
@@ -324,8 +364,11 @@ export const ownershipIssueLabel: Record<OwnershipRow["issue"], string> = {
   none: "Clear",
   "no-owner": "No owner",
   multiple: "Multiple owners",
-  conflicting: "Conflicting ownership",
+  "multiple-accountable": "Multiple accountable",
+  conflicting: "Conflicting authority",
   "missing-accountability": "Missing accountability",
+  "unclear-decision-rights": "Unclear decision rights",
+  "responsibility-without-authority": "Resp. without authority",
 };
 
 export type Bottleneck = {

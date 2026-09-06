@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState, toggleRemediationItem } from "@/lib/api";
 import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { recommendations } from "@/lib/ops-data";
 import { toast } from "sonner";
-import { Check, Users, Target, ShieldCheck, DollarSign } from "lucide-react";
+import { Check, Users, Target, ShieldCheck, DollarSign, Sparkles, AlertTriangle } from "lucide-react";
 
 const TITLE = "Executive Recommendations — OpsArchitect AI";
 const DESC =
@@ -120,6 +120,52 @@ function Recommendations() {
     });
   });
 
+  const structuredRecommendations = useMemo(() => {
+    const list: Array<{
+      id: string;
+      problem: string;
+      rootCause: string;
+      owner: string;
+      priority: "Critical" | "High" | "Medium";
+      expectedImpact: string;
+      requiredAction: string;
+      successMetric: string;
+      reassessmentCondition: string;
+    }> = [];
+
+    // From active custom bottlenecks in database
+    (dbState?.custom_bottlenecks || []).forEach((b: any) => {
+      list.push({
+        id: b.id || b.title,
+        problem: b.title,
+        rootCause: b.rootCause || "Undefined cross-department handoff and non-delegated authority.",
+        owner: b.category === "Repeated approvals" ? "Finance Controller" : b.category === "Manual work" ? "Logistics Coord." : "Regional Ops Manager",
+        priority: b.priority || "High",
+        expectedImpact: b.impact || "Reduces operating cycle delay and eliminates duplicate labor.",
+        requiredAction: b.recommendation || "Establish standardized process boundary and publish delegated sign-off criteria.",
+        successMetric: "Zero unapproved bypasses for 30 consecutive operating days.",
+        reassessmentCondition: "Verify via weekly audit log and throughput measurement.",
+      });
+    });
+
+    // From unowned / conflicting ownership steps
+    (dbState?.ownership || []).filter((r: any) => r.issue !== "none").forEach((r: any) => {
+      list.push({
+        id: `raci-${r.step}`,
+        problem: `Unclear Accountability on Step: "${r.step}"`,
+        rootCause: `Status is flagged as "${r.issue.replace("-", " ")}". Missing single accountable decision authority.`,
+        owner: r.decisionOwner !== "—" ? r.decisionOwner : "COO",
+        priority: r.step.toLowerCase().includes("quote") || r.step.toLowerCase().includes("pricing") ? "Critical" : "High",
+        expectedImpact: "Eliminates decision stalling and removes rework write-offs.",
+        requiredAction: `Assign one named accountable role in RACI matrix for "${r.step}".`,
+        successMetric: "100% of decisions on this step recorded with single accountable signer.",
+        reassessmentCondition: "Reassess in RACI matrix upon role confirmation.",
+      });
+    });
+
+    return list;
+  }, [dbState?.custom_bottlenecks, dbState?.ownership]);
+
   return (
     <AppShell>
       <PageHeader
@@ -185,6 +231,87 @@ function Recommendations() {
             ))}
           </div>
         </section>
+
+        {/* Section 16: Diagnostic Findings Action Dossier (PROBLEM -> ROOT CAUSE -> OWNER -> PRIORITY -> EXPECTED IMPACT -> REQUIRED ACTION -> SUCCESS METRIC -> REASSESSMENT CONDITION) */}
+        {structuredRecommendations.length > 0 && (
+          <section className="panel p-6 bg-card space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <Target className="size-4 text-accent" />
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    Section 16 — Diagnostic Findings Action Dossier
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Deterministic 8-factor remediation derived from actual diagnostic gaps and unowned workflow nodes.
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/20 font-bold uppercase">
+                {structuredRecommendations.length} Dynamic Items
+              </span>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {structuredRecommendations.map((rec) => (
+                <div
+                  key={rec.id}
+                  className="p-4 rounded-lg bg-background/60 border border-border space-y-3 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2">
+                    <div>
+                      <span className="text-[10px] font-mono text-signal-bad uppercase font-bold block">PROBLEM:</span>
+                      <strong className="text-foreground text-sm">{rec.problem}</strong>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase font-bold shrink-0 ${
+                        rec.priority === "Critical"
+                          ? "bg-signal-bad/20 text-signal-bad border border-signal-bad/30"
+                          : "bg-signal-warn/20 text-signal-warn border border-signal-warn/30"
+                      }`}
+                    >
+                      {rec.priority}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 text-[11px]">
+                    <div>
+                      <span className="text-[10px] font-mono text-muted-foreground uppercase font-bold block">ROOT CAUSE:</span>
+                      <p className="text-muted-foreground">{rec.rootCause}</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <span className="text-[10px] font-mono text-muted-foreground uppercase font-bold block">ACCOUNTABLE OWNER:</span>
+                        <strong className="text-foreground">{rec.owner}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-mono text-signal-good uppercase font-bold block">EXPECTED IMPACT:</span>
+                        <span className="text-foreground">{rec.expectedImpact}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-card border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-accent uppercase font-bold block">REQUIRED ACTION:</span>
+                      <p className="text-foreground font-medium">{rec.requiredAction}</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
+                      <div>
+                        <span className="font-bold text-foreground block">SUCCESS METRIC:</span>
+                        <span>{rec.successMetric}</span>
+                      </div>
+                      <div>
+                        <span className="font-bold text-foreground block">REASSESSMENT:</span>
+                        <span>{rec.reassessmentCondition}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Connect to Measurable Outcomes */}
         <section className="panel p-6 bg-card space-y-4">

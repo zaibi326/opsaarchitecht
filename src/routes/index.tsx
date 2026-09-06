@@ -166,7 +166,7 @@ function Landing() {
   const [handoffDelay, setHandoffDelay] = useState<number>(45); // slider 0-100%
   const [unownedStepsCount, setUnownedStepsCount] = useState<number>(4);
 
-  // Arianna's Interactive What-If Simulator state
+  // Interactive What-If Simulator state
   const [simOwnerAssigned, setSimOwnerAssigned] = useState(false);
   const [simApprovalEliminated, setSimApprovalEliminated] = useState(false);
   const [simDataSyncStandardized, setSimDataSyncStandardized] = useState(false);
@@ -1027,7 +1027,7 @@ function Landing() {
                 </div>
               )}
 
-              {/* STEP 3: LIVE Value Preview & Arianna's Interactive What-If Simulator */}
+              {/* STEP 3: LIVE Value Preview & Interactive What-If Simulator */}
               {wizardStep === 3 && (
                 <div className="space-y-6 animate-slide-in">
                   <div className="flex items-start justify-between">
@@ -1068,7 +1068,7 @@ function Landing() {
                     </div>
                   </div>
 
-                  {/* Arianna's Interactive What-If Simulator Component */}
+                  {/* Interactive What-If Simulator Component */}
                   <div className="panel p-5 bg-card/60 border border-accent/30 rounded-lg space-y-4">
                     <div className="flex items-center justify-between border-b border-border pb-3">
                       <div className="flex items-center gap-2">

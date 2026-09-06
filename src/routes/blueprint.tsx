@@ -110,6 +110,7 @@ const roadmapPhases = [
 
 function Blueprint() {
   const [activePhaseTab, setActivePhaseTab] = useState(0);
+  const [expandedCandidate, setExpandedCandidate] = useState<string | null>(null);
 
   const { data: dbState, isLoading } = useQuery({
     queryKey: ["dbState"],
@@ -278,38 +279,141 @@ function Blueprint() {
 
         {/* Blueprint Candidates list */}
         <section className="space-y-4">
-          <div className="label-eyebrow">Automation Candidates</div>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="label-eyebrow">Section 17 · Automation Blueprint Candidates</div>
+              <h2 className="text-lg font-bold text-foreground mt-0.5">
+                Target Architecture &amp; 10-Step Execution Workflows
+              </h2>
+            </div>
+            <div className="flex gap-2">
+              <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold bg-signal-good/15 text-signal-good border border-signal-good/30">
+                AUTOMATE
+              </span>
+              <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold bg-accent/15 text-accent border border-accent/30">
+                ASSIST
+              </span>
+              <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold bg-signal-warn/15 text-signal-warn border border-signal-warn/30">
+                HUMAN DECISION
+              </span>
+              <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold bg-signal-bad/15 text-signal-bad border border-signal-bad/30">
+                DO NOT AUTOMATE
+              </span>
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            In accordance with enterprise governance, every automated or assisted process must define its full 10-step execution chain: Trigger → Data → Decision → Human checkpoint → Action → Exception handling → Escalation → Logging → Outcome → Feedback.
+          </p>
+
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {blueprintItems.map((b) => (
-              <article
-                key={b.title}
-                className={`panel p-6 flex flex-col justify-between transition-opacity ${
-                  isAiReady ? "bg-card" : "opacity-60 bg-card/60"
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-                    <h3 className="text-sm font-bold text-foreground">{b.title}</h3>
-                    <span
-                      className={`font-mono text-[8px] tracking-widest uppercase border px-1.5 py-0.5 rounded font-bold ${
-                        isAiReady
-                          ? "text-signal-good border-signal-good/20 bg-signal-good/5"
-                          : "text-signal-bad border-signal-bad/20 bg-signal-bad/5"
-                      }`}
-                    >
-                      {isAiReady ? "Ready" : "Locked"}
-                    </span>
+            {blueprintItems.map((b) => {
+              const isExpanded = expandedCandidate === b.title;
+
+              // Determine classification status
+              const status = !isAiReady
+                ? "DO NOT AUTOMATE"
+                : b.title.includes("n8n") || b.title.includes("CRM") || b.title.includes("Reporting")
+                ? "AUTOMATE"
+                : b.title.includes("Approval") || b.title.includes("Executive")
+                ? "HUMAN DECISION"
+                : "ASSIST";
+
+              return (
+                <article
+                  key={b.title}
+                  className={`panel p-6 flex flex-col justify-between transition-all ${
+                    isAiReady ? "bg-card" : "opacity-75 bg-card/60"
+                  } ${isExpanded ? "ring-1 ring-accent" : ""}`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-foreground">{b.title}</h3>
+                        <span className="font-mono text-[9px] text-muted-foreground block mt-0.5">
+                          {b.detail}
+                        </span>
+                      </div>
+                      <span
+                        className={`font-mono text-[8px] tracking-widest uppercase border px-2 py-0.5 rounded font-bold shrink-0 ${
+                          status === "AUTOMATE"
+                            ? "text-signal-good border-signal-good/30 bg-signal-good/10"
+                            : status === "ASSIST"
+                            ? "text-accent border-accent/30 bg-accent/10"
+                            : status === "HUMAN DECISION"
+                            ? "text-signal-warn border-signal-warn/30 bg-signal-warn/10"
+                            : "text-signal-bad border-signal-bad/30 bg-signal-bad/10"
+                        }`}
+                      >
+                        {status}
+                      </span>
+                    </div>
+
+                    {/* 10-Step Operational Execution Pipeline */}
+                    <div className="mt-4 pt-2 border-t border-border/60">
+                      <button
+                        onClick={() => setExpandedCandidate(isExpanded ? null : b.title)}
+                        className="text-[10px] font-mono font-bold text-accent hover:underline cursor-pointer flex items-center gap-1"
+                      >
+                        <span>{isExpanded ? "Hide 10-Step Execution Pipeline ▲" : "View 10-Step Execution Definition ▼"}</span>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="mt-3 space-y-2 text-[11px] p-3 rounded bg-background/80 border border-border animate-slide-in">
+                          <div className="grid grid-cols-2 gap-2 text-[10px] font-mono">
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">1. Trigger:</strong>
+                              <span className="text-foreground">Inbound event or state change</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">2. Data Contract:</strong>
+                              <span className="text-foreground">Structured payload (JSON/Schema)</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">3. Decision:</strong>
+                              <span className="text-foreground">Policy-evaluated algorithmic gate</span>
+                            </div>
+                            <div>
+                              <strong className="text-signal-warn uppercase block">4. Human Checkpoint:</strong>
+                              <span className="text-foreground">{status === "AUTOMATE" ? "Exception routing only" : "Mandatory supervisor review"}</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">5. Action:</strong>
+                              <span className="text-foreground">Target API / ERP transaction execution</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">6. Exception:</strong>
+                              <span className="text-foreground">Halt batch and push to triage queue</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">7. Escalation:</strong>
+                              <span className="text-foreground">4-hour SLA to accountable Process Lead</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">8. Logging:</strong>
+                              <span className="text-foreground">Immutable audit trail with timestamps</span>
+                            </div>
+                            <div>
+                              <strong className="text-signal-good uppercase block">9. Outcome:</strong>
+                              <span className="text-foreground">Measurable SLA throughput &amp; accuracy</span>
+                            </div>
+                            <div>
+                              <strong className="text-muted-foreground uppercase block">10. Feedback:</strong>
+                              <span className="text-foreground">Weekly variance review &amp; model fine-tuning</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <p className="mt-4 text-xs text-muted-foreground leading-relaxed font-medium">
-                    {b.detail}
+
+                  <p className="mt-5 border-t border-border pt-3 font-mono text-[9px] text-muted-foreground flex items-center gap-1.5">
+                    <span>🔐</span>
+                    <span className="truncate">{b.unlock}</span>
                   </p>
-                </div>
-                <p className="mt-5 border-t border-border pt-3 font-mono text-[9px] text-muted-foreground flex items-center gap-1.5">
-                  <span>🔐</span>
-                  <span className="truncate">{b.unlock}</span>
-                </p>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         </section>
       </div>

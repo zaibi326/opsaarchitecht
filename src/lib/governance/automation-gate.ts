@@ -282,7 +282,99 @@ export const DEFAULT_AUTOMATION_CANDIDATES: AutomationCandidateProcess[] = [
   },
 ];
 
-export function evaluateAutomationGate(candidates: AutomationCandidateProcess[] = DEFAULT_AUTOMATION_CANDIDATES) {
+export interface BlockedProcessReportItem {
+  processId: string;
+  process: string;
+  department: string;
+  readinessScore: number;
+  riskScore: number;
+  status: "DO NOT AUTOMATE YET" | "CONTROLLED AUTOMATION" | "SAFE TO AUTOMATE";
+  whyBlocked: string;
+  failedConditions: string[];
+  ownerGap: string;
+  decisionRightGap: string;
+  dataGap: string;
+  workflowGap: string;
+  regulatoryRiskGap: string;
+  requiredRemediation: string[];
+  reassessmentCondition: string;
+}
+
+export function evaluateAutomationGate(
+  initialCandidates: AutomationCandidateProcess[] = DEFAULT_AUTOMATION_CANDIDATES,
+  dbState?: any,
+) {
+  // Deep clone candidates so mutations don't pollute static constants
+  const candidates: AutomationCandidateProcess[] = JSON.parse(
+    JSON.stringify(initialCandidates || DEFAULT_AUTOMATION_CANDIDATES),
+  );
+
+  if (dbState) {
+    const ownership = dbState.ownership || [];
+    const customBottlenecks = dbState.custom_bottlenecks || [];
+    const workflowNodes = dbState.workflow_nodes || [];
+
+    const unownedCount = ownership.filter(
+      (r: any) =>
+        r.issue === "no-owner" ||
+        r.issue === "unclear-decision-rights" ||
+        r.issue === "responsibility-without-authority" ||
+        r.processOwner === "—" ||
+        r.decisionOwner === "—",
+    ).length;
+    const conflictingCount = ownership.filter(
+      (r: any) =>
+        r.issue === "conflicting" ||
+        r.issue === "multiple" ||
+        r.issue === "multiple-accountable",
+    ).length;
+    const activeBottlenecks = customBottlenecks.filter((b: any) => !b.resolved).length;
+    const duplicateNodes = workflowNodes.filter((n: any) => n.flag === "duplicate").length;
+
+    // Dynamically adjust "Commercial Quote & Custom Discount Approval" candidate based on live enterprise state
+    const commercialCandidate = candidates.find((c) => c.id === "auto-pricing-approval");
+    if (commercialCandidate) {
+      if (unownedCount === 0 && conflictingCount === 0 && duplicateNodes === 0) {
+        commercialCandidate.automationReadinessScore = 84;
+        commercialCandidate.automationRiskScore = 26;
+        commercialCandidate.gateStatus = "GREEN";
+        commercialCandidate.isBlockedFromAutomation = false;
+        commercialCandidate.blockedReasons = [];
+        commercialCandidate.requiredRemediations = [
+          "Maintain weekly automated sync between CRM and ERP price books.",
+        ];
+        // Mark dimensions as PASS
+        commercialCandidate.dimensions.forEach((d) => {
+          d.status = "PASS";
+          d.score = Math.max(d.score, 85);
+        });
+      } else if (unownedCount <= 1 && conflictingCount <= 1 && duplicateNodes <= 1) {
+        commercialCandidate.automationReadinessScore = 66;
+        commercialCandidate.automationRiskScore = 46;
+        commercialCandidate.gateStatus = "YELLOW";
+        commercialCandidate.isBlockedFromAutomation = false;
+        commercialCandidate.blockedReasons = [
+          "Residual approval loops remain, requiring mandatory human supervisory checkpoints.",
+        ];
+        commercialCandidate.dimensions.forEach((d) => {
+          if (d.status === "FAIL") d.status = "WARN";
+          d.score = Math.max(d.score, 65);
+        });
+      } else {
+        commercialCandidate.automationReadinessScore = Math.max(
+          35,
+          65 - unownedCount * 5 - conflictingCount * 6 - duplicateNodes * 5,
+        );
+        commercialCandidate.automationRiskScore = Math.min(
+          95,
+          60 + unownedCount * 5 + conflictingCount * 5 + activeBottlenecks * 3,
+        );
+        commercialCandidate.gateStatus = "RED";
+        commercialCandidate.isBlockedFromAutomation = true;
+      }
+    }
+  }
+
   const blockedProcesses = candidates.filter((c) => c.isBlockedFromAutomation);
   const greenProcesses = candidates.filter((c) => c.gateStatus === "GREEN");
   const yellowProcesses = candidates.filter((c) => c.gateStatus === "YELLOW");
@@ -297,4 +389,40 @@ export function evaluateAutomationGate(candidates: AutomationCandidateProcess[] 
     blockedProcesses,
     candidates,
   };
+}
+
+export function getDoNotAutomateYetReport(candidates: AutomationCandidateProcess[]): BlockedProcessReportItem[] {
+  return candidates.map((c) => {
+    const ownerDim = c.dimensions.find((d) => d.name.toLowerCase().includes("ownership"));
+    const decisionDim = c.dimensions.find((d) => d.name.toLowerCase().includes("decision"));
+    const dataDim = c.dimensions.find((d) => d.name.toLowerCase().includes("data"));
+    const workflowDim = c.dimensions.find((d) => d.name.toLowerCase().includes("workflow") || d.name.toLowerCase().includes("process"));
+    const regRiskDim = c.dimensions.find((d) => d.name.toLowerCase().includes("regulatory") || d.name.toLowerCase().includes("failure"));
+
+    const failed = c.dimensions.filter((d) => d.status === "FAIL" || d.status === "WARN").map((d) => `${d.name}: ${d.findings}`);
+
+    const status: BlockedProcessReportItem["status"] = c.isBlockedFromAutomation
+      ? "DO NOT AUTOMATE YET"
+      : c.gateStatus === "YELLOW"
+        ? "CONTROLLED AUTOMATION"
+        : "SAFE TO AUTOMATE";
+
+    return {
+      processId: c.id,
+      process: c.processName,
+      department: c.department,
+      readinessScore: c.automationReadinessScore,
+      riskScore: c.automationRiskScore,
+      status,
+      whyBlocked: c.blockedReasons[0] || "Process requires human oversight policy compliance.",
+      failedConditions: failed.length > 0 ? failed : ["No critical failure conditions detected."],
+      ownerGap: ownerDim?.findings || "No named owner assigned across handoff boundaries.",
+      decisionRightGap: decisionDim?.findings || "Fragmented authority between operational and financial stakeholders.",
+      dataGap: dataDim?.findings || "Data records split across un-reconciled spreadsheets and systems.",
+      workflowGap: workflowDim?.findings || "Workflow contains duplicated verification and shadow bypasses.",
+      regulatoryRiskGap: regRiskDim?.findings || "High consequence of failure with non-reversible downstream write-offs.",
+      requiredRemediation: c.requiredRemediations.length > 0 ? c.requiredRemediations : ["None required."],
+      reassessmentCondition: "Reassess operational readiness after baseline SLA and ownership criteria are measured for 30 consecutive operating days.",
+    };
+  });
 }

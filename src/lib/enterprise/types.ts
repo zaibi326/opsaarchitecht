@@ -179,9 +179,12 @@ export interface FrictionCalculationItem {
     | "Downstream Impact";
   amount: number;
   measurementType: MeasurementType;
+  dataTier?: "USER-PROVIDED DATA" | "ESTIMATED DATA" | "ASSUMPTIONS" | "CALCULATED VALUES";
   input: string;
   assumptions: string[];
   formula: string;
+  calculation?: string;
+  resolved?: boolean;
   evidenceQuality: EvidenceQuality;
   confidenceLevel: ConfidenceLevel;
 }

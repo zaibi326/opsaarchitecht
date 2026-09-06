@@ -26,8 +26,11 @@ const issueStyle: Record<string, string> = {
   none: "text-signal-good bg-signal-good/5 border-signal-good/20",
   "no-owner": "text-signal-bad bg-signal-bad/5 border-signal-bad/20 font-bold",
   multiple: "text-signal-warn bg-signal-warn/5 border-signal-warn/20",
+  "multiple-accountable": "text-signal-bad bg-signal-bad/5 border-signal-bad/20 font-bold",
   conflicting: "text-signal-bad bg-signal-bad/5 border-signal-bad/20",
   "missing-accountability": "text-signal-warn bg-signal-warn/5 border-signal-warn/20",
+  "unclear-decision-rights": "text-signal-bad bg-signal-bad/5 border-signal-bad/20",
+  "responsibility-without-authority": "text-signal-bad bg-signal-bad/5 border-signal-bad/20 font-semibold",
 };
 
 // Fallback roles in case diagnostics are empty
@@ -109,39 +112,64 @@ function Ownership() {
 
   // Compute issue type dynamically in frontend for snappy UI
   const evaluateIssue = (row: OwnershipRow): OwnershipRow["issue"] => {
-    if (row.processOwner === "—" || !row.processOwner) {
+    const acct = row.accountable || row.decisionOwner || "—";
+    const resp = row.responsible || row.processOwner || "—";
+
+    // 1. No Owner at all
+    if ((resp === "—" || !resp) && (acct === "—" || !acct)) {
       return "no-owner";
     }
-    if (row.decisionOwner === "—" || !row.decisionOwner) {
-      return "no-owner";
+
+    // 2. Responsibility without Authority
+    if (resp !== "—" && Boolean(resp) && (acct === "—" || !acct)) {
+      return "responsibility-without-authority";
     }
-    if (
-      row.decisionOwner.includes("/") ||
-      row.decisionOwner.includes("&") ||
-      row.decisionOwner.includes(",")
-    ) {
-      return "multiple";
+
+    // 3. Unclear Decision Rights
+    if (acct === "—" || !acct) {
+      return "unclear-decision-rights";
     }
-    // Conflicting: Process and Decision owners are both valid but do not match
+
+    // 4. Multiple Accountable Owners (enforce ONE clearly accountable owner)
     if (
-      row.processOwner !== "—" &&
-      row.decisionOwner !== "—" &&
-      row.processOwner !== row.decisionOwner
+      acct.includes("/") ||
+      acct.includes("&") ||
+      acct.includes(",") ||
+      acct.toLowerCase().includes(" and ")
     ) {
-      // In some workflows this is conflict, in others it's fine. For RACI let's highlight if decision maker is different
-      // Let's call it conflicting if they don't match, or keep it custom. Let's make it conflicting for key rows
-      if (row.step.toLowerCase().includes("quote") || row.step.toLowerCase().includes("pricing")) {
+      return "multiple-accountable";
+    }
+
+    // 5. Conflicting Authority
+    if (resp !== "—" && acct !== "—" && resp !== acct) {
+      if (
+        row.step.toLowerCase().includes("quote") ||
+        row.step.toLowerCase().includes("pricing") ||
+        row.step.toLowerCase().includes("auth") ||
+        row.step.toLowerCase().includes("approval")
+      ) {
         return "conflicting";
       }
     }
+
+    // 6. Missing Accountability (data or KPI owner missing)
     if (row.dataOwner === "—" || row.kpiOwner === "—") {
       return "missing-accountability";
     }
+
     return "none";
   };
 
   const handleCellChange = (row: OwnershipRow, field: keyof OwnershipRow, value: string) => {
     const updatedRow = { ...row, [field]: value };
+    // Synchronize aliases
+    if (field === "processOwner") updatedRow.responsible = value;
+    if (field === "decisionOwner") updatedRow.accountable = value;
+    if (field === "dataOwner") updatedRow.consulted = value;
+    if (field === "kpiOwner") updatedRow.informed = value;
+    if (field === "responsible") updatedRow.processOwner = value;
+    if (field === "accountable") updatedRow.decisionOwner = value;
+
     // Automatically recompute issue status based on changes
     updatedRow.issue = evaluateIssue(updatedRow);
 
@@ -220,9 +248,36 @@ function Ownership() {
     if (conflictRecommendations[normalized]) {
       return conflictRecommendations[normalized];
     }
+    if (issue === "multiple-accountable" || issue === "multiple") {
+      return {
+        recommendation: "Enforce single decision authority. Consolidate to one accountable role to eliminate duplicate approval friction.",
+        autoResolve: { decisionOwner: "Regional Ops Manager", accountable: "Regional Ops Manager" },
+        confidence: 90,
+        workflow: "Decision Authority Consolidation",
+        improvement: "Eliminates duplicate approval loop; reduces cycle time by 2.2 days",
+      };
+    }
+    if (issue === "unclear-decision-rights") {
+      return {
+        recommendation: "Define explicit decision authority boundary. Assign an executive owner with sign-off rights.",
+        autoResolve: { decisionOwner: "COO", accountable: "COO" },
+        confidence: 86,
+        workflow: "Governance & Delegated Authority",
+        improvement: "Prevents decision stalling and post-hoc reversals",
+      };
+    }
+    if (issue === "responsibility-without-authority") {
+      return {
+        recommendation: "The responsible role currently lacks accountable sign-off authority. Assign an accountable decision partner.",
+        autoResolve: { decisionOwner: "Regional Ops Manager", accountable: "Regional Ops Manager" },
+        confidence: 89,
+        workflow: "Accountability Alignment",
+        improvement: "Empowers task executor with fast escalation and backing",
+      };
+    }
     return {
       recommendation: `Assign a single role from diagnostics as the primary owner to resolve this ${issue.replace("-", " ")} issue.`,
-      autoResolve: { processOwner: "COO", decisionOwner: "COO" },
+      autoResolve: { processOwner: "COO", decisionOwner: "COO", responsible: "COO", accountable: "COO" },
       confidence: 78,
       workflow: "Operational Flow Mapping",
       improvement: "+5% improvement in process stability & decision speed",

@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { getDbState } from "@/lib/api";
 import {
-  DEFAULT_AUTOMATION_CANDIDATES,
   evaluateAutomationGate,
+  getDoNotAutomateYetReport,
 } from "@/lib/governance/automation-gate";
 import {
   ShieldCheck,
@@ -18,6 +20,7 @@ import {
   ArrowRight,
   Scale,
   Sparkles,
+  Ban,
 } from "lucide-react";
 
 const TITLE = "Governance & Risk-Based Automation Gate — OpsArchitect AI";
@@ -38,11 +41,18 @@ export const Route = createFileRoute("/governance")({
 
 function GovernancePage() {
   const [selectedProcessId, setSelectedProcessId] = useState<string>("auto-prior-auth");
-  const gateData = evaluateAutomationGate();
+
+  const { data: dbState, isLoading } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
+
+  const gateData = evaluateAutomationGate(undefined, dbState);
+  const doNotAutomateReport = getDoNotAutomateYetReport(gateData.candidates);
 
   const selectedProcess =
-    DEFAULT_AUTOMATION_CANDIDATES.find((p) => p.id === selectedProcessId) ||
-    DEFAULT_AUTOMATION_CANDIDATES[0];
+    gateData.candidates.find((p) => p.id === selectedProcessId) ||
+    gateData.candidates[0];
 
   return (
     <AppShell>
@@ -226,6 +236,113 @@ function GovernancePage() {
               ))}
             </div>
           </div>
+
+          {/* Crown-Jewel "DO NOT AUTOMATE YET" Report */}
+          <section className="space-y-4 pt-6 border-t border-border">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="label-eyebrow text-signal-bad flex items-center gap-1.5">
+                  <Ban className="size-3.5" />
+                  <span>Section 11 — Crown-Jewel Operational Report</span>
+                </div>
+                <h3 className="text-lg font-bold text-foreground mt-0.5">
+                  “DO NOT AUTOMATE YET” Governance Findings
+                </h3>
+              </div>
+              <span className="font-mono text-xs px-2.5 py-1 rounded bg-signal-bad/10 text-signal-bad border border-signal-bad/30 font-bold">
+                {gateData.blockedCount} PROCESSES BLOCKED
+              </span>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Automating an unowned or fragmented process accelerates operational failure. Below is the explainable audit of blocked candidate workflows, identifying precise gaps in ownership, decision authority, data consistency, and failure consequence.
+            </p>
+
+            <div className="space-y-4">
+              {doNotAutomateReport.map((rpt) => (
+                <div
+                  key={rpt.processId}
+                  className={`p-5 rounded-xl border ${
+                    rpt.status === "DO NOT AUTOMATE YET"
+                      ? "border-signal-bad/40 bg-signal-bad/5"
+                      : rpt.status === "CONTROLLED AUTOMATION"
+                      ? "border-signal-warn/40 bg-signal-warn/5"
+                      : "border-signal-good/40 bg-signal-good/5"
+                  } space-y-4 text-xs`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
+                    <div>
+                      <h4 className="font-bold text-sm text-foreground">{rpt.process}</h4>
+                      <p className="text-[11px] text-muted-foreground">{rpt.department}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <span className="text-[10px] text-muted-foreground block font-mono">READINESS</span>
+                        <span className="font-mono font-bold text-foreground">{rpt.readinessScore}/100</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-muted-foreground block font-mono">RISK SCORE</span>
+                        <span className="font-mono font-bold text-signal-bad">{rpt.riskScore}/100</span>
+                      </div>
+                      <span
+                        className={`font-mono text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider ${
+                          rpt.status === "DO NOT AUTOMATE YET"
+                            ? "bg-signal-bad/20 text-signal-bad border border-signal-bad/30"
+                            : rpt.status === "CONTROLLED AUTOMATION"
+                            ? "bg-signal-warn/20 text-signal-warn border border-signal-warn/30"
+                            : "bg-signal-good/20 text-signal-good border border-signal-good/30"
+                        }`}
+                      >
+                        {rpt.status}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="p-3 bg-card/60 rounded border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-signal-bad uppercase font-bold">Why Blocked</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.whyBlocked}</p>
+                    </div>
+                    <div className="p-3 bg-card/60 rounded border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-accent uppercase font-bold">Owner Gap</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.ownerGap}</p>
+                    </div>
+                    <div className="p-3 bg-card/60 rounded border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-accent uppercase font-bold">Decision-Right Gap</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.decisionRightGap}</p>
+                    </div>
+                    <div className="p-3 bg-card/60 rounded border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-accent uppercase font-bold">Data Gap</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.dataGap}</p>
+                    </div>
+                    <div className="p-3 bg-card/60 rounded border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-accent uppercase font-bold">Workflow Gap</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.workflowGap}</p>
+                    </div>
+                    <div className="p-3 bg-card/60 rounded border border-border space-y-1">
+                      <span className="text-[10px] font-mono text-accent uppercase font-bold">Regulatory / Risk Gap</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.regulatoryRiskGap}</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-border/50 grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono text-signal-good uppercase font-bold">Required Remediation:</span>
+                      <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
+                        {rpt.requiredRemediation.map((rem, i) => (
+                          <li key={i}>{rem}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono text-muted-foreground uppercase font-bold">Reassessment Condition:</span>
+                      <p className="text-muted-foreground leading-relaxed">{rpt.reassessmentCondition}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       </div>
     </AppShell>

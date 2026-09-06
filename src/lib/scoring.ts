@@ -178,15 +178,26 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
   // 1. RACI ownership calculation
   const totalRaciSteps = ownership.length;
   const stepsWithClearOwners = ownership.filter(
-    (row) => row.processOwner !== "—" && row.decisionOwner !== "—" && row.issue === "none",
+    (row) =>
+      row.processOwner !== "—" &&
+      row.decisionOwner !== "—" &&
+      (row.issue === "none" || !row.issue),
   ).length;
   const ownershipPercentage =
     totalRaciSteps > 0 ? Math.round((stepsWithClearOwners / totalRaciSteps) * 100) : 0;
   const unownedCount = ownership.filter(
-    (row) => row.issue === "no-owner" || row.processOwner === "—" || row.decisionOwner === "—",
+    (row) =>
+      row.issue === "no-owner" ||
+      row.issue === "unclear-decision-rights" ||
+      row.issue === "responsibility-without-authority" ||
+      row.processOwner === "—" ||
+      row.decisionOwner === "—",
   ).length;
   const conflictingCount = ownership.filter(
-    (row) => row.issue === "conflicting" || row.issue === "multiple",
+    (row) =>
+      row.issue === "conflicting" ||
+      row.issue === "multiple" ||
+      row.issue === "multiple-accountable",
   ).length;
 
   // 2. Diagnostic completions

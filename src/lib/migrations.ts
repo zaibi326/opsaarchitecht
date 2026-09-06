@@ -102,6 +102,10 @@ export async function runMigrations() {
         step VARCHAR(255) NOT NULL,
         process_owner VARCHAR(255) DEFAULT '—',
         decision_owner VARCHAR(255) DEFAULT '—',
+        responsible VARCHAR(255) DEFAULT '—',
+        accountable VARCHAR(255) DEFAULT '—',
+        consulted VARCHAR(255) DEFAULT '—',
+        informed VARCHAR(255) DEFAULT '—',
         data_owner VARCHAR(255) DEFAULT '—',
         kpi_owner VARCHAR(255) DEFAULT '—',
         ai_owner VARCHAR(255) DEFAULT '—',
@@ -109,6 +113,16 @@ export async function runMigrations() {
         UNIQUE(organization_id, step)
       )
     `);
+
+    // Ensure columns exist if table was already created
+    try {
+      await query("ALTER TABLE ownership ADD COLUMN IF NOT EXISTS responsible VARCHAR(255) DEFAULT '—'");
+      await query("ALTER TABLE ownership ADD COLUMN IF NOT EXISTS accountable VARCHAR(255) DEFAULT '—'");
+      await query("ALTER TABLE ownership ADD COLUMN IF NOT EXISTS consulted VARCHAR(255) DEFAULT '—'");
+      await query("ALTER TABLE ownership ADD COLUMN IF NOT EXISTS informed VARCHAR(255) DEFAULT '—'");
+    } catch {
+      // Ignored if unsupported or already present
+    }
 
     // 9. Bottlenecks Table
     await query(`

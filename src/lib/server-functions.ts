@@ -89,8 +89,8 @@ async function initializeOrgTemplates(orgId: string) {
 
   for (const step of defaultRaci) {
     await query(
-      "INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
-      [orgId, step, "—", "—", "—", "—", "—", "no-owner"],
+      "INSERT INTO ownership (organization_id, step, process_owner, decision_owner, responsible, accountable, consulted, informed, data_owner, kpi_owner, ai_owner, issue) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT DO NOTHING",
+      [orgId, step, "—", "—", "—", "—", "—", "—", "—", "—", "—", "no-owner"],
     );
   }
 
@@ -367,7 +367,18 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     [ctx.organizationId],
   );
   const ownRes = await query(
-    "SELECT step, process_owner as \"processOwner\", decision_owner as \"decisionOwner\", data_owner as \"dataOwner\", kpi_owner as \"kpiOwner\", ai_owner as \"aiOwner\", issue FROM ownership WHERE organization_id = $1",
+    `SELECT step, 
+      process_owner as "processOwner", 
+      decision_owner as "decisionOwner", 
+      COALESCE(responsible, process_owner, '—') as "responsible",
+      COALESCE(accountable, decision_owner, '—') as "accountable",
+      COALESCE(consulted, data_owner, '—') as "consulted",
+      COALESCE(informed, kpi_owner, '—') as "informed",
+      data_owner as "dataOwner", 
+      kpi_owner as "kpiOwner", 
+      ai_owner as "aiOwner", 
+      issue 
+    FROM ownership WHERE organization_id = $1`,
     [ctx.organizationId],
   );
   const botRes = await query(
@@ -616,6 +627,10 @@ export const saveOwnershipRow = createServerFn({ method: "POST" })
       step: string;
       processOwner: string;
       decisionOwner: string;
+      responsible?: string;
+      accountable?: string;
+      consulted?: string;
+      informed?: string;
       dataOwner: string;
       kpiOwner: string;
       aiOwner: string;
@@ -626,16 +641,25 @@ export const saveOwnershipRow = createServerFn({ method: "POST" })
     const ctx = await getAuthenticatedContext();
     if (!ctx) throw new Error("Unauthenticated");
 
+    const resp = row.responsible || row.processOwner || "—";
+    const acct = row.accountable || row.decisionOwner || "—";
+    const cons = row.consulted || row.dataOwner || "—";
+    const inf = row.informed || row.kpiOwner || "—";
+
     await query(
-      `INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+      `INSERT INTO ownership (organization_id, step, process_owner, decision_owner, responsible, accountable, consulted, informed, data_owner, kpi_owner, ai_owner, issue) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) 
        ON CONFLICT (organization_id, step) 
-       DO UPDATE SET process_owner = $3, decision_owner = $4, data_owner = $5, kpi_owner = $6, ai_owner = $7, issue = $8`,
+       DO UPDATE SET process_owner = $3, decision_owner = $4, responsible = $5, accountable = $6, consulted = $7, informed = $8, data_owner = $9, kpi_owner = $10, ai_owner = $11, issue = $12`,
       [
         ctx.organizationId,
         row.step,
         row.processOwner,
         row.decisionOwner,
+        resp,
+        acct,
+        cons,
+        inf,
         row.dataOwner,
         row.kpiOwner,
         row.aiOwner,
@@ -651,6 +675,10 @@ export const addOwnershipRow = createServerFn({ method: "POST" })
       step: string;
       processOwner: string;
       decisionOwner: string;
+      responsible?: string;
+      accountable?: string;
+      consulted?: string;
+      informed?: string;
       dataOwner: string;
       kpiOwner: string;
       aiOwner: string;
@@ -661,15 +689,24 @@ export const addOwnershipRow = createServerFn({ method: "POST" })
     const ctx = await getAuthenticatedContext();
     if (!ctx) throw new Error("Unauthenticated");
 
+    const resp = row.responsible || row.processOwner || "—";
+    const acct = row.accountable || row.decisionOwner || "—";
+    const cons = row.consulted || row.dataOwner || "—";
+    const inf = row.informed || row.kpiOwner || "—";
+
     await query(
-      `INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+      `INSERT INTO ownership (organization_id, step, process_owner, decision_owner, responsible, accountable, consulted, informed, data_owner, kpi_owner, ai_owner, issue) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) 
        ON CONFLICT (organization_id, step) DO NOTHING`,
       [
         ctx.organizationId,
         row.step,
         row.processOwner,
         row.decisionOwner,
+        resp,
+        acct,
+        cons,
+        inf,
         row.dataOwner,
         row.kpiOwner,
         row.aiOwner,

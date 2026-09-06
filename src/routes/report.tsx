@@ -91,8 +91,8 @@ function Report() {
   const gov = computed.governanceSummary;
   const decisionQual = computed.decisionQuality;
   const risks = computed.operationalRisks;
-  const frictionSummary = getCostOfFrictionSummary();
-  const gateData = evaluateAutomationGate();
+  const frictionSummary = getCostOfFrictionSummary(undefined, dbState);
+  const gateData = evaluateAutomationGate(undefined, dbState);
 
   const handlePrint = () => {
     window.print();
@@ -191,6 +191,83 @@ function Report() {
             <p className="text-xs leading-relaxed text-muted-foreground font-medium">
               {company.name} operates a capable but structurally constrained operating model. Throughput delays are not caused by lack of technology; they stem from fragmented decision rights at the point of action, redundant secondary approval loops between Sales and Finance, and unowned handoffs between core systems. Commissioning AI automation before remediating these governance fundamentals would encode existing defects and accelerate friction.
             </p>
+          </div>
+
+          {/* Section 19 — Board-Level Strategic Interpretation View */}
+          <div className="pt-4 border-t border-border space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="label-eyebrow text-accent font-mono uppercase">
+                Section 19 · Board-Level Executive Interpretation
+              </span>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                9 Core Strategic Inquiries
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">1. What is Broken?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  Unowned process handoffs, duplicate pricing sign-offs, and manual SAP re-keying.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">2. Who Owns It?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  Fragmented across {gov.unresolvedOwnershipCount} steps with conflicting or absent decision authority.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">3. Why Is It Happening?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  Informal shadow lanes (WhatsApp) and undocumented commercial concession precedents.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-warn uppercase font-bold block">4. What Does It Cost?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  Est. £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr across delay, rework, and labor duplication.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">5. What Is the Risk?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  {gov.criticalRisksCount} critical operational vulnerabilities; automating now accelerates margin leaks.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">6. What Should We Fix First?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  Consolidate pricing approval under single authority and assign clear SAP ingestion ownership.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">7. What NOT to Automate?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  {gateData.blockedCount} high-risk workflows (commercial discounting &amp; prior auth) are hard-blocked.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">8. What to Automate Safely?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  {gateData.greenCount} low-consequence processes (3-way PO invoice reconciliation) under human oversight.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">9. Expected Outcome?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  £{(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k savings, {computed.measurableOutcomes.decisionTimeReductionDays}d faster turnaround, {computed.measurableOutcomes.riskReductionPercent}% risk reduction.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -355,6 +432,16 @@ function Report() {
                       }`}>
                         {item.measurementType}
                       </span>
+                      {item.dataTier && (
+                        <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase bg-muted/30 text-muted-foreground border border-border">
+                          {item.dataTier}
+                        </span>
+                      )}
+                      {item.resolved && (
+                        <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase bg-signal-good/20 text-signal-good border border-signal-good/30 font-bold">
+                          Remediated
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-4 font-mono">
@@ -379,9 +466,17 @@ function Report() {
                         </ul>
                       </div>
 
-                      <div className="p-2.5 rounded bg-background border border-border font-mono">
-                        <strong className="text-accent text-[9px] uppercase block">Calculation Formula:</strong>
-                        <span className="text-foreground">{item.formula}</span>
+                      <div className="p-2.5 rounded bg-background border border-border font-mono space-y-1">
+                        <div>
+                          <strong className="text-accent text-[9px] uppercase block">Formula:</strong>
+                          <span className="text-foreground">{item.formula}</span>
+                        </div>
+                        {item.calculation && (
+                          <div className="pt-1 border-t border-border/50">
+                            <strong className="text-signal-good text-[9px] uppercase block">Arithmetic Calculation:</strong>
+                            <span className="text-foreground text-[10px]">{item.calculation}</span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex justify-between text-[10px] text-muted-foreground font-mono pt-1">
