@@ -71,13 +71,13 @@ const modules = [
     n: "05",
     title: "Healthcare Intelligence",
     to: "/healthcare",
-    desc: "Giovanni Amato clinical value chain & Length of Stay (LOS) model.",
+    desc: "Clinical value chain handoffs & Length of Stay (LOS) barrier removal.",
   },
   {
     n: "06",
     title: "Hospitality Intelligence",
     to: "/hospitality",
-    desc: "Charles Tan operational friction & 4-state judgment gate.",
+    desc: "Operational friction models & 4-state human judgment gate.",
   },
   {
     n: "07",
@@ -395,14 +395,17 @@ function Landing() {
         <div className="mx-auto max-w-6xl px-6 py-20 md:py-28 relative z-10">
           <div className="inline-flex items-center gap-2 border border-accent/20 bg-accent/5 px-3 py-1 rounded-full text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="size-3" />
-            <span>Better Decisions. Stronger Governance. Measurable Outcomes.</span>
+            <span>OPERATIONAL READINESS &amp; DECISION INTELLIGENCE</span>
           </div>
 
           <h1 className="mt-6 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground font-sans">
             Identify operational risk before it becomes expensive.
           </h1>
           <p className="mt-6 max-w-2xl text-base md:text-lg text-muted-foreground leading-relaxed">
-            OpsArchitect AI evaluates RACI process ownership, decision latency, and workflow friction—providing board and executive teams with actionable operational intelligence. <strong className="text-foreground">Core philosophy: Don't Automate Chaos.</strong>
+            OpsArchitect AI connects strategy, operational signals, ownership, decision rights, action, and measurable outcomes—before organizations automate.
+          </p>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground/85 leading-relaxed">
+            AI can make a broken operating model move faster. OpsArchitect AI identifies structural, ownership, workflow, decision, and governance problems before automation. <strong className="text-foreground">Core philosophy: Don&apos;t Automate Chaos.</strong>
           </p>
 
           {/* First Time User Guidance Helper */}
@@ -498,6 +501,73 @@ function Landing() {
               <p className="text-xs text-muted-foreground leading-relaxed">
                 No automation workflows unlock until operational readiness clears the strict 75/100 benchmark.
               </p>
+            </div>
+          </div>
+
+          {/* Three-Layer Enterprise Architecture Diagram */}
+          <div className="mt-14 border border-border/80 bg-card/60 rounded-xl p-6 sm:p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-4">
+              <div>
+                <div className="text-xs font-mono uppercase tracking-widest text-accent font-semibold">
+                  Three-Layer Enterprise Architecture
+                </div>
+                <div className="text-lg font-bold text-foreground mt-0.5">
+                  ONE CORE ENGINE. MULTIPLE OPERATING CONTEXTS.
+                </div>
+              </div>
+              <div className="text-xs font-mono text-muted-foreground bg-secondary/60 px-3 py-1.5 rounded border border-border/40">
+                STRUCTURE → OWNERSHIP → PROCESS → SIGNAL → DECISION → AUTHORITY → ACTION → OUTCOME → LEARNING
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {/* Layer 1 */}
+              <div className="p-4 rounded-lg bg-background/80 border border-border space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-accent">
+                    Layer 1
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono">
+                    Universal Foundation
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-foreground">Core Operating Intelligence</div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Operational Diagnostics, Process Reality, Workflow Mapping, Signal Intelligence, Ownership Engine, Decision Rights, Bottleneck Detection, Cost of Friction, and AI Readiness.
+                </p>
+              </div>
+
+              {/* Layer 2 */}
+              <div className="p-4 rounded-lg bg-background/80 border border-border space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-rose-400">
+                    Layer 2
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 font-mono">
+                    Domain Extensions
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-foreground">Domain Intelligence</div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Inherits common operating architecture with domain-specific signals: Healthcare 11-Step Value Chain &amp; LOS Barrier Removal; Hospitality Labor vs Occupancy &amp; GOP Friction Models.
+                </p>
+              </div>
+
+              {/* Layer 3 */}
+              <div className="p-4 rounded-lg bg-background/80 border border-border space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+                    Layer 3
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-mono">
+                    Executive / Board
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-foreground">Executive &amp; Governance Intelligence</div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Executive Attention Queue, 10-Dimension Risk-Based Automation Gate, &quot;DO NOT AUTOMATE YET&quot; Dossiers, 90-Day Transformation Sequence, and Board-Level Reporting.
+                </p>
+              </div>
             </div>
           </div>
         </div>

@@ -19,7 +19,7 @@ export interface EvidenceMetadata {
 }
 
 // ----------------------------------------------------------------------
-// Ariana-Inspired Process Reality Types
+// Process Reality Diagnostic Types
 // ----------------------------------------------------------------------
 
 export interface ProcessStepComparison {
@@ -139,6 +139,27 @@ export interface AccountabilityAuthorityGapItem {
   riskSeverity: "CRITICAL" | "HIGH" | "MEDIUM";
   consequence: string;
   recommendedGovernanceChange: string;
+}
+
+// ----------------------------------------------------------------------
+// Strategy → Frontline Translation Layer (Boardroom to Floor Bridge)
+// ----------------------------------------------------------------------
+
+export interface StrategyToFrontlineBridge {
+  id: string;
+  strategicPriority: string;
+  strategicContext: string;
+  operationalSignal: string;
+  isLeadingSignal: boolean;
+  decisionPoint: string;
+  decisionOwnerRole: string;
+  decisionAuthorityRequired: string;
+  authorityGapIdentified: boolean;
+  frontlineAction: string;
+  measurableOutcome: string;
+  feedbackLoop: string;
+  learningGenerated: string;
+  frontlineQuestionAnswered: string; // "What does this priority mean for the person making the decision today?"
 }
 
 // ----------------------------------------------------------------------

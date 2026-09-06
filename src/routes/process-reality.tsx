@@ -22,7 +22,7 @@ import {
 
 const TITLE = "Process Reality Intelligence — OpsArchitect AI";
 const DESC =
-  "Ariana Malusa Process Reality: Designed Process vs. Actual Process, identifying where processes break and where employees compensate without blame.";
+  "Process Reality Intelligence: Designed Process vs. Actual Process, identifying where processes break and where employees compensate without blame.";
 
 export const Route = createFileRoute("/process-reality")({
   head: () => ({
@@ -51,7 +51,7 @@ function ProcessRealityPage() {
           <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
             <Sparkles className="size-3.5 text-accent" />
             <span className="text-muted-foreground">Analysis:</span>
-            <span className="font-semibold text-foreground">Ariana Malusa Reality Framework</span>
+            <span className="font-semibold text-foreground">Process Reality Framework</span>
           </div>
         }
       />

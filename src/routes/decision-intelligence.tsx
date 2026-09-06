@@ -6,6 +6,8 @@ import {
   DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT,
   DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS,
   DEFAULT_IMPACT_GRAPH,
+  DEFAULT_STRATEGY_BRIDGES,
+  getAccountabilityAuthorityAlignmentScore,
 } from "@/lib/decision-intelligence/engine";
 import {
   Sparkles,
@@ -22,6 +24,8 @@ import {
   ChevronRight,
   HelpCircle,
   TrendingUp,
+  Compass,
+  ArrowDown,
 } from "lucide-react";
 
 const TITLE = "Decision Intelligence Engine — OpsArchitect AI";
@@ -41,9 +45,22 @@ export const Route = createFileRoute("/decision-intelligence")({
 });
 
 function DecisionIntelligencePage() {
-  const [activeTab, setActiveTab] = useState<"decision-objects" | "signal-authority" | "accountability-authority" | "impact-graph">("decision-objects");
+  const [activeTab, setActiveTab] = useState<
+    "decision-objects" | "signal-authority" | "accountability-authority" | "strategy-bridge" | "impact-graph"
+  >(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search).get("tab");
+      if (p === "signals") return "signal-authority";
+      if (p === "alignment") return "accountability-authority";
+      if (p === "strategy" || p === "bridge") return "strategy-bridge";
+      if (p === "impact") return "impact-graph";
+    }
+    return "decision-objects";
+  });
+
   const [selectedDecisionId, setSelectedDecisionId] = useState<string>("dec-1");
   const [selectedNodeId, setSelectedNodeId] = useState<string>("node-decision");
+  const alignmentScore = getAccountabilityAuthorityAlignmentScore();
 
   const selectedDecision =
     DEFAULT_DECISION_OBJECTS.find((d) => d.id === selectedDecisionId) ||
@@ -99,14 +116,14 @@ function DecisionIntelligencePage() {
 
           <div className="panel p-5 bg-card border border-border space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Accountability-Authority Gaps</span>
-              <AlertTriangle className="size-4 text-signal-warn" />
+              <span>Accountability–Authority Alignment</span>
+              <AlertTriangle className="size-4 text-signal-bad" />
             </div>
-            <div className="text-2xl font-bold font-mono text-signal-warn">
-              {DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS.length} High-Risk Roles
+            <div className="text-2xl font-bold font-mono text-signal-bad">
+              {alignmentScore.score}/100
             </div>
             <p className="text-[11px] text-muted-foreground">
-              High accountability paired with insufficient decision rights.
+              {alignmentScore.rating} — {alignmentScore.mismatchedRolesCount} of {alignmentScore.totalAuditedRoles} roles lack authority.
             </p>
           </div>
 
@@ -155,6 +172,16 @@ function DecisionIntelligencePage() {
             3. Accountability vs Authority Diagnostic
           </button>
           <button
+            onClick={() => setActiveTab("strategy-bridge")}
+            className={`px-4 py-2 text-xs font-semibold rounded cursor-pointer transition-all ${
+              activeTab === "strategy-bridge"
+                ? "bg-accent text-accent-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+            }`}
+          >
+            4. Strategy → Frontline Translation
+          </button>
+          <button
             onClick={() => setActiveTab("impact-graph")}
             className={`px-4 py-2 text-xs font-semibold rounded cursor-pointer transition-all ${
               activeTab === "impact-graph"
@@ -162,7 +189,7 @@ function DecisionIntelligencePage() {
                 : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
             }`}
           >
-            4. Cross-Functional Impact Chain Graph
+            5. Cross-Functional Impact Chain Graph
           </button>
         </div>
 
@@ -407,6 +434,64 @@ function DecisionIntelligencePage() {
                 </p>
               </div>
 
+              {/* Accountability-Authority Alignment Scorecard */}
+              <div className="p-5 rounded-xl border border-signal-bad/40 bg-signal-bad/5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-signal-bad/20 pb-4">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-signal-bad font-semibold">
+                      Enterprise Diagnostic Metric
+                    </span>
+                    <h4 className="text-base font-bold text-foreground mt-0.5">
+                      Accountability–Authority Alignment Score: {alignmentScore.score}/100
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Distinction: A person can be accountable without having the authority required to influence the outcome.
+                    </p>
+                  </div>
+                  <div className="text-right font-mono">
+                    <span className="text-[10px] text-muted-foreground uppercase block">Diagnostic Rating</span>
+                    <span className="px-2.5 py-1 rounded text-xs font-bold bg-signal-bad/20 text-signal-bad border border-signal-bad/30 uppercase">
+                      {alignmentScore.rating}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-4 text-xs">
+                  <div className="p-3 rounded bg-card/70 border border-border space-y-1">
+                    <span className="text-[10px] text-muted-foreground uppercase block">Audited Roles</span>
+                    <span className="font-mono text-base font-bold text-foreground">{alignmentScore.totalAuditedRoles} Key Roles</span>
+                    <span className="text-[10px] text-muted-foreground block">Frontline &amp; Supervisory</span>
+                  </div>
+                  <div className="p-3 rounded bg-card/70 border border-border space-y-1">
+                    <span className="text-[10px] text-muted-foreground uppercase block">Authority Mismatches</span>
+                    <span className="font-mono text-base font-bold text-signal-bad">{alignmentScore.mismatchedRolesCount} Blocked Roles</span>
+                    <span className="text-[10px] text-muted-foreground block">Responsible without Authority</span>
+                  </div>
+                  <div className="p-3 rounded bg-card/70 border border-border space-y-1">
+                    <span className="text-[10px] text-muted-foreground uppercase block">Escalation Dead-Time</span>
+                    <span className="font-mono text-base font-bold text-signal-warn">+{alignmentScore.avgEscalationLatencyHours}h Latency</span>
+                    <span className="text-[10px] text-muted-foreground block">Signal to Decision Gap</span>
+                  </div>
+                  <div className="p-3 rounded bg-card/70 border border-border space-y-1">
+                    <span className="text-[10px] text-muted-foreground uppercase block">Daily Friction Drag</span>
+                    <span className="font-mono text-base font-bold text-signal-bad">£{alignmentScore.totalCostOfDelayPerDay.toLocaleString()}/day</span>
+                    <span className="text-[10px] text-muted-foreground block">Cost of Inaction &amp; Delay</span>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <span className="label-eyebrow text-muted-foreground">Identified Governance Gaps:</span>
+                  <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+                    {alignmentScore.keyGaps.map((gap, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="text-signal-bad font-mono font-bold">•</span>
+                        <span>{gap}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
               <div className="grid gap-4 md:grid-cols-3">
                 {DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS.map((gap) => (
                   <div key={gap.id} className="p-5 rounded-xl border border-border bg-background/60 space-y-4 text-xs flex flex-col justify-between">
@@ -446,7 +531,122 @@ function DecisionIntelligencePage() {
           </div>
         )}
 
-        {/* TAB 4: Cross-Functional Impact Chain Graph */}
+        {/* TAB 4: Strategy → Frontline Translation Layer */}
+        {activeTab === "strategy-bridge" && (
+          <div className="space-y-6">
+            <div className="panel p-6 bg-card border border-border space-y-6">
+              <div className="border-b border-border pb-4">
+                <div className="inline-flex items-center gap-2 text-accent font-mono text-xs font-semibold uppercase">
+                  <Compass className="size-4" />
+                  <span>Translation Architecture: Boardroom to Frontline</span>
+                </div>
+                <h3 className="text-lg font-bold text-foreground mt-1">
+                  Strategy → Frontline Operational Decision Bridge
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Strategy must not remain an executive statement. The platform converts strategic priorities into leading signals, decision rights, authority, and frontline actions—answering: <strong className="text-foreground">&quot;What does this strategic priority mean for the person making the decision today?&quot;</strong>
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-mono text-muted-foreground bg-secondary/50 p-2.5 rounded border border-border/50">
+                  <span className="text-accent font-semibold">STRATEGY</span>
+                  <ArrowRight className="size-3" />
+                  <span>LEADING SIGNAL</span>
+                  <ArrowRight className="size-3" />
+                  <span>DECISION</span>
+                  <ArrowRight className="size-3" />
+                  <span>OWNER</span>
+                  <ArrowRight className="size-3" />
+                  <span>AUTHORITY</span>
+                  <ArrowRight className="size-3" />
+                  <span>ACTION</span>
+                  <ArrowRight className="size-3" />
+                  <span>OUTCOME</span>
+                  <ArrowRight className="size-3" />
+                  <span className="text-emerald-400 font-semibold">LEARNING</span>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                {DEFAULT_STRATEGY_BRIDGES.map((bridge) => (
+                  <div key={bridge.id} className="p-6 rounded-xl border border-border bg-background/60 space-y-5">
+                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-border pb-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold bg-accent/20 text-accent uppercase">
+                            Strategic Priority
+                          </span>
+                          <span className="px-2 py-0.5 rounded font-mono text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            Leading Signal First
+                          </span>
+                        </div>
+                        <h4 className="text-base font-bold text-foreground mt-1.5">{bridge.strategicPriority}</h4>
+                        <p className="text-xs text-muted-foreground mt-0.5">{bridge.strategicContext}</p>
+                      </div>
+                    </div>
+
+                    {/* Operational Core Answer Banner */}
+                    <div className="p-4 rounded-lg bg-card border-l-4 border-l-accent border border-border space-y-1">
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-accent font-semibold">
+                        Frontline Operational Translation
+                      </div>
+                      <p className="text-xs text-foreground font-medium leading-relaxed">
+                        {bridge.frontlineQuestionAnswered}
+                      </p>
+                    </div>
+
+                    {/* Handoff Chain Grid */}
+                    <div className="grid gap-3 md:grid-cols-3 text-xs">
+                      <div className="p-3.5 rounded bg-card border border-border space-y-1.5">
+                        <span className="label-eyebrow text-signal-bad">1. Leading Operational Signal</span>
+                        <p className="text-foreground font-semibold text-xs">{bridge.operationalSignal}</p>
+                        <span className="text-[10px] text-muted-foreground block pt-1">
+                          vs. Lagging KPI: Signal is actionable BEFORE the failure cascades.
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 rounded bg-card border border-border space-y-1.5">
+                        <span className="label-eyebrow text-accent">2. Decision &amp; Owner</span>
+                        <div className="font-semibold text-foreground">{bridge.decisionPoint}</div>
+                        <div className="pt-1 text-[11px] text-muted-foreground">
+                          Decision Owner: <strong className="text-foreground">{bridge.decisionOwnerRole}</strong>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded bg-card border border-signal-warn/30 space-y-1.5">
+                        <span className="label-eyebrow text-signal-warn">3. Authority Required &amp; Gap</span>
+                        <p className="text-foreground text-xs leading-relaxed">{bridge.decisionAuthorityRequired}</p>
+                        {bridge.authorityGapIdentified && (
+                          <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-mono bg-signal-bad/20 text-signal-bad font-semibold uppercase">
+                            Authority Gap Flagged
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Action, Outcome & Learning Loop */}
+                    <div className="grid gap-3 md:grid-cols-3 text-xs">
+                      <div className="p-3.5 rounded bg-secondary/40 border border-border space-y-1">
+                        <span className="label-eyebrow text-muted-foreground">4. Frontline Action</span>
+                        <p className="text-foreground">{bridge.frontlineAction}</p>
+                      </div>
+
+                      <div className="p-3.5 rounded bg-signal-good/10 border border-signal-good/30 space-y-1">
+                        <span className="label-eyebrow text-signal-good">5. Measurable Outcome</span>
+                        <p className="text-foreground font-medium">{bridge.measurableOutcome}</p>
+                      </div>
+
+                      <div className="p-3.5 rounded bg-card border border-border space-y-1">
+                        <span className="label-eyebrow text-accent">6. Closed-Loop Learning</span>
+                        <p className="text-muted-foreground text-[11px]">{bridge.learningGenerated}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: Cross-Functional Impact Chain Graph */}
         {activeTab === "impact-graph" && (
           <div className="space-y-6">
             <div className="panel p-6 bg-card border border-border space-y-6">

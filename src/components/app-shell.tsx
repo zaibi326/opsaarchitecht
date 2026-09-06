@@ -21,6 +21,7 @@ import {
   Scale,
   Activity,
   Globe,
+  DollarSign,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -45,44 +46,41 @@ export interface NavGroup {
 
 const navGroups: NavGroup[] = [
   {
-    groupName: "Core Intelligence (Layer 1)",
+    groupName: "Executive",
     items: [
-      { to: "/dashboard", label: "Executive Dashboard", index: "00", icon: Layers },
-      { to: "/diagnostics", label: "Operational Diagnostics", index: "01", icon: Sparkles },
-      { to: "/process-reality", label: "Process Reality", index: "02", icon: Workflow, badge: "Ariana" },
-      { to: "/workflow", label: "Workflow Mapping", index: "03", icon: Workflow },
-      { to: "/ownership", label: "Ownership Engine", index: "04", icon: ShieldAlert },
-      { to: "/decision-intelligence", label: "Decision Intelligence", index: "05", icon: Target, badge: "New" },
-      { to: "/bottlenecks", label: "Bottleneck Detection", index: "06", icon: ShieldAlert },
-      { to: "/recommendations", label: "Recommendations", index: "07", icon: CheckSquare },
+      { to: "/dashboard", label: "Executive Dashboard", index: "01", icon: Layers },
+      { to: "/report", label: "Executive Report", index: "02", icon: FileText, badge: "Board" },
     ],
   },
   {
-    groupName: "Execution & Automation",
+    groupName: "Core Operating Intelligence",
     items: [
-      { to: "/blueprint", label: "Automation Blueprint", index: "08", icon: Layers },
-      { to: "/automations", label: "Automation Engine", index: "09", icon: Cpu },
+      { to: "/diagnostics", label: "Operational Diagnostics", index: "03", icon: Sparkles },
+      { to: "/process-reality", label: "Process Reality", index: "04", icon: Workflow },
+      { to: "/workflow", label: "Workflow Mapping", index: "05", icon: Workflow },
+      { to: "/decision-intelligence", label: "Signal Intelligence", index: "06", icon: Target },
+      { to: "/ownership", label: "Ownership Engine", index: "07", icon: ShieldAlert },
+      { to: "/decision-intelligence", label: "Decision Intelligence", index: "08", icon: Target },
+      { to: "/bottlenecks", label: "Bottleneck Detection", index: "09", icon: ShieldAlert },
+      { to: "/bottlenecks", label: "Cost of Friction", index: "10", icon: DollarSign },
+      { to: "/readiness", label: "AI Readiness", index: "11", icon: CheckSquare },
     ],
   },
   {
-    groupName: "Domain Intelligence (Layers 2 & 3)",
+    groupName: "Domain Intelligence",
     items: [
-      { to: "/healthcare", label: "Healthcare Intelligence", index: "10", icon: HeartPulse, badge: "Giovanni" },
-      { to: "/hospitality", label: "Hospitality Intelligence", index: "11", icon: Building2, badge: "Charles" },
+      { to: "/healthcare", label: "Healthcare Intelligence", index: "12", icon: HeartPulse },
+      { to: "/hospitality", label: "Hospitality Intelligence", index: "13", icon: Building2 },
     ],
   },
   {
-    groupName: "Governance & Gates",
+    groupName: "Governance & Execution",
     items: [
-      { to: "/governance", label: "Governance & Gate", index: "12", icon: Scale, badge: "Risk Gate" },
-      { to: "/readiness", label: "AI Readiness Assessment", index: "13", icon: CheckSquare },
-    ],
-  },
-  {
-    groupName: "Executive & Board",
-    items: [
-      { to: "/report", label: "Executive Report", index: "14", icon: FileText, badge: "Board" },
-      { to: "/modules", label: "Platform Architecture", index: "15", icon: Layers },
+      { to: "/governance", label: "Governance & Gate", index: "14", icon: Scale, badge: "Risk Gate" },
+      { to: "/recommendations", label: "Recommendations", index: "15", icon: CheckSquare },
+      { to: "/governance", label: "Do Not Automate Yet", index: "16", icon: ShieldAlert, badge: "Gate" },
+      { to: "/blueprint", label: "Automation Blueprint", index: "17", icon: Layers },
+      { to: "/automations", label: "Automation Engine", index: "18", icon: Cpu },
     ],
   },
 ];
@@ -263,7 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   const Icon = item.icon;
                   return (
                     <Link
-                      key={item.to}
+                      key={`${item.label}-${item.to}`}
                       to={item.to}
                       activeProps={{
                         className:
@@ -397,7 +395,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-4 overflow-x-auto px-5 py-3">
               {navGroups.flatMap((g) => g.items).map((item) => (
                 <Link
-                  key={item.to}
+                  key={`${item.label}-${item.to}`}
                   to={item.to}
                   activeProps={{
                     className: "text-foreground font-semibold border-b border-accent pb-0.5",
@@ -426,7 +424,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {group.items.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <CommandItem key={item.to} onSelect={() => handleNavigate(item.to)}>
+                  <CommandItem key={`${item.label}-${item.to}`} onSelect={() => handleNavigate(item.to)}>
                     <Icon className="mr-2 size-4 text-accent" />
                     <span>{item.label}</span>
                     <span className="ml-auto text-[10px] font-mono opacity-50">{item.index}</span>

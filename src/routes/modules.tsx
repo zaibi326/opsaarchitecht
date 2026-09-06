@@ -53,7 +53,7 @@ const ALL_MODULES = [
     title: "Process Reality Assessment",
     path: "/process-reality",
     icon: Workflow,
-    badge: "Layer 1: Ariana Reality",
+    badge: "Layer 1: Process Reality",
     desc: "Designed Process vs. Actual Process comparison, identifying manual workarounds, shadow lanes, and employee compensation for broken workflows without worker blame.",
     outcome:
       "Exposes where official workflows fail on the floor and quantifies the annual labor cost spent manually bridging broken handoffs.",
@@ -123,7 +123,7 @@ const ALL_MODULES = [
     title: "Healthcare Decision Intelligence",
     path: "/healthcare",
     icon: HeartPulse,
-    badge: "Layer 3: Giovanni Amato",
+    badge: "Domain: Healthcare Intelligence",
     desc: "11-step clinical/financial value chain handoff mapping, Length of Stay (LOS) multi-role alignment scenario, and pre-service denial pre-emption.",
     outcome:
       "Surfaces tomorrow's clinical denial and avoidable days while operational decisions remain actionable.",
@@ -133,8 +133,8 @@ const ALL_MODULES = [
     title: "Hospitality Intelligence",
     path: "/hospitality",
     icon: Building2,
-    badge: "Layer 2: Charles Tan",
-    desc: "Charles Tan's real-world operational friction models, 4-state human judgment gate, and live multi-variable stress testing lab.",
+    badge: "Domain: Hospitality Intelligence",
+    desc: "Real-world operational friction models, 4-state human judgment gate, and live multi-variable stress testing lab.",
     outcome:
       "Prevents automating chaos by enforcing physical readiness reconciliation, F&B load checks, and context-aware revenue governance.",
   },

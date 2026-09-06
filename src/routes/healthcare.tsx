@@ -32,7 +32,7 @@ import {
 
 const TITLE = "Healthcare Decision Intelligence — OpsArchitect AI";
 const DESC =
-  "Giovanni Amato Healthcare Operational Decision Intelligence: 11-step value chain handoffs, Length of Stay (LOS) closed-loop barrier removal, and Revenue Cycle denial pre-emption.";
+  "Healthcare Operational Decision Intelligence: 11-step value chain handoffs, Length of Stay (LOS) closed-loop barrier removal, and Revenue Cycle denial pre-emption.";
 
 export const Route = createFileRoute("/healthcare")({
   head: () => ({
@@ -66,7 +66,7 @@ function HealthcarePage() {
   return (
     <AppShell>
       <PageHeader
-        module="Layer 3 — Domain Intelligence"
+        module="Layer 2 — Domain Intelligence"
         title="Healthcare Decision Intelligence"
         intro="STRATEGY → OPERATIONAL SIGNAL → DECISION AUTHORITY → ACTION → MEASURABLE OUTCOME. Mapped by critical handoffs and decision rights rather than department silos."
         actions={
@@ -74,7 +74,7 @@ function HealthcarePage() {
             <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
               <HeartPulse className="size-3.5 text-rose-500" />
               <span className="text-muted-foreground">Framework:</span>
-              <span className="font-semibold text-foreground">Giovanni Amato Decision Model</span>
+              <span className="font-semibold text-foreground">Healthcare Decision Model</span>
             </div>
           </div>
         }

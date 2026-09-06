@@ -3,6 +3,7 @@ import type {
   SignalAuthorityAlignmentItem,
   AccountabilityAuthorityGapItem,
   ImpactGraphData,
+  StrategyToFrontlineBridge,
 } from "../enterprise/types";
 
 export const DEFAULT_DECISION_OBJECTS: DecisionObject[] = [
@@ -291,3 +292,141 @@ export const DEFAULT_IMPACT_GRAPH: ImpactGraphData = {
     { id: "e6", from: "node-financial", to: "node-outcome", label: "Remediated by" },
   ],
 };
+
+// ----------------------------------------------------------------------
+// Strategy → Frontline Translation Bridges (Boardroom to Frontline)
+// ----------------------------------------------------------------------
+
+export const DEFAULT_STRATEGY_BRIDGES: StrategyToFrontlineBridge[] = [
+  {
+    id: "stb-1",
+    strategicPriority: "Reduce Inpatient Avoidable Days & Optimize Length of Stay (LOS)",
+    strategicContext:
+      "Board directive to release inpatient bed capacity for scheduled surgical procedures while decreasing overall non-reimbursed acute stay duration.",
+    operationalSignal:
+      "Discharge barrier unresolved for >24 hours (PICC line antibiotic placement stalled awaiting post-acute bed confirmation).",
+    isLeadingSignal: true,
+    decisionPoint:
+      "Authorize transitional ambulatory home-infusion placement voucher vs keeping patient in acute care bed.",
+    decisionOwnerRole: "Floor Case Manager / Charge Nurse",
+    decisionAuthorityRequired:
+      "Discretionary transitional placement authorization up to $1,500 without Physician-in-Chief committee loop.",
+    authorityGapIdentified: true,
+    frontlineAction:
+      "Authorize approved home-infusion provider and release acute hospital bed by 11:00 AM.",
+    measurableOutcome:
+      "1.4 avoidable inpatient days eliminated ($2,800 direct savings) and acute bed released immediately for cardiac surgical admission.",
+    feedbackLoop:
+      "Daily discharge multidisciplinary huddle reviews placement turnaround time and reconciles voucher usage against departmental budget.",
+    learningGenerated:
+      "Early ambulatory referral protocol automated into electronic medical records for recurring antibiotic infusion cases.",
+    frontlineQuestionAnswered:
+      "What does this priority mean for the person making the decision today? It means the Case Manager can immediately authorize a home placement service voucher today rather than leaving the patient stranded in an acute bed for 48 hours waiting for multi-level committee signatures.",
+  },
+  {
+    id: "stb-2",
+    strategicPriority: "Protect Gross Operating Profit (GOP) Margin Against Spot Labor Inflation",
+    strategicContext:
+      "Executive committee mandate to insulate property GOP from fluctuating banquet volumes and overtime penalty rates without sacrificing guest satisfaction.",
+    operationalSignal:
+      "Labor hours deployment diverging from actual banquet departure and covers velocity during shift hour 3.",
+    isLeadingSignal: true,
+    decisionPoint:
+      "Dynamic shift flex (+/- 15% staff release or on-call trigger) based on live covers curve.",
+    decisionOwnerRole: "Floor Operations Supervisor",
+    decisionAuthorityRequired:
+      "Direct authority to adjust shift end times within pre-cleared union-compliant flex window without central GM pre-approval.",
+    authorityGapIdentified: true,
+    frontlineAction:
+      "Execute staggered early release for 6 banquet service staff as event wraps up.",
+    measurableOutcome:
+      "£1,840 in unbudgeted labor friction prevented on a single banquet shift; property GOP protected.",
+    feedbackLoop:
+      "Shift scheduling engine logs real departure curve to update tomorrow's banquet staffing roster.",
+    learningGenerated:
+      "System refines the property's operational fingerprint for corporate vs private weekend event staffing patterns.",
+    frontlineQuestionAnswered:
+      "What does this priority mean for the person making the decision today? It means the banquet supervisor has the authorized autonomy to flex shift hours on the floor right now when covers drop, instead of watching labor costs pile up while waiting for an off-property manager to answer the phone.",
+  },
+  {
+    id: "stb-3",
+    strategicPriority: "Accelerate Commercial Deal Velocity & Protect Gross Margins (>32%)",
+    strategicContext:
+      "C-suite target to shorten enterprise deal cycle from 90 to 45 days while preventing deal quarter-slippage.",
+    operationalSignal:
+      "Commercial quote turnaround queue exceeds 48 hours for Tier-1 multi-site prospective client.",
+    isLeadingSignal: true,
+    decisionPoint:
+      "Authorize bounded commercial concession (up to 4% volume discount) on multi-year SaaS and implementation contract.",
+    decisionOwnerRole: "Regional Sales Director",
+    decisionAuthorityRequired:
+      "Tiered discount delegation up to 5% variance for deals maintaining >32% gross margin floor.",
+    authorityGapIdentified: true,
+    frontlineAction:
+      "Sign off on proposal terms within CRM and deliver finalized commercial agreement to client within 4 hours.",
+    measurableOutcome:
+      "Deal cycle compressed from 96 hours to 3.8 hours; £380k contract signed within the quarter; pipeline slip eliminated.",
+    feedbackLoop:
+      "Weekly revenue governance meeting reviews all delegated margin exceptions against post-sale implementation profitability.",
+    learningGenerated:
+      "Automated margin floor validation eliminates 100% of routine finance controller escalation queues.",
+    frontlineQuestionAnswered:
+      "What does this priority mean for the person making the decision today? It means the Sales Director can confidently finalize and sign contract revisions with the client today inside predefined financial guardrails, without letting high-value deals stall in a controller inbox.",
+  },
+];
+
+// ----------------------------------------------------------------------
+// Accountability–Authority Alignment Score Engine
+// ----------------------------------------------------------------------
+
+export interface AlignmentScoreResult {
+  score: number; // 0-100
+  rating: "CRITICAL MISALIGNMENT" | "MODERATE MISALIGNMENT" | "HEALTHY ALIGNMENT";
+  totalAuditedRoles: number;
+  mismatchedRolesCount: number;
+  alignedRolesCount: number;
+  avgEscalationLatencyHours: number;
+  totalCostOfDelayPerDay: number;
+  keyGaps: string[];
+}
+
+export function getAccountabilityAuthorityAlignmentScore(): AlignmentScoreResult {
+  const gaps = DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS;
+  const signalAlignments = DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT;
+
+  const totalAuditedRoles = gaps.length + 3; // 6 total key operational roles analyzed
+  const mismatchedRolesCount = gaps.filter((g) => g.isMismatched).length;
+  const alignedRolesCount = totalAuditedRoles - mismatchedRolesCount;
+
+  // Calculate percentage alignment
+  const score = Math.round((alignedRolesCount / totalAuditedRoles) * 100);
+
+  const rating =
+    score < 50
+      ? "CRITICAL MISALIGNMENT"
+      : score < 75
+      ? "MODERATE MISALIGNMENT"
+      : "HEALTHY ALIGNMENT";
+
+  const totalLatency = signalAlignments.reduce((acc, s) => acc + s.latencyGapHours, 0);
+  const avgEscalationLatencyHours = Math.round((totalLatency / signalAlignments.length) * 10) / 10;
+
+  const totalCostOfDelayPerDay = signalAlignments.reduce((acc, s) => acc + s.costOfDelayPerDay, 0);
+
+  const keyGaps = [
+    "Frontline operators are held accountable for operational KPIs (LOS, Labor %, Conversion) without authority to approve variances or direct spend.",
+    "Decisions must traverse an average 3.2-tier escalation ladder, generating an average 46.3-hour dead-time latency gap.",
+    "Shadow communication channels and informal approvals are routinely used to bypass formal rigid authorization bottlenecks.",
+  ];
+
+  return {
+    score,
+    rating,
+    totalAuditedRoles,
+    mismatchedRolesCount,
+    alignedRolesCount,
+    avgEscalationLatencyHours,
+    totalCostOfDelayPerDay,
+    keyGaps,
+  };
+}

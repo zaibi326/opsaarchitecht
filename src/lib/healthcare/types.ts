@@ -1,4 +1,4 @@
-// Giovanni Amato Healthcare Decision Intelligence Layer 3 Types
+// Healthcare Decision Intelligence Domain Intelligence Types
 
 export type HealthcareValueChainStep =
   | "Referral"
