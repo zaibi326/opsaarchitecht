@@ -1233,7 +1233,7 @@ export function HospitalityPage() {
                               Handoff Fractures Detected ({liveResult.handoffFracturesIdentified.length})
                             </span>
                             <span className="font-mono text-[11px]">
-                              Total COI: £{liveResult.handoffFracturesIdentified.reduce((acc, f) => acc + f.costOfInaction, 0).toLocaleString()}
+                              Total COI: £{liveResult.handoffFracturesIdentified.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
                             </span>
                           </div>
                           <div className="space-y-2 pt-1">
@@ -1353,7 +1353,7 @@ export function HospitalityPage() {
                     Total Cost of Inaction (COI)
                   </div>
                   <div className="text-xl font-bold font-mono text-rose-400 mt-1">
-                    £{handoffFracturesData.reduce((acc, f) => acc + f.costOfInaction, 0).toLocaleString()}
+                    £{handoffFracturesData.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
                   </div>
                   <div className="text-[10px] text-muted-foreground mt-0.5">Aggregated floor exposure</div>
                 </div>
@@ -1365,7 +1365,7 @@ export function HospitalityPage() {
                   <div className="text-xl font-bold font-mono text-amber-400 mt-1">
                     {handoffFracturesData.length > 0
                       ? Math.round(
-                          handoffFracturesData.reduce((acc, f) => acc + f.estimatedLatencyMinutes, 0) /
+                          handoffFracturesData.reduce((acc: number, f: HandoffFractureRecord) => acc + f.estimatedLatencyMinutes, 0) /
                             handoffFracturesData.length,
                         )
                       : 0}{" "}
@@ -1438,7 +1438,7 @@ export function HospitalityPage() {
                       desc: "Informal WhatsApp or hallway agreements bypassing audit logs and PMS.",
                     },
                   ].map((archetype, aIdx) => {
-                    const count = handoffFracturesData.filter((f) => f.fractureType === archetype.type).length;
+                    const count = handoffFracturesData.filter((f: HandoffFractureRecord) => f.fractureType === archetype.type).length;
                     return (
                       <div
                         key={aIdx}
