@@ -21,6 +21,9 @@ import {
   X,
   Search,
   Building2,
+  Target,
+  Scale,
+  HeartPulse,
 } from "lucide-react";
 
 export const Route = createFileRoute("/modules")({

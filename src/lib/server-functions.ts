@@ -1033,8 +1033,8 @@ export const evaluateHospitalityDecision = createServerFn({ method: "POST" })
     conflictingSignals?: boolean;
   }) => d)
   .handler(async ({ data }) => {
-    const { evaluateDecisionGate } = await import("./hospitality/engine");
-    return evaluateDecisionGate(data);
+    const { evaluateDynamicDecision } = await import("./hospitality/engine");
+    return evaluateDynamicDecision(data as any);
   });
 
 export const runHospitalityStressTest = createServerFn({ method: "POST" })
