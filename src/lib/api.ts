@@ -82,5 +82,15 @@ export const evaluateLiveHospitalityDecision = async (data: { input: any; mode?:
 export const getDataQualityMetrics = async (data: { input: any }) =>
   (fn.getDataQualityMetrics as any)({ data });
 
+export const getHospitalityHandoffFractures = async (data?: { input?: any }) =>
+  (fn.getHospitalityHandoffFractures as any)({ data });
+
+export const getRelationshipCapitalAnalysis = async (data?: { input?: any }) =>
+  (fn.getRelationshipCapitalAnalysis as any)({ data });
+
+export const getDepartmentalSiloReports = async (data?: { input?: any }) =>
+  (fn.getDepartmentalSiloReports as any)({ data });
+
+
 
 

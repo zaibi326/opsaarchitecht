@@ -28,11 +28,16 @@ export interface FailureModeRecord {
   title: string;
   signal: string;
   context: string;
+  failureMode?: string;
+  rootCause?: string;
   affectedDepartment: string;
   failedHandoff: string;
   decisionOwner: string;
   authorityOwner: string;
+  authorityBoundary?: string;
+  decisionState?: DecisionStatus;
   intervention: string;
+  humanIntervention?: string;
   outcome: string;
   financialExposure: string;
   learning: string;
@@ -102,6 +107,8 @@ export interface DynamicFinancialExposure {
   potentialMarginLoss: number;
   laborOverrun: number;
   wasteVariance: number;
+  relationshipCapitalPreserved?: number;
+  guestCompensationExposure?: number;
   calculationBreakdown: Array<{
     factor: string;
     formula: string;
@@ -138,6 +145,8 @@ export interface OperationalFingerprint {
   organizationId: string;
   hotelName: string;
   isRealData: boolean;
+  keyPersonDependencyScore?: number;
+  siloFrictionIndex?: number;
   metrics: {
     decisionLatencyMinutes: number;
     handoffLatencyMinutes: number;
@@ -149,6 +158,8 @@ export interface OperationalFingerprint {
     pickupPacingAccuracyPercent: number;
     overrideFrequencyPercent: number;
     exceptionFrequencyPercent: number;
+    keyPersonDependencyScore?: number;
+    siloFrictionIndex?: number;
   };
   recurringFailureModes: Array<{
     code: FailureModeCode;
@@ -156,6 +167,24 @@ export interface OperationalFingerprint {
     department: string;
     impactRating: "High" | "Medium" | "Low";
   }>;
+  recurringHandoffFractures?: Array<{
+    type: HandoffFractureType;
+    count: number;
+    departmentPair: string;
+    impact: string;
+  }>;
+  recurringOwnershipGaps?: Array<{
+    area: string;
+    unresolvedOccurrences: number;
+    authorityMismatch: string;
+  }>;
+  recurringRelationshipDependencies?: Array<{
+    personOrRole: string;
+    counterparty: string;
+    criticality: "CRITICAL" | "HIGH" | "MEDIUM";
+    institutionalizationStatus: string;
+  }>;
+  structuralWeaknesses?: string[];
   learnedBehaviorRules: string[];
   historicalTracesCount: number;
   lastUpdated: string;
@@ -341,13 +370,151 @@ export interface ImportValidationResult {
   parsedSummary: Record<string, any>;
 }
 
+// ==========================================
+// FLOOR OPERATIONAL HANDOFFS & SILOS
+// ==========================================
+
+export type HandoffFractureType =
+  | "MISSING_HANDOFF"
+  | "DELAYED_HANDOFF"
+  | "CONFLICTING_STATUS"
+  | "DUPLICATED_APPROVAL"
+  | "INFORMATION_LATENCY"
+  | "OWNERSHIP_AMBIGUITY"
+  | "SHADOW_BACKCHANNEL";
+
+export type DepartmentName =
+  | "Front Office"
+  | "Housekeeping"
+  | "Maintenance"
+  | "Revenue Management"
+  | "Reservations"
+  | "Food & Beverage"
+  | "Corporate Sales"
+  | "Concierge & VIP Services";
+
+export interface HandoffFractureRecord {
+  id: string;
+  sourceDepartment: DepartmentName;
+  destinationDepartment: DepartmentName;
+  fractureType: HandoffFractureType;
+  title: string;
+  operationalConsequence: string;
+  estimatedLatencyMinutes: number;
+  costOfInaction: number;
+  rootCause: string;
+  remediationProtocol: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM";
+  timestamp?: string;
+}
+
+export interface DepartmentalSiloReport {
+  id: string;
+  departmentA?: string;
+  departmentB?: string;
+  departmentsInConflict: DepartmentName[];
+  telemetryDiscrepancy: string;
+  operationalConsequence: string;
+  costOfInaction: number;
+  estimatedFinancialExposure?: number;
+  frictionIndex?: number;
+  frictionSeverity?: "CRITICAL" | "HIGH" | "MEDIUM";
+  realignmentAction: string;
+  recommendedRealignment?: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM";
+}
+
+export interface RaciRoleAssignment {
+  step: string;
+  domain: string;
+  responsible: string; // Floor operator
+  accountable: string; // Legitimate decision authority
+  consulted: string[]; // Input providers
+  informed: string[]; // Notifications
+  authorityMatch: boolean;
+  authorityAmbiguityWarning?: string;
+}
+
+// ==========================================
+// RELATIONSHIP CAPITAL & CONTINUITY ARCHITECTURE
+// ==========================================
+
+export type RelationshipType =
+  | "DIAGONAL_COORDINATION"
+  | "KEY_PERSON_DEPENDENCY"
+  | "TACIT_KNOWLEDGE"
+  | "INFORMAL_CHANNEL"
+  | "INFORMAL_WORKAROUND"
+  | "CROSS_DEPT_FAVOR"
+  | "TACIT_KNOWLEDGE_HOLDER"
+  | "VENDOR_CHURN_PROTECTION"
+  | "CRISIS_RESOLVER";
+
+export type InstitutionalThresholdStatus =
+  | "PERSONAL_UNDOCUMENTED"
+  | "COORDINATION_CHANNEL"
+  | "INSTITUTIONAL_PROTOCOL_RECOMMENDED"
+  | "INSTITUTIONALIZED";
+
+export interface RelationshipCapitalAsset {
+  id: string;
+  personName?: string;
+  role?: string;
+  primaryOwnerName: string;
+  primaryOwnerRole: string;
+  sourceDepartment: DepartmentName;
+  counterpartyName: string;
+  counterpartyRoleOrEntity: string;
+  counterpartyDepartment: DepartmentName;
+  departmentA?: string;
+  departmentB?: string;
+  relationshipType: RelationshipType;
+  operationalContext: string;
+  criticality: "CRITICAL" | "HIGH" | "MEDIUM";
+  keyPersonDependencyRisk?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  hiddenFrictionRiskScore: number; // 0-100 dependency risk if person departs
+  tacitKnowledgeSummary?: string;
+  operationalFragility?: string;
+  departureImpactDetail: string;
+  institutionalStatus: InstitutionalThresholdStatus;
+  institutionalProtocolId?: string;
+}
+
+export interface InstitutionalThresholdProtocol {
+  id: string;
+  assetId?: string;
+  relationshipAssetId: string;
+  title: string;
+  protocolName?: string;
+  sourceRole: string;
+  targetRole: string;
+  formalizedRole?: string;
+  authorizedInterface?: string;
+  authorizedCoordinationChannel: string;
+  escalationRule: string;
+  escalationLadder?: string;
+  slaResponseMinutes?: number;
+  backupOwnerRole: string;
+  redundantBackupRoles?: string[];
+  standardOperatingProcedure: string;
+  standardOperatingProcedureRef?: string;
+  status: "DRAFT" | "RECOMMENDED" | "ACTIVE_INSTITUTIONALIZED";
+  institutionalThresholdStatus?: "INSTITUTIONALIZED" | "DRAFT" | "RECOMMENDED";
+  dateEstablished: string;
+}
+
+// ==========================================
+// LIVE DECISION INPUT & OUTPUT
+// ==========================================
+
 export interface LiveDecisionInput {
   domain:
     | "FB_CAPACITY"
     | "HOUSEKEEPING_TURNOVER"
     | "REVENUE_PICKUP"
     | "ROOM_RECONCILIATION"
-    | "RESERVATION_POLICY";
+    | "RESERVATION_POLICY"
+    | "RELATIONSHIP_CONTINUITY";
   propertyContext?: {
     hotelName?: string;
     totalRooms?: number;
@@ -386,12 +553,23 @@ export interface LiveDecisionInput {
     | "DIRTY";
   roomMaintenanceStatus?: "RESOLVED" | "OPEN_LOCKOUT" | "IN_PROGRESS" | "CLEAR";
   roomAuthorizedReleaseOwner?: string;
+  roomPhysicalReality?: "READY" | "DEFECT_FOUND" | "INSPECTION_INCOMPLETE" | "OCCUPIED_LUGGAGE" | "UNAVAILABLE";
   // Case 5 Reservation & No-Show Fields
   resGuestTier?: "VIP_TIER_1" | "VIP_TIER_2" | "CORPORATE_KEY" | "STANDARD";
   resCorporateAccountAnnualValue?: number;
   resFlightDelayedOrCancelled?: boolean;
   resHasSevereWeatherClause?: boolean;
   resRoomNightRate?: number;
+  resRatePlanType?: "NON_REFUNDABLE" | "FLEXIBLE" | "CORPORATE_MSA" | "GROUP_MASTER" | "OTA_STANDARD";
+  resGuaranteeTerms?: "CREDIT_CARD_GUARANTEED" | "COMPANY_BILLBACK" | "DEPOSIT_PAID" | "UNGUARANTEED_6PM";
+  resCancellationCutoffTimePassed?: boolean;
+  // Contextual & Governance Conditionals
+  tacitContextMissing?: boolean;
+  conflictingDepartmentTelemetry?: boolean;
+  handoffLatencyMinutes?: number;
+  unauthorizedReleaseAttempt?: boolean;
+  activeKeyPersonDependency?: boolean;
+  customContextNotes?: string;
   // Metadata
   isDemo?: boolean;
 }
@@ -409,9 +587,15 @@ export interface LiveDecisionOutput {
     roomReadinessRisk?: string;
     ownershipClarity: string;
     authorityClarity: string;
+    contextualInsufficiency?: boolean;
   };
   decisionTrace: DecisionTrace;
   failureModesIdentified: FailureModeRecord[];
+  handoffFracturesIdentified?: HandoffFractureRecord[];
+  departmentalSilosIdentified?: DepartmentalSiloReport[];
+  raciAssessment?: RaciRoleAssignment;
+  relationshipCapitalAssets?: RelationshipCapitalAsset[];
+  recommendedInstitutionalProtocols?: InstitutionalThresholdProtocol[];
   recommendedAction: string;
   expectedOutcome: string;
   learnedRuleGenerated: string;

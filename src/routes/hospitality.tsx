@@ -12,6 +12,9 @@ import {
   getHospitalityOperationalData,
   recordHospitalityFeedback,
   getHospitalityFailureModes,
+  getHospitalityHandoffFractures,
+  getRelationshipCapitalAnalysis,
+  getDepartmentalSiloReports,
 } from "@/lib/api";
 import type {
   HospitalityCase,
@@ -21,6 +24,11 @@ import type {
   OperationMode,
   LiveDecisionInput,
   LiveDecisionOutput,
+  HandoffFractureRecord,
+  DepartmentalSiloReport,
+  RaciRoleAssignment,
+  RelationshipCapitalAsset,
+  InstitutionalThresholdProtocol,
 } from "@/lib/hospitality/types";
 import {
   Building2,
@@ -44,6 +52,12 @@ import {
   Layers,
   Check,
   RefreshCw,
+  Network,
+  GitPullRequest,
+  Users,
+  Shield,
+  Workflow,
+  FileCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -67,10 +81,19 @@ export function HospitalityPage() {
   const queryClient = useQueryClient();
   const [operationMode, setOperationMode] = useState<OperationMode>("REAL");
   const [activeTab, setActiveTab] = useState<
-    "cases" | "live_workbench" | "intake" | "gate" | "stress" | "failures" | "fingerprint"
+    | "cases"
+    | "live_workbench"
+    | "handoffs"
+    | "relationship_capital"
+    | "intake"
+    | "gate"
+    | "stress"
+    | "failures"
+    | "fingerprint"
   >("cases");
 
   const [selectedCaseIndex, setSelectedCaseIndex] = useState(0);
+  const [institutionalizedIds, setInstitutionalizedIds] = useState<string[]>([]);
 
   // Queries
   const { data: cases = [], isLoading: loadingCases } = useQuery({
@@ -91,6 +114,21 @@ export function HospitalityPage() {
   const { data: importedDataList = [] } = useQuery({
     queryKey: ["hospitalityOperationalData"],
     queryFn: () => getHospitalityOperationalData(),
+  });
+
+  const { data: relationshipData } = useQuery({
+    queryKey: ["relationshipCapitalAnalysis"],
+    queryFn: () => getRelationshipCapitalAnalysis(),
+  });
+
+  const { data: handoffFracturesData = [] } = useQuery({
+    queryKey: ["hospitalityHandoffFractures"],
+    queryFn: () => getHospitalityHandoffFractures(),
+  });
+
+  const { data: departmentalSilosData = [] } = useQuery({
+    queryKey: ["departmentalSilos"],
+    queryFn: () => getDepartmentalSiloReports(),
   });
 
   // Real Operation Live Input State
@@ -344,7 +382,7 @@ export function HospitalityPage() {
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            Hospitality Decision Cases ({cases.length})
+            Decision Reference Cases ({cases.length})
           </button>
           <button
             onClick={() => setActiveTab("live_workbench")}
@@ -358,6 +396,28 @@ export function HospitalityPage() {
             Live Decision Workbench
           </button>
           <button
+            onClick={() => setActiveTab("handoffs")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
+              activeTab === "handoffs"
+                ? "bg-primary/15 text-primary border border-primary/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <GitPullRequest className="w-3.5 h-3.5" />
+            Handoff Fractures & Silos
+          </button>
+          <button
+            onClick={() => setActiveTab("relationship_capital")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
+              activeTab === "relationship_capital"
+                ? "bg-primary/15 text-primary border border-primary/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <Network className="w-3.5 h-3.5" />
+            Relationship Capital & Protocols
+          </button>
+          <button
             onClick={() => setActiveTab("intake")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
               activeTab === "intake"
@@ -366,7 +426,7 @@ export function HospitalityPage() {
             }`}
           >
             <UploadCloud className="w-3.5 h-3.5" />
-            Data Intake & CSV Ingestion
+            Data Intake & Ingestion
           </button>
           <button
             onClick={() => {
@@ -622,7 +682,173 @@ export function HospitalityPage() {
                     <option value="REVENUE_PICKUP">Revenue & Pickup Pacing</option>
                     <option value="ROOM_RECONCILIATION">4-Way Room Status Reconciliation</option>
                     <option value="RESERVATION_POLICY">Reservation & No-Show Policy</option>
+                    <option value="RELATIONSHIP_CONTINUITY">Relationship Capital & Continuity</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Scenario Quick Presets Bar */}
+              <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/60 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-primary font-bold flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5" />
+                    Operational Floor Scenario Presets (Scenarios A — H)
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">Click any scenario to simulate live floor reality</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "ROOM_RECONCILIATION",
+                        roomPmsStatus: "VACANT_CLEAN",
+                        roomHousekeepingStatus: "INSPECTION_PENDING",
+                        roomMaintenanceStatus: "OPEN_LOCKOUT",
+                        roomPhysicalReality: "DEFECT_FOUND",
+                        roomAuthorizedReleaseOwner: "",
+                        tacitContextMissing: false,
+                        unauthorizedReleaseAttempt: false,
+                      });
+                      toast.info("Loaded Scenario A: PMS VC vs Physical Maintenance Lockout (Strict ABSTAIN)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-rose-400">SCENARIO A</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">PMS VC vs Lockout</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "RESERVATION_POLICY",
+                        resGuestTier: "VIP_TIER_1",
+                        resCorporateAccountAnnualValue: 140000,
+                        resFlightDelayedOrCancelled: true,
+                        resHasSevereWeatherClause: true,
+                        resRatePlanType: "CORPORATE_MSA",
+                        resCancellationCutoffTimePassed: true,
+                        tacitContextMissing: false,
+                      });
+                      toast.info("Loaded Scenario B: No-Show VIP with Weather Flight Delay (HUMAN OVERRIDE)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-amber-400">SCENARIO B</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">No-Show Weather MSA</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "ROOM_RECONCILIATION",
+                        roomPmsStatus: "VACANT_DIRTY",
+                        roomHousekeepingStatus: "DEEP_CLEAN_REQUIRED",
+                        roomMaintenanceStatus: "OPEN_LOCKOUT",
+                        handoffLatencyMinutes: 52,
+                        hkUnresolvedMaintenanceHolds: 4,
+                        roomPhysicalReality: "DEFECT_FOUND",
+                        tacitContextMissing: false,
+                      });
+                      toast.info("Loaded Scenario C: HK Defect with Delayed Engineering Dispatch (DELAYED HANDOFF)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-blue-400">SCENARIO C</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">HK Delayed Handoff</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "ROOM_RECONCILIATION",
+                        roomPmsStatus: "VACANT_CLEAN",
+                        roomHousekeepingStatus: "INSPECTION_PENDING",
+                        roomMaintenanceStatus: "CLEAR",
+                        unauthorizedReleaseAttempt: true,
+                        roomAuthorizedReleaseOwner: "Front Desk Agent (Unauthorized)",
+                        tacitContextMissing: false,
+                      });
+                      toast.info("Loaded Scenario D: Front Desk Authority Disagreement (RACI MISMATCH)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-purple-400">SCENARIO D</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">Authority Mismatch</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "RELATIONSHIP_CONTINUITY",
+                        activeKeyPersonDependency: true,
+                        tacitContextMissing: false,
+                      });
+                      toast.info("Loaded Scenario E: Key-Person Relationship Dependency (PROTOCOL REQUIRED)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-cyan-400">SCENARIO E</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">Key-Person Dep</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "FB_CAPACITY",
+                        fbDemandCovers: 390,
+                        fbCapacityPerHour: 250,
+                        fbRosteredLaborHours: 40,
+                        fbActualLaborHours: 54.5,
+                        fbVipGuestsAffectedCount: 16,
+                        tacitContextMissing: false,
+                      });
+                      toast.info("Loaded Scenario F: Paper Profit vs Floor Capacity Squeeze (ESCALATE)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-orange-400">SCENARIO F</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">Capacity Squeeze</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "FB_CAPACITY",
+                        conflictingDepartmentTelemetry: true,
+                        fbDemandCovers: 380,
+                        fbCapacityPerHour: 250,
+                        tacitContextMissing: false,
+                      });
+                      toast.info("Loaded Scenario G: Cross-Departmental Silo Telemetry Discrepancy");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-indigo-400">SCENARIO G</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">Departmental Silo</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "ROOM_RECONCILIATION",
+                        tacitContextMissing: true,
+                        customContextNotes: "Insufficient context — human review required. Physical safety unverified.",
+                      });
+                      toast.info("Loaded Scenario H: Critical Ambiguity / Tacit Gap (STOP/ABSTAIN)");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-primary/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-red-400">SCENARIO H</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">Tacit Ambiguity</div>
+                  </button>
                 </div>
               </div>
 
@@ -690,6 +916,18 @@ export function HospitalityPage() {
                           />
                         </div>
                       </div>
+
+                      <label className="flex items-center gap-2 cursor-pointer pt-2">
+                        <input
+                          type="checkbox"
+                          checked={liveInput.conflictingDepartmentTelemetry}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, conflictingDepartmentTelemetry: e.target.checked })
+                          }
+                          className="rounded border-border"
+                        />
+                        <span className="text-[11px]">Flag Conflicting Cross-Department Telemetry (Sales vs F&B)</span>
+                      </label>
                     </div>
                   )}
 
@@ -750,13 +988,13 @@ export function HospitalityPage() {
                       </div>
                       <div>
                         <div className="flex justify-between font-mono">
-                          <span className="text-muted-foreground">Current Pickup Pacing Index</span>
+                          <span className="text-muted-foreground">Current Booking Pace Index</span>
                           <span className="font-bold text-foreground">{liveInput.pickupCurrentPaceIndex}%</span>
                         </div>
                         <input
                           type="range"
-                          min={50}
-                          max={120}
+                          min={40}
+                          max={140}
                           value={liveInput.pickupCurrentPaceIndex}
                           onChange={(e) =>
                             setLiveInput({ ...liveInput, pickupCurrentPaceIndex: Number(e.target.value) })
@@ -770,28 +1008,33 @@ export function HospitalityPage() {
                   {liveInput.domain === "ROOM_RECONCILIATION" && (
                     <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
                       <div>
-                        <label className="text-[11px] font-mono text-muted-foreground">PMS Status</label>
+                        <label className="text-[11px] font-mono text-muted-foreground">PMS System Status</label>
                         <select
                           value={liveInput.roomPmsStatus}
                           onChange={(e) => setLiveInput({ ...liveInput, roomPmsStatus: e.target.value })}
-                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs font-semibold"
                         >
-                          <option value="VACANT_CLEAN">Vacant Clean (VC)</option>
+                          <option value="VACANT_CLEAN">Vacant Clean (VC on paper)</option>
+                          <option value="VACANT_DIRTY">Vacant Dirty (VD)</option>
                           <option value="OCCUPIED">Occupied</option>
                         </select>
                       </div>
+
                       <div>
-                        <label className="text-[11px] font-mono text-muted-foreground">Housekeeping Floor Status</label>
+                        <label className="text-[11px] font-mono text-muted-foreground">Physical Floor Reality</label>
                         <select
-                          value={liveInput.roomHousekeepingStatus}
-                          onChange={(e) => setLiveInput({ ...liveInput, roomHousekeepingStatus: e.target.value as any })}
-                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                          value={liveInput.roomPhysicalReality || "DEFECT_FOUND"}
+                          onChange={(e) => setLiveInput({ ...liveInput, roomPhysicalReality: e.target.value as any })}
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs font-semibold"
                         >
-                          <option value="CLEAN_VERIFIED">Clean Verified & Inspected</option>
-                          <option value="INSPECTION_PENDING">Inspection Incomplete / Pending</option>
-                          <option value="DIRTY">Dirty</option>
+                          <option value="READY">Clean & Verified Ready</option>
+                          <option value="DEFECT_FOUND">Unresolved Defect Found (Plumbing/HVAC)</option>
+                          <option value="INSPECTION_INCOMPLETE">Supervisor Inspection Incomplete</option>
+                          <option value="OCCUPIED_LUGGAGE">Occupied by Luggage / Late Hold</option>
+                          <option value="UNAVAILABLE">Physically Unavailable</option>
                         </select>
                       </div>
+
                       <div>
                         <label className="text-[11px] font-mono text-muted-foreground">Maintenance Status</label>
                         <select
@@ -803,11 +1046,50 @@ export function HospitalityPage() {
                           <option value="OPEN_LOCKOUT">Open Lockout Ticket Active</option>
                         </select>
                       </div>
+
+                      <div className="pt-1 space-y-1.5">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={liveInput.unauthorizedReleaseAttempt}
+                            onChange={(e) =>
+                              setLiveInput({ ...liveInput, unauthorizedReleaseAttempt: e.target.checked })
+                            }
+                            className="rounded border-border"
+                          />
+                          <span className="text-[11px]">Simulate Unauthorized Release Attempt (Agent Overriding Floor)</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={liveInput.tacitContextMissing}
+                            onChange={(e) =>
+                              setLiveInput({ ...liveInput, tacitContextMissing: e.target.checked })
+                            }
+                            className="rounded border-border"
+                          />
+                          <span className="text-[11px]">Simulate Tacit Context Missing (Unverified Safety State)</span>
+                        </label>
+                      </div>
                     </div>
                   )}
 
                   {liveInput.domain === "RESERVATION_POLICY" && (
                     <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <div>
+                        <label className="text-[11px] font-mono text-muted-foreground">Rate Plan & Guarantee</label>
+                        <select
+                          value={liveInput.resRatePlanType || "CORPORATE_MSA"}
+                          onChange={(e) => setLiveInput({ ...liveInput, resRatePlanType: e.target.value as any })}
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs font-semibold"
+                        >
+                          <option value="CORPORATE_MSA">Corporate MSA Negotiated Rate</option>
+                          <option value="NON_REFUNDABLE">Non-Refundable Advance Purchase</option>
+                          <option value="FLEXIBLE">Standard Flexible Rate</option>
+                          <option value="GROUP_MASTER">Group Master Block</option>
+                        </select>
+                      </div>
+
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="checkbox"
@@ -817,7 +1099,7 @@ export function HospitalityPage() {
                           }
                           className="rounded border-border"
                         />
-                        <span>Inbound Flight Delay / Severe Weather Disruption Active</span>
+                        <span>Inbound Flight Delay / Weather Disruption Grounding</span>
                       </label>
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
@@ -829,6 +1111,36 @@ export function HospitalityPage() {
                           className="rounded border-border"
                         />
                         <span>Corporate MSA Force-Majeure Waiver Applies</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={liveInput.resCancellationCutoffTimePassed}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, resCancellationCutoffTimePassed: e.target.checked })
+                          }
+                          className="rounded border-border"
+                        />
+                        <span>Standard Midnight Cutoff Window Exceeded</span>
+                      </label>
+                    </div>
+                  )}
+
+                  {liveInput.domain === "RELATIONSHIP_CONTINUITY" && (
+                    <div className="space-y-3 bg-secondary/20 p-4 rounded-xl border border-border/60 text-xs">
+                      <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 text-xs text-foreground">
+                        <strong>Relationship Capital Analysis:</strong> Evaluates diagonal informal coordination channels across Front Desk, Concierge, Engineering, and Key Suppliers.
+                      </div>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={liveInput.activeKeyPersonDependency}
+                          onChange={(e) =>
+                            setLiveInput({ ...liveInput, activeKeyPersonDependency: e.target.checked })
+                          }
+                          className="rounded border-border"
+                        />
+                        <span className="font-semibold text-foreground">Flag Active Key-Person Dependency (High Departure Risk)</span>
                       </label>
                     </div>
                   )}
@@ -867,6 +1179,81 @@ export function HospitalityPage() {
                           <strong>Directive:</strong> {liveResult.recommendedAction}
                         </div>
                       </div>
+
+                      {/* RACI Governance Verification Card */}
+                      {liveResult.raciAssessment && (
+                        <div className="p-3.5 rounded-lg bg-background border border-border text-xs space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-foreground flex items-center gap-1.5">
+                              <UserCheck className="w-3.5 h-3.5 text-blue-400" />
+                              RACI Authority Verification
+                            </span>
+                            {liveResult.raciAssessment.authorityMatch ? (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                                Authority Verified
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30">
+                                Authority Mismatch
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                            <div className="p-2 rounded bg-secondary/30">
+                              <div className="text-muted-foreground text-[10px] font-mono uppercase">Responsible</div>
+                              <div className="font-medium text-foreground truncate">{liveResult.raciAssessment.responsible}</div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30">
+                              <div className="text-muted-foreground text-[10px] font-mono uppercase">Accountable</div>
+                              <div className="font-medium text-foreground truncate">{liveResult.raciAssessment.accountable}</div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30">
+                              <div className="text-muted-foreground text-[10px] font-mono uppercase">Consulted</div>
+                              <div className="font-medium text-foreground truncate">{liveResult.raciAssessment.consulted.join(", ")}</div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30">
+                              <div className="text-muted-foreground text-[10px] font-mono uppercase">Informed</div>
+                              <div className="font-medium text-foreground truncate">{liveResult.raciAssessment.informed.join(", ")}</div>
+                            </div>
+                          </div>
+                          {liveResult.raciAssessment.authorityAmbiguityWarning && (
+                            <div className="p-2 rounded bg-rose-500/10 border border-rose-500/20 text-rose-300 text-[11px]">
+                              <strong>Warning:</strong> {liveResult.raciAssessment.authorityAmbiguityWarning}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Handoff Fractures Identified Card */}
+                      {liveResult.handoffFracturesIdentified && liveResult.handoffFracturesIdentified.length > 0 && (
+                        <div className="p-3.5 rounded-lg bg-rose-500/5 border border-rose-500/20 text-xs space-y-2">
+                          <div className="flex items-center justify-between text-rose-400 font-semibold">
+                            <span className="flex items-center gap-1.5">
+                              <GitPullRequest className="w-3.5 h-3.5" />
+                              Handoff Fractures Detected ({liveResult.handoffFracturesIdentified.length})
+                            </span>
+                            <span className="font-mono text-[11px]">
+                              Total COI: £{liveResult.handoffFracturesIdentified.reduce((acc, f) => acc + f.costOfInaction, 0).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="space-y-2 pt-1">
+                            {liveResult.handoffFracturesIdentified.map((frac, fIdx) => (
+                              <div key={fIdx} className="p-2.5 rounded bg-background border border-border/80 space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-semibold text-foreground text-[11px]">{frac.title}</span>
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/10 text-rose-400">
+                                    {frac.fractureType}
+                                  </span>
+                                </div>
+                                <div className="text-muted-foreground text-[10px]">{frac.operationalConsequence}</div>
+                                <div className="text-primary text-[10px]">
+                                  <strong>Fix:</strong> {frac.remediationProtocol}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Financial Exposure Math */}
                       <div className="p-3.5 rounded-lg bg-secondary/40 border border-border/80 text-xs space-y-2">
@@ -928,6 +1315,457 @@ export function HospitalityPage() {
                       Calculating real-time decision...
                     </div>
                   )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================== */}
+        {/* TAB: HANDOFF FRACTURES & DEPARTMENT SILOS */}
+        {/* ========================================== */}
+        {activeTab === "handoffs" && (
+          <div className="space-y-6">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">
+                    Cross-Department Handoff Fractures & Departmental Silos
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Real-time operational friction detection across Front Office, Housekeeping, Engineering, Revenue, and F&B.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                    {handoffFracturesData.length} Fractures Active
+                  </span>
+                  <span className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-primary/10 text-primary border border-primary/20">
+                    {departmentalSilosData.length} Silos Monitored
+                  </span>
+                </div>
+              </div>
+
+              {/* Metrics Summary Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                    Total Cost of Inaction (COI)
+                  </div>
+                  <div className="text-xl font-bold font-mono text-rose-400 mt-1">
+                    £{handoffFracturesData.reduce((acc, f) => acc + f.costOfInaction, 0).toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">Aggregated floor exposure</div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                    Avg Information Latency
+                  </div>
+                  <div className="text-xl font-bold font-mono text-amber-400 mt-1">
+                    {handoffFracturesData.length > 0
+                      ? Math.round(
+                          handoffFracturesData.reduce((acc, f) => acc + f.informationLatencyMinutes, 0) /
+                            handoffFracturesData.length,
+                        )
+                      : 0}{" "}
+                    mins
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">Floor-to-decision delay</div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                    Silo Friction Index
+                  </div>
+                  <div className="text-xl font-bold font-mono text-foreground mt-1">
+                    {fingerprint ? `${fingerprint.siloFrictionIndex}/100` : "74/100"}
+                  </div>
+                  <div className="text-[10px] text-rose-400 mt-0.5">High cross-dept drag</div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                    7 Fracture Modes Status
+                  </div>
+                  <div className="text-xl font-bold font-mono text-foreground mt-1">
+                    Active
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">Continuous sentinel monitoring</div>
+                </div>
+              </div>
+
+              {/* 7 Handoff Fracture Types Radar */}
+              <div>
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">
+                  7 Handoff Fracture Archetypes & Diagnostic Taxonomy
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {[
+                    {
+                      type: "MISSING_HANDOFF",
+                      name: "Missing Handoff",
+                      desc: "One department completes an action without notifying the downstream owner.",
+                    },
+                    {
+                      type: "DELAYED_HANDOFF",
+                      name: "Delayed Handoff",
+                      desc: "Information moves slower than floor operations require, stalling turnaround.",
+                    },
+                    {
+                      type: "CONFLICTING_STATUS",
+                      name: "Conflicting Status",
+                      desc: "Two departments maintain contradictory records of the same physical asset.",
+                    },
+                    {
+                      type: "DUPLICATED_APPROVAL",
+                      name: "Duplicated Approval",
+                      desc: "Multiple managers re-authorizing routine decisions creating deadlocks.",
+                    },
+                    {
+                      type: "INFORMATION_LATENCY",
+                      name: "Information Latency",
+                      desc: "Data updates in batch/shadow sheets rather than live system state.",
+                    },
+                    {
+                      type: "OWNERSHIP_AMBIGUITY",
+                      name: "Ownership Ambiguity",
+                      desc: "Unclear who has the definitive authority to resolve an edge case.",
+                    },
+                    {
+                      type: "SHADOW_BACKCHANNEL",
+                      name: "Shadow Backchannel",
+                      desc: "Informal WhatsApp or hallway agreements bypassing audit logs and PMS.",
+                    },
+                  ].map((archetype, aIdx) => {
+                    const count = handoffFracturesData.filter((f) => f.fractureType === archetype.type).length;
+                    return (
+                      <div
+                        key={aIdx}
+                        className={`p-3 rounded-lg border text-xs space-y-1 ${
+                          count > 0
+                            ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                            : "bg-secondary/20 border-border/60 text-muted-foreground"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-semibold">
+                          <span className="text-foreground">{archetype.name}</span>
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-background">
+                            {count} active
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-snug">{archetype.desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Active Handoff Fractures List */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
+                  Active Handoff Fracture Trace Log
+                </h3>
+                <div className="space-y-3">
+                  {handoffFracturesData.map((fracture: HandoffFractureRecord) => (
+                    <div
+                      key={fracture.id}
+                      className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-3 text-xs"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                            {fracture.fractureType}
+                          </span>
+                          <span className="font-bold text-foreground text-sm">{fracture.title}</span>
+                        </div>
+                        <div className="flex items-center gap-3 font-mono text-[11px]">
+                          <span className="text-muted-foreground">
+                            {fracture.sourceDepartment} → {fracture.targetDepartment}
+                          </span>
+                          <span className="text-rose-400 font-bold">
+                            COI: £{fracture.costOfInaction.toLocaleString()}
+                          </span>
+                          <span className="text-amber-400">
+                            {fracture.informationLatencyMinutes}m latency
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-muted-foreground">
+                        <div>
+                          <strong className="text-foreground font-semibold">Root Cause:</strong>{" "}
+                          {fracture.rootCause}
+                        </div>
+                        <div>
+                          <strong className="text-foreground font-semibold">Floor Consequence:</strong>{" "}
+                          {fracture.operationalConsequence}
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-lg bg-background/80 border border-primary/20 text-xs text-primary flex items-start gap-2">
+                        <Workflow className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold">Remediation Protocol:</span>{" "}
+                          {fracture.remediationProtocol}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Departmental Silo Reports */}
+              <div className="space-y-3 pt-2">
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
+                  Inter-Departmental Silo Telemetry & Realignment Protocols
+                </h3>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {departmentalSilosData.map((silo: DepartmentalSiloReport) => (
+                    <div
+                      key={silo.id}
+                      className="p-4 rounded-xl bg-secondary/30 border border-border/80 space-y-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between border-b border-border/40 pb-2.5">
+                        <div className="font-bold text-foreground text-sm">
+                          {silo.departmentA} ⟷ {silo.departmentB}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                              silo.frictionSeverity === "CRITICAL"
+                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                : silo.frictionSeverity === "HIGH"
+                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                : "bg-blue-500/20 text-blue-300 border border-blue-500/40"
+                            }`}
+                          >
+                            {silo.frictionSeverity} FRICTION ({silo.frictionIndex}/100)
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-mono text-muted-foreground uppercase">
+                          Telemetry Discrepancy:
+                        </div>
+                        <div className="p-2.5 rounded bg-background border border-border/60 text-muted-foreground text-[11px]">
+                          {silo.telemetryDiscrepancy}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="text-muted-foreground">
+                          <strong className="text-foreground">Operational Consequence:</strong>{" "}
+                          {silo.operationalConsequence}
+                        </div>
+                        <div className="text-rose-400 font-mono text-[11px]">
+                          <strong>Financial Exposure:</strong> £{silo.estimatedFinancialExposure.toLocaleString()}
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded bg-primary/10 border border-primary/20 text-[11px] text-primary">
+                        <strong>Realignment Protocol:</strong> {silo.recommendedRealignment}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================== */}
+        {/* TAB: RELATIONSHIP CAPITAL & PROTOCOLS      */}
+        {/* ========================================== */}
+        {activeTab === "relationship_capital" && (
+          <div className="space-y-6">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">
+                    Informal Relationship Capital & Institutional Threshold Protocols
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Uncover informal diagonal networks, quantify key-person dependency risks, and institutionalize ad-hoc human workarounds into permanent role-based SOPs.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-primary/10 text-primary border border-primary/20">
+                    {relationshipData?.assets.length || 0} Relationship Assets
+                  </span>
+                  <span className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    {institutionalizedIds.length} Institutionalized
+                  </span>
+                </div>
+              </div>
+
+              {/* Relationship Capital Network Metrics Strip */}
+              {relationshipData && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                    <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                      Network Nodes
+                    </div>
+                    <div className="text-xl font-bold font-mono text-foreground mt-1">
+                      {relationshipData.networkMetrics.totalNodes} Nodes
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                      Density: {(relationshipData.networkMetrics.networkDensity * 100).toFixed(0)}%
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                    <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                      Key-Person Dependency
+                    </div>
+                    <div className="text-xl font-bold font-mono text-rose-400 mt-1">
+                      {relationshipData.networkMetrics.keyPersonDependencyScore}/100
+                    </div>
+                    <div className="text-[10px] text-rose-400 mt-0.5">High organizational vulnerability</div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                    <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                      Uninstitutionalized
+                    </div>
+                    <div className="text-xl font-bold font-mono text-amber-400 mt-1">
+                      {relationshipData.networkMetrics.uninstitutionalizedAssetsCount} Assets
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">At risk of turnover loss</div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/40">
+                    <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                      Institutional Protocols
+                    </div>
+                    <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
+                      {relationshipData.protocols.length} Defined
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">Permanent operational SOPs</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Relationship Capital Assets & Protocol Transformation */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
+                  Identified Relationship Capital Assets & Transition Architecture
+                </h3>
+
+                <div className="space-y-4">
+                  {relationshipData?.assets.map((asset: RelationshipCapitalAsset) => {
+                    const protocol = relationshipData.protocols.find((p) => p.assetId === asset.id);
+                    const isActivated = institutionalizedIds.includes(asset.id);
+
+                    return (
+                      <div
+                        key={asset.id}
+                        className="p-5 rounded-xl bg-secondary/20 border border-border/80 space-y-4 text-xs"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-foreground text-sm">
+                                {asset.personName}
+                              </span>
+                              <span className="text-muted-foreground font-mono">({asset.role})</span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                                  asset.keyPersonDependencyRisk === "CRITICAL"
+                                    ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                    : asset.keyPersonDependencyRisk === "HIGH"
+                                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                    : "bg-blue-500/20 text-blue-300 border border-blue-500/40"
+                                }`}
+                              >
+                                {asset.keyPersonDependencyRisk} RISK
+                              </span>
+                            </div>
+                            <div className="text-muted-foreground text-[11px] mt-0.5">
+                              Bridging:{" "}
+                              <span className="font-medium text-foreground">
+                                {asset.departmentA} ⟷ {asset.departmentB}
+                              </span>{" "}
+                              • Type: <span className="font-mono text-primary">{asset.relationshipType}</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            {isActivated ? (
+                              <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Protocol Institutionalized
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setInstitutionalizedIds((prev) => [...prev, asset.id]);
+                                  toast.success(
+                                    `Institutional protocol activated for ${asset.personName}: Transitioned dependency from individual to role-based SOP.`,
+                                  );
+                                }}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition flex items-center gap-1.5 shadow-sm"
+                              >
+                                <FileCheck className="w-3.5 h-3.5" />
+                                Institutionalize Protocol →
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Tacit Knowledge & Fragility */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-muted-foreground">
+                          <div className="p-3 rounded-lg bg-background border border-border/60">
+                            <div className="text-[10px] font-mono text-foreground uppercase font-semibold mb-1">
+                              Tacit Knowledge Held:
+                            </div>
+                            <div>{asset.tacitKnowledgeSummary}</div>
+                          </div>
+                          <div className="p-3 rounded-lg bg-rose-500/5 border border-rose-500/20">
+                            <div className="text-[10px] font-mono text-rose-400 uppercase font-semibold mb-1">
+                              Operational Fragility If Person Leaves:
+                            </div>
+                            <div className="text-rose-300">{asset.operationalFragility}</div>
+                          </div>
+                        </div>
+
+                        {/* Protocol Specification */}
+                        {protocol && (
+                          <div className="p-3.5 rounded-lg bg-secondary/40 border border-border/80 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="text-foreground font-semibold flex items-center gap-1.5">
+                                <Shield className="w-3.5 h-3.5 text-primary" />
+                                Institutional Protocol: {protocol.protocolName}
+                              </span>
+                              <span className="text-primary">{protocol.standardOperatingProcedureRef}</span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] pt-1">
+                              <div className="p-2 rounded bg-background border border-border/40">
+                                <div className="text-muted-foreground text-[10px]">Role-to-Role Architecture</div>
+                                <div className="font-medium text-foreground">
+                                  {protocol.formalizedRole} → {protocol.authorizedInterface}
+                                </div>
+                              </div>
+                              <div className="p-2 rounded bg-background border border-border/40">
+                                <div className="text-muted-foreground text-[10px]">Escalation Ladder & SLA</div>
+                                <div className="font-medium text-foreground">
+                                  {protocol.escalationLadder} ({protocol.slaResponseMinutes}m SLA)
+                                </div>
+                              </div>
+                              <div className="p-2 rounded bg-background border border-border/40">
+                                <div className="text-muted-foreground text-[10px]">Redundant Backup Roles</div>
+                                <div className="font-medium text-foreground">
+                                  {protocol.redundantBackupRoles.join(", ")}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1368,7 +2206,7 @@ export function HospitalityPage() {
               </div>
 
               {/* Latency & Variance Metric Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
                 <div className="p-3 rounded-lg bg-secondary/30 border border-border/40">
                   <div className="text-[10px] font-mono text-muted-foreground uppercase">
                     Decision Latency
@@ -1412,6 +2250,92 @@ export function HospitalityPage() {
                   <div className="text-base font-bold font-mono text-foreground mt-1">
                     {fingerprint.metrics.fbCapacityPressureIndex}/100
                   </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-secondary/30 border border-border/40">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                    Key-Person Dep.
+                  </div>
+                  <div className="text-base font-bold font-mono text-rose-400 mt-1">
+                    {fingerprint.keyPersonDependencyScore || 72}/100
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-secondary/30 border border-border/40">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase">
+                    Silo Friction
+                  </div>
+                  <div className="text-base font-bold font-mono text-amber-400 mt-1">
+                    {fingerprint.siloFrictionIndex || 74}/100
+                  </div>
+                </div>
+              </div>
+
+              {/* Structural Weaknesses Diagnostic */}
+              {fingerprint.structuralWeaknesses && fingerprint.structuralWeaknesses.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
+                    Structural Operational Weaknesses
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {fingerprint.structuralWeaknesses.map((weakness: string, wIdx: number) => (
+                      <div
+                        key={wIdx}
+                        className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2"
+                      >
+                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <span>{weakness}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Recurring Fractures, Ownership Gaps, & Dependencies */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-2 text-xs">
+                  <div className="font-bold text-foreground flex items-center gap-1.5">
+                    <GitPullRequest className="w-3.5 h-3.5 text-primary" />
+                    Recurring Handoff Fractures
+                  </div>
+                  <ul className="space-y-1.5 text-muted-foreground">
+                    {(fingerprint.recurringHandoffFractures || []).map((item: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-primary font-mono">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-2 text-xs">
+                  <div className="font-bold text-foreground flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-amber-400" />
+                    Recurring Ownership Gaps
+                  </div>
+                  <ul className="space-y-1.5 text-muted-foreground">
+                    {(fingerprint.recurringOwnershipGaps || []).map((item: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-amber-400 font-mono">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-2 text-xs">
+                  <div className="font-bold text-foreground flex items-center gap-1.5">
+                    <Network className="w-3.5 h-3.5 text-rose-400" />
+                    Relationship Dependencies
+                  </div>
+                  <ul className="space-y-1.5 text-muted-foreground">
+                    {(fingerprint.recurringRelationshipDependencies || []).map((item: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-rose-400 font-mono">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
 

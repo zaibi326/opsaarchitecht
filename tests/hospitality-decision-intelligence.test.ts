@@ -7,6 +7,11 @@ import {
   getHospitalityCasesList,
   calculateDataQuality,
   parseAndValidateImportData,
+  detectHandoffFractures,
+  detectDepartmentalSilos,
+  evaluateRaciAuthority,
+  evaluateRelationshipCapital,
+  generateInstitutionalProtocol,
 } from "../src/lib/hospitality/engine";
 import { query } from "../src/lib/db-postgres";
 
@@ -290,6 +295,339 @@ async function runHospitalityTests() {
 
   // Cleanup
   await query("DELETE FROM hospitality_operational_data WHERE organization_id = $1", [orgA]);
+
+  // ----------------------------------------------------
+  // TEST PHASE 10: 8 MANDATORY FLOOR REALITY SCENARIOS (A THROUGH H)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 10: 8 MANDATORY FLOOR REALITY SCENARIOS (A - H) ---");
+
+  // SCENARIO A: PMS VC vs Physical Maintenance Open Ticket (Lockout Enforcement)
+  console.log("Evaluating Scenario A: PMS VC vs Physical Maintenance Lockout...");
+  const scenarioA = evaluateDynamicDecision(
+    {
+      domain: "ROOM_RECONCILIATION",
+      roomPmsStatus: "VACANT_CLEAN",
+      roomHousekeepingStatus: "INSPECTION_PENDING",
+      roomMaintenanceStatus: "OPEN_LOCKOUT",
+      roomAuthorizedReleaseOwner: "Front Desk Clerk", // unauthorized
+    },
+    "REAL",
+  );
+  assert(
+    scenarioA.gateResult.decision_status === "ABSTAIN",
+    "Scenario A: Strictly evaluates to ABSTAIN when maintenance lockout is active",
+  );
+  assert(
+    scenarioA.gateResult.human_action_required === true,
+    "Scenario A: Physical engineering sign-off required prior to key issuance",
+  );
+  assert(
+    scenarioA.gateResult.reason.toLowerCase().includes("lockout") ||
+      scenarioA.gateResult.reason.toLowerCase().includes("maintenance"),
+    "Scenario A: Rationale cites physical maintenance lockout guardrail",
+  );
+  assert(
+    scenarioA.raciAssessment?.authorityMatch === false,
+    "Scenario A: Front Desk Clerk flagged as authority mismatch for locked room release",
+  );
+
+  // SCENARIO B: Reservation No-Show with VIP Corporate Account & Severe Weather Clause
+  console.log("Evaluating Scenario B: VIP Corporate Account Flight / Weather Disruption...");
+  const scenarioB = evaluateDynamicDecision(
+    {
+      domain: "RESERVATION_POLICY",
+      resGuestTier: "VIP_TIER_1",
+      resCorporateAccountAnnualValue: 140000,
+      resFlightDelayedOrCancelled: true,
+      resHasSevereWeatherClause: true,
+      resRoomNightRate: 350,
+    },
+    "REAL",
+  );
+  assert(
+    scenarioB.gateResult.decision_status === "HUMAN_OVERRIDE_REQUIRED",
+    "Scenario B: Weather flight disruption halts auto-release via HUMAN_OVERRIDE_REQUIRED",
+  );
+  assert(
+    scenarioB.recommendedAction.toLowerCase().includes("hold room") ||
+      scenarioB.recommendedAction.toLowerCase().includes("waive penalty"),
+    "Scenario B: Recommends holding room and waiving cancellation fee under MSA protection",
+  );
+  assert(
+    scenarioB.financialExposure.relationshipCapitalPreserved === 140000,
+    "Scenario B: Calculates £140,000 corporate relationship capital preserved",
+  );
+
+  // SCENARIO C: Housekeeping Turnover Defect with Delayed CMMS Dispatch
+  console.log("Evaluating Scenario C: Housekeeping Turnover Defect & Delayed Handoff...");
+  const scenarioC = evaluateDynamicDecision(
+    {
+      domain: "HOUSEKEEPING_TURNOVER",
+      hkDeparturesCount: 140,
+      hkLateCheckoutsCount: 12,
+      hkVipArrivalsCount: 14,
+      hkTurnaroundTimeMinutes: 45,
+      hkAvailableAttendants: 14,
+      hkUnresolvedMaintenanceHolds: 4,
+    },
+    "REAL",
+  );
+  assert(
+    scenarioC.gateResult.decision_status === "HUMAN_OVERRIDE_REQUIRED" ||
+      scenarioC.gateResult.decision_status === "ESCALATE",
+    "Scenario C: Turnaround defect triggers human intervention gate",
+  );
+  assert(
+    scenarioC.handoffFracturesIdentified.some((f) => f.fractureType === "DELAYED_HANDOFF"),
+    "Scenario C: Identifies DELAYED_HANDOFF fracture in floor turnaround",
+  );
+  assert(
+    scenarioC.handoffFracturesIdentified.reduce((acc, f) => acc + f.costOfInaction, 0) > 0,
+    "Scenario C: Calculates empirical Cost of Inaction (COI > £0)",
+  );
+
+  // SCENARIO D: Front Office Unauthorized Room Release Attempt
+  console.log("Evaluating Scenario D: Front Office Unauthorized Room Release Attempt...");
+  const raciAssessmentD = evaluateRaciAuthority(
+    "ROOM_RECONCILIATION",
+    "Front Desk Agent",
+    "Front Desk Agent",
+    {
+      roomMaintenanceStatus: "OPEN_LOCKOUT",
+      roomAuthorizedReleaseOwner: "Front Desk Agent",
+    },
+  );
+  assert(
+    raciAssessmentD.authorityMatch === false,
+    "Scenario D: Front Desk Agent attempting room release with open lockout is unauthorized",
+  );
+  assert(
+    raciAssessmentD.authorityAmbiguityWarning !== undefined &&
+      raciAssessmentD.authorityAmbiguityWarning.toLowerCase().includes("unauthorized"),
+    "Scenario D: Emits explicit authority ambiguity warning",
+  );
+
+  // SCENARIO E: Key Employee Holding Critical Relationship Knowledge
+  console.log("Evaluating Scenario E: Key-Person Dependency & Institutional Protocol...");
+  const relationshipAnalysisE = evaluateRelationshipCapital({
+    domain: "FB_CAPACITY",
+    propertyContext: { hotelName: "Grand Opus", totalRooms: 350, currentOccupancyPercent: 94 },
+  });
+  const highRiskAsset = relationshipAnalysisE.assets.find(
+    (a) => a.keyPersonDependencyRisk === "CRITICAL" || a.keyPersonDependencyRisk === "HIGH",
+  );
+  assert(
+    highRiskAsset !== undefined,
+    "Scenario E: Identifies critical key-person dependency asset in organizational network",
+  );
+  if (highRiskAsset) {
+    const protocolE = generateInstitutionalProtocol(highRiskAsset);
+    assert(
+      protocolE.institutionalThresholdStatus === "INSTITUTIONALIZED",
+      "Scenario E: Successfully converts personal workaround into INSTITUTIONALIZED protocol",
+    );
+    assert(
+      (protocolE.redundantBackupRoles?.length ?? 0) >= 2,
+      "Scenario E: Protocol specifies at least 2 redundant backup roles",
+    );
+    assert(
+      protocolE.standardOperatingProcedureRef !== undefined &&
+        protocolE.standardOperatingProcedureRef.startsWith("SOP-"),
+      "Scenario E: Assigns formal SOP standard operating procedure reference",
+    );
+  }
+
+  // SCENARIO F: Paper Profit vs Frontline Capacity Squeeze
+  console.log("Evaluating Scenario F: Paper Profit vs Frontline Capacity Squeeze...");
+  const scenarioF = evaluateDynamicDecision(
+    {
+      domain: "FB_CAPACITY",
+      fbDemandCovers: 390,
+      fbCapacityPerHour: 240,
+      fbRosteredLaborHours: 40,
+      fbActualLaborHours: 54,
+      fbHourlyLaborRate: 30,
+      fbWholesaleGroupPercent: 50,
+      fbVipGuestsAffectedCount: 18,
+      fbFoodCostAmount: 3800,
+    },
+    "REAL",
+  );
+  assert(
+    scenarioF.gateResult.decision_status === "HUMAN_OVERRIDE_REQUIRED" ||
+      scenarioF.gateResult.decision_status === "ESCALATE",
+    "Scenario F: Severe frontline capacity squeeze mandates human override",
+  );
+  assert(
+    (scenarioF.contextualAnalysis.capacityPressureRatio ?? 0) > 1.2,
+    "Scenario F: Calculates high capacity pressure ratio (>1.2x)",
+  );
+  assert(
+    scenarioF.financialExposure.laborOverrun > 0 &&
+      (scenarioF.financialExposure.guestCompensationExposure ?? 0) > 0,
+    "Scenario F: Calculates true labor overrun and guest compensation risk behind paper revenue",
+  );
+
+  // SCENARIO G: Multiple Departments Conflicting Telemetry / Silo Detection
+  console.log("Evaluating Scenario G: Conflicting Telemetry Across Departmental Silos...");
+  const silosG = detectDepartmentalSilos({
+    roomPmsStatus: "VACANT_CLEAN",
+    roomHousekeepingStatus: "INSPECTION_PENDING",
+    roomMaintenanceStatus: "OPEN_LOCKOUT",
+    pickupEventShiftDays: 7,
+    pickupCurrentPaceIndex: 80,
+  });
+  assert(silosG.length >= 2, "Scenario G: Detects multiple departmental silos with conflicting data");
+  assert(
+    silosG.some((s) => s.departmentA === "FRONT_OFFICE" && s.departmentB === "HOUSEKEEPING"),
+    "Scenario G: Detects FO <-> HK silo discrepancy",
+  );
+  assert(
+    silosG.some((s) => s.departmentA === "HOUSEKEEPING" && s.departmentB === "ENGINEERING"),
+    "Scenario G: Detects HK <-> ENG maintenance lockout silo discrepancy",
+  );
+  assert(
+    silosG.every((s) => (s.recommendedRealignment?.length ?? s.realignmentAction.length) > 10),
+    "Scenario G: Provides actionable realignment protocol for each silo",
+  );
+
+  // SCENARIO H: Critical Ambiguity / Missing Tacit Context Guardrail
+  console.log("Evaluating Scenario H: Missing Tacit Context & Uncertainty Guardrail...");
+  const scenarioH = evaluateDynamicDecision(
+    {
+      domain: "ROOM_RECONCILIATION",
+      tacitContextMissing: true,
+      roomPmsStatus: "VACANT_CLEAN",
+    },
+    "REAL",
+  );
+  assert(
+    scenarioH.gateResult.decision_status === "ABSTAIN",
+    "Scenario H: Refuses false certainty and evaluates strictly to ABSTAIN",
+  );
+  assert(
+    scenarioH.gateResult.reason.includes("Insufficient context — human review required"),
+    "Scenario H: Reason explicitly declares 'Insufficient context — human review required'",
+  );
+  assert(
+    scenarioH.dataQuality.overallScore < 50,
+    "Scenario H: Drastically lowers data quality score when tacit context is absent",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 11: 7 HANDOFF FRACTURE TYPES & SILOS ENGINE
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 11: 7 HANDOFF FRACTURE TYPES ---");
+  const fractures = detectHandoffFractures({
+    domain: "ROOM_RECONCILIATION",
+    roomPmsStatus: "VACANT_CLEAN",
+    roomHousekeepingStatus: "INSPECTION_PENDING",
+    roomMaintenanceStatus: "OPEN_LOCKOUT",
+    hkLateCheckoutsCount: 15,
+    hkVipArrivalsCount: 10,
+    pickupEventShiftDays: 7,
+    pickupCurrentPaceIndex: 85,
+    fbWholesaleGroupPercent: 45,
+    fbDemandCovers: 380,
+    fbCapacityPerHour: 250,
+  });
+
+  const detectedTypes = new Set(fractures.map((f) => f.fractureType));
+  assert(
+    detectedTypes.has("CONFLICTING_STATUS"),
+    "Handoff engine detects CONFLICTING_STATUS fracture",
+  );
+  assert(
+    detectedTypes.has("DELAYED_HANDOFF"),
+    "Handoff engine detects DELAYED_HANDOFF fracture",
+  );
+  assert(
+    detectedTypes.has("INFORMATION_LATENCY"),
+    "Handoff engine detects INFORMATION_LATENCY fracture",
+  );
+  assert(
+    detectedTypes.has("OWNERSHIP_AMBIGUITY"),
+    "Handoff engine detects OWNERSHIP_AMBIGUITY fracture",
+  );
+  assert(
+    fractures.every((f) => f.costOfInaction > 0),
+    "All detected handoff fractures calculate empirical Cost of Inaction (COI)",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 12: RACI GOVERNANCE MATRIX VERIFICATION
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 12: RACI GOVERNANCE & AUTHORITY VERIFICATION ---");
+  // Legitimate Chief Engineer release
+  const raciAuthorized = evaluateRaciAuthority(
+    "ROOM_RECONCILIATION",
+    "Chief Engineer",
+    "Director of Operations",
+    {
+      roomMaintenanceStatus: "OPEN_LOCKOUT",
+      roomAuthorizedReleaseOwner: "Chief Engineer",
+    },
+  );
+  assert(
+    raciAuthorized.authorityMatch === true,
+    "Chief Engineer verified as authorized release owner for maintenance lockout",
+  );
+  assert(
+    raciAuthorized.responsible === "Chief Engineer" &&
+      raciAuthorized.accountable === "Director of Operations",
+    "Maps correct Responsible and Accountable roles according to RACI matrix",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 13: RELATIONSHIP CAPITAL & INSTITUTIONAL THRESHOLDS
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 13: RELATIONSHIP CAPITAL ARCHITECTURE ---");
+  const relReport = evaluateRelationshipCapital({
+    domain: "REVENUE_PICKUP",
+    propertyContext: { hotelName: "The Grand Opus Hotel", totalRooms: 350, currentOccupancyPercent: 92 },
+  });
+  assert(
+    relReport.networkMetrics.totalNodes >= 4,
+    "Relationship capital map contains multi-departmental network nodes",
+  );
+  assert(
+    relReport.networkMetrics.keyPersonDependencyScore > 50,
+    "Quantifies organizational key-person dependency score",
+  );
+  assert(
+    relReport.protocols.length === relReport.assets.length,
+    "Generates 1:1 Institutional Threshold Protocols for all informal assets",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 14: OPERATIONAL FINGERPRINT STRUCTURAL LEARNING
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 14: OPERATIONAL FINGERPRINT STRUCTURAL LEARNING ---");
+  const fp = computeOperationalFingerprint();
+  assert(
+    fp.keyPersonDependencyScore !== undefined && fp.keyPersonDependencyScore > 0,
+    "Fingerprint includes key-person dependency score",
+  );
+  assert(
+    fp.siloFrictionIndex !== undefined && fp.siloFrictionIndex > 0,
+    "Fingerprint includes departmental silo friction index",
+  );
+  assert(
+    Array.isArray(fp.structuralWeaknesses) && fp.structuralWeaknesses.length > 0,
+    "Fingerprint synthesizes structural weaknesses from empirical failure traces",
+  );
+  assert(
+    Array.isArray(fp.recurringHandoffFractures) && fp.recurringHandoffFractures.length > 0,
+    "Fingerprint tracks recurring handoff fractures",
+  );
+  assert(
+    Array.isArray(fp.recurringOwnershipGaps) && fp.recurringOwnershipGaps.length > 0,
+    "Fingerprint tracks recurring ownership gaps",
+  );
+  assert(
+    Array.isArray(fp.recurringRelationshipDependencies) && fp.recurringRelationshipDependencies.length > 0,
+    "Fingerprint tracks recurring relationship dependencies",
+  );
 
   console.log("==================================================");
   console.log(`PRODUCTION SUITE SUMMARY: ${passed} PASSED | ${failed} FAILED`);

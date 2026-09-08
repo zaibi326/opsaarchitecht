@@ -1179,5 +1179,41 @@ export const getDataQualityMetrics = createServerFn({ method: "POST" })
     return calculateDataQuality(data.input);
   });
 
+export const getHospitalityHandoffFractures = createServerFn({ method: "POST" })
+  .validator((d?: { input?: any }) => d)
+  .handler(async ({ data }) => {
+    const { detectHandoffFractures } = await import("./hospitality/engine");
+    return detectHandoffFractures(
+      data?.input || {
+        domain: "ROOM_RECONCILIATION",
+        roomPmsStatus: "VACANT_CLEAN",
+        roomMaintenanceStatus: "OPEN_LOCKOUT",
+      },
+    );
+  });
+
+export const getRelationshipCapitalAnalysis = createServerFn({ method: "POST" })
+  .validator((d?: { input?: any }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const orgId = ctx?.organizationId || "default-org";
+    const { evaluateRelationshipCapital } = await import("./hospitality/engine");
+    return evaluateRelationshipCapital(data?.input || { domain: "RELATIONSHIP_CONTINUITY" }, orgId);
+  });
+
+export const getDepartmentalSiloReports = createServerFn({ method: "POST" })
+  .validator((d?: { input?: any }) => d)
+  .handler(async ({ data }) => {
+    const { detectDepartmentalSilos } = await import("./hospitality/engine");
+    return detectDepartmentalSilos(
+      data?.input || {
+        domain: "FB_CAPACITY",
+        fbDemandCovers: 380,
+        fbCapacityPerHour: 250,
+      },
+    );
+  });
+
+
 
 
