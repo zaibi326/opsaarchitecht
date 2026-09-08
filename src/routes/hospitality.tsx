@@ -355,16 +355,16 @@ export function HospitalityPage() {
             </button>
           </div>
         ) : (
-          <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-300 flex items-center justify-between">
+          <div className="p-3.5 rounded-xl border border-emerald-700 bg-emerald-700 text-xs text-white flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Zap className="w-4 h-4 text-white shrink-0" />
               <span>
                 <strong>Real Operation Mode Active:</strong> Decisions, confidence scores, and financial exposures are calculated dynamically from live organizational inputs.
               </span>
             </div>
             <button
               onClick={() => setActiveTab("live_workbench")}
-              className="text-xs underline font-semibold text-emerald-200 hover:text-white"
+              className="text-xs underline font-semibold text-emerald-100 hover:text-white"
             >
               Open Live Decision Workbench →
             </button>
