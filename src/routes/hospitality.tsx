@@ -121,7 +121,7 @@ export function HospitalityPage() {
     queryFn: () => getRelationshipCapitalAnalysis(),
   });
 
-  const { data: handoffFracturesData = [] } = useQuery({
+  const { data: handoffFracturesData = [] as HandoffFractureRecord[] } = useQuery({
     queryKey: ["hospitalityHandoffFractures"],
     queryFn: () => getHospitalityHandoffFractures(),
   });
@@ -1365,7 +1365,7 @@ export function HospitalityPage() {
                   <div className="text-xl font-bold font-mono text-amber-400 mt-1">
                     {handoffFracturesData.length > 0
                       ? Math.round(
-                          handoffFracturesData.reduce((acc, f) => acc + f.informationLatencyMinutes, 0) /
+                          handoffFracturesData.reduce((acc, f) => acc + f.estimatedLatencyMinutes, 0) /
                             handoffFracturesData.length,
                         )
                       : 0}{" "}
@@ -1481,13 +1481,13 @@ export function HospitalityPage() {
                         </div>
                         <div className="flex items-center gap-3 font-mono text-[11px]">
                           <span className="text-muted-foreground">
-                            {fracture.sourceDepartment} → {fracture.targetDepartment}
+                            {fracture.sourceDepartment} → {fracture.destinationDepartment}
                           </span>
                           <span className="text-rose-400 font-bold">
                             COI: £{fracture.costOfInaction.toLocaleString()}
                           </span>
                           <span className="text-amber-400">
-                            {fracture.informationLatencyMinutes}m latency
+                            {fracture.estimatedLatencyMinutes}m latency
                           </span>
                         </div>
                       </div>
@@ -1560,7 +1560,7 @@ export function HospitalityPage() {
                           {silo.operationalConsequence}
                         </div>
                         <div className="text-rose-400 font-mono text-[11px]">
-                          <strong>Financial Exposure:</strong> £{silo.estimatedFinancialExposure.toLocaleString()}
+                          <strong>Financial Exposure:</strong> £{(silo.estimatedFinancialExposure ?? 0).toLocaleString()}
                         </div>
                       </div>
 
@@ -1655,7 +1655,7 @@ export function HospitalityPage() {
 
                 <div className="space-y-4">
                   {relationshipData?.assets.map((asset: RelationshipCapitalAsset) => {
-                    const protocol = relationshipData.protocols.find((p) => p.assetId === asset.id);
+                    const protocol = relationshipData.protocols.find((p: InstitutionalThresholdProtocol) => p.assetId === asset.id);
                     const isActivated = institutionalizedIds.includes(asset.id);
 
                     return (

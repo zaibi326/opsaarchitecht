@@ -160,10 +160,10 @@ export interface ComputedMetrics {
 }
 
 export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): ComputedMetrics {
-  const diagnostics = dbState?.diagnostics || [];
-  const workflow_nodes = dbState?.workflow_nodes || [];
-  const ownership = dbState?.ownership || [];
-  const custom_bottlenecks = dbState?.custom_bottlenecks || [];
+  const diagnostics: any[] = dbState?.diagnostics || [];
+  const workflow_nodes: any[] = dbState?.workflow_nodes || [];
+  const ownership: any[] = dbState?.ownership || [];
+  const custom_bottlenecks: any[] = dbState?.custom_bottlenecks || [];
   const remediation_completed = dbState?.remediation_completed || [];
   const company = dbState?.company || {
     name: "Enterprise Organisation",
