@@ -9,9 +9,6 @@ import {
   getDoNotAutomateYetReport,
 } from "@/lib/governance/automation-gate";
 import {
-  DEFAULT_AUTOMATION_CANDIDATES,
-} from "@/lib/governance/automation-gate";
-import {
   ShieldCheck,
   ShieldAlert,
   AlertTriangle,
