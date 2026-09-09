@@ -66,7 +66,7 @@ function HealthcarePage() {
   return (
     <AppShell>
       <PageHeader
-        module="Layer 2 — Domain Intelligence"
+        module="Domain Intelligence Pack · Sits on Top of 3 Core Layers"
         title="Healthcare Decision Intelligence"
         intro="STRATEGY → OPERATIONAL SIGNAL → DECISION AUTHORITY → ACTION → MEASURABLE OUTCOME. Mapped by critical handoffs and decision rights rather than department silos."
         actions={
@@ -81,6 +81,33 @@ function HealthcarePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        {/* 3-Layer Architecture Mapping for Healthcare */}
+        <div className="p-4 rounded-xl border border-border bg-card/60 space-y-3 text-xs">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <span className="label-eyebrow text-accent">Healthcare Domain Alignment Across 3 Core Layers</span>
+            <span className="text-[10px] font-mono text-muted-foreground">Contextual Pack Architecture</span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="p-3 rounded bg-background/50 border border-border space-y-1">
+              <span className="text-[10px] uppercase font-mono text-accent block font-bold">Layer 1: Operational Signals</span>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                11-step clinical & administrative handoffs, discharge barrier velocity, prior-authorization intake latency, telemetry alerts, and unassigned bed delays.
+              </p>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border space-y-1">
+              <span className="text-[10px] uppercase font-mono text-foreground block font-bold">Layer 2: Decision Governance</span>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Clinical vs administrative decision rights, case manager discharge escalation boundaries, utilization review SLAs, physician override protocols.
+              </p>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border space-y-1">
+              <span className="text-[10px] uppercase font-mono text-signal-good block font-bold">Layer 3: Outcomes & Resilience</span>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Avoidable bed days averted, claim denial pre-emption ROI, single-specialist dependency stress, and retrospective clinical pathway learning loops.
+              </p>
+            </div>
+          </div>
+        </div>
         {/* Top Summary Banner */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">

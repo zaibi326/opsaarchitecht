@@ -14,18 +14,25 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AutomationsRouteImport } from './routes/automations'
 import { Route as BlueprintRouteImport } from './routes/blueprint'
 import { Route as BottlenecksRouteImport } from './routes/bottlenecks'
+import { Route as CostOfFrictionRouteImport } from './routes/cost-of-friction'
+import { Route as CustomIndustryRouteImport } from './routes/custom-industry'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DecisionIntelligenceRouteImport } from './routes/decision-intelligence'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
+import { Route as EscalationsRouteImport } from './routes/escalations'
 import { Route as GovernanceRouteImport } from './routes/governance'
 import { Route as HealthcareRouteImport } from './routes/healthcare'
 import { Route as HospitalityRouteImport } from './routes/hospitality'
+import { Route as LearningLoopRouteImport } from './routes/learning-loop'
 import { Route as ModulesRouteImport } from './routes/modules'
+import { Route as OutcomesRouteImport } from './routes/outcomes'
 import { Route as OwnershipRouteImport } from './routes/ownership'
 import { Route as ProcessRealityRouteImport } from './routes/process-reality'
 import { Route as ReadinessRouteImport } from './routes/readiness'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
 import { Route as ReportRouteImport } from './routes/report'
+import { Route as ResilienceRouteImport } from './routes/resilience'
+import { Route as SignalsRouteImport } from './routes/signals'
 import { Route as StrategySessionRouteImport } from './routes/strategy-session'
 import { Route as WorkflowRouteImport } from './routes/workflow'
 
@@ -54,6 +61,16 @@ const BottlenecksRoute = BottlenecksRouteImport.update({
   path: '/bottlenecks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CostOfFrictionRoute = CostOfFrictionRouteImport.update({
+  id: '/cost-of-friction',
+  path: '/cost-of-friction',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomIndustryRoute = CustomIndustryRouteImport.update({
+  id: '/custom-industry',
+  path: '/custom-industry',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -67,6 +84,11 @@ const DecisionIntelligenceRoute = DecisionIntelligenceRouteImport.update({
 const DiagnosticsRoute = DiagnosticsRouteImport.update({
   id: '/diagnostics',
   path: '/diagnostics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EscalationsRoute = EscalationsRouteImport.update({
+  id: '/escalations',
+  path: '/escalations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GovernanceRoute = GovernanceRouteImport.update({
@@ -84,9 +106,19 @@ const HospitalityRoute = HospitalityRouteImport.update({
   path: '/hospitality',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LearningLoopRoute = LearningLoopRouteImport.update({
+  id: '/learning-loop',
+  path: '/learning-loop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ModulesRoute = ModulesRouteImport.update({
   id: '/modules',
   path: '/modules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OutcomesRoute = OutcomesRouteImport.update({
+  id: '/outcomes',
+  path: '/outcomes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OwnershipRoute = OwnershipRouteImport.update({
@@ -114,6 +146,16 @@ const ReportRoute = ReportRouteImport.update({
   path: '/report',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResilienceRoute = ResilienceRouteImport.update({
+  id: '/resilience',
+  path: '/resilience',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignalsRoute = SignalsRouteImport.update({
+  id: '/signals',
+  path: '/signals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StrategySessionRoute = StrategySessionRouteImport.update({
   id: '/strategy-session',
   path: '/strategy-session',
@@ -131,18 +173,25 @@ export interface FileRoutesByFullPath {
   '/automations': typeof AutomationsRoute
   '/blueprint': typeof BlueprintRoute
   '/bottlenecks': typeof BottlenecksRoute
+  '/cost-of-friction': typeof CostOfFrictionRoute
+  '/custom-industry': typeof CustomIndustryRoute
   '/dashboard': typeof DashboardRoute
   '/decision-intelligence': typeof DecisionIntelligenceRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/escalations': typeof EscalationsRoute
   '/governance': typeof GovernanceRoute
   '/healthcare': typeof HealthcareRoute
   '/hospitality': typeof HospitalityRoute
+  '/learning-loop': typeof LearningLoopRoute
   '/modules': typeof ModulesRoute
+  '/outcomes': typeof OutcomesRoute
   '/ownership': typeof OwnershipRoute
   '/process-reality': typeof ProcessRealityRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
   '/report': typeof ReportRoute
+  '/resilience': typeof ResilienceRoute
+  '/signals': typeof SignalsRoute
   '/strategy-session': typeof StrategySessionRoute
   '/workflow': typeof WorkflowRoute
 }
@@ -152,18 +201,25 @@ export interface FileRoutesByTo {
   '/automations': typeof AutomationsRoute
   '/blueprint': typeof BlueprintRoute
   '/bottlenecks': typeof BottlenecksRoute
+  '/cost-of-friction': typeof CostOfFrictionRoute
+  '/custom-industry': typeof CustomIndustryRoute
   '/dashboard': typeof DashboardRoute
   '/decision-intelligence': typeof DecisionIntelligenceRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/escalations': typeof EscalationsRoute
   '/governance': typeof GovernanceRoute
   '/healthcare': typeof HealthcareRoute
   '/hospitality': typeof HospitalityRoute
+  '/learning-loop': typeof LearningLoopRoute
   '/modules': typeof ModulesRoute
+  '/outcomes': typeof OutcomesRoute
   '/ownership': typeof OwnershipRoute
   '/process-reality': typeof ProcessRealityRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
   '/report': typeof ReportRoute
+  '/resilience': typeof ResilienceRoute
+  '/signals': typeof SignalsRoute
   '/strategy-session': typeof StrategySessionRoute
   '/workflow': typeof WorkflowRoute
 }
@@ -174,18 +230,25 @@ export interface FileRoutesById {
   '/automations': typeof AutomationsRoute
   '/blueprint': typeof BlueprintRoute
   '/bottlenecks': typeof BottlenecksRoute
+  '/cost-of-friction': typeof CostOfFrictionRoute
+  '/custom-industry': typeof CustomIndustryRoute
   '/dashboard': typeof DashboardRoute
   '/decision-intelligence': typeof DecisionIntelligenceRoute
   '/diagnostics': typeof DiagnosticsRoute
+  '/escalations': typeof EscalationsRoute
   '/governance': typeof GovernanceRoute
   '/healthcare': typeof HealthcareRoute
   '/hospitality': typeof HospitalityRoute
+  '/learning-loop': typeof LearningLoopRoute
   '/modules': typeof ModulesRoute
+  '/outcomes': typeof OutcomesRoute
   '/ownership': typeof OwnershipRoute
   '/process-reality': typeof ProcessRealityRoute
   '/readiness': typeof ReadinessRoute
   '/recommendations': typeof RecommendationsRoute
   '/report': typeof ReportRoute
+  '/resilience': typeof ResilienceRoute
+  '/signals': typeof SignalsRoute
   '/strategy-session': typeof StrategySessionRoute
   '/workflow': typeof WorkflowRoute
 }
@@ -197,18 +260,25 @@ export interface FileRouteTypes {
     | '/automations'
     | '/blueprint'
     | '/bottlenecks'
+    | '/cost-of-friction'
+    | '/custom-industry'
     | '/dashboard'
     | '/decision-intelligence'
     | '/diagnostics'
+    | '/escalations'
     | '/governance'
     | '/healthcare'
     | '/hospitality'
+    | '/learning-loop'
     | '/modules'
+    | '/outcomes'
     | '/ownership'
     | '/process-reality'
     | '/readiness'
     | '/recommendations'
     | '/report'
+    | '/resilience'
+    | '/signals'
     | '/strategy-session'
     | '/workflow'
   fileRoutesByTo: FileRoutesByTo
@@ -218,18 +288,25 @@ export interface FileRouteTypes {
     | '/automations'
     | '/blueprint'
     | '/bottlenecks'
+    | '/cost-of-friction'
+    | '/custom-industry'
     | '/dashboard'
     | '/decision-intelligence'
     | '/diagnostics'
+    | '/escalations'
     | '/governance'
     | '/healthcare'
     | '/hospitality'
+    | '/learning-loop'
     | '/modules'
+    | '/outcomes'
     | '/ownership'
     | '/process-reality'
     | '/readiness'
     | '/recommendations'
     | '/report'
+    | '/resilience'
+    | '/signals'
     | '/strategy-session'
     | '/workflow'
   id:
@@ -239,18 +316,25 @@ export interface FileRouteTypes {
     | '/automations'
     | '/blueprint'
     | '/bottlenecks'
+    | '/cost-of-friction'
+    | '/custom-industry'
     | '/dashboard'
     | '/decision-intelligence'
     | '/diagnostics'
+    | '/escalations'
     | '/governance'
     | '/healthcare'
     | '/hospitality'
+    | '/learning-loop'
     | '/modules'
+    | '/outcomes'
     | '/ownership'
     | '/process-reality'
     | '/readiness'
     | '/recommendations'
     | '/report'
+    | '/resilience'
+    | '/signals'
     | '/strategy-session'
     | '/workflow'
   fileRoutesById: FileRoutesById
@@ -261,18 +345,25 @@ export interface RootRouteChildren {
   AutomationsRoute: typeof AutomationsRoute
   BlueprintRoute: typeof BlueprintRoute
   BottlenecksRoute: typeof BottlenecksRoute
+  CostOfFrictionRoute: typeof CostOfFrictionRoute
+  CustomIndustryRoute: typeof CustomIndustryRoute
   DashboardRoute: typeof DashboardRoute
   DecisionIntelligenceRoute: typeof DecisionIntelligenceRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
+  EscalationsRoute: typeof EscalationsRoute
   GovernanceRoute: typeof GovernanceRoute
   HealthcareRoute: typeof HealthcareRoute
   HospitalityRoute: typeof HospitalityRoute
+  LearningLoopRoute: typeof LearningLoopRoute
   ModulesRoute: typeof ModulesRoute
+  OutcomesRoute: typeof OutcomesRoute
   OwnershipRoute: typeof OwnershipRoute
   ProcessRealityRoute: typeof ProcessRealityRoute
   ReadinessRoute: typeof ReadinessRoute
   RecommendationsRoute: typeof RecommendationsRoute
   ReportRoute: typeof ReportRoute
+  ResilienceRoute: typeof ResilienceRoute
+  SignalsRoute: typeof SignalsRoute
   StrategySessionRoute: typeof StrategySessionRoute
   WorkflowRoute: typeof WorkflowRoute
 }
@@ -314,6 +405,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BottlenecksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cost-of-friction': {
+      id: '/cost-of-friction'
+      path: '/cost-of-friction'
+      fullPath: '/cost-of-friction'
+      preLoaderRoute: typeof CostOfFrictionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/custom-industry': {
+      id: '/custom-industry'
+      path: '/custom-industry'
+      fullPath: '/custom-industry'
+      preLoaderRoute: typeof CustomIndustryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -333,6 +438,13 @@ declare module '@tanstack/react-router' {
       path: '/diagnostics'
       fullPath: '/diagnostics'
       preLoaderRoute: typeof DiagnosticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/escalations': {
+      id: '/escalations'
+      path: '/escalations'
+      fullPath: '/escalations'
+      preLoaderRoute: typeof EscalationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/governance': {
@@ -356,11 +468,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HospitalityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/learning-loop': {
+      id: '/learning-loop'
+      path: '/learning-loop'
+      fullPath: '/learning-loop'
+      preLoaderRoute: typeof LearningLoopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/modules': {
       id: '/modules'
       path: '/modules'
       fullPath: '/modules'
       preLoaderRoute: typeof ModulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/outcomes': {
+      id: '/outcomes'
+      path: '/outcomes'
+      fullPath: '/outcomes'
+      preLoaderRoute: typeof OutcomesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ownership': {
@@ -398,6 +524,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/resilience': {
+      id: '/resilience'
+      path: '/resilience'
+      fullPath: '/resilience'
+      preLoaderRoute: typeof ResilienceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signals': {
+      id: '/signals'
+      path: '/signals'
+      fullPath: '/signals'
+      preLoaderRoute: typeof SignalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/strategy-session': {
       id: '/strategy-session'
       path: '/strategy-session'
@@ -421,18 +561,25 @@ const rootRouteChildren: RootRouteChildren = {
   AutomationsRoute: AutomationsRoute,
   BlueprintRoute: BlueprintRoute,
   BottlenecksRoute: BottlenecksRoute,
+  CostOfFrictionRoute: CostOfFrictionRoute,
+  CustomIndustryRoute: CustomIndustryRoute,
   DashboardRoute: DashboardRoute,
   DecisionIntelligenceRoute: DecisionIntelligenceRoute,
   DiagnosticsRoute: DiagnosticsRoute,
+  EscalationsRoute: EscalationsRoute,
   GovernanceRoute: GovernanceRoute,
   HealthcareRoute: HealthcareRoute,
   HospitalityRoute: HospitalityRoute,
+  LearningLoopRoute: LearningLoopRoute,
   ModulesRoute: ModulesRoute,
+  OutcomesRoute: OutcomesRoute,
   OwnershipRoute: OwnershipRoute,
   ProcessRealityRoute: ProcessRealityRoute,
   ReadinessRoute: ReadinessRoute,
   RecommendationsRoute: RecommendationsRoute,
   ReportRoute: ReportRoute,
+  ResilienceRoute: ResilienceRoute,
+  SignalsRoute: SignalsRoute,
   StrategySessionRoute: StrategySessionRoute,
   WorkflowRoute: WorkflowRoute,
 }

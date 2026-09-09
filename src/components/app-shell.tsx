@@ -22,6 +22,11 @@ import {
   Activity,
   Globe,
   DollarSign,
+  Radio,
+  LifeBuoy,
+  Repeat,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -53,34 +58,42 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    groupName: "Core Operating Intelligence",
+    groupName: "LAYER 1 — OPERATIONAL REALITY",
     items: [
       { to: "/diagnostics", label: "Operational Diagnostics", index: "03", icon: Sparkles },
       { to: "/process-reality", label: "Process Reality", index: "04", icon: Workflow },
       { to: "/workflow", label: "Workflow Mapping", index: "05", icon: Workflow },
-      { to: "/decision-intelligence", label: "Signal Intelligence", index: "06", icon: Target },
-      { to: "/ownership", label: "Ownership Engine", index: "07", icon: ShieldAlert },
-      { to: "/decision-intelligence", label: "Decision Intelligence", index: "08", icon: Target },
-      { to: "/bottlenecks", label: "Bottleneck Detection", index: "09", icon: ShieldAlert },
-      { to: "/bottlenecks", label: "Cost of Friction", index: "10", icon: DollarSign },
-      { to: "/readiness", label: "AI Readiness", index: "11", icon: CheckSquare },
+      { to: "/signals", label: "Signal Intelligence", index: "06", icon: Radio, badge: "Signals" },
+      { to: "/bottlenecks", label: "Bottleneck Detection", index: "07", icon: ShieldAlert },
+      { to: "/cost-of-friction", label: "Cost of Friction", index: "08", icon: DollarSign },
     ],
   },
   {
-    groupName: "Domain Intelligence",
+    groupName: "LAYER 2 — DECISION INTELLIGENCE & GOVERNANCE",
     items: [
-      { to: "/healthcare", label: "Healthcare Intelligence", index: "12", icon: HeartPulse },
-      { to: "/hospitality", label: "Hospitality Intelligence", index: "13", icon: Building2 },
+      { to: "/decision-intelligence", label: "Decision Intelligence", index: "09", icon: Target },
+      { to: "/ownership", label: "Ownership & Authority", index: "10", icon: ShieldAlert },
+      { to: "/governance", label: "Decision Governance", index: "11", icon: Scale, badge: "Gate" },
+      { to: "/escalations", label: "Escalation & Exceptions", index: "12", icon: AlertTriangle },
+      { to: "/readiness", label: "AI Readiness", index: "13", icon: CheckSquare },
     ],
   },
   {
-    groupName: "Governance & Execution",
+    groupName: "LAYER 3 — OUTCOMES, LEARNING & RESILIENCE",
     items: [
-      { to: "/governance", label: "Governance & Gate", index: "14", icon: Scale, badge: "Risk Gate" },
-      { to: "/recommendations", label: "Recommendations", index: "15", icon: CheckSquare },
-      { to: "/governance", label: "Do Not Automate Yet", index: "16", icon: ShieldAlert, badge: "Gate" },
-      { to: "/blueprint", label: "Automation Blueprint", index: "17", icon: Layers },
-      { to: "/automations", label: "Automation Engine", index: "18", icon: Cpu },
+      { to: "/recommendations", label: "Action & Intervention", index: "14", icon: CheckSquare },
+      { to: "/outcomes", label: "Outcome Validation", index: "15", icon: CheckCircle2, badge: "Loop" },
+      { to: "/learning-loop", label: "Learning Loop", index: "16", icon: Repeat },
+      { to: "/resilience", label: "Dependency & Resilience", index: "17", icon: LifeBuoy, badge: "Fragility" },
+      { to: "/automations", label: "Controlled Automation", index: "18", icon: Cpu },
+    ],
+  },
+  {
+    groupName: "DOMAIN INTELLIGENCE",
+    items: [
+      { to: "/hospitality", label: "Hospitality", index: "19", icon: Building2 },
+      { to: "/healthcare", label: "Healthcare", index: "20", icon: HeartPulse },
+      { to: "/custom-industry", label: "Custom Industry", index: "21", icon: Activity },
     ],
   },
 ];
@@ -223,14 +236,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 toast.info(`Switched domain context to ${ctx.toUpperCase()}`);
                 if (ctx === "healthcare") navigate({ to: "/healthcare" });
                 else if (ctx === "hospitality") navigate({ to: "/hospitality" });
+                else if (ctx === "custom") navigate({ to: "/custom-industry" });
                 else navigate({ to: "/dashboard" });
               }}
               className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs text-foreground font-semibold focus:ring-1 focus:ring-accent cursor-pointer"
             >
-              <option value="enterprise">Core Enterprise (Layer 1)</option>
-              <option value="healthcare">Healthcare Intelligence (Layer 3)</option>
-              <option value="hospitality">Hospitality Intelligence (Layer 2)</option>
-              <option value="custom">Custom Industry Model</option>
+              <option value="enterprise">Core Enterprise</option>
+              <option value="hospitality">Hospitality Intelligence Pack</option>
+              <option value="healthcare">Healthcare Intelligence Pack</option>
+              <option value="custom">Custom Industry Model Pack</option>
             </select>
           </div>
 

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
@@ -6,6 +6,9 @@ import { getDbState } from "@/lib/api";
 import {
   evaluateAutomationGate,
   getDoNotAutomateYetReport,
+} from "@/lib/governance/automation-gate";
+import {
+  DEFAULT_AUTOMATION_CANDIDATES,
 } from "@/lib/governance/automation-gate";
 import {
   ShieldCheck,
@@ -21,11 +24,17 @@ import {
   Scale,
   Sparkles,
   Ban,
+  Radio,
+  Target,
+  UserCheck,
+  Activity,
+  Layers,
+  Repeat,
 } from "lucide-react";
 
-const TITLE = "Governance & Risk-Based Automation Gate — OpsArchitect AI";
+const TITLE = "Decision Governance & Risk-Based Gate — Layer 2";
 const DESC =
-  "Risk-Based Automation Gate & Crown-Jewel 'DO NOT AUTOMATE YET' Report. 10-dimension risk evaluation protecting organizations from automating broken processes.";
+  "Decision Governance Chain & Risk-Based Automation Gate. Governs the complete decision chain: Decision, Signal, Action, Decision Owner, Authorized Actor, AI Authority, Human Boundary, Escalation, and Accountability.";
 
 export const Route = createFileRoute("/governance")({
   head: () => ({
@@ -39,10 +48,98 @@ export const Route = createFileRoute("/governance")({
   component: GovernancePage,
 });
 
-function GovernancePage() {
+export interface GovernedDecisionChainItem {
+  id: string;
+  decisionTitle: string;
+  decisionDomain: string;
+  // 1. Decision
+  decision: string;
+  // 2. Signal
+  signal: string;
+  // 3. Recommended Action
+  recommendedAction: string;
+  // 4. Decision Owner
+  decisionOwner: string;
+  // 5. Authorized Actor
+  authorizedActor: string;
+  // 6. AI Authority
+  aiAuthority: string;
+  // 7. Human Boundary
+  humanBoundary: string;
+  // 8. Escalation
+  escalation: string;
+  // 9. Accountability
+  accountability: string;
+}
+
+export const GOVERNED_DECISION_CHAINS: GovernedDecisionChainItem[] = [
+  {
+    id: "gdc-1",
+    decisionTitle: "Commercial Deal Discounting & Custom Terms",
+    decisionDomain: "Sales & Finance",
+    decision: "Determine non-standard pricing and discount authorisations for high-value enterprise quotes.",
+    signal: "Quote turnaround exceeds 96 hours on Tier-1 customer bids; dual Controller approval queue active.",
+    recommendedAction: "Establish Delegated Authority Matrix with automated CRM gross margin floor guardrails.",
+    decisionOwner: "Regional Sales Director",
+    authorizedActor: "Account Executive (up to 10%) / Sales Director (10-18% if GM >32%)",
+    aiAuthority: "Synthesize customer historical win-rate, calculate margin contribution, and validate deal compliance.",
+    humanBoundary: "Mandatory human sign-off on any deal with gross margin below 32% or contract value >£50k.",
+    escalation: "Discount >18% or margin <30% triggers immediate escalation to Commercial Finance Controller & CFO.",
+    accountability: "Regional Sales Director owns gross margin contribution and quarterly conversion quota.",
+  },
+  {
+    id: "gdc-2",
+    decisionTitle: "Emergency Spare Parts Purchasing Authority",
+    decisionDomain: "Plant Maintenance & Production",
+    decision: "Authorize emergency procurement of failed machine components during active manufacturing shifts.",
+    signal: "Assembly line machine hold waiting on £450 replacement sensor; line idle cost is £850/hr.",
+    recommendedAction: "Issue sanctioned emergency p-card authority up to £2,500 with 4-hour reconciliation.",
+    decisionOwner: "Plant Shift Supervisor",
+    authorizedActor: "Lead Maintenance Technician / Shift Supervisor",
+    aiAuthority: "Check supplier inventory, track delivery ETA, and flag historical failure recurrence rates.",
+    humanBoundary: "Physical sign-off on safety lockout/tagout protocol; purchase orders >£2,500 require Director approval.",
+    escalation: "Spare part unavailable within 24 hours or cost >£2,500 triggers Central Procurement Director escalation.",
+    accountability: "Plant Shift Supervisor owns line uptime (target: >95% OTIF) and maintenance budget variance.",
+  },
+  {
+    id: "gdc-3",
+    decisionTitle: "Clinical Prior-Authorization Preemption (Healthcare)",
+    decisionDomain: "Healthcare Revenue Cycle",
+    decision: "Clear clinical medical necessity and payer authorization before scheduled procedure date.",
+    signal: "Scheduled inpatient surgery with prior authorization status PENDING within 72 hours of service.",
+    recommendedAction: "Trigger electronic 278 EDI re-query and initiate emergency peer-to-peer physician consultation.",
+    decisionOwner: "Revenue Cycle Director",
+    authorizedActor: "Financial Clearance Specialist / Utilization Review Lead",
+    aiAuthority: "Extract clinical necessity criteria from payer policy documents and draft appeal packet.",
+    humanBoundary: "Only a licensed credentialed physician may conduct peer-to-peer discussions with payer medical director.",
+    escalation: "Unresolved authorization at T-48 hours escalates to Chief Medical Officer and Surgical Chair.",
+    accountability: "Revenue Cycle Director owns initial denial rate (<4%) and avoidable same-day cancellation count.",
+  },
+  {
+    id: "gdc-4",
+    decisionTitle: "Hotel Overcapacity & Priority Room Allocation",
+    decisionDomain: "Hospitality Operations",
+    decision: "Manage room inventory and guest arrival sequencing during high-occupancy demand compression.",
+    signal: "Hotel occupancy exceeds 102% on event night; VIP check-in arrival pace exceeds 25 rooms/hr.",
+    recommendedAction: "Activate institutional room readiness protocol; rebalance housekeeping runners to priority floors.",
+    decisionOwner: "Front Office Duty Manager",
+    authorizedActor: "Assistant Front Office Manager / Executive Housekeeper",
+    aiAuthority: "Forecast arrival velocity, simulate late checkout impacts, and auto-prioritize cleaning order.",
+    humanBoundary: "Mandatory General Manager personal sign-off before initiating any guest involuntary walk.",
+    escalation: "Zero clean rooms available at 18:00 with arriving VIP guests escalates directly to General Manager.",
+    accountability: "Operations Director owns guest satisfaction score and avoidable guest relocation costs.",
+  },
+];
+
+export function GovernancePage() {
+  const [activeTab, setActiveTab] = useState<
+    "decision-chain" | "automation-gate" | "do-not-automate"
+  >("decision-chain");
+
+  const [selectedChainId, setSelectedChainId] = useState<string>("gdc-1");
   const [selectedProcessId, setSelectedProcessId] = useState<string>("auto-prior-auth");
 
-  const { data: dbState, isLoading } = useQuery({
+  const { data: dbState } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
   });
@@ -54,32 +151,38 @@ function GovernancePage() {
     gateData.candidates.find((p) => p.id === selectedProcessId) ||
     gateData.candidates[0];
 
+  const selectedChain =
+    GOVERNED_DECISION_CHAINS.find((c) => c.id === selectedChainId) ||
+    GOVERNED_DECISION_CHAINS[0];
+
   return (
     <AppShell>
       <PageHeader
-        module="Governance & Risk-Based Automation"
-        title="Risk-Based Automation Gate & Governance Center"
-        intro="Philosophy: DON'T AUTOMATE CHAOS. The platform evaluates 10 operational dimensions and is explicitly designed to recommend NOT automating a process until operating model fundamentals are stabilized."
+        module="Layer 2 — Decision Intelligence & Governance"
+        title="Decision Governance & Automation Gate"
+        intro="Philosophy: DON'T AUTOMATE CHAOS. Establishes coherent decision governance chains—connecting decision, signal, authority, human boundaries, and accountability—and enforces the 10-dimension risk gate before automation is unlocked."
         actions={
           <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
             <Scale className="size-3.5 text-accent" />
-            <span className="text-muted-foreground">Gate Model:</span>
-            <span className="font-semibold text-foreground">10-Dimension Risk Framework</span>
+            <span className="text-muted-foreground">Governance:</span>
+            <span className="font-semibold text-foreground">Decision Chain Standard</span>
           </div>
         }
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        {/* Summary Metric Strip */}
+        {/* Top Summary Metric Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Evaluated Candidates</span>
-              <Cpu className="size-4 text-accent" />
+              <span>Governed Decision Chains</span>
+              <Target className="size-4 text-accent" />
             </div>
-            <div className="text-2xl font-bold font-mono text-foreground">{gateData.totalEvaluated} Processes</div>
+            <div className="text-2xl font-bold font-mono text-foreground">
+              {GOVERNED_DECISION_CHAINS.length} Full Chains
+            </div>
             <p className="text-[11px] text-muted-foreground">
-              Audited across readiness and operational failure risk.
+              End-to-end signal, authority, and accountability alignment.
             </p>
           </div>
 
@@ -88,18 +191,22 @@ function GovernancePage() {
               <span>DO NOT AUTOMATE YET</span>
               <Lock className="size-4 text-signal-bad" />
             </div>
-            <div className="text-2xl font-bold font-mono text-signal-bad">{gateData.blockedCount} Blocked (Red Gate)</div>
+            <div className="text-2xl font-bold font-mono text-signal-bad">
+              {gateData.blockedCount} Blocked (Red Gate)
+            </div>
             <p className="text-[11px] text-muted-foreground">
-              Remediation required before automation can be commissioned.
+              Operating model remediation required before coding agents.
             </p>
           </div>
 
           <div className="panel p-5 bg-card border border-signal-good/30 space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Green Gate (Safe to Automate)</span>
+              <span>Safe for Controlled Automation</span>
               <CheckCircle2 className="size-4 text-signal-good" />
             </div>
-            <div className="text-2xl font-bold font-mono text-signal-good">{gateData.greenCount} Approved</div>
+            <div className="text-2xl font-bold font-mono text-signal-good">
+              {gateData.greenCount} Approved
+            </div>
             <p className="text-[11px] text-muted-foreground">
               High ownership clarity &amp; low failure consequence.
             </p>
@@ -107,145 +214,340 @@ function GovernancePage() {
 
           <div className="panel p-5 bg-card border border-border space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Human Oversight Policy</span>
+              <span>Human Boundary Policy</span>
               <ShieldCheck className="size-4 text-accent" />
             </div>
-            <div className="text-2xl font-bold font-mono text-foreground">100% Governed</div>
+            <div className="text-2xl font-bold font-mono text-foreground">
+              100% Governed
+            </div>
             <p className="text-[11px] text-muted-foreground">
-              Zero black-box or unsupervised autonomous loops.
+              Zero black-box autonomous execution permitted.
             </p>
           </div>
         </section>
 
-        {/* Process Selector & Status Strip */}
-        <div className="panel p-6 bg-card border border-border space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
-            <div>
-              <span className="label-eyebrow text-accent">Select Candidate Process</span>
-              <h3 className="text-lg font-bold text-foreground mt-1">{selectedProcess.processName}</h3>
-              <p className="text-xs text-muted-foreground">
-                Department: <strong className="text-foreground">{selectedProcess.department}</strong>
-              </p>
-            </div>
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
+          <button
+            onClick={() => setActiveTab("decision-chain")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === "decision-chain"
+                ? "bg-primary text-primary-foreground font-semibold"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <Scale className="size-3.5" />
+            Decision Governance Chain ({GOVERNED_DECISION_CHAINS.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("automation-gate")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === "automation-gate"
+                ? "bg-primary text-primary-foreground font-semibold"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <Cpu className="size-3.5" />
+            10-Dimension Automation Gate ({gateData.totalEvaluated})
+          </button>
+          <button
+            onClick={() => setActiveTab("do-not-automate")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === "do-not-automate"
+                ? "bg-signal-bad text-white font-semibold"
+                : "text-signal-bad hover:bg-signal-bad/10"
+            }`}
+          >
+            <Ban className="size-3.5" />
+            DO NOT AUTOMATE YET Report ({gateData.blockedCount})
+          </button>
+        </div>
 
-            <div className="flex items-center gap-2">
-              {DEFAULT_AUTOMATION_CANDIDATES.map((proc) => {
-                const isSelected = proc.id === selectedProcessId;
-                return (
+        {/* TAB 1: COHERENT DECISION CHAIN */}
+        {activeTab === "decision-chain" && (
+          <div className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
+              <div>
+                <span className="label-eyebrow text-accent">Select Operational Decision</span>
+                <h3 className="text-xl font-bold text-foreground mt-0.5">
+                  {selectedChain.decisionTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Domain: <strong className="text-foreground">{selectedChain.decisionDomain}</strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {GOVERNED_DECISION_CHAINS.map((chain) => (
                   <button
-                    key={proc.id}
-                    onClick={() => setSelectedProcessId(proc.id)}
-                    className={`px-3.5 py-2 rounded border text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                      isSelected
-                        ? "bg-accent text-accent-foreground border-accent shadow-sm"
-                        : "bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
+                    key={chain.id}
+                    onClick={() => setSelectedChainId(chain.id)}
+                    className={`px-3 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
+                      chain.id === selectedChainId
+                        ? "bg-accent text-accent-foreground font-semibold shadow-sm"
+                        : "bg-card border border-border text-muted-foreground hover:bg-secondary/40"
                     }`}
                   >
-                    <span>{proc.processName.split(" ")[0]}</span>
-                    <span
-                      className={`size-2 rounded-full ${
-                        proc.gateStatus === "RED" ? "bg-signal-bad" : "bg-signal-good"
-                      }`}
-                    />
+                    {chain.decisionTitle.split(" ")[0]} ({chain.decisionDomain.split(" ")[0]})
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+
+            {/* Visual Connected Decision Chain */}
+            <div className="panel p-6 bg-card border border-border space-y-6">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <span className="label-eyebrow text-accent">Governed Decision Chain Architecture</span>
+                <span className="text-xs font-mono text-muted-foreground">9 Explicit Governance Nodes</span>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                {/* 1. Decision */}
+                <div className="p-4 rounded-lg bg-background/50 border border-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-accent font-mono text-[10px] font-bold uppercase">
+                    <Target className="size-3.5" />
+                    <span>1. DECISION</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">What needs to be decided:</strong>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{selectedChain.decision}</p>
+                </div>
+
+                {/* 2. Signal */}
+                <div className="p-4 rounded-lg bg-background/50 border border-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-signal-warn font-mono text-[10px] font-bold uppercase">
+                    <Radio className="size-3.5" />
+                    <span>2. TRIGGER SIGNAL</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">What triggered the decision:</strong>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{selectedChain.signal}</p>
+                </div>
+
+                {/* 3. Recommended Action */}
+                <div className="p-4 rounded-lg bg-background/50 border border-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-signal-good font-mono text-[10px] font-bold uppercase">
+                    <Activity className="size-3.5" />
+                    <span>3. RECOMMENDED ACTION</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">What should happen:</strong>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{selectedChain.recommendedAction}</p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* 4. Decision Owner */}
+                <div className="p-4 rounded-lg bg-background/50 border border-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-foreground font-mono text-[10px] font-bold uppercase">
+                    <UserCheck className="size-3.5" />
+                    <span>4. DECISION OWNER</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">Who owns the decision:</strong>
+                  <span className="text-sm font-bold text-accent">{selectedChain.decisionOwner}</span>
+                </div>
+
+                {/* 5. Authorized Actor */}
+                <div className="p-4 rounded-lg bg-background/50 border border-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-foreground font-mono text-[10px] font-bold uppercase">
+                    <ShieldCheck className="size-3.5" />
+                    <span>5. AUTHORIZED ACTOR</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">Who is authorized to act:</strong>
+                  <span className="text-sm font-bold text-foreground">{selectedChain.authorizedActor}</span>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* 6. AI Authority */}
+                <div className="p-4 rounded-lg bg-accent/10 border border-accent/25 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-accent font-mono text-[10px] font-bold uppercase">
+                    <Cpu className="size-3.5" />
+                    <span>6. AI / SYSTEM AUTHORITY</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">What system can do automatically:</strong>
+                  <p className="text-xs text-foreground font-medium leading-relaxed">{selectedChain.aiAuthority}</p>
+                </div>
+
+                {/* 7. Human Boundary */}
+                <div className="p-4 rounded-lg bg-signal-warn/10 border border-signal-warn/25 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-signal-warn font-mono text-[10px] font-bold uppercase">
+                    <UserCheck className="size-3.5" />
+                    <span>7. HUMAN BOUNDARY</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">Where human judgement is mandatory:</strong>
+                  <p className="text-xs text-foreground font-medium leading-relaxed">{selectedChain.humanBoundary}</p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* 8. Escalation */}
+                <div className="p-4 rounded-lg bg-signal-bad/10 border border-signal-bad/25 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-signal-bad font-mono text-[10px] font-bold uppercase">
+                    <AlertTriangle className="size-3.5" />
+                    <span>8. ESCALATION THRESHOLD</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">What threshold triggers escalation:</strong>
+                  <p className="text-xs text-foreground leading-relaxed">{selectedChain.escalation}</p>
+                </div>
+
+                {/* 9. Accountability */}
+                <div className="p-4 rounded-lg bg-background/60 border border-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-signal-good font-mono text-[10px] font-bold uppercase">
+                    <ShieldAlert className="size-3.5" />
+                    <span>9. OUTCOME ACCOUNTABILITY</span>
+                  </div>
+                  <strong className="text-xs font-bold text-foreground block">Who owns the outcome:</strong>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{selectedChain.accountability}</p>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-between items-center border-t border-border">
+                <span className="text-xs text-muted-foreground">
+                  Trace outcome validation for this decision:
+                </span>
+                <Link
+                  to="/outcomes"
+                  className="text-xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Open Outcome Validation &amp; Closed Loop</span>
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
+        )}
 
-          {/* Differentiator Banner: DO NOT AUTOMATE YET */}
-          {selectedProcess.isBlockedFromAutomation ? (
-            <div className="rounded-xl border border-signal-bad/40 bg-signal-bad/10 p-6 space-y-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-signal-bad/20 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded bg-signal-bad/20 text-signal-bad font-mono text-sm font-bold flex items-center gap-1.5">
-                    <Lock className="size-4" />
-                    <span>STATUS: DO NOT AUTOMATE YET</span>
+        {/* TAB 2: AUTOMATION GATE */}
+        {activeTab === "automation-gate" && (
+          <div className="panel p-6 bg-card border border-border space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
+              <div>
+                <span className="label-eyebrow text-accent">Select Candidate Process</span>
+                <h3 className="text-lg font-bold text-foreground mt-1">{selectedProcess.processName}</h3>
+                <p className="text-xs text-muted-foreground">
+                  Department: <strong className="text-foreground">{selectedProcess.department}</strong>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {DEFAULT_AUTOMATION_CANDIDATES.map((proc) => {
+                  const isSelected = proc.id === selectedProcessId;
+                  return (
+                    <button
+                      key={proc.id}
+                      onClick={() => setSelectedProcessId(proc.id)}
+                      className={`px-3.5 py-2 rounded border text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                        isSelected
+                          ? "bg-accent text-accent-foreground border-accent shadow-sm"
+                          : "bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
+                      }`}
+                    >
+                      <span>{proc.processName.split(" ")[0]}</span>
+                      <span
+                        className={`size-2 rounded-full ${
+                          proc.gateStatus === "RED" ? "bg-signal-bad" : "bg-signal-good"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Differentiator Banner: DO NOT AUTOMATE YET */}
+            {selectedProcess.isBlockedFromAutomation ? (
+              <div className="rounded-xl border border-signal-bad/40 bg-signal-bad/10 p-6 space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-signal-bad/20 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded bg-signal-bad/20 text-signal-bad font-mono text-sm font-bold flex items-center gap-1.5">
+                      <Lock className="size-4" />
+                      <span>STATUS: DO NOT AUTOMATE YET</span>
+                    </div>
+                    <span className="font-mono text-muted-foreground">
+                      Readiness: {selectedProcess.automationReadinessScore}/100 · Risk: {selectedProcess.automationRiskScore}/100
+                    </span>
                   </div>
-                  <span className="font-mono text-muted-foreground">
-                    Readiness: {selectedProcess.automationReadinessScore}/100 · Risk: {selectedProcess.automationRiskScore}/100
+
+                  <span className="px-2.5 py-1 rounded bg-signal-bad text-white font-mono text-[10px] font-bold uppercase">
+                    Gated By OpsArchitect
                   </span>
                 </div>
 
-                <span className="px-2.5 py-1 rounded bg-signal-bad text-white font-mono text-[10px] font-bold uppercase">
-                  Gated By OpsArchitect
-                </span>
-              </div>
-
-              <div className="grid gap-6 md:grid-cols-2 pt-1">
-                <div className="space-y-2">
-                  <strong className="text-signal-bad text-xs uppercase block font-mono">Why Automation Is Blocked:</strong>
-                  <ul className="space-y-1.5 text-foreground list-disc list-inside leading-relaxed">
-                    {selectedProcess.blockedReasons.map((reason, i) => (
-                      <li key={i}>{reason}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="space-y-2">
-                  <strong className="text-accent text-xs uppercase block font-mono">Required Operational Remediation:</strong>
-                  <ul className="space-y-1.5 text-foreground list-disc list-inside leading-relaxed">
-                    {selectedProcess.requiredRemediations.map((rem, i) => (
-                      <li key={i}>{rem}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-signal-bad/20 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Human Oversight Policy: <strong className="text-foreground">{selectedProcess.humanOversightPolicy}</strong></span>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-signal-good/40 bg-signal-good/10 p-6 space-y-3 text-xs">
-              <div className="flex items-center gap-2 text-signal-good font-bold text-sm">
-                <CheckCircle2 className="size-4" />
-                <span>GATE STATUS: GREEN (AUTOMATION APPROVED TO PROCEED)</span>
-              </div>
-              <p className="text-foreground">
-                All 10 operational dimensions cleared. Ownership, data quality, and human-in-the-loop exception handling are stable.
-              </p>
-            </div>
-          )}
-
-          {/* 10 Evaluation Dimensions Grid */}
-          <div className="space-y-3">
-            <h4 className="font-bold text-sm text-foreground">10-Dimension Risk Evaluation Audit</h4>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {selectedProcess.dimensions.map((dim, i) => (
-                <div
-                  key={i}
-                  className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-foreground text-[11px]">{dim.name}</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${
-                        dim.status === "PASS"
-                          ? "bg-signal-good/20 text-signal-good"
-                          : dim.status === "WARN"
-                          ? "bg-signal-warn/20 text-signal-warn"
-                          : "bg-signal-bad/20 text-signal-bad"
-                      }`}
-                    >
-                      {dim.status} ({dim.score})
-                    </span>
+                <div className="grid gap-6 md:grid-cols-2 pt-1">
+                  <div className="space-y-2">
+                    <strong className="text-signal-bad text-xs uppercase block font-mono">Why Automation Is Blocked:</strong>
+                    <ul className="space-y-1.5 text-foreground list-disc list-inside leading-relaxed">
+                      {selectedProcess.blockedReasons.map((reason, i) => (
+                        <li key={i}>{reason}</li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="text-muted-foreground text-[10px] leading-snug">{dim.findings}</p>
+
+                  <div className="space-y-2">
+                    <strong className="text-accent text-xs uppercase block font-mono">Required Operational Remediation:</strong>
+                    <ul className="space-y-1.5 text-foreground list-disc list-inside leading-relaxed">
+                      {selectedProcess.requiredRemediations.map((rem, i) => (
+                        <li key={i}>{rem}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-              ))}
+
+                <div className="pt-2 border-t border-signal-bad/20 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Human Oversight Policy: <strong className="text-foreground">{selectedProcess.humanOversightPolicy}</strong></span>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-signal-good/40 bg-signal-good/10 p-6 space-y-3 text-xs">
+                <div className="flex items-center gap-2 text-signal-good font-bold text-sm">
+                  <CheckCircle2 className="size-4" />
+                  <span>GATE STATUS: GREEN (AUTOMATION APPROVED TO PROCEED)</span>
+                </div>
+                <p className="text-foreground">
+                  All 10 operational dimensions cleared. Ownership, data quality, and human-in-the-loop exception handling are stable.
+                </p>
+              </div>
+            )}
+
+            {/* 10 Evaluation Dimensions Grid */}
+            <div className="space-y-3">
+              <h4 className="font-bold text-sm text-foreground">10-Dimension Risk Evaluation Audit</h4>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {selectedProcess.dimensions.map((dim, i) => (
+                  <div
+                    key={i}
+                    className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-foreground text-[11px]">{dim.name}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${
+                          dim.status === "PASS"
+                            ? "bg-signal-good/20 text-signal-good"
+                            : dim.status === "WARN"
+                            ? "bg-signal-warn/20 text-signal-warn"
+                            : "bg-signal-bad/20 text-signal-bad"
+                        }`}
+                      >
+                        {dim.status} ({dim.score})
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground text-[10px] leading-snug">{dim.findings}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
+        )}
 
-          {/* Crown-Jewel "DO NOT AUTOMATE YET" Report */}
-          <section className="space-y-4 pt-6 border-t border-border">
-            <div className="flex items-center justify-between">
+        {/* TAB 3: DO NOT AUTOMATE YET REPORT */}
+        {activeTab === "do-not-automate" && (
+          <section className="panel p-6 bg-card border border-border space-y-6">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <div className="label-eyebrow text-signal-bad flex items-center gap-1.5">
                   <Ban className="size-3.5" />
-                  <span>Section 11 — Crown-Jewel Operational Report</span>
+                  <span>Crown-Jewel Operational Report</span>
                 </div>
-                <h3 className="text-lg font-bold text-foreground mt-0.5">
+                <h3 className="text-xl font-bold text-foreground mt-0.5">
                   “DO NOT AUTOMATE YET” Governance Findings
                 </h3>
               </div>
@@ -343,7 +645,7 @@ function GovernancePage() {
               ))}
             </div>
           </section>
-        </div>
+        )}
       </div>
     </AppShell>
   );

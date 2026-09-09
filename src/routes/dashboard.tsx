@@ -35,6 +35,9 @@ import {
   ShieldCheck,
   Building2,
   FileCheck2,
+  Radio,
+  LifeBuoy,
+  Repeat,
 } from "lucide-react";
 
 const TITLE = "Decision Intelligence Dashboard — OpsArchitect AI";
@@ -298,16 +301,27 @@ export function Dashboard() {
 
         <ReadinessGate />
 
-        {/* Operating Model Health Strip */}
-        <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* OPERATING MODEL HEALTH & READINESS — Executive Summary */}
+        <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
             <div>
-              <div className="label-eyebrow text-accent">3-Layer Architecture Overview</div>
-              <h2 className="text-xl font-bold tracking-tight text-foreground">
-                Operating Model Health &amp; Readiness
+              <div className="label-eyebrow text-accent">Core Product Architecture</div>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                OPERATING MODEL HEALTH &amp; READINESS
               </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Better Decisions. Stronger Governance. Measurable Outcomes.
+              </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-4 bg-background/50 border border-border px-4 py-2 rounded">
+              <div className="text-right">
+                <span className="text-[10px] uppercase font-mono text-muted-foreground block">
+                  Overall Readiness Score
+                </span>
+                <span className="text-2xl font-bold font-mono text-signal-good">
+                  {computed.readinessScore}/100
+                </span>
+              </div>
               <span className={`px-2.5 py-1 rounded text-xs font-mono font-bold uppercase ${
                 computed.operatingModelHealth.riskLevel === "CRITICAL"
                   ? "bg-signal-bad/20 text-signal-bad"
@@ -317,36 +331,160 @@ export function Dashboard() {
               }`}>
                 Risk: {computed.operatingModelHealth.riskLevel}
               </span>
-              <span className="px-2.5 py-1 rounded bg-secondary text-foreground text-xs font-mono font-medium">
-                Trend: {computed.operatingModelHealth.outcomeTrend}
-              </span>
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs font-mono">
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">1. Operational Readiness</span>
-              <span className="text-lg font-bold text-foreground mt-1 block">{computed.readinessScore}/100</span>
+          {/* Three Core Operating Layers Cards */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="label-eyebrow text-muted-foreground">Three Core Operating Layers</span>
+              <span className="text-[10px] font-mono text-muted-foreground">Governed Operating Model</span>
             </div>
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">2. Ownership Health</span>
-              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.ownershipHealth}%</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">3. Decision Authority</span>
-              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.decisionAuthorityHealth}/100</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">4. Workflow Health</span>
-              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.workflowHealth}/100</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">5. Signal Health</span>
-              <span className="text-lg font-bold text-foreground mt-1 block">{computed.operatingModelHealth.signalHealth}/100</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">6. Cost of Friction</span>
-              <span className="text-lg font-bold text-signal-bad mt-1 block">£{(computed.operatingModelHealth.costOfFriction / 1000).toFixed(0)}k/yr</span>
+
+            <div className="grid gap-4 lg:grid-cols-3">
+              {/* Layer 01: Operational Reality */}
+              <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
+                      01 Operational Reality
+                    </span>
+                    <span className="font-mono text-sm font-bold text-foreground">
+                      Health: {computed.healthScore}/100
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-foreground text-sm">
+                    What is actually happening inside the organization
+                  </h4>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Designed vs. actual execution, operational signals, bottlenecks, and unblamed worker workarounds.
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-border space-y-2 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Key Risks:</span>
+                    <span className="text-signal-warn font-medium text-[11px]">
+                      Undocumented workarounds in Sales Ops &amp; shadow WhatsApp expedite lanes.
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Active Issues:</span>
+                    <span className="text-foreground font-mono text-[11px]">
+                      {dbState.custom_bottlenecks?.filter((b: any) => !b.resolved).length || 4} active workflow friction bottlenecks
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Recommended Action:</span>
+                    <span className="text-accent font-medium text-[11px]">
+                      Decommission shadow lanes; declare SAP master data authority.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
+                    <span>Trend: <strong className="text-foreground">Stable</strong></span>
+                    <span>Owner: <strong className="text-foreground">Operations Lead</strong></span>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/60">
+                    Evidence: 3,200 orders audited; 61 hrs/wk labor duplication measured.
+                  </div>
+                </div>
+              </div>
+
+              {/* Layer 02: Decision Intelligence & Governance */}
+              <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
+                      02 Decision Intelligence &amp; Governance
+                    </span>
+                    <span className="font-mono text-sm font-bold text-foreground">
+                      Health: {decisionQual.score}/100
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-foreground text-sm">
+                    Convert operational signals into governed decisions
+                  </h4>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Decision ownership, authority boundaries, escalation thresholds, and human override gates.
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-border space-y-2 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Key Risks:</span>
+                    <span className="text-signal-bad font-medium text-[11px]">
+                      Dual controller pricing approvals adding 4.2 days quote turnaround delay.
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Active Issues:</span>
+                    <span className="text-foreground font-mono text-[11px]">
+                      3 authority mismatches where signal owners lack sign-off rights
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Recommended Action:</span>
+                    <span className="text-accent font-medium text-[11px]">
+                      Publish delegated spend authority matrix with CRM margin floor guardrails.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
+                    <span>Trend: <strong className="text-signal-good">Improving (+15%)</strong></span>
+                    <span>Owner: <strong className="text-foreground">Finance Controller</strong></span>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/60">
+                    Evidence: Historical quote log of 140 commercial bids per quarter.
+                  </div>
+                </div>
+              </div>
+
+              {/* Layer 03: Outcomes, Learning & Resilience */}
+              <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
+                      03 Outcomes, Learning &amp; Resilience
+                    </span>
+                    <span className="font-mono text-sm font-bold text-foreground">
+                      Health: {Math.max(30, 100 - gov.criticalRisksCount * 18)}/100
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-foreground text-sm">
+                    Close the loop between decision, action &amp; real outcome
+                  </h4>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Outcome validation, organizational learning, and distinguishing real capability from individual hero rescue.
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-border space-y-2 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Key Risks:</span>
+                    <span className="text-signal-warn font-medium text-[11px]">
+                      Single-person dependency on Senior Controller; tribal warehouse routing knowledge.
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Active Issues:</span>
+                    <span className="text-foreground font-mono text-[11px]">
+                      3 process rescue points; 2 lack designated backup ownership
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Recommended Action:</span>
+                    <span className="text-accent font-medium text-[11px]">
+                      Assign Assistant Controller backup authority; digitize shop-floor SOPs.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
+                    <span>Trend: <strong className="text-signal-warn">Action Required</strong></span>
+                    <span>Owner: <strong className="text-foreground">COO &amp; HR Office</strong></span>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/60">
+                    Evidence: Validated post-decision outcome tracking and variance audit.
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -432,54 +570,54 @@ export function Dashboard() {
         {/* Nine Decision Intelligence Pillars */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="label-eyebrow">Enterprise Decision Pillars</div>
+            <div className="label-eyebrow">Enterprise Operating Model Pillars</div>
             <span className="text-xs text-muted-foreground font-mono">9 Live Metrics</span>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-9">
             <ScorePanel
-              label="1. Operational Health"
+              label="1. Operational Reality"
               score={computed.healthScore}
-              note="Core structural alignment."
+              note="Ground-truth process alignment."
             />
             <ScorePanel
-              label="2. Decision Quality"
+              label="2. Signal Health"
+              score={computed.operatingModelHealth.signalHealth}
+              note="Telemetry & detection latency."
+            />
+            <ScorePanel
+              label="3. Decision Health"
               score={decisionQual.score}
               note="RACI decision velocity."
             />
             <ScorePanel
-              label="3. Operational Risk"
-              score={Math.max(10, 100 - gov.criticalRisksCount * 22)}
-              note="Calculated exposure index."
-            />
-            <ScorePanel
-              label="4. Ownership Health"
-              score={computed.ownershipScore}
-              note="RACI assigned steps."
+              label="4. Governance / Ownership"
+              score={computed.operatingModelHealth.ownershipHealth}
+              note="Single-named role coverage."
             />
             <ScorePanel
               label="5. Workflow Health"
-              score={computed.workflowScore}
+              score={computed.operatingModelHealth.workflowHealth}
               note="Mapped path efficiency."
             />
             <ScorePanel
-              label="6. AI Readiness"
+              label="6. Outcome Health"
+              score={Math.min(100, Math.round(55 + (dbState.remediation_completed.length * 12)))}
+              note="Validated operational impact."
+            />
+            <ScorePanel
+              label="7. Resilience Health"
+              score={Math.max(20, Math.round(100 - (gov.criticalRisksCount * 18)))}
+              note="Capability vs person rescue."
+            />
+            <ScorePanel
+              label="8. AI Readiness"
               score={computed.readinessScore}
               note="Gate threshold: 65."
             />
             <ScorePanel
-              label="7. Governance Health"
-              score={gov.healthScore}
-              note="Board oversight score."
-            />
-            <ScorePanel
-              label="8. Financial Impact"
-              score={Math.max(15, Math.round(100 - (outcomes.estimatedAnnualCostReduction / (company.headcount * 180)) * 100))}
-              note="Leakage mitigation."
-            />
-            <ScorePanel
-              label="9. Progress Delta"
-              score={Math.min(100, 45 + (dbState.remediation_completed.length * 15))}
-              note="Resolved friction items."
+              label="9. Model Readiness"
+              score={Math.round((computed.readinessScore * 0.35) + (computed.healthScore * 0.25) + (decisionQual.score * 0.2) + (computed.operatingModelHealth.ownershipHealth * 0.2))}
+              note="Composite operating maturity."
             />
           </div>
         </section>

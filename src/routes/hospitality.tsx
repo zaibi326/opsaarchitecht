@@ -294,14 +294,14 @@ export function HospitalityPage() {
         {/* Header with Mode Selector */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/80 pb-4">
           <div>
-            <div className="label-eyebrow text-primary font-mono uppercase tracking-wider">
-              MODULE 11 — HOSPITALITY INTELLIGENCE
+            <div className="label-eyebrow text-accent font-mono uppercase tracking-wider">
+              DOMAIN INTELLIGENCE PACK · SITS ON TOP OF 3 CORE LAYERS
             </div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight mt-1">
-              Hospitality Decision Intelligence
+              Hospitality Intelligence
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5 max-w-3xl">
-              Real-world operational friction modeling, 4-state human judgment gate, and live mathematical decision calculation.
+              Real-world operational friction modeling, 4-state human judgment gate, and live mathematical decision calculation mapped across the 3 core layers.
             </p>
           </div>
 
@@ -335,6 +335,34 @@ export function HospitalityPage() {
               <FileText className="w-3.5 h-3.5" />
               Demo Mode
             </button>
+          </div>
+        </div>
+
+        {/* 3-Layer Architecture Mapping for Hospitality */}
+        <div className="p-4 rounded-xl border border-border bg-card/60 space-y-3 text-xs">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <span className="label-eyebrow text-accent">Hospitality Domain Alignment Across 3 Core Layers</span>
+            <span className="text-[10px] font-mono text-muted-foreground">Contextual Pack Architecture</span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="p-3 rounded bg-background/50 border border-border space-y-1">
+              <span className="text-[10px] uppercase font-mono text-accent block font-bold">Layer 1: Operational Signals</span>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Occupancy pacing, arrival velocity, labor scheduling vs actual hours, F&B seat capacity, room maintenance backlogs, channel movement.
+              </p>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border space-y-1">
+              <span className="text-[10px] uppercase font-mono text-foreground block font-bold">Layer 2: Decision Governance</span>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Operational decision thresholds, duty manager authority limits, GM escalation boundaries, GOP margin impact, controllability index.
+              </p>
+            </div>
+            <div className="p-3 rounded bg-background/50 border border-border space-y-1">
+              <span className="text-[10px] uppercase font-mono text-signal-good block font-bold">Layer 3: Outcomes & Resilience</span>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Actual GOP outcome, cost of inaction, mobilization latency, operational fingerprint, learning from interventions, relationship capital.
+              </p>
+            </div>
           </div>
         </div>
 

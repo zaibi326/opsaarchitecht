@@ -1,16 +1,34 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScoreRow } from "@/components/score-panel";
 import { getDbState } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { READINESS_THRESHOLD, blueprintItems } from "@/lib/ops-data";
-import { CheckCircle, AlertTriangle, ArrowRight, Play, Info, Sparkles } from "lucide-react";
+import {
+  CheckCircle,
+  AlertTriangle,
+  ArrowRight,
+  Play,
+  Info,
+  Sparkles,
+  Sliders,
+  Scale,
+  Users,
+  Clock,
+  DollarSign,
+  Radio,
+  Target,
+  ShieldCheck,
+  CheckCircle2,
+  Workflow,
+  Cpu,
+} from "lucide-react";
 
-const TITLE = "AI Readiness Assessment — OpsArchitect AI";
+const TITLE = "AI Readiness & What-If Simulator — Layer 2";
 const DESC =
-  "Structure, ownership, documentation, data quality, workflow clarity, decision quality, stability and adoption scored.";
+  "Operational Readiness assessment and multi-scenario What-If Simulator testing operational changes, signal shifts, authority changes, and automation impacts.";
 
 export const Route = createFileRoute("/readiness")({
   head: () => ({
@@ -24,19 +42,216 @@ export const Route = createFileRoute("/readiness")({
   component: Readiness,
 });
 
+export interface ScenarioImpact {
+  id: string;
+  name: string;
+  category:
+    | "Operational Change"
+    | "Signal Change"
+    | "Decision Change"
+    | "Authority Change"
+    | "Staffing / Resource Change"
+    | "Bottleneck Removal"
+    | "Automation Introduction"
+    | "Human Override Requirement";
+  currentState: string;
+  proposedIntervention: string;
+  expectedImpact: string;
+  risk: string;
+  dependency: string;
+  decisionAuthority: string;
+  expectedOutcome: string;
+  assumptions: string[];
+  scoreDeltas: {
+    structure?: number;
+    ownership?: number;
+    doc?: number;
+    data?: number;
+    workflow?: number;
+    decision?: number;
+    stability?: number;
+    adoption?: number;
+  };
+}
+
+export const SCENARIOS: ScenarioImpact[] = [
+  {
+    id: "sc-1",
+    name: "Name Accountable RACI Owners on All Process Steps",
+    category: "Operational Change",
+    currentState: "14 unowned and multi-owned steps cause cross-department finger-pointing and delayed task execution.",
+    proposedIntervention: "Formally assign a single named role for each workflow step with board-approved RACI charter.",
+    expectedImpact: "+35 Ownership score, removes unowned gaps, clarifies operational accountability.",
+    risk: "Department pushback on single accountability without authority adjustment.",
+    dependency: "COO executive endorsement and team alignment workshop.",
+    decisionAuthority: "COO & Department Heads",
+    expectedOutcome: "Ownership score increases to 100/100; eliminates recurring task stalls.",
+    assumptions: ["All named role holders receive 2-hour RACI operational briefing."],
+    scoreDeltas: { ownership: 45, structure: 15 },
+  },
+  {
+    id: "sc-2",
+    name: "Real-Time Quote Turnaround Telemetry & Alerts",
+    category: "Signal Change",
+    currentState: "Commercial quote turnaround measured retrospectively via end-of-month finance spreadsheet.",
+    proposedIntervention: "Deploy real-time CRM webhook that fires alert when quote queue dwell time exceeds 24 hours.",
+    expectedImpact: "+25 Signal Health, detection latency reduced from 30 days to <15 minutes.",
+    risk: "Alert fatigue if threshold is set too low on non-standard deals.",
+    dependency: "CRM pipeline field timestamp capture.",
+    decisionAuthority: "Sales Operations Lead",
+    expectedOutcome: "Immediate visibility into deal bottlenecks before customer bids expire.",
+    assumptions: ["Sales reps log custom quote requirements directly in CRM."],
+    scoreDeltas: { stability: 20, workflow: 15 },
+  },
+  {
+    id: "sc-3",
+    name: "Replace Dual Controller Review with Hard Margin Floor",
+    category: "Decision Change",
+    currentState: "Every custom discount quote requires dual review by Controller and Commercial Director (4.2 days lag).",
+    proposedIntervention: "Codify 32% gross margin floor guardrail in CRM; quotes meeting floor pass with single signature.",
+    expectedImpact: "+25 Decision Quality, commercial turnaround reduced from 4.2 days to <4 hours.",
+    risk: "Potential margin leakage on complex custom delivery services if bill-of-materials is miscalculated.",
+    dependency: "Automated BOM margin validation script in CRM.",
+    decisionAuthority: "Commercial Finance Controller & CFO",
+    expectedOutcome: "18% increase in Tier-1 deal win rate, £72,000/yr friction eliminated.",
+    assumptions: ["Standard service margin costs are pre-calculated in ERP."],
+    scoreDeltas: { decision: 30, workflow: 20 },
+  },
+  {
+    id: "sc-4",
+    name: "Empower Plant Shift Supervisors with £2,500 Emergency Card",
+    category: "Authority Change",
+    currentState: "Emergency spare part procurement requires 5 executive sign-offs, keeping machinery idled for 18 hours.",
+    proposedIntervention: "Issue emergency purchasing cards capped at £2,500 with mandatory 4-hour post-event reconciliation.",
+    expectedImpact: "+30 Decision Velocity, saves £15,300 in downtime per sensor failure incident.",
+    risk: "Small spend variance if unauthorized purchases are made (<£500 audit risk).",
+    dependency: "Weekly Finance audit reconciliation contract.",
+    decisionAuthority: "Plant Lead with post-event Finance Controller review",
+    expectedOutcome: "Repair completed in under 1 hour; downtime penalty claims reduced to zero.",
+    assumptions: ["Spare parts supplier maintains local courier delivery capability."],
+    scoreDeltas: { decision: 25, stability: 25 },
+  },
+  {
+    id: "sc-5",
+    name: "Cross-Train Front Desk Runners & Designate Assistant Backup",
+    category: "Staffing / Resource Change",
+    currentState: "F&B cover surges cause meal pacing delays while Front Desk idle capacity exists during midday lulls.",
+    proposedIntervention: "Establish cross-department surge protocol: Front Desk runners deployed to dining room during peak windows.",
+    expectedImpact: "+20 Resilience, saves £1,800 per weekend in emergency agency overtime.",
+    risk: "Transient fatigue if shifts are scheduled consecutively without breaks.",
+    dependency: "Cross-training certification completed for 6 front-of-house staff.",
+    decisionAuthority: "Operations Duty Manager",
+    expectedOutcome: "Dining service pacing maintained; zero agency labor expense incurred.",
+    assumptions: ["Guest arrival velocity remains predictable via PMS flight telemetry."],
+    scoreDeltas: { adoption: 20, structure: 15 },
+  },
+  {
+    id: "sc-6",
+    name: "Automate Bidirectional Sync Between Salesforce & SAP ERP",
+    category: "Bottleneck Removal",
+    currentState: "4 analysts spend 61 hours/week manually re-typing closed won deals from CRM into SAP.",
+    proposedIntervention: "Implement real-time API sync between CRM deal objects and ERP sales orders with field-level schema contract.",
+    expectedImpact: "+30 Workflow Clarity, eliminates £54,600/yr in pure labor duplication.",
+    risk: "Data corruption if field mapping contracts are altered without change control.",
+    dependency: "IT enterprise architecture data dictionary sign-off.",
+    decisionAuthority: "Head of IT & COO",
+    expectedOutcome: "Order entry typo rate drops from 3.4% to <0.1%; order processing time <10 minutes.",
+    assumptions: ["Product catalog SKUs are synchronized between CRM and ERP."],
+    scoreDeltas: { workflow: 35, data: 35 },
+  },
+  {
+    id: "sc-7",
+    name: "Commission Real-Time Payer Eligibility EDI 270/271 Check",
+    category: "Automation Introduction",
+    currentState: "Patient insurance eligibility checked manually at reception desk; 12% insurance card typos go to collections.",
+    proposedIntervention: "Deploy automated real-time EDI eligibility verification 24 hours prior to scheduled clinic arrival.",
+    expectedImpact: "+35 Data Quality, eliminates uncompensated care bad debt write-offs.",
+    risk: "Payer gateway downtime causing fallback to manual clearance.",
+    dependency: "Clearinghouse API connection and patient phone number accuracy.",
+    decisionAuthority: "Patient Financial Services Director",
+    expectedOutcome: "Prior authorization delays caught 5 days ahead of procedure dates.",
+    assumptions: ["Patient portal collects active subscriber policy numbers during online check-in."],
+    scoreDeltas: { data: 30, workflow: 20 },
+  },
+  {
+    id: "sc-8",
+    name: "Enforce Mandatory General Manager Sign-Off on Guest Relocation",
+    category: "Human Override Requirement",
+    currentState: "Front desk supervisors negotiate guest involuntary walks under pressure during overbooked sold-out nights.",
+    proposedIntervention: "Embed hard system gate: PMS blocks room re-allocation until General Manager biometric/PIN override is logged.",
+    expectedImpact: "+30 Governance Health, prevents brand damage and eliminates avoidable compensation claims.",
+    risk: "Short line delays at check-in desk if GM is away from floor.",
+    dependency: "GM mobile push notification authorization.",
+    decisionAuthority: "Hotel General Manager",
+    expectedOutcome: "Zero unauthorized guest walks; VIP relationship capital protected.",
+    assumptions: ["General Manager is accessible via hotel mobile radio during peak check-in."],
+    scoreDeltas: { decision: 20, stability: 20 },
+  },
+];
+
 function Readiness() {
   const { data: dbState, isLoading } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
   });
 
-  // State for What-If simulator checkboxes
-  const [fixRaci, setFixRaci] = useState(false);
-  const [fixApprovals, setFixApprovals] = useState(false);
-  const [fixMasterData, setFixMasterData] = useState(false);
-  const [fixReKeying, setFixReKeying] = useState(false);
-  const [fixShadowChannel, setFixShadowChannel] = useState(false);
-  const [fixReporting, setFixReporting] = useState(false);
+  const [activeScenarioIds, setActiveScenarioIds] = useState<string[]>([
+    "sc-1",
+    "sc-3",
+  ]);
+
+  const [inspectedScenarioId, setInspectedScenarioId] = useState<string>("sc-3");
+
+  const computed = computeMetrics(dbState);
+  const { dimensions, readinessScore, isAiReady, blockers } = computed;
+
+  const inspectedScenario =
+    SCENARIOS.find((s) => s.id === inspectedScenarioId) || SCENARIOS[0];
+
+  // Dynamic simulated score calculation based on active scenario toggles
+  const simulatedDimensions = useMemo(() => {
+    return dimensions.map((d) => {
+      let boosted = d.score;
+      activeScenarioIds.forEach((id) => {
+        const sc = SCENARIOS.find((s) => s.id === id);
+        if (!sc) return;
+        if (d.label === "Structure" && sc.scoreDeltas.structure) boosted += sc.scoreDeltas.structure;
+        if (d.label === "Ownership" && sc.scoreDeltas.ownership) boosted += sc.scoreDeltas.ownership;
+        if (d.label === "Documentation" && sc.scoreDeltas.doc) boosted += sc.scoreDeltas.doc;
+        if (d.label === "Data Quality" && sc.scoreDeltas.data) boosted += sc.scoreDeltas.data;
+        if (d.label === "Workflow Clarity" && sc.scoreDeltas.workflow) boosted += sc.scoreDeltas.workflow;
+        if (d.label === "Decision Quality" && sc.scoreDeltas.decision) boosted += sc.scoreDeltas.decision;
+        if (d.label === "Process Stability" && sc.scoreDeltas.stability) boosted += sc.scoreDeltas.stability;
+        if (d.label === "Human Adoption" && sc.scoreDeltas.adoption) boosted += sc.scoreDeltas.adoption;
+      });
+      return {
+        ...d,
+        score: Math.min(100, Math.round(boosted)),
+      };
+    });
+  }, [dimensions, activeScenarioIds]);
+
+  const simulatedScore = Math.round(
+    simulatedDimensions.reduce((acc, d) => acc + d.score, 0) / simulatedDimensions.length
+  );
+  const isSimReady = simulatedScore >= READINESS_THRESHOLD;
+
+  const simulatedUnlockedCount = blueprintItems.filter((item) => {
+    if (simulatedScore >= READINESS_THRESHOLD) return true;
+    const simOwnership = simulatedDimensions.find((d) => d.label === "Ownership")?.score || 0;
+    const simData = simulatedDimensions.find((d) => d.label === "Data Quality")?.score || 0;
+    const simDecision = simulatedDimensions.find((d) => d.label === "Decision Quality")?.score || 0;
+    if (item.unlock.toLowerCase().includes("ownership") && simOwnership >= 70) return true;
+    if (item.unlock.toLowerCase().includes("master") && simData >= 70) return true;
+    if (item.unlock.toLowerCase().includes("authority") && simDecision >= 70) return true;
+    return false;
+  }).length;
+
+  const toggleScenario = (id: string) => {
+    setActiveScenarioIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
+  };
 
   if (isLoading || !dbState) {
     return (
@@ -49,395 +264,234 @@ function Readiness() {
     );
   }
 
-  const computed = computeMetrics(dbState);
-  const { dimensions, readinessScore, isAiReady, blockers } = computed;
-
-  // Find individual scores
-  const structureObj = dimensions.find((d) => d.label === "Structure") || { score: 56 };
-  const ownershipObj = dimensions.find((d) => d.label === "Ownership") || { score: 41 };
-  const docObj = dimensions.find((d) => d.label === "Documentation") || { score: 34 };
-  const dataObj = dimensions.find((d) => d.label === "Data Quality") || { score: 44 };
-  const workflowObj = dimensions.find((d) => d.label === "Workflow Clarity") || { score: 52 };
-  const decisionObj = dimensions.find((d) => d.label === "Decision Quality") || { score: 47 };
-  const stabilityObj = dimensions.find((d) => d.label === "Process Stability") || { score: 49 };
-  const adoptionObj = dimensions.find((d) => d.label === "Human Adoption") || { score: 61 };
-
-  // What-If Simulations calculation
-  const simStructure = structureObj.score;
-  const simDoc = docObj.score;
-  const simOwnership = fixRaci ? 100 : ownershipObj.score;
-  const simDecision = fixApprovals ? Math.min(100, decisionObj.score + 25) : decisionObj.score;
-  const simData = fixMasterData ? Math.min(100, dataObj.score + 35) : dataObj.score;
-  const simWorkflow = fixReKeying ? Math.min(100, workflowObj.score + 30) : workflowObj.score;
-  const simStability = fixShadowChannel
-    ? Math.min(100, stabilityObj.score + 30)
-    : stabilityObj.score;
-
-  // Recalculate adoption based on doc + ownership improvements
-  const simAdoption = Math.min(
-    100,
-    Math.round(40 + simDoc * 0.4 + simOwnership * 0.2 + (fixReporting ? 10 : 0)),
-  );
-
-  const simulatedDimensions = [
-    { label: "Structure", score: simStructure },
-    { label: "Ownership", score: simOwnership },
-    { label: "Documentation", score: simDoc },
-    { label: "Data Quality", score: simData },
-    { label: "Workflow Clarity", score: simWorkflow },
-    { label: "Decision Quality", score: simDecision },
-    { label: "Process Stability", score: simStability },
-    { label: "Human Adoption", score: simAdoption },
-  ];
-
-  const simulatedScore = Math.round(
-    simulatedDimensions.reduce((acc, d) => acc + d.score, 0) / simulatedDimensions.length,
-  );
-  const isSimReady = simulatedScore >= READINESS_THRESHOLD;
-
-  // Unlocked items simulation count
-  // Filter items in blueprint where target requirements are met
-  const simulatedUnlockedCount = blueprintItems.filter((item) => {
-    if (simulatedScore >= READINESS_THRESHOLD) return true;
-
-    // Check individual unlocks
-    const u = item.unlock.toLowerCase();
-    if (u.includes("ownership") && simOwnership >= 70) return true;
-    if (u.includes("master") && fixMasterData) return true;
-    if (u.includes("dispatch") && fixShadowChannel) return true;
-    if (u.includes("authority") && fixApprovals) return true;
-    if (u.includes("data owner") && fixMasterData) return true;
-    if (u.includes("approval") && fixApprovals) return true;
-    if (u.includes("report") && fixReporting) return true;
-    if (u.includes("documentation") && simDoc >= 70) return true;
-
-    return false;
-  }).length;
-
   return (
     <AppShell>
       <PageHeader
-        module="Module 05 — AI Readiness Assessment"
-        title="Readiness is earned, not purchased."
-        intro={`Eight dimensions are scored independently. An overall score below ${READINESS_THRESHOLD} holds the blueprint. Simulate fixes below to see how to unlock automation.`}
+        module="Layer 2 — Decision Intelligence & Governance"
+        title="AI Readiness & What-If Operational Simulator"
+        intro="Simulate structural improvements across operational, signal, decision, authority, staffing, and override parameters. Observe how governance changes unlock safe automation without making unsupported predictions."
+        actions={
+          <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
+            <Sliders className="size-3.5 text-accent" />
+            <span className="text-muted-foreground">Simulator:</span>
+            <span className="font-semibold text-foreground">Multi-Factor Engine</span>
+          </div>
+        }
       />
 
-      <div className="space-y-8 px-6 py-10 md:px-10">
-        {/* Guided Readiness Pathway */}
-        <section className="panel p-6 bg-card border-l-4 border-l-accent relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
-            <Sparkles className="size-48" />
+      <div className="space-y-8 px-6 py-8 md:px-10">
+        {/* Progression strip */}
+        <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="label-eyebrow text-accent">Interactive Scenario Lab</span>
+              <h2 className="text-lg font-bold text-foreground mt-0.5">
+                Test Structural Interventions Before Spending on AI
+              </h2>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              {activeScenarioIds.length} of {SCENARIOS.length} Interventions Active
+            </span>
           </div>
 
-          <div className="label-eyebrow">Guided Readiness Progression</div>
-          <h2 className="text-xl font-bold tracking-tight mt-2">Pathway to AI Deployment</h2>
-
-          <div className="mt-6 grid gap-6 md:grid-cols-5 relative">
-            {/* Step 1 */}
-            <div className="space-y-2">
-              <div className="font-mono text-xs text-accent font-bold">
-                Phase 1: Current Profile
-              </div>
-              <div className="text-2xl font-bold font-mono text-foreground">{readinessScore}</div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Initial operational audit baseline scored.
-              </p>
+          <div className="grid gap-3 sm:grid-cols-4 text-xs font-mono pt-2">
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">1. CURRENT AUDIT SCORE</span>
+              <span className="text-2xl font-bold font-mono text-foreground mt-1 block">
+                {readinessScore} / 100
+              </span>
             </div>
-
-            {/* Step 2 */}
-            <div className="space-y-2 border-l border-border pl-4 md:border-l-0 md:pl-0">
-              <div className="font-mono text-xs text-accent font-bold">Phase 2: Core Defects</div>
-              <div className="text-2xl font-bold font-mono text-signal-bad">
-                {blockers.length} Gaps
-              </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Critical bottlenecks blocking scaling.
-              </p>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">2. SIMULATED PROJECTED SCORE</span>
+              <span className={`text-2xl font-bold font-mono mt-1 block ${isSimReady ? "text-signal-good" : "text-signal-warn"}`}>
+                {simulatedScore} / 100
+              </span>
             </div>
-
-            {/* Step 3 */}
-            <div className="space-y-2 border-l border-border pl-4 md:border-l-0 md:pl-0">
-              <div className="font-mono text-xs text-accent font-bold">
-                Phase 3: Remediation Fixes
-              </div>
-              <div className="text-2xl font-bold font-mono text-foreground">6 Options</div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Non-technical operational changes.
-              </p>
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">3. SCORE DELTA</span>
+              <span className="text-2xl font-bold font-mono text-signal-good mt-1 block">
+                +{simulatedScore - readinessScore} pts
+              </span>
             </div>
-
-            {/* Step 4 */}
-            <div className="space-y-2 border-l border-border pl-4 md:border-l-0 md:pl-0">
-              <div className="font-mono text-xs text-accent font-bold">
-                Phase 4: Simulated Target
-              </div>
-              <div className="text-2xl font-bold font-mono text-signal-good">{simulatedScore}</div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Projected score after fixes.
-              </p>
-            </div>
-
-            {/* Step 5 */}
-            <div className="space-y-2 border-l border-border pl-4 md:border-l-0 md:pl-0">
-              <div className="font-mono text-xs text-accent font-bold">Phase 5: Blueprint</div>
-              <div className="text-2xl font-bold font-mono text-signal-good">
+            <div className="p-3 rounded bg-background/50 border border-border">
+              <span className="text-muted-foreground block text-[9px] uppercase">4. UNLOCKED CANDIDATES</span>
+              <span className="text-2xl font-bold font-mono text-accent mt-1 block">
                 {simulatedUnlockedCount} / 9
-              </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Automation candidates ready.
-              </p>
+              </span>
             </div>
           </div>
         </section>
 
-        {/* What-If Simulator Widgets */}
-        <section className="grid gap-6 md:grid-cols-3">
-          {/* Checkboxes List */}
-          <div className="panel p-6 bg-card md:col-span-2 space-y-4">
+        {/* Master Detail Simulator Layout */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Toggles List */}
+          <div className="lg:col-span-5 panel p-6 bg-card border border-border space-y-4">
             <div>
-              <div className="label-eyebrow">Interactive Simulator</div>
-              <h3 className="text-lg font-bold text-foreground">
-                Select Operating Model Improvements
+              <span className="label-eyebrow text-accent">Select Interventions to Test</span>
+              <h3 className="text-base font-bold text-foreground mt-0.5">
+                Operating Model Interventions
               </h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Toggle structural adjustments to observe the impact on your organizational readiness
-                scores.
+                Toggle scenario switches to model readiness score gains and policy impacts.
               </p>
             </div>
 
             <div className="space-y-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setFixRaci(!fixRaci)}
-                className={`flex items-start gap-3 border p-3.5 rounded text-left transition-all w-full cursor-pointer ${
-                  fixRaci ? "bg-accent/10 border-accent" : "border-border hover:bg-secondary/40"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={fixRaci}
-                  readOnly
-                  className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Name Accountable RACI Owners
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Assign a single named role for every process step. Eliminates unowned and
-                    double-owned gaps. (Impact: Ownership score to 100)
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFixApprovals(!fixApprovals)}
-                className={`flex items-start gap-3 border p-3.5 rounded text-left transition-all w-full cursor-pointer ${
-                  fixApprovals
-                    ? "bg-accent/10 border-accent"
-                    : "border-border hover:bg-secondary/40"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={fixApprovals}
-                  readOnly
-                  className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Standardize Price Approval Flows
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Remove finance re-approvals. Shift pricing auth to Sales Director under a value
-                    grid. (Impact: Decision Quality +25%)
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFixMasterData(!fixMasterData)}
-                className={`flex items-start gap-3 border p-3.5 rounded text-left transition-all w-full cursor-pointer ${
-                  fixMasterData
-                    ? "bg-accent/10 border-accent"
-                    : "border-border hover:bg-secondary/40"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={fixMasterData}
-                  readOnly
-                  className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Consolidate shadow customer databases
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Decommission secondary CRMs. Enforce SAP B1 master records and declare data
-                    fields owners. (Impact: Data Quality +35%)
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFixReKeying(!fixReKeying)}
-                className={`flex items-start gap-3 border p-3.5 rounded text-left transition-all w-full cursor-pointer ${
-                  fixReKeying ? "bg-accent/10 border-accent" : "border-border hover:bg-secondary/40"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={fixReKeying}
-                  readOnly
-                  className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Sync Salesforce &amp; SAP automatically
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Eliminate manual order entry re-keying by integrating CRM fields. (Impact:
-                    Workflow Clarity +30%)
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFixShadowChannel(!fixShadowChannel)}
-                className={`flex items-start gap-3 border p-3.5 rounded text-left transition-all w-full cursor-pointer ${
-                  fixShadowChannel
-                    ? "bg-accent/10 border-accent"
-                    : "border-border hover:bg-secondary/40"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={fixShadowChannel}
-                  readOnly
-                  className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Sanction Expedite Dispatch Lane
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Eliminate verbal/WhatsApp shadow paths. Scan and log event status at the point
-                    of origin. (Impact: Process Stability +30%)
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFixReporting(!fixReporting)}
-                className={`flex items-start gap-3 border p-3.5 rounded text-left transition-all w-full cursor-pointer ${
-                  fixReporting
-                    ? "bg-accent/10 border-accent"
-                    : "border-border hover:bg-secondary/40"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={fixReporting}
-                  readOnly
-                  className="mt-0.5 size-4 rounded accent-accent shrink-0"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Retire Unread Reports &amp; Meetings
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Cancel status broadcasts and replace them with standard metric pages. (Impact:
-                    Adoption +10%)
-                  </p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Simulated Score dials */}
-          <div className="panel p-6 bg-card flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute top-0 left-0 h-1 bg-accent w-full" />
-
-            <div className="space-y-4">
-              <div>
-                <div className="label-eyebrow">Simulated Verdict</div>
-                <h3 className="text-base font-bold text-foreground mt-1">Projected AI Readiness</h3>
-              </div>
-
-              <div className="flex flex-col items-center justify-center py-6">
-                <span className="label-eyebrow">Projected Score</span>
-                <span
-                  className={`text-6xl font-bold font-mono tracking-tighter mt-2 ${isSimReady ? "text-signal-good" : "text-signal-warn"}`}
-                >
-                  {simulatedScore}
-                </span>
-                <div className="font-mono text-[10px] text-muted-foreground mt-2">
-                  threshold {READINESS_THRESHOLD} · Current: {readinessScore}
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs border-b border-border pb-2">
-                  <span className="text-muted-foreground">Automation Status:</span>
-                  <span
-                    className={`font-bold font-mono ${isSimReady ? "text-signal-good" : "text-signal-warn"}`}
+              {SCENARIOS.map((sc) => {
+                const isActive = activeScenarioIds.includes(sc.id);
+                const isInspected = inspectedScenarioId === sc.id;
+                return (
+                  <div
+                    key={sc.id}
+                    className={`p-3.5 rounded-lg border transition-all text-xs space-y-2 ${
+                      isInspected ? "border-accent ring-1 ring-accent" : "border-border"
+                    } ${isActive ? "bg-accent/10" : "bg-card/40 hover:bg-secondary/30"}`}
                   >
-                    {isSimReady ? "UNLOCKED" : "LOCKED"}
-                  </span>
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-secondary text-muted-foreground">
+                        {sc.category}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleScenario(sc.id)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-signal-good text-white"
+                            : "bg-muted text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {isActive ? "ACTIVE" : "INACTIVE"}
+                      </button>
+                    </div>
+
+                    <div
+                      onClick={() => setInspectedScenarioId(sc.id)}
+                      className="cursor-pointer"
+                    >
+                      <h4 className="font-semibold text-foreground text-sm leading-snug">
+                        {sc.name}
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                        {sc.expectedImpact}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Scenario Walkthrough Inspector */}
+          <div className="lg:col-span-7 panel p-6 bg-card border border-border space-y-6">
+            <div className="flex items-start justify-between border-b border-border pb-4">
+              <div>
+                <span className="label-eyebrow text-accent">Scenario Chain Walkthrough</span>
+                <h3 className="text-xl font-bold text-foreground mt-1">
+                  {inspectedScenario.name}
+                </h3>
+                <span className="text-xs text-muted-foreground">
+                  Category: <strong className="text-foreground">{inspectedScenario.category}</strong>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleScenario(inspectedScenario.id)}
+                className={`px-3 py-1 rounded text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
+                  activeScenarioIds.includes(inspectedScenario.id)
+                    ? "bg-signal-good text-white"
+                    : "bg-secondary text-foreground hover:bg-secondary/70"
+                }`}
+              >
+                {activeScenarioIds.includes(inspectedScenario.id) ? "Simulated in Model" : "Click to Include"}
+              </button>
+            </div>
+
+            {/* Structured 7-Stage Scenario Chain */}
+            <div className="space-y-4 text-xs">
+              {/* 1. Current State */}
+              <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                <span className="label-eyebrow text-signal-bad">1. CURRENT OPERATIONAL STATE</span>
+                <p className="text-muted-foreground leading-relaxed">{inspectedScenario.currentState}</p>
+              </div>
+
+              {/* 2. Proposed Intervention */}
+              <div className="p-3.5 rounded bg-accent/10 border border-accent/25 space-y-1">
+                <span className="label-eyebrow text-accent">2. PROPOSED INTERVENTION</span>
+                <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.proposedIntervention}</p>
+              </div>
+
+              {/* 3. Expected Impact */}
+              <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                <span className="label-eyebrow text-signal-good">3. EXPECTED IMPACT</span>
+                <p className="text-foreground leading-relaxed">{inspectedScenario.expectedImpact}</p>
+              </div>
+
+              {/* Risk & Dependency */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                  <span className="label-eyebrow text-signal-warn">4. OPERATIONAL RISK</span>
+                  <p className="text-muted-foreground leading-relaxed">{inspectedScenario.risk}</p>
                 </div>
-                <div className="flex items-center justify-between text-xs border-b border-border pb-2">
-                  <span className="text-muted-foreground">Unlocked Candidates:</span>
-                  <span className="font-bold font-mono text-foreground">
-                    {simulatedUnlockedCount} of 9
-                  </span>
+
+                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                  <span className="label-eyebrow text-foreground">5. CRITICAL DEPENDENCY</span>
+                  <p className="text-muted-foreground leading-relaxed">{inspectedScenario.dependency}</p>
                 </div>
               </div>
 
-              {isSimReady ? (
-                <div className="p-3 bg-signal-good/5 border border-signal-good/20 text-signal-good rounded text-[11px] flex gap-2">
-                  <CheckCircle className="size-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block">Safety Threshold Cleared</span>
-                    Your organization is ready for automation. Proceed to deploy agents.
-                  </div>
+              {/* Authority & Outcome */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                  <span className="label-eyebrow text-foreground">6. DECISION AUTHORITY</span>
+                  <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.decisionAuthority}</p>
                 </div>
-              ) : (
-                <div className="p-3 bg-signal-warn/5 border border-signal-warn/20 text-signal-warn rounded text-[11px] flex gap-2">
-                  <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block">Safety Gate Locked</span>
-                    Simulate additional fixes to cross the 65 score boundary.
-                  </div>
-                </div>
-              )}
-            </div>
 
-            <div className="mt-6 pt-4 border-t border-border flex flex-col gap-2">
-              <Link
-                to="/recommendations"
-                className="bg-primary text-primary-foreground text-center py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer"
-              >
-                Go to Remediation Plan
-              </Link>
-              <Link
-                to="/blueprint"
-                className="border border-border text-center py-2 text-xs font-semibold rounded hover:bg-secondary transition-colors cursor-pointer text-foreground"
-              >
-                Go to Blueprint
-              </Link>
+                <div className="p-3.5 rounded bg-signal-good/10 border border-signal-good/30 space-y-1">
+                  <span className="label-eyebrow text-signal-good">7. EXPECTED OUTCOME</span>
+                  <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.expectedOutcome}</p>
+                </div>
+              </div>
+
+              {/* Assumptions */}
+              <div className="p-3.5 rounded bg-background/40 border border-border space-y-1">
+                <span className="label-eyebrow text-muted-foreground">DOCUMENTED AUDIT ASSUMPTIONS</span>
+                <ul className="list-disc list-inside text-muted-foreground text-[11px] space-y-0.5">
+                  {inspectedScenario.assumptions.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="pt-2 flex justify-between items-center border-t border-border">
+                <span className="text-xs text-muted-foreground">
+                  Ready to formalize this intervention?
+                </span>
+                <Link
+                  to="/recommendations"
+                  className="text-xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Open 90-Day Remediation Plan</span>
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
-        </section>
+        </div>
 
         {/* Dimension scores block */}
-        <section className="panel p-6 md:p-8">
-          <div className="label-eyebrow">Simulated Dimension Details</div>
+        <section className="panel p-6 md:p-8 space-y-4">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div>
+              <span className="label-eyebrow text-accent">Simulated Dimension Details</span>
+              <h3 className="text-base font-bold text-foreground mt-0.5">
+                Projected Organizational Profile Breakdown
+              </h3>
+            </div>
+            <span className="font-mono text-xs text-muted-foreground">
+              Score: <strong className={isSimReady ? "text-signal-good" : "text-signal-warn"}>{simulatedScore}</strong> / 100
+            </span>
+          </div>
+
           <div className="mt-4">
             {simulatedDimensions.map((d) => (
               <ScoreRow
