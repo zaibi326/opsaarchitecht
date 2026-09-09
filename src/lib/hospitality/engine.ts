@@ -524,8 +524,7 @@ export function detectDepartmentalSilos(input: LiveDecisionInput): DepartmentalS
 
   // Silo 3: Housekeeping & Engineering on Lockout / CMMS
   if (
-    input.roomMaintenanceStatus === "OPEN_LOCKOUT" ||
-    (input.roomPmsStatus === "VACANT_CLEAN" && input.roomMaintenanceStatus === "OPEN_LOCKOUT")
+    input.roomMaintenanceStatus === "OPEN_LOCKOUT"
   ) {
     silos.push({
       id: `silo-hk-eng-${Date.now()}`,
@@ -757,6 +756,12 @@ export function evaluateRelationshipCapital(
 ): {
   assets: RelationshipCapitalAsset[];
   protocols: InstitutionalThresholdProtocol[];
+  networkMetrics: {
+    totalNodes: number;
+    networkDensity: number;
+    keyPersonDependencyScore: number;
+    uninstitutionalizedAssetsCount: number;
+  };
 } {
   const assets: RelationshipCapitalAsset[] = [
     {

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState } from "@/lib/api";
 import {
+  DEFAULT_AUTOMATION_CANDIDATES,
   evaluateAutomationGate,
   getDoNotAutomateYetReport,
 } from "@/lib/governance/automation-gate";

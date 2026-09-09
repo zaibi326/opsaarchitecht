@@ -121,7 +121,7 @@ export function HospitalityPage() {
     queryFn: () => getRelationshipCapitalAnalysis(),
   });
 
-  const { data: handoffFracturesData = [] } = useQuery({
+  const { data: handoffFracturesData = [] as HandoffFractureRecord[] } = useQuery({
     queryKey: ["hospitalityHandoffFractures"],
     queryFn: () => getHospitalityHandoffFractures(),
   });
@@ -383,16 +383,16 @@ export function HospitalityPage() {
             </button>
           </div>
         ) : (
-          <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-300 flex items-center justify-between">
+          <div className="p-3.5 rounded-xl border border-emerald-700 bg-emerald-700 text-xs text-white flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Zap className="w-4 h-4 text-white shrink-0" />
               <span>
                 <strong>Real Operation Mode Active:</strong> Decisions, confidence scores, and financial exposures are calculated dynamically from live organizational inputs.
               </span>
             </div>
             <button
               onClick={() => setActiveTab("live_workbench")}
-              className="text-xs underline font-semibold text-emerald-200 hover:text-white"
+              className="text-xs underline font-semibold text-emerald-100 hover:text-white"
             >
               Open Live Decision Workbench →
             </button>
@@ -1261,7 +1261,7 @@ export function HospitalityPage() {
                               Handoff Fractures Detected ({liveResult.handoffFracturesIdentified.length})
                             </span>
                             <span className="font-mono text-[11px]">
-                              Total COI: £{liveResult.handoffFracturesIdentified.reduce((acc, f) => acc + f.costOfInaction, 0).toLocaleString()}
+                              Total COI: £{liveResult.handoffFracturesIdentified.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
                             </span>
                           </div>
                           <div className="space-y-2 pt-1">
@@ -1381,7 +1381,7 @@ export function HospitalityPage() {
                     Total Cost of Inaction (COI)
                   </div>
                   <div className="text-xl font-bold font-mono text-rose-400 mt-1">
-                    £{handoffFracturesData.reduce((acc, f) => acc + f.costOfInaction, 0).toLocaleString()}
+                    £{handoffFracturesData.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
                   </div>
                   <div className="text-[10px] text-muted-foreground mt-0.5">Aggregated floor exposure</div>
                 </div>
@@ -1393,7 +1393,7 @@ export function HospitalityPage() {
                   <div className="text-xl font-bold font-mono text-amber-400 mt-1">
                     {handoffFracturesData.length > 0
                       ? Math.round(
-                          handoffFracturesData.reduce((acc, f) => acc + f.informationLatencyMinutes, 0) /
+                          handoffFracturesData.reduce((acc: number, f: HandoffFractureRecord) => acc + f.estimatedLatencyMinutes, 0) /
                             handoffFracturesData.length,
                         )
                       : 0}{" "}
@@ -1466,7 +1466,7 @@ export function HospitalityPage() {
                       desc: "Informal WhatsApp or hallway agreements bypassing audit logs and PMS.",
                     },
                   ].map((archetype, aIdx) => {
-                    const count = handoffFracturesData.filter((f) => f.fractureType === archetype.type).length;
+                    const count = handoffFracturesData.filter((f: HandoffFractureRecord) => f.fractureType === archetype.type).length;
                     return (
                       <div
                         key={aIdx}
@@ -1509,13 +1509,13 @@ export function HospitalityPage() {
                         </div>
                         <div className="flex items-center gap-3 font-mono text-[11px]">
                           <span className="text-muted-foreground">
-                            {fracture.sourceDepartment} → {fracture.targetDepartment}
+                            {fracture.sourceDepartment} → {fracture.destinationDepartment}
                           </span>
                           <span className="text-rose-400 font-bold">
                             COI: £{fracture.costOfInaction.toLocaleString()}
                           </span>
                           <span className="text-amber-400">
-                            {fracture.informationLatencyMinutes}m latency
+                            {fracture.estimatedLatencyMinutes}m latency
                           </span>
                         </div>
                       </div>
@@ -1588,7 +1588,7 @@ export function HospitalityPage() {
                           {silo.operationalConsequence}
                         </div>
                         <div className="text-rose-400 font-mono text-[11px]">
-                          <strong>Financial Exposure:</strong> £{silo.estimatedFinancialExposure.toLocaleString()}
+                          <strong>Financial Exposure:</strong> £{(silo.estimatedFinancialExposure ?? 0).toLocaleString()}
                         </div>
                       </div>
 
@@ -1683,7 +1683,7 @@ export function HospitalityPage() {
 
                 <div className="space-y-4">
                   {relationshipData?.assets.map((asset: RelationshipCapitalAsset) => {
-                    const protocol = relationshipData.protocols.find((p) => p.assetId === asset.id);
+                    const protocol = relationshipData.protocols.find((p: InstitutionalThresholdProtocol) => p.assetId === asset.id);
                     const isActivated = institutionalizedIds.includes(asset.id);
 
                     return (
