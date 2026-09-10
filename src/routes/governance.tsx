@@ -9,6 +9,11 @@ import {
   getDoNotAutomateYetReport,
 } from "@/lib/governance/automation-gate";
 import {
+  findResilienceSignalsForRole,
+  findResilienceSignalsForProcess,
+  getDependencyTypeLabel,
+} from "@/lib/outcomes-resilience/engine";
+import {
   ShieldCheck,
   ShieldAlert,
   AlertTriangle,
@@ -28,6 +33,7 @@ import {
   Activity,
   Layers,
   Repeat,
+  LifeBuoy,
 } from "lucide-react";
 
 const TITLE = "Decision Governance & Risk-Based Gate — Layer 2";
@@ -396,6 +402,38 @@ export function GovernancePage() {
                   <p className="text-xs text-muted-foreground leading-relaxed">{selectedChain.accountability}</p>
                 </div>
               </div>
+
+              {/* Cross-Architecture Dependency & Resilience Lens */}
+              {(() => {
+                const signals = [
+                  ...findResilienceSignalsForRole(selectedChain.decisionOwner),
+                  ...findResilienceSignalsForRole(selectedChain.authorizedActor),
+                  ...findResilienceSignalsForProcess(selectedChain.decisionTitle),
+                ];
+                if (signals.length === 0) return null;
+                const sig = signals[0];
+                return (
+                  <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/25 space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-amber-300 font-bold">
+                        <LifeBuoy className="size-3.5 text-signal-warn" />
+                        <span>Resilience Finding: {getDependencyTypeLabel(sig.dependencyType)}</span>
+                      </div>
+                      <Link
+                        to="/resilience"
+                        className="text-accent hover:underline flex items-center gap-1 font-mono text-[10px]"
+                      >
+                        <span>Inspect in Resilience Engine</span>
+                        <ArrowRight className="size-3" />
+                      </Link>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed text-[11px]">
+                      Authority / rescue relies on <strong className="text-foreground">{sig.keyRoleInvolved}</strong> ({sig.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Individual hero rescue" : "Governed organizational SOP"}).
+                      Risk if unavailable: {sig.riskIfPersonUnavailable}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div className="pt-2 flex justify-between items-center border-t border-border">
                 <span className="text-xs text-muted-foreground">

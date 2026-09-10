@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
@@ -9,6 +9,13 @@ import {
   DEFAULT_STRATEGY_BRIDGES,
   getAccountabilityAuthorityAlignmentScore,
 } from "@/lib/decision-intelligence/engine";
+import {
+  findResilienceSignalsForRole,
+  findResilienceSignalsForProcess,
+  getDependencyTypeLabel,
+  DEFAULT_LEARNING_LOOP_ITEMS,
+  DEFAULT_OUTCOME_RECORDS,
+} from "@/lib/outcomes-resilience/engine";
 import {
   Sparkles,
   Workflow,
@@ -26,6 +33,9 @@ import {
   TrendingUp,
   Compass,
   ArrowDown,
+  LifeBuoy,
+  BookOpen,
+  Repeat,
 } from "lucide-react";
 
 const TITLE = "Decision Intelligence Engine — OpsArchitect AI";
@@ -322,25 +332,104 @@ function DecisionIntelligencePage() {
                   </div>
                 </div>
 
-                {/* Downstream Impact & Closed-Loop Feedback */}
-                {selectedDecision.closedLoopFeedback && (
-                  <div className="p-4 rounded-lg bg-signal-good/10 border border-signal-good/30 space-y-2">
-                    <div className="flex items-center gap-2 text-signal-good font-bold text-xs">
-                      <CheckCircle2 className="size-4" />
-                      <span>Closed-Loop Outcome &amp; Organizational Learning</span>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2 text-xs">
-                      <div>
-                        <strong className="text-muted-foreground text-[10px] uppercase block">Action Taken:</strong>
-                        <p className="text-foreground">{selectedDecision.closedLoopFeedback.actionTaken}</p>
+                {/* Cross-Architecture Dependency Lens for this Decision */}
+                {(() => {
+                  const signals = [
+                    ...findResilienceSignalsForRole(selectedDecision.decisionAuthority),
+                    ...findResilienceSignalsForRole(selectedDecision.decisionOwner),
+                    ...findResilienceSignalsForProcess(selectedDecision.decisionPoint),
+                  ];
+                  if (signals.length === 0) return null;
+                  const sig = signals[0];
+                  return (
+                    <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/25 space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-amber-300 font-bold">
+                          <LifeBuoy className="size-3.5 text-signal-warn" />
+                          <span>Resilience Finding: {getDependencyTypeLabel(sig.dependencyType)}</span>
+                        </div>
+                        <Link
+                          to="/resilience"
+                          className="text-accent hover:underline flex items-center gap-1 font-mono text-[10px]"
+                        >
+                          <span>Inspect in Resilience Module</span>
+                          <ArrowRight className="size-3" />
+                        </Link>
                       </div>
-                      <div>
-                        <strong className="text-muted-foreground text-[10px] uppercase block">Actual Outcome:</strong>
-                        <p className="text-foreground">{selectedDecision.closedLoopFeedback.actualOutcome}</p>
+                      <p className="text-muted-foreground leading-relaxed text-[11px]">
+                        Decision relies on key individual: <strong className="text-foreground">{sig.keyRoleInvolved}</strong> ({sig.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Heroic rescue" : "Governed SOP"}).
+                        Defect: {sig.underlyingProcessDefect}
+                      </p>
+                    </div>
+                  );
+                })()}
+
+                {/* Explicit Decision → Action → Actual Outcome → Variance → Learning → Change Lineage */}
+                {(() => {
+                  const learningMatch = DEFAULT_LEARNING_LOOP_ITEMS.find((l) => l.decisionId === selectedDecision.id);
+                  const outcomeMatch = DEFAULT_OUTCOME_RECORDS.find((o) => o.decisionId === selectedDecision.id);
+                  const fb = selectedDecision.closedLoopFeedback;
+                  if (!fb && !learningMatch && !outcomeMatch) return null;
+
+                  const action = fb?.actionTaken || learningMatch?.actionTaken || outcomeMatch?.actionTaken || "Action executed";
+                  const actual = fb?.actualOutcome || learningMatch?.actualOutcome || outcomeMatch?.actualOutcome || "Outcome observed";
+                  const expected = outcomeMatch?.expectedOutcome || selectedDecision.availableOptions.find((o) => o.isRecommended)?.expectedOutcome || "Target operational outcome";
+                  const variance = outcomeMatch?.variancePercent ?? learningMatch?.variancePercent ?? (fb?.signalImproved ? 8.5 : -12.0);
+                  const learning = fb?.learningGenerated || learningMatch?.organisationalLearning || "Codified operational experience";
+                  const recommendedChange = learningMatch?.ruleChangeRecommended || "Update system operating rules and remove manual checkpoints";
+
+                  return (
+                    <div className="p-5 rounded-xl border border-signal-good/30 bg-signal-good/5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-signal-good/20 pb-3">
+                        <div className="flex items-center gap-2 text-signal-good font-bold text-xs">
+                          <Repeat className="size-4 text-signal-good" />
+                          <span>Decision-to-Learning Lineage: Decision → Action → Outcome → Variance → Learning → Change</span>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-signal-good/20 text-signal-good">
+                          {variance >= 0 ? `+${variance}% vs Target` : `${variance}% Variance`}
+                        </span>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                        <div className="p-3 rounded-lg bg-card/60 border border-border space-y-1">
+                          <strong className="text-[10px] text-muted-foreground uppercase block">1. Decision & Authority:</strong>
+                          <p className="font-semibold text-foreground">{selectedDecision.decisionPoint}</p>
+                          <span className="text-[10px] font-mono text-accent">Authority: {selectedDecision.decisionAuthority}</span>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-card/60 border border-border space-y-1">
+                          <strong className="text-[10px] text-muted-foreground uppercase block">2. Action Taken:</strong>
+                          <p className="text-foreground leading-snug">{action}</p>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-card/60 border border-border space-y-1">
+                          <strong className="text-[10px] text-muted-foreground uppercase block">3. Expected vs Actual:</strong>
+                          <p className="text-[11px] text-muted-foreground"><strong className="text-foreground">Expected:</strong> {expected}</p>
+                          <p className="text-[11px] font-medium text-signal-good"><strong className="text-foreground">Actual:</strong> {actual}</p>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-card/60 border border-accent/30 space-y-1">
+                          <strong className="text-[10px] text-accent uppercase block">4. Learning & Recommended Change:</strong>
+                          <p className="text-foreground font-medium leading-tight">{learning}</p>
+                          <p className="text-[10px] text-accent mt-1 leading-tight"><strong className="text-muted-foreground">Rule Change:</strong> {recommendedChange}</p>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 flex justify-between items-center border-t border-signal-good/20 text-[11px]">
+                        <span className="text-muted-foreground">
+                          Institutional Memory: Verified closed-loop empirical feedback
+                        </span>
+                        <Link
+                          to="/learning-loop"
+                          className="font-semibold text-accent hover:underline flex items-center gap-1 font-mono text-xs"
+                        >
+                          <span>Open Institutional Learning Loop</span>
+                          <ArrowRight className="size-3" />
+                        </Link>
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           </div>

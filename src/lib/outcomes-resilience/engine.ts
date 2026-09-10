@@ -29,7 +29,14 @@ export interface OutcomeRecord {
 
 export interface LearningLoopItem {
   id: string;
+  decisionId?: string;
   decisionContext: string;
+  decisionMade?: string;
+  authorizedActorRole?: string;
+  actionTaken?: string;
+  expectedOutcome?: string;
+  actualOutcome?: string;
+  variancePercent?: number;
   whatHappenedAfterDecision: string;
   didExpectedOutcomeOccur: boolean;
   outcomeEvidence: string;
@@ -519,7 +526,14 @@ export const DEFAULT_OUTCOME_RECORDS: OutcomeRecord[] = [
 export const DEFAULT_LEARNING_LOOP_ITEMS: LearningLoopItem[] = [
   {
     id: "learn-1",
+    decisionId: "dec-1",
     decisionContext: "Dual Approval Matrix for Commercial Quotes",
+    decisionMade: "Publish Delegated Authority Matrix: Sales Director sole sign-off for GM >32% up to £50k.",
+    authorizedActorRole: "Regional Sales Director",
+    actionTaken: "Decommissioned dual Controller sign-off requirement; embedded automated floor guardrail in CRM.",
+    expectedOutcome: "Reduce quote turnaround from 4.2 days to <4 hours; improve Tier-1 win-rate by 15%.",
+    actualOutcome: "Average turnaround dropped to 3.2 hours. Win-rate on Tier-1 bids increased from 24% to 37%.",
+    variancePercent: 8.5,
     whatHappenedAfterDecision: "Quote velocity quadrupled immediately once Controller re-approval was removed.",
     didExpectedOutcomeOccur: true,
     outcomeEvidence: "CRM audit shows quote latency fell from 101 hours to 3.2 hours across 64 enterprise bids.",
@@ -531,7 +545,14 @@ export const DEFAULT_LEARNING_LOOP_ITEMS: LearningLoopItem[] = [
   },
   {
     id: "learn-2",
+    decisionId: "dec-2",
     decisionContext: "Emergency Plant Spare Parts Purchasing Authority",
+    decisionMade: "Empower Plant Lead with £2,500 Emergency Purchase Authority with 4h post-reconciliation.",
+    authorizedActorRole: "Plant Shift Supervisor",
+    actionTaken: "Issued controlled emergency purchasing card; established weekly Finance post-audit.",
+    expectedOutcome: "Eliminate 18-hour line stoppage delays; save £15k downtime per incident.",
+    actualOutcome: "Part acquired and fitted in 45 minutes. Machine uptime restored to 98.4%.",
+    variancePercent: 4.2,
     whatHappenedAfterDecision: "Downtime per sensor failure dropped from 18 hours to 45 minutes; £14.8k downtime avoided.",
     didExpectedOutcomeOccur: true,
     outcomeEvidence: "Maintenance maintenance logs verify plant machinery was back online before shift change.",
@@ -543,7 +564,14 @@ export const DEFAULT_LEARNING_LOOP_ITEMS: LearningLoopItem[] = [
   },
   {
     id: "learn-3",
+    decisionId: "dec-5",
     decisionContext: "WhatsApp Shadow Expedite Group Lane",
+    decisionMade: "Mandate ERP priority flag with 2-hour SLA instead of offline chat expedite.",
+    authorizedActorRole: "Head of Operations",
+    actionTaken: "Decommissioned WhatsApp group; trained sales reps on sanctioned expedite lane.",
+    expectedOutcome: "Full inventory tracking with zero lost rush orders.",
+    actualOutcome: "Initial turnaround increased by 30 minutes due to warehouse learning curve; 2 rush orders delayed.",
+    variancePercent: -18.0,
     whatHappenedAfterDecision: "Initial shutdown of chat caused temporary friction; warehouse needed clearer priority visibility in ERP.",
     didExpectedOutcomeOccur: false,
     outcomeEvidence: "Two customer rush orders lagged by 30 minutes until warehouse UI alert was deployed.",
@@ -776,6 +804,95 @@ export function getResilienceAnalysis(items: DependencyResilienceItem[] = DEFAUL
     unassignedBackupCount,
     undocumentedSopCount,
   };
+}
+
+// ----------------------------------------------------------------------------
+// CROSS-ARCHITECTURE DEPENDENCY & RESILIENCE DIAGNOSTIC LENS HELPERS
+// ----------------------------------------------------------------------------
+
+/**
+ * Finds dependency & resilience signals relevant to a specific role.
+ */
+export function findResilienceSignalsForRole(
+  role: string,
+  items: DependencyResilienceItem[] = DEFAULT_RESILIENCE_ITEMS
+): DependencyResilienceItem[] {
+  if (!role || role === "—") return [];
+  const normalized = role.toLowerCase().trim();
+  return items.filter(
+    (item) =>
+      item.keyRoleInvolved.toLowerCase().includes(normalized) ||
+      (item.backupRole && item.backupRole.toLowerCase().includes(normalized)) ||
+      normalized.includes(item.keyRoleInvolved.toLowerCase())
+  );
+}
+
+/**
+ * Finds dependency & resilience signals relevant to a specific workflow step or process name.
+ */
+export function findResilienceSignalsForProcess(
+  processOrStepName: string,
+  items: DependencyResilienceItem[] = DEFAULT_RESILIENCE_ITEMS
+): DependencyResilienceItem[] {
+  if (!processOrStepName) return [];
+  const normalized = processOrStepName.toLowerCase().trim();
+  return items.filter((item) => {
+    const itemTitle = item.title.toLowerCase();
+    const itemDefect = item.underlyingProcessDefect.toLowerCase();
+    const itemRescue = item.rescuePattern.toLowerCase();
+    const itemDept = item.department.toLowerCase();
+
+    // Contextual matching across core enterprise flows
+    if (normalized.includes("quote") || normalized.includes("pricing") || normalized.includes("commercial")) {
+      return item.id === "res-1" || itemTitle.includes("pricing") || itemTitle.includes("quote");
+    }
+    if (normalized.includes("warehouse") || normalized.includes("dispatch") || normalized.includes("logistics") || normalized.includes("carrier")) {
+      return item.id === "res-2" || itemTitle.includes("warehouse") || itemTitle.includes("routing");
+    }
+    if (normalized.includes("order entry") || normalized.includes("sap") || normalized.includes("salesforce") || normalized.includes("crm")) {
+      return item.id === "res-3" || itemTitle.includes("salesforce") || itemTitle.includes("re-keying");
+    }
+    if (normalized.includes("machine") || normalized.includes("maintenance") || normalized.includes("plant") || normalized.includes("spare parts") || normalized.includes("sensor")) {
+      return item.id === "res-4" || itemTitle.includes("maintenance") || itemTitle.includes("calibration");
+    }
+    if (normalized.includes("denial") || normalized.includes("appeal") || normalized.includes("clinical") || normalized.includes("prior auth") || normalized.includes("payer")) {
+      return item.id === "res-5" || itemTitle.includes("denial") || itemTitle.includes("clinical");
+    }
+    if (normalized.includes("housekeeping") || normalized.includes("room") || normalized.includes("vip") || normalized.includes("hotel") || normalized.includes("guest")) {
+      return item.id === "res-6" || itemTitle.includes("housekeeping") || itemTitle.includes("room");
+    }
+
+    return (
+      itemTitle.includes(normalized) ||
+      itemDefect.includes(normalized) ||
+      itemRescue.includes(normalized) ||
+      itemDept.includes(normalized)
+    );
+  });
+}
+
+/**
+ * Returns human-readable diagnostic tag for dependency type
+ */
+export function getDependencyTypeLabel(type: DependencyResilienceItem["dependencyType"]): string {
+  switch (type) {
+    case "SINGLE_PERSON_DEPENDENCY":
+      return "Single-Person Dependency";
+    case "SINGLE_APPROVAL_POINT":
+      return "Single Approval-Point";
+    case "UNDOCUMENTED_KNOWLEDGE":
+      return "Undocumented Knowledge";
+    case "CRITICAL_MANUAL_WORKAROUND":
+      return "Critical Manual Workaround";
+    case "KEY_PERSON_OPERATIONAL_RESCUE":
+      return "Key Person Operational Rescue";
+    case "FRAGILE_PROCESS_DEPENDENCY":
+      return "Fragile Process Dependency";
+    case "LACK_OF_BACKUP_OWNERSHIP":
+      return "Lack of Backup Ownership";
+    default:
+      return "Operational Dependency";
+  }
 }
 
 // ============================================================================

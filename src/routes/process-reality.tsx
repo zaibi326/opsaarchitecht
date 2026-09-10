@@ -1,10 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   DEFAULT_PROCESS_REALITY_ASSESSMENTS,
   getProcessRealityAnalysis,
 } from "@/lib/process-reality/engine";
+import {
+  findResilienceSignalsForProcess,
+  getDependencyTypeLabel,
+} from "@/lib/outcomes-resilience/engine";
 import {
   Sparkles,
   Workflow,
@@ -18,6 +22,7 @@ import {
   FileSpreadsheet,
   Layers,
   HelpCircle,
+  LifeBuoy,
 } from "lucide-react";
 
 const TITLE = "Process Reality Intelligence — OpsArchitect AI";
@@ -150,13 +155,23 @@ function ProcessRealityPage() {
               <p className="text-foreground leading-relaxed">
                 {selectedAssessment.shadowProcessDescription}
               </p>
-              <div className="pt-2 border-t border-signal-warn/20 flex flex-wrap items-center gap-4 text-[11px]">
-                <span className="text-muted-foreground">Key Employee Dependencies:</span>
-                {selectedAssessment.keyEmployeeDependencies.map((dep, i) => (
-                  <span key={i} className="px-2 py-0.5 rounded bg-background border border-border font-mono text-foreground font-medium">
-                    {dep}
-                  </span>
-                ))}
+              <div className="pt-2 border-t border-signal-warn/20 flex flex-wrap items-center justify-between gap-3 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground">Key Employee Dependencies:</span>
+                  {selectedAssessment.keyEmployeeDependencies.map((dep, i) => (
+                    <span key={i} className="px-2 py-0.5 rounded bg-background border border-border font-mono text-foreground font-medium">
+                      {dep}
+                    </span>
+                  ))}
+                </div>
+                <Link
+                  to="/resilience"
+                  className="font-mono text-[10px] text-accent hover:underline flex items-center gap-1"
+                >
+                  <LifeBuoy className="size-3 text-signal-warn" />
+                  <span>View in Dependency &amp; Resilience Engine</span>
+                  <ArrowRight className="size-3" />
+                </Link>
               </div>
             </div>
           )}
@@ -245,6 +260,34 @@ function ProcessRealityPage() {
                       <span className="text-foreground font-medium">{step.recommendedRemediation}</span>
                     </div>
                   </div>
+
+                  {/* Cross-Architecture Resilience Lens Indicator */}
+                  {(() => {
+                    const resilienceSignals = findResilienceSignalsForProcess(step.stepName);
+                    if (resilienceSignals.length === 0) return null;
+                    const signal = resilienceSignals[0];
+                    return (
+                      <div className="p-3 rounded-lg border border-amber-500/25 bg-amber-500/5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center gap-2">
+                          <LifeBuoy className="size-3.5 text-signal-warn shrink-0" />
+                          <span className="font-semibold text-amber-300">
+                            Resilience Signal: {getDependencyTypeLabel(signal.dependencyType)}
+                          </span>
+                          <span className="text-muted-foreground hidden sm:inline">·</span>
+                          <span className="text-muted-foreground hidden sm:inline">
+                            Key Actor: <strong className="text-foreground">{signal.keyRoleInvolved}</strong> ({signal.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Heroic Rescue" : "System SOP"})
+                          </span>
+                        </div>
+                        <Link
+                          to="/resilience"
+                          className="font-mono text-[10px] text-accent hover:underline flex items-center gap-1 shrink-0"
+                        >
+                          <span>Inspect in Resilience Engine</span>
+                          <ArrowRight className="size-3" />
+                        </Link>
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

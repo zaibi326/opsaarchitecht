@@ -3,6 +3,9 @@ import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   DEFAULT_LEARNING_LOOP_ITEMS,
+  findResilienceSignalsForRole,
+  findResilienceSignalsForProcess,
+  getDependencyTypeLabel,
   type LearningLoopItem,
 } from "@/lib/outcomes-resilience/engine";
 import {
@@ -16,6 +19,10 @@ import {
   ShieldCheck,
   Scale,
   FileCheck2,
+  LifeBuoy,
+  Target,
+  Activity,
+  Layers,
 } from "lucide-react";
 
 const TITLE = "Learning Loop — Layer 3 Outcomes, Learning & Resilience";
@@ -179,6 +186,40 @@ export function LearningLoopPage() {
             </div>
 
             <div className="space-y-4 text-xs">
+              {/* Decision Workflow Lineage Header */}
+              {selectedItem.decisionMade && (
+                <div className="p-4 rounded-lg bg-card/80 border border-border space-y-2.5">
+                  <span className="label-eyebrow text-accent block">
+                    UPSTREAM DECISION &amp; ACTION LINEAGE
+                  </span>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <strong className="text-[10px] text-muted-foreground uppercase block">Decision Made &amp; Authority:</strong>
+                      <p className="font-semibold text-foreground text-xs">{selectedItem.decisionMade}</p>
+                      <span className="font-mono text-[10px] text-accent">Authority: {selectedItem.authorizedActorRole}</span>
+                    </div>
+                    <div className="space-y-1">
+                      <strong className="text-[10px] text-muted-foreground uppercase block">Operational Action Taken:</strong>
+                      <p className="text-foreground text-xs leading-snug">{selectedItem.actionTaken}</p>
+                    </div>
+                  </div>
+                  {(selectedItem.expectedOutcome || selectedItem.actualOutcome) && (
+                    <div className="pt-2 border-t border-border/60 grid gap-3 sm:grid-cols-2 text-[11px]">
+                      <div>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-mono">Expected Result:</span>
+                        <p className="text-muted-foreground">{selectedItem.expectedOutcome}</p>
+                      </div>
+                      <div>
+                        <span className="text-signal-good block text-[10px] uppercase font-mono">
+                          Actual Observed Result ({selectedItem.variancePercent !== undefined ? (selectedItem.variancePercent >= 0 ? `+${selectedItem.variancePercent}%` : `${selectedItem.variancePercent}%`) : "Measured"}):
+                        </span>
+                        <p className="text-foreground font-medium">{selectedItem.actualOutcome}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Question 1: What Happened After Decision? */}
               <div className="p-4 rounded bg-background/50 border border-border space-y-1">
                 <span className="label-eyebrow text-foreground">
@@ -235,6 +276,37 @@ export function LearningLoopPage() {
                   {selectedItem.policyUpdateStatus}
                 </span>
               </div>
+
+              {/* Cross-Architecture Resilience Signal */}
+              {(() => {
+                const signals = [
+                  ...findResilienceSignalsForRole(selectedItem.authorizedActorRole || ""),
+                  ...findResilienceSignalsForProcess(selectedItem.decisionContext),
+                ];
+                if (signals.length === 0) return null;
+                const sig = signals[0];
+                return (
+                  <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/25 space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-amber-300 font-bold">
+                        <LifeBuoy className="size-3.5 text-signal-warn" />
+                        <span>Resilience Finding: {getDependencyTypeLabel(sig.dependencyType)}</span>
+                      </div>
+                      <Link
+                        to="/resilience"
+                        className="text-accent hover:underline flex items-center gap-1 font-mono text-[10px]"
+                      >
+                        <span>Inspect in Resilience Module</span>
+                        <ArrowRight className="size-3" />
+                      </Link>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed text-[11px]">
+                      Underlying Process Defect: {sig.underlyingProcessDefect}.
+                      {sig.capabilityStatus === "RESCUED_BY_INDIVIDUAL" && " Process is actively being rescued by individuals rather than institutional capability."}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div className="pt-2 flex justify-between items-center border-t border-border">
                 <span className="text-xs text-muted-foreground">

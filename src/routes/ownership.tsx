@@ -1,9 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState, saveOwnershipRow, addOwnershipRow, deleteOwnershipRow } from "@/lib/api";
 import { ownershipIssueLabel, type OwnershipRow } from "@/lib/ops-data";
+import {
+  findResilienceSignalsForRole,
+  findResilienceSignalsForProcess,
+  getDependencyTypeLabel,
+} from "@/lib/outcomes-resilience/engine";
+import { LifeBuoy, ArrowRight, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 
 const TITLE = "Ownership Engine — OpsArchitect AI";
@@ -510,6 +516,36 @@ function Ownership() {
                             </p>
                           </div>
                         </div>
+
+                        {/* Cross-Architecture Dependency Lens */}
+                        {(() => {
+                          const signals = [
+                            ...findResilienceSignalsForProcess(r.step),
+                            ...findResilienceSignalsForRole(r.decisionOwner),
+                          ];
+                          if (signals.length === 0) return null;
+                          const sig = signals[0];
+                          return (
+                            <div className="mt-2.5 p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] space-y-1">
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-amber-300 flex items-center gap-1">
+                                  <LifeBuoy className="size-3 text-signal-warn" />
+                                  <span>Resilience Finding: {getDependencyTypeLabel(sig.dependencyType)}</span>
+                                </span>
+                                <Link
+                                  to="/resilience"
+                                  className="text-accent hover:underline flex items-center gap-0.5 font-mono"
+                                >
+                                  <span>Resilience Lens</span>
+                                  <ArrowRight className="size-2.5" />
+                                </Link>
+                              </div>
+                              <p className="text-muted-foreground leading-tight">
+                                Authority concentrated in <strong>{sig.keyRoleInvolved}</strong> ({sig.backupOwnershipAssigned ? "Backup: " + sig.backupRole : "No backup ownership"}).
+                              </p>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 

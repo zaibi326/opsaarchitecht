@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type DbSchema } from "@/lib/db-postgres";
@@ -11,6 +11,11 @@ import {
   deleteWorkflowNode,
 } from "@/lib/api";
 import { flowLayers, workflowDomains } from "@/lib/ops-data";
+import {
+  findResilienceSignalsForProcess,
+  getDependencyTypeLabel,
+} from "@/lib/outcomes-resilience/engine";
+import { LifeBuoy, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 
 const TITLE = "Workflow Mapping — OpsArchitect AI";
@@ -440,6 +445,33 @@ function WorkflowMapping() {
                         <option value="delay">Information Delay</option>
                       </select>
                     </div>
+
+                    {/* Cross-Architecture Dependency & Resilience Lens */}
+                    {(() => {
+                      const signals = findResilienceSignalsForProcess(node.label);
+                      if (signals.length === 0) return null;
+                      const sig = signals[0];
+                      return (
+                        <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-amber-300 flex items-center gap-1">
+                              <LifeBuoy className="size-3 text-signal-warn" />
+                              <span>{getDependencyTypeLabel(sig.dependencyType)}</span>
+                            </span>
+                            <Link
+                              to="/resilience"
+                              className="text-accent hover:underline flex items-center gap-0.5 font-mono text-[9px]"
+                            >
+                              <span>Resilience</span>
+                              <ArrowRight className="size-2.5" />
+                            </Link>
+                          </div>
+                          <p className="text-muted-foreground leading-tight">
+                            Key Actor: <strong>{sig.keyRoleInvolved}</strong>. {sig.riskIfPersonUnavailable}
+                          </p>
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex flex-col gap-2 pt-2">
                       <button
