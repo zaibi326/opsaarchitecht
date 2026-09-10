@@ -277,6 +277,92 @@ export async function runMigrations() {
       )
     `);
 
+    // 20. Operational Interventions Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS operational_interventions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        domain VARCHAR(100) NOT NULL DEFAULT 'Enterprise',
+        process VARCHAR(255) NOT NULL,
+        problem TEXT NOT NULL,
+        process_owner VARCHAR(255) DEFAULT '—',
+        decision_owner VARCHAR(255) DEFAULT '—',
+        decision_authority VARCHAR(255) DEFAULT '—',
+        baseline_period VARCHAR(100),
+        baseline_value NUMERIC,
+        baseline_unit VARCHAR(50),
+        intervention_date VARCHAR(50),
+        action_description TEXT NOT NULL,
+        target_outcome TEXT NOT NULL,
+        target_value NUMERIC,
+        current_value NUMERIC,
+        previous_value NUMERIC,
+        leading_indicators JSONB NOT NULL DEFAULT '[]',
+        lagging_indicators JSONB NOT NULL DEFAULT '[]',
+        operational_signals JSONB NOT NULL DEFAULT '[]',
+        expected_improvement TEXT,
+        risk_consequence TEXT,
+        evidence_sources TEXT[] DEFAULT '{}',
+        measurement_period VARCHAR(100),
+        status VARCHAR(50) NOT NULL DEFAULT 'PLANNED',
+        sustainability_status JSONB NOT NULL DEFAULT '{}',
+        estimated_friction_annual NUMERIC DEFAULT 0,
+        observed_friction_reduction NUMERIC DEFAULT 0,
+        validation_verdict VARCHAR(50) DEFAULT 'Not Yet Measured',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // 21. Operational Evidence Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS operational_evidence (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        intervention_id VARCHAR(255),
+        evidence_id VARCHAR(100) NOT NULL,
+        process VARCHAR(255) NOT NULL,
+        problem TEXT NOT NULL,
+        owner VARCHAR(255) DEFAULT '—',
+        decision_owner VARCHAR(255) DEFAULT '—',
+        authority VARCHAR(255) DEFAULT '—',
+        baseline TEXT,
+        intervention TEXT,
+        measurement TEXT,
+        outcome TEXT,
+        evidence_source TEXT,
+        measurement_period VARCHAR(100),
+        before_value NUMERIC,
+        after_value NUMERIC,
+        target_value NUMERIC,
+        unit VARCHAR(50),
+        confidence VARCHAR(50) NOT NULL DEFAULT 'INSUFFICIENT',
+        confidence_rationale TEXT,
+        validation_status VARCHAR(50) NOT NULL DEFAULT 'NOT STARTED',
+        notes TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // 22. Operational Decision Audits Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS operational_decision_audits (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        intervention_id VARCHAR(255),
+        workflow_name VARCHAR(255) NOT NULL,
+        decision_made BOOLEAN DEFAULT FALSE,
+        made_within_expected_time BOOLEAN DEFAULT FALSE,
+        correct_authority_involved BOOLEAN DEFAULT FALSE,
+        required_info_available BOOLEAN DEFAULT FALSE,
+        exception_encountered BOOLEAN DEFAULT FALSE,
+        what_happened_after TEXT,
+        expected_outcome_occurred BOOLEAN DEFAULT FALSE,
+        audit_notes TEXT,
+        audited_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     console.log("Database Migration: PostgreSQL schema initialized successfully.");
   } catch (error: any) {
     console.error("Database Migration Error: Failed to execute migration:", error.message);

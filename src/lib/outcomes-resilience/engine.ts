@@ -96,6 +96,318 @@ export interface CustomIndustryConfig {
   }>;
 }
 
+// ============================================================================
+// PROOF OF VALUE / OPERATIONAL VALIDATION CAPABILITY (ACROSS LAYERS 1, 2, 3)
+// ============================================================================
+
+export type ValidationStatus =
+  | "NOT STARTED"
+  | "BASELINE CAPTURED"
+  | "INTERVENTION ACTIVE"
+  | "MEASURING"
+  | "PARTIALLY VALIDATED"
+  | "VALIDATED"
+  | "INSUFFICIENT EVIDENCE";
+
+export type InterventionStatus =
+  | "PLANNED"
+  | "IN PROGRESS"
+  | "MEASURING"
+  | "VALIDATED"
+  | "FAILED"
+  | "PAUSED";
+
+export type EvidenceConfidence = "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT";
+
+export type ExecutiveVerdict =
+  | "Validated"
+  | "Partially Validated"
+  | "Insufficient Evidence"
+  | "Not Yet Measured";
+
+export interface LeadingIndicator {
+  id: string;
+  name: string;
+  baseline: number | string;
+  current: number | string | null;
+  target: number | string;
+  unit: string;
+  status: "IMPROVED" | "STABLE" | "DEGRADED" | "AWAITING_EVIDENCE";
+  evidenceNotes?: string;
+}
+
+export interface LaggingIndicator {
+  id: string;
+  name: string;
+  baseline: number | string;
+  current: number | string | null;
+  target: number | string;
+  unit: string;
+  status: "IMPROVED" | "STABLE" | "DEGRADED" | "AWAITING_EVIDENCE";
+  evidenceNotes?: string;
+}
+
+export interface SustainabilityStatus {
+  initialImprovement: string;
+  d30Status: "SUSTAINED" | "AT_RISK" | "DEGRADED" | "NOT_YET_MEASURED";
+  d60Status: "SUSTAINED" | "AT_RISK" | "DEGRADED" | "NOT_YET_MEASURED";
+  d90Status: "SUSTAINED" | "AT_RISK" | "DEGRADED" | "NOT_YET_MEASURED";
+  recurrenceStatus: "NO_RECURRENCE" | "OCCASIONAL_RECURRENCE" | "HIGH_RECURRENCE" | "NOT_YET_MEASURED";
+  ownershipStability: "STABLE" | "TRANSITIONING" | "UNASSIGNED";
+  authorityStability: "RESPECTED" | "BYPASSED" | "DISPUTED";
+  signalStability: "DAMPENED" | "STABLE" | "VOLATILE";
+  notes?: string;
+}
+
+export interface OperationalIntervention {
+  id: string;
+  organizationId?: string;
+  isDemo?: boolean; // DEMO DATA / ILLUSTRATIVE DATA
+  domain: "Core Enterprise" | "Healthcare" | "Hospitality" | "Custom Industry";
+  process: string;
+  problem: string;
+  processOwner: string;
+  decisionOwner: string;
+  decisionAuthority: string;
+  baselinePeriod: string;
+  baselineValue: number | null;
+  baselineUnit: string;
+  interventionDate: string;
+  actionDescription: string;
+  targetOutcome: string;
+  targetValue: number | null;
+  currentValue: number | null;
+  previousValue: number | null;
+  leadingIndicators: LeadingIndicator[];
+  laggingIndicators: LaggingIndicator[];
+  operationalSignals: string[];
+  expectedImprovement: string;
+  riskConsequence: string;
+  evidenceSources: string[];
+  measurementPeriod: string;
+  status: InterventionStatus;
+  sustainability: SustainabilityStatus;
+  estimatedFrictionAnnual: number;
+  observedFrictionReduction: number | null;
+  validationVerdict: ExecutiveVerdict;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EvidenceRecord {
+  id: string;
+  organizationId?: string;
+  interventionId: string;
+  evidenceId: string;
+  process: string;
+  problem: string;
+  owner: string;
+  decisionOwner: string;
+  authority: string;
+  baseline: string;
+  intervention: string;
+  measurement: string;
+  outcome: string;
+  evidenceSource: string;
+  measurementPeriod: string;
+  beforeValue: number | null;
+  afterValue: number | null;
+  targetValue: number | null;
+  unit: string;
+  confidence: EvidenceConfidence;
+  confidenceRationale: string;
+  validationStatus: ValidationStatus;
+  sustainability30d: string;
+  sustainability60d: string;
+  sustainability90d: string;
+  recurrenceStatus: string;
+  notes: string;
+  timestamp: string;
+}
+
+export interface DecisionExecutionAudit {
+  id: string;
+  organizationId?: string;
+  interventionId: string;
+  workflowName: string;
+  decisionMade: boolean;
+  madeWithinExpectedTime: boolean;
+  correctAuthorityInvolved: boolean;
+  requiredInfoAvailable: boolean;
+  exceptionEncountered: boolean;
+  whatHappenedAfter: string;
+  expectedOutcomeOccurred: boolean;
+  auditNotes: string;
+  auditedAt: string;
+}
+
+/**
+ * Transparent, explainable evidence confidence evaluation
+ * Assesses: completeness, measurement duration, consistency, baseline quality, ownership, and signal reliability.
+ */
+export function calculateEvidenceConfidence(record: Partial<EvidenceRecord>): {
+  level: EvidenceConfidence;
+  score: number;
+  rationale: string;
+  factors: Array<{ factor: string; pass: boolean; note: string }>;
+} {
+  const factors: Array<{ factor: string; pass: boolean; note: string }> = [];
+
+  // Factor 1: Baseline Quality
+  const hasBaseline = record.beforeValue !== null && record.beforeValue !== undefined && Boolean(record.baseline);
+  factors.push({
+    factor: "Baseline Quality",
+    pass: hasBaseline,
+    note: hasBaseline ? "Empirical baseline value and period captured." : "Baseline value missing or unverified.",
+  });
+
+  // Factor 2: Outcome Measurement
+  const hasOutcome = record.afterValue !== null && record.afterValue !== undefined && Boolean(record.outcome);
+  factors.push({
+    factor: "Outcome Measurement",
+    pass: hasOutcome,
+    note: hasOutcome ? "Post-intervention measurement recorded." : "Awaiting post-intervention measurement.",
+  });
+
+  // Factor 3: Evidence Source Reliability
+  const hasReliableSource = Boolean(record.evidenceSource && record.evidenceSource.trim().length > 5);
+  factors.push({
+    factor: "Verifiable Evidence Source",
+    pass: hasReliableSource,
+    note: hasReliableSource ? `Direct evidence from: ${record.evidenceSource}` : "Source unreferenced or verbal only.",
+  });
+
+  // Factor 4: Ownership & Authority Clarity
+  const hasClearAuthority = Boolean(record.owner && record.owner !== "—" && record.authority && record.authority !== "—");
+  factors.push({
+    factor: "Accountable Decision Authority",
+    pass: hasClearAuthority,
+    note: hasClearAuthority ? `Named Owner (${record.owner}) and Authority (${record.authority}) verified.` : "Authority or ownership ambiguous.",
+  });
+
+  // Factor 5: Measurement Duration (30+ days preferred)
+  const durationPass = Boolean(record.measurementPeriod && (record.measurementPeriod.includes("30") || record.measurementPeriod.includes("60") || record.measurementPeriod.includes("90") || record.measurementPeriod.includes("Month")));
+  factors.push({
+    factor: "Measurement Duration",
+    pass: durationPass,
+    note: durationPass ? "Measurement window >= 30 operating days." : "Transitory window (<30 days); correlation observed but preliminary.",
+  });
+
+  const passedCount = factors.filter((f) => f.pass).length;
+  const score = Math.round((passedCount / factors.length) * 100);
+
+  let level: EvidenceConfidence = "INSUFFICIENT";
+  let rationale = "Evidence lacks baseline or verifiable operational sources.";
+
+  if (passedCount === 5) {
+    level = "HIGH";
+    rationale = "Comprehensive evidence: Validated baseline, verifiable data source, stable authority, and >=30 day measurement.";
+  } else if (passedCount >= 4) {
+    level = "MEDIUM";
+    rationale = "Satisfactory evidence: Core indicators documented; sustained multi-month observation ongoing.";
+  } else if (passedCount >= 2) {
+    level = "LOW";
+    rationale = "Preliminary evidence: Initial correlation observed, but evidence source or authority verification incomplete.";
+  } else {
+    level = "INSUFFICIENT";
+    rationale = "Insufficient evidence: Data points missing. Do not present assumptions as measured results.";
+  }
+
+  return { level, score, rationale, factors };
+}
+
+/**
+ * Computes deterministic change and improvement direction
+ */
+export function computeOutcomeDelta(
+  baseline: number | null,
+  current: number | null,
+  target: number | null,
+  direction: "LOWER_IS_BETTER" | "HIGHER_IS_BETTER" = "LOWER_IS_BETTER"
+) {
+  if (baseline === null || current === null) {
+    return {
+      change: null,
+      percentChange: null,
+      isImproved: false,
+      statusLabel: "Awaiting evidence",
+      description: "Not yet validated in real operations.",
+    };
+  }
+
+  const change = Number((current - baseline).toFixed(2));
+  const percentChange = baseline !== 0 ? Number((((current - baseline) / Math.abs(baseline)) * 100).toFixed(1)) : 0;
+  const isImproved = direction === "LOWER_IS_BETTER" ? change < 0 : change > 0;
+
+  return {
+    change,
+    percentChange,
+    isImproved,
+    statusLabel: isImproved ? "Observed improvement" : change === 0 ? "Stable" : "Degraded",
+    description: isImproved
+      ? `Evidence supports ${Math.abs(percentChange)}% improvement (${change > 0 ? `+${change}` : change} delta).`
+      : `Outcome moved away from target by ${Math.abs(percentChange)}%.`,
+  };
+}
+
+/**
+ * Evaluates operational validation status based on evidence completeness
+ */
+export function computeValidationStatus(
+  intervention: Partial<OperationalIntervention>,
+  evidenceCount: number = 0,
+  confidence: EvidenceConfidence = "INSUFFICIENT"
+): ValidationStatus {
+  if (!intervention.baselineValue && intervention.baselineValue !== 0) {
+    return "NOT STARTED";
+  }
+  if (!intervention.interventionDate || intervention.status === "PLANNED") {
+    return "BASELINE CAPTURED";
+  }
+  if (intervention.currentValue === null || intervention.currentValue === undefined) {
+    return "INTERVENTION ACTIVE";
+  }
+  if (evidenceCount === 0 || confidence === "INSUFFICIENT") {
+    return "MEASURING";
+  }
+  if (confidence === "LOW") {
+    return "PARTIALLY VALIDATED";
+  }
+  if (confidence === "HIGH" || confidence === "MEDIUM") {
+    return "VALIDATED";
+  }
+  return "INSUFFICIENT EVIDENCE";
+}
+
+/**
+ * Compares Estimated Friction vs Observed Impact vs Validated Savings
+ * Explicitly guards against representing model estimates as realized cash savings.
+ */
+export function compareFrictionImpact(
+  estimatedAnnualFriction: number,
+  observedReductionDuringPeriod: number | null,
+  measurementDays: number = 30
+) {
+  const isObserved = observedReductionDuringPeriod !== null && observedReductionDuringPeriod !== undefined;
+  const annualizedObserved = isObserved ? Math.round((observedReductionDuringPeriod / measurementDays) * 365) : null;
+  const varianceVsEstimate = (isObserved && annualizedObserved !== null && estimatedAnnualFriction > 0)
+    ? Math.round(((annualizedObserved - estimatedAnnualFriction) / estimatedAnnualFriction) * 100)
+    : null;
+
+  return {
+    estimatedAnnualFriction,
+    observedReductionDuringPeriod,
+    annualizedRunRate: annualizedObserved,
+    varianceVsEstimatePercent: varianceVsEstimate,
+    status: isObserved
+      ? annualizedObserved! >= estimatedAnnualFriction * 0.7
+        ? "Corroborated by Observed Data"
+        : "Partially Realized"
+      : "Awaiting Empirical Measurement",
+    cautionNote: "Distinguish Estimated Friction Model from Realized Operational Savings. Never claim causation without audit trails.",
+  };
+}
+
 export const DEFAULT_OUTCOME_RECORDS: OutcomeRecord[] = [
   {
     id: "out-1",
@@ -465,3 +777,445 @@ export function getResilienceAnalysis(items: DependencyResilienceItem[] = DEFAUL
     undocumentedSopCount,
   };
 }
+
+// ============================================================================
+// ILLUSTRATIVE OPERATIONAL VALIDATION BENCHMARK CASES (TAGGED DEMO DATA)
+// ============================================================================
+
+export const DEFAULT_OPERATIONAL_INTERVENTIONS: OperationalIntervention[] = [
+  {
+    id: "int-healthcare-los",
+    isDemo: true,
+    domain: "Healthcare",
+    process: "Inpatient Discharge & Post-Acute Placement",
+    problem: "Discharge delays caused by unresolved post-acute placement barriers, fragmented authorizations, and missing single escalation authority.",
+    processOwner: "Lead Discharge Coordinator",
+    decisionOwner: "Director of Case Management",
+    decisionAuthority: "Expedited Out-of-Network Placement Authority (Delegated up to $15k buffer)",
+    baselinePeriod: "Q1 2026 (90 Operating Days Baseline)",
+    baselineValue: 4.8,
+    baselineUnit: "Avoidable Days / Complex Episode",
+    interventionDate: "2026-05-01",
+    actionDescription: "Established single accountable discharge coordinator role, enforced daily 09:00 AM barrier triage huddle, and granted direct escalation authority to bypass multi-layer authorization committee.",
+    targetOutcome: "Reduce avoidable inpatient days by >=35% and cut case escalation latency from 18h to <3h.",
+    targetValue: 2.5,
+    currentValue: 2.1,
+    previousValue: 3.4,
+    leadingIndicators: [
+      {
+        id: "lead-hc-1",
+        name: "Unresolved Placement Barriers at T-48h",
+        baseline: 8.4,
+        current: 2.1,
+        target: 2.5,
+        unit: "Cases / Week",
+        status: "IMPROVED",
+        evidenceNotes: "Telemetry from EHR Case Management Worklist indicates 75% reduction in barrier backlogs.",
+      },
+      {
+        id: "lead-hc-2",
+        name: "Escalation Latency to Authority",
+        baseline: 18.5,
+        current: 2.8,
+        target: 3.0,
+        unit: "Hours",
+        status: "IMPROVED",
+        evidenceNotes: "Direct mobile exception escalation protocol established; zero committee delays.",
+      },
+      {
+        id: "lead-hc-3",
+        name: "Pending Payer Authorization Queue Age",
+        baseline: 54,
+        current: 12,
+        target: 18,
+        unit: "Hours in Queue",
+        status: "IMPROVED",
+        evidenceNotes: "Automated 278 status check alerts coordinator at 12h threshold.",
+      },
+    ],
+    laggingIndicators: [
+      {
+        id: "lag-hc-1",
+        name: "Inpatient Length of Stay (LOS)",
+        baseline: 6.8,
+        current: 5.1,
+        target: 5.4,
+        unit: "Days / Episode",
+        status: "IMPROVED",
+        evidenceNotes: "Hospital EHR ADT feed confirms 1.7 day aggregate LOS reduction across surgical and geriatric beds.",
+      },
+      {
+        id: "lag-hc-2",
+        name: "Avoidable Bed Days Monthly",
+        baseline: 142,
+        current: 68,
+        target: 75,
+        unit: "Bed Days / Mo",
+        status: "IMPROVED",
+        evidenceNotes: "Direct monthly hospital census audit confirms 74 bed days saved per month.",
+      },
+      {
+        id: "lag-hc-3",
+        name: "Avoidable Bed Cost Exposure",
+        baseline: 213000,
+        current: 102000,
+        target: 112500,
+        unit: "£ / Month",
+        status: "IMPROVED",
+        evidenceNotes: "Finance ledger accounts for £111k/month in recovered bed day opportunity value.",
+      },
+    ],
+    operationalSignals: [
+      "Discharge barrier flagged in EHR at 48h pre-target",
+      "Payer authorization delay exceeding 24 hours",
+      "Post-acute facility bed transport availability window",
+    ],
+    expectedImprovement: "Reduces hospital census strain, frees critical beds for elective surgical admissions, and eliminates uncompensated patient lodging days.",
+    riskConsequence: "Without single authority, complex elderly patients stall 4+ days post-medical clearance, creating severe ED boarding bottlenecks.",
+    evidenceSources: [
+      "Hospital EHR ADT (Admission-Discharge-Transfer) telemetry log",
+      "Payer Utilization Review Electronic Authorization Stream (EDI 278)",
+      "Hospital Bi-Weekly Discharge Audit & Finance Billing Ledger",
+    ],
+    measurementPeriod: "60 Operating Days (May 1 - Jun 30, 2026)",
+    status: "VALIDATED",
+    sustainability: {
+      initialImprovement: "Avoidable days dropped by 42% in first 2 weeks.",
+      d30Status: "SUSTAINED",
+      d60Status: "SUSTAINED",
+      d90Status: "NOT_YET_MEASURED",
+      recurrenceStatus: "NO_RECURRENCE",
+      ownershipStability: "STABLE",
+      authorityStability: "RESPECTED",
+      signalStability: "DAMPENED",
+      notes: "Daily exception triage established as permanent standard operating procedure.",
+    },
+    estimatedFrictionAnnual: 240000,
+    observedFrictionReduction: 111000,
+    validationVerdict: "Validated",
+    createdAt: "2026-05-01T08:00:00Z",
+    updatedAt: "2026-07-02T14:30:00Z",
+  },
+  {
+    id: "int-hospitality-labor",
+    isDemo: true,
+    domain: "Hospitality",
+    process: "F&B Labor Surge Mobilization & Banquet Cross-Deployment",
+    problem: "Kitchen and floor labor lagging occupancy spikes and banquet surges, triggering emergency agency overtime calls and degraded guest meal pacing.",
+    processOwner: "Food & Beverage Operations Lead",
+    decisionOwner: "Director of Operations",
+    decisionAuthority: "Cross-Department Staff Mobilization Mandate (Front Desk & Facilities to F&B floor)",
+    baselinePeriod: "April 2026 (30 Operating Days Baseline)",
+    baselineValue: 12.8,
+    baselineUnit: "% Overtime Wage Ratio",
+    interventionDate: "2026-05-10",
+    actionDescription: "Deployed dynamic cover pacing trigger connected to PMS room occupancy; cross-trained Front Desk runners for 90-minute peak meal assistance.",
+    targetOutcome: "Reduce F&B overtime ratio to <5% and cap kitchen ticket turnaround latency at <20 minutes during banquet surges.",
+    targetValue: 4.5,
+    currentValue: 4.1,
+    previousValue: 7.2,
+    leadingIndicators: [
+      {
+        id: "lead-hosp-1",
+        name: "Kitchen Ticket Queue Age >25 Min",
+        baseline: 38,
+        current: 6,
+        target: 10,
+        unit: "Instances / Week",
+        status: "IMPROVED",
+        evidenceNotes: "Kitchen Display System (KDS) telemetry records 84% reduction in order hold delays.",
+      },
+      {
+        id: "lead-hosp-2",
+        name: "Mobilization Latency for Floor Runners",
+        baseline: 45,
+        current: 8,
+        target: 12,
+        unit: "Minutes",
+        status: "IMPROVED",
+        evidenceNotes: "Operational protocol mobilized cross-trained staff within 8 minutes of cover warning.",
+      },
+    ],
+    laggingIndicators: [
+      {
+        id: "lag-hosp-1",
+        name: "Overtime Premium Expense",
+        baseline: 18400,
+        current: 5200,
+        target: 6500,
+        unit: "£ / Month",
+        status: "IMPROVED",
+        evidenceNotes: "Bi-weekly payroll audit verifies £13,200 monthly reduction in agency overtime costs.",
+      },
+      {
+        id: "lag-hosp-2",
+        name: "Guest Service Pacing Dissatisfaction",
+        baseline: 14.2,
+        current: 2.8,
+        target: 3.5,
+        unit: "% Negative Feedback",
+        status: "IMPROVED",
+        evidenceNotes: "Guest survey metrics verified zero wait-time complaints over 60 operating days.",
+      },
+    ],
+    operationalSignals: [
+      "PMS guest arrival velocity exceeding 35 rooms/hr",
+      "KDS active orders exceeding 40 tickets simultaneously",
+      "Shift attendance discrepancy at banquet briefing",
+    ],
+    expectedImprovement: "Stabilizes Prime Cost labor margin, protects service reputation, and prevents burned-out kitchen staff turnover.",
+    riskConsequence: "Without pre-authorized mobilization, managers resort to agency staffing at 2.4x standard billing rate.",
+    evidenceSources: [
+      "Micros/Symphony POS order timestamp stream",
+      "Kronos Time & Attendance payroll ledger",
+      "Medallia Guest Satisfaction survey stream",
+    ],
+    measurementPeriod: "60 Operating Days (May 10 - Jul 10, 2026)",
+    status: "VALIDATED",
+    sustainability: {
+      initialImprovement: "Overtime dropped by 50% in first billing cycle.",
+      d30Status: "SUSTAINED",
+      d60Status: "SUSTAINED",
+      d90Status: "NOT_YET_MEASURED",
+      recurrenceStatus: "NO_RECURRENCE",
+      ownershipStability: "STABLE",
+      authorityStability: "RESPECTED",
+      signalStability: "DAMPENED",
+      notes: "Cross-departmental incentive agreement approved by Department Managers.",
+    },
+    estimatedFrictionAnnual: 156000,
+    observedFrictionReduction: 79200,
+    validationVerdict: "Validated",
+    createdAt: "2026-05-10T10:00:00Z",
+    updatedAt: "2026-07-12T16:00:00Z",
+  },
+  {
+    id: "int-enterprise-pricing",
+    isDemo: true,
+    domain: "Core Enterprise",
+    process: "Commercial Pricing & Discount Delegation",
+    problem: "Redundant dual Controller sign-off loops adding 4.2 days to customer quote turnarounds on enterprise proposals >£25k.",
+    processOwner: "Commercial Sales Manager",
+    decisionOwner: "Finance Controller",
+    decisionAuthority: "Delegated Sign-off Matrix: Sales Director sole approval for GM >32% up to £50k",
+    baselinePeriod: "Q1 2026 (90 Operating Days Baseline)",
+    baselineValue: 98,
+    baselineUnit: "Hours Quote Turnaround",
+    interventionDate: "2026-04-15",
+    actionDescription: "Eliminated Controller sign-off on non-standard bids that meet gross margin floor of 32%; embedded automated margin validation in CRM.",
+    targetOutcome: "Reduce quote turnaround from 98 hours to <8 hours and improve competitive RFP win rate by 12%.",
+    targetValue: 8,
+    currentValue: 4.5,
+    previousValue: 14,
+    leadingIndicators: [
+      {
+        id: "lead-ent-1",
+        name: "Pending Approval Queue Age",
+        baseline: 72,
+        current: 3.2,
+        target: 6.0,
+        unit: "Hours",
+        status: "IMPROVED",
+        evidenceNotes: "Salesforce CRM approval audit log records immediate sign-off by Sales Director.",
+      },
+      {
+        id: "lead-ent-2",
+        name: "Redundant Re-approval Iterations",
+        baseline: 2.8,
+        current: 0.1,
+        target: 0.2,
+        unit: "Iterations / Bid",
+        status: "IMPROVED",
+        evidenceNotes: "CRM rules prevent submitting proposals below floor, removing review ping-pong.",
+      },
+    ],
+    laggingIndicators: [
+      {
+        id: "lag-ent-1",
+        name: "Enterprise RFP Win Rate",
+        baseline: 24,
+        current: 38,
+        target: 36,
+        unit: "% Bids Won",
+        status: "IMPROVED",
+        evidenceNotes: "CRM pipeline reports 14% increase in deal conversion due to rapid response time.",
+      },
+      {
+        id: "lag-ent-2",
+        name: "Annual Delayed Revenue Friction",
+        baseline: 180000,
+        current: 24000,
+        target: 35000,
+        unit: "£ / Year",
+        status: "IMPROVED",
+        evidenceNotes: "Finance audit confirms zero margin dilution; average realized GM increased by 1.2%.",
+      },
+    ],
+    operationalSignals: [
+      "Quote request idle in Finance queue > 24 hours",
+      "Gross margin calculation variance between Sales and ERP",
+      "Customer procurement deadline < 48 hours",
+    ],
+    expectedImprovement: "Accelerates commercial decision velocity, wins competitive bids requiring fast turnarounds, and preserves finance oversight via automated exception thresholds.",
+    riskConsequence: "Without delegation, quotes stall until customer signs with faster competitor.",
+    evidenceSources: [
+      "Salesforce CRM opportunity history & approval timestamp logs",
+      "SAP ERP sales order billing & margin reconciliation ledger",
+      "Commercial Deal Desk weekly governance audit report",
+    ],
+    measurementPeriod: "60 Operating Days (Apr 15 - Jun 15, 2026)",
+    status: "VALIDATED",
+    sustainability: {
+      initialImprovement: "Turnaround dropped from 4.2 days to 6 hours within 5 operating days.",
+      d30Status: "SUSTAINED",
+      d60Status: "SUSTAINED",
+      d90Status: "SUSTAINED",
+      recurrenceStatus: "NO_RECURRENCE",
+      ownershipStability: "STABLE",
+      authorityStability: "RESPECTED",
+      signalStability: "DAMPENED",
+      notes: "Finance Controller confirmed zero compliance deviations over 90 consecutive operating days.",
+    },
+    estimatedFrictionAnnual: 180000,
+    observedFrictionReduction: 156000,
+    validationVerdict: "Validated",
+    createdAt: "2026-04-15T09:00:00Z",
+    updatedAt: "2026-07-16T11:00:00Z",
+  },
+];
+
+export const DEFAULT_OPERATIONAL_EVIDENCE: EvidenceRecord[] = [
+  {
+    id: "evid-1",
+    interventionId: "int-healthcare-los",
+    evidenceId: "EVID-HC-2026-01",
+    process: "Inpatient Discharge & Post-Acute Placement",
+    problem: "Discharge delays caused by unresolved post-acute placement barriers and unowned escalation authority.",
+    owner: "Lead Discharge Coordinator",
+    decisionOwner: "Director of Case Management",
+    authority: "Expedited Out-of-Network Placement Authority",
+    baseline: "4.8 avoidable days per complex patient episode; 18.5h escalation latency.",
+    intervention: "Single accountable discharge coordinator; daily barrier triage; delegated out-of-network placement buffer.",
+    measurement: "EHR ADT discharge timestamps and utilization review case logs evaluated across 60 days.",
+    outcome: "Avoidable bed days dropped from 4.8 to 2.1 (-56.2%). Inpatient LOS decreased by 1.7 days.",
+    evidenceSource: "Hospital EHR ADT telemetry stream & Payer 278 EDI authorization log",
+    measurementPeriod: "60 Operating Days (May 1 - Jun 30, 2026)",
+    beforeValue: 4.8,
+    afterValue: 2.1,
+    targetValue: 2.5,
+    unit: "Avoidable Days",
+    confidence: "HIGH",
+    confidenceRationale: "High confidence: Direct electronic telemetry from EHR ADT feed verified across 60 consecutive operating days with stable named authority.",
+    validationStatus: "VALIDATED",
+    sustainability30d: "Sustained - Avoidable days maintained at 2.2",
+    sustainability60d: "Sustained - Avoidable days dropped to 2.1",
+    sustainability90d: "Not yet measured",
+    recurrenceStatus: "No recurrence of barrier escalation delays",
+    notes: "Evidence fully verified by Chief Medical Officer and Finance Director in Q2 operational review.",
+    timestamp: "2026-07-02T14:30:00Z",
+  },
+  {
+    id: "evid-2",
+    interventionId: "int-hospitality-labor",
+    evidenceId: "EVID-HOSP-2026-02",
+    process: "F&B Labor Surge Mobilization & Banquet Cross-Deployment",
+    problem: "F&B labor hours lagging occupancy velocity, triggering emergency agency overtime calls.",
+    owner: "Food & Beverage Operations Lead",
+    decisionOwner: "Director of Operations",
+    authority: "Cross-Department Staff Mobilization Mandate",
+    baseline: "12.8% overtime ratio; 38 kitchen ticket delay incidents per week.",
+    intervention: "PMS room occupancy pacing alerts; 90-minute peak Front Desk runner mobilization protocol.",
+    measurement: "KDS ticket hold timestamps and bi-weekly payroll clock audit across 60 days.",
+    outcome: "Overtime ratio dropped from 12.8% to 4.1% (-67.9%). Ticket delays decreased from 38 to 6 incidents/week.",
+    evidenceSource: "Micros/Symphony POS timestamp log & Kronos payroll ledger",
+    measurementPeriod: "60 Operating Days (May 10 - Jul 10, 2026)",
+    beforeValue: 12.8,
+    afterValue: 4.1,
+    targetValue: 4.5,
+    unit: "% Overtime Wage Ratio",
+    confidence: "HIGH",
+    confidenceRationale: "High confidence: Corroborated by dual data sources (POS order timestamps and bi-weekly payroll ledger) over 60 operating days.",
+    validationStatus: "VALIDATED",
+    sustainability30d: "Sustained - Overtime at 4.8%",
+    sustainability60d: "Sustained - Overtime at 4.1%",
+    sustainability90d: "Not yet measured",
+    recurrenceStatus: "No recurrence of agency overtime call-ins",
+    notes: "Cross-training certified for 12 front desk staff members.",
+    timestamp: "2026-07-12T16:00:00Z",
+  },
+  {
+    id: "evid-3",
+    interventionId: "int-enterprise-pricing",
+    evidenceId: "EVID-ENT-2026-03",
+    process: "Commercial Pricing & Discount Delegation",
+    problem: "Redundant dual Controller sign-off loops adding 4.2 days to quote turnarounds.",
+    owner: "Commercial Sales Manager",
+    decisionOwner: "Finance Controller",
+    authority: "Delegated Discount Matrix (£25k sole limit at >32% GM)",
+    baseline: "98 hours quote turnaround; 2.8 approval loops per bid.",
+    intervention: "Sole approval authority for Sales Director when GM >32%; embedded CRM floor validation.",
+    measurement: "Salesforce CRM approval history and SAP billing ledger across 60 days.",
+    outcome: "Quote turnaround dropped from 98h to 4.5h (-95.4%). Win rate improved from 24% to 38%.",
+    evidenceSource: "Salesforce CRM approval audit log & SAP ERP billing ledger",
+    measurementPeriod: "60 Operating Days (Apr 15 - Jun 15, 2026)",
+    beforeValue: 98,
+    afterValue: 4.5,
+    targetValue: 8.0,
+    unit: "Hours Turnaround",
+    confidence: "HIGH",
+    confidenceRationale: "High confidence: Complete CRM audit trail matches ERP billing logs; 90-day stability validated with zero compliance bypasses.",
+    validationStatus: "VALIDATED",
+    sustainability30d: "Sustained - Turnaround 5.2h",
+    sustainability60d: "Sustained - Turnaround 4.5h",
+    sustainability90d: "Sustained - Turnaround 4.2h",
+    recurrenceStatus: "No recurrence of dual approval bottlenecks",
+    notes: "Policy incorporated into permanent Enterprise Delegated Authority Manual.",
+    timestamp: "2026-07-16T11:00:00Z",
+  },
+];
+
+export const DEFAULT_DECISION_AUDITS: DecisionExecutionAudit[] = [
+  {
+    id: "audit-1",
+    interventionId: "int-healthcare-los",
+    workflowName: "Post-Acute Placement Expedited Transfer Sign-Off",
+    decisionMade: true,
+    madeWithinExpectedTime: true,
+    correctAuthorityInvolved: true,
+    requiredInfoAvailable: true,
+    exceptionEncountered: false,
+    whatHappenedAfter: "Discharge coordinator dispatched patient to partner rehabilitation facility within 4 hours of medical discharge order.",
+    expectedOutcomeOccurred: true,
+    auditNotes: "Single authority successfully bypassed 48h committee bottleneck; bed cleared for scheduled cardiac surgery.",
+    auditedAt: "2026-06-15T11:00:00Z",
+  },
+  {
+    id: "audit-2",
+    interventionId: "int-hospitality-labor",
+    workflowName: "Transient Surge Runner Cross-Deployment Trigger",
+    decisionMade: true,
+    madeWithinExpectedTime: true,
+    correctAuthorityInvolved: true,
+    requiredInfoAvailable: true,
+    exceptionEncountered: false,
+    whatHappenedAfter: "Front Desk runner reported to dining room; cleared 32 backed-up table turns in 75 minutes.",
+    expectedOutcomeOccurred: true,
+    auditNotes: "Zero agency staffing needed; dinner service guest pacing maintained without food temperature degradation.",
+    auditedAt: "2026-06-20T20:30:00Z",
+  },
+  {
+    id: "audit-3",
+    interventionId: "int-enterprise-pricing",
+    workflowName: "Enterprise Tier-1 Bid Discount Authorization",
+    decisionMade: true,
+    madeWithinExpectedTime: true,
+    correctAuthorityInvolved: true,
+    requiredInfoAvailable: true,
+    exceptionEncountered: false,
+    whatHappenedAfter: "Proposal dispatched to customer procurement 2 hours prior to competitor deadline.",
+    expectedOutcomeOccurred: true,
+    auditNotes: "Deal secured at £42,000 value with 34.5% gross margin. Customer cited turnaround speed as primary deciding factor.",
+    auditedAt: "2026-06-25T15:00:00Z",
+  },
+];
+

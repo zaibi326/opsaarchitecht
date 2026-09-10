@@ -396,6 +396,18 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     "SELECT id, name, trigger_type as \"triggerType\", actions, status, created_at as \"createdAt\" FROM automations WHERE organization_id = $1",
     [ctx.organizationId],
   );
+  const intRes = await query(
+    "SELECT * FROM operational_interventions WHERE organization_id = $1 ORDER BY created_at DESC",
+    [ctx.organizationId],
+  );
+  const evidRes = await query(
+    "SELECT * FROM operational_evidence WHERE organization_id = $1 ORDER BY created_at DESC",
+    [ctx.organizationId],
+  );
+  const auditRes = await query(
+    "SELECT * FROM operational_decision_audits WHERE organization_id = $1 ORDER BY audited_at DESC",
+    [ctx.organizationId],
+  );
 
   return {
     authenticated: true,
@@ -414,6 +426,9 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     remediation_completed: remRes.rows.map((r) => r.item_name),
     bookings: bookRes.rows,
     automations: autoRes.rows,
+    operational_interventions: intRes.rows,
+    operational_evidence: evidRes.rows,
+    operational_decision_audits: auditRes.rows,
   };
 });
 
@@ -432,6 +447,9 @@ export const resetDatabase = createServerFn({ method: "POST" }).handler(async ()
     await query("DELETE FROM bookings WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM automations WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM automation_runs WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM operational_interventions WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM operational_evidence WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM operational_decision_audits WHERE organization_id = $1", [ctx.organizationId]);
 
     // Reset assessment metadata (organisation name is kept)
     await query(
@@ -1212,6 +1230,175 @@ export const getDepartmentalSiloReports = createServerFn({ method: "POST" })
         fbCapacityPerHour: 250,
       },
     );
+  });
+
+// ==========================================
+// OPERATIONAL VALIDATION & EVIDENCE SERVER FUNCTIONS
+// ==========================================
+
+export const getOperationalInterventions = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) return [];
+  const res = await query(
+    "SELECT * FROM operational_interventions WHERE organization_id = $1 ORDER BY created_at DESC",
+    [ctx.organizationId],
+  );
+  return res.rows;
+});
+
+export const saveOperationalIntervention = createServerFn({ method: "POST" })
+  .validator((d: { intervention: any }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const int = data.intervention;
+    const res = await query(
+      `INSERT INTO operational_interventions (
+        id, organization_id, domain, process, problem, process_owner, decision_owner, decision_authority,
+        baseline_period, baseline_value, baseline_unit, intervention_date, action_description,
+        target_outcome, target_value, current_value, previous_value, leading_indicators, lagging_indicators,
+        operational_signals, expected_improvement, risk_consequence, evidence_sources, measurement_period,
+        status, sustainability_status, estimated_friction_annual, observed_friction_reduction, validation_verdict
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+      RETURNING id`,
+      [
+        int.id || `int-${Date.now()}`,
+        ctx.organizationId,
+        int.domain || "Enterprise",
+        int.process,
+        int.problem,
+        int.processOwner || "—",
+        int.decisionOwner || "—",
+        int.decisionAuthority || "—",
+        int.baselinePeriod || "",
+        int.baselineValue ?? null,
+        int.baselineUnit || "",
+        int.interventionDate || new Date().toISOString().split("T")[0],
+        int.actionDescription || "",
+        int.targetOutcome || "",
+        int.targetValue ?? null,
+        int.currentValue ?? null,
+        int.previousValue ?? null,
+        JSON.stringify(int.leadingIndicators || []),
+        JSON.stringify(int.laggingIndicators || []),
+        JSON.stringify(int.operationalSignals || []),
+        int.expectedImprovement || "",
+        int.riskConsequence || "",
+        int.evidenceSources || [],
+        int.measurementPeriod || "",
+        int.status || "PLANNED",
+        JSON.stringify(int.sustainability || {}),
+        int.estimatedFrictionAnnual || 0,
+        int.observedFrictionReduction ?? null,
+        int.validationVerdict || "Not Yet Measured",
+      ],
+    );
+
+    return { success: true, id: res.rows[0]?.id };
+  });
+
+export const deleteOperationalIntervention = createServerFn({ method: "POST" })
+  .validator((d: { id: string }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query("DELETE FROM operational_interventions WHERE organization_id = $1 AND id = $2", [
+      ctx.organizationId,
+      data.id,
+    ]);
+    await query("DELETE FROM operational_evidence WHERE organization_id = $1 AND intervention_id = $2", [
+      ctx.organizationId,
+      data.id,
+    ]);
+
+    return { success: true };
+  });
+
+export const getOperationalEvidence = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) return [];
+  const res = await query(
+    "SELECT * FROM operational_evidence WHERE organization_id = $1 ORDER BY created_at DESC",
+    [ctx.organizationId],
+  );
+  return res.rows;
+});
+
+export const saveOperationalEvidence = createServerFn({ method: "POST" })
+  .validator((d: { evidence: any }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const e = data.evidence;
+    const res = await query(
+      `INSERT INTO operational_evidence (
+        organization_id, intervention_id, evidence_id, process, problem, owner, decision_owner,
+        authority, baseline, intervention, measurement, outcome, evidence_source, measurement_period,
+        before_value, after_value, target_value, unit, confidence, confidence_rationale, validation_status, notes
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+      RETURNING id, evidence_id`,
+      [
+        ctx.organizationId,
+        e.interventionId || "",
+        e.evidenceId || `EVID-${Date.now().toString().slice(-4)}`,
+        e.process || "",
+        e.problem || "",
+        e.owner || "—",
+        e.decisionOwner || "—",
+        e.authority || "—",
+        e.baseline || "",
+        e.intervention || "",
+        e.measurement || "",
+        e.outcome || "",
+        e.evidenceSource || "",
+        e.measurementPeriod || "",
+        e.beforeValue ?? null,
+        e.afterValue ?? null,
+        e.targetValue ?? null,
+        e.unit || "",
+        e.confidence || "INSUFFICIENT",
+        e.confidenceRationale || "",
+        e.validationStatus || "NOT STARTED",
+        e.notes || "",
+      ],
+    );
+
+    return { success: true, id: res.rows[0]?.id };
+  });
+
+export const saveDecisionAudit = createServerFn({ method: "POST" })
+  .validator((d: { audit: any }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const a = data.audit;
+    const res = await query(
+      `INSERT INTO operational_decision_audits (
+        organization_id, intervention_id, workflow_name, decision_made, made_within_expected_time,
+        correct_authority_involved, required_info_available, exception_encountered, what_happened_after,
+        expected_outcome_occurred, audit_notes
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      RETURNING id`,
+      [
+        ctx.organizationId,
+        a.interventionId || "",
+        a.workflowName || "",
+        Boolean(a.decisionMade),
+        Boolean(a.madeWithinExpectedTime),
+        Boolean(a.correctAuthorityInvolved),
+        Boolean(a.requiredInfoAvailable),
+        Boolean(a.exceptionEncountered),
+        a.whatHappenedAfter || "",
+        Boolean(a.expectedOutcomeOccurred),
+        a.auditNotes || "",
+      ],
+    );
+
+    return { success: true, id: res.rows[0]?.id };
   });
 
 

@@ -91,6 +91,25 @@ export const getRelationshipCapitalAnalysis = async (data?: { input?: any }) =>
 export const getDepartmentalSiloReports = async (data?: { input?: any }) =>
   (fn.getDepartmentalSiloReports as any)({ data });
 
+export const getOperationalInterventions = async () =>
+  (fn.getOperationalInterventions as any)();
+
+export const saveOperationalIntervention = async (intervention: any) =>
+  (fn.saveOperationalIntervention as any)({ data: { intervention } });
+
+export const deleteOperationalIntervention = async (id: string) =>
+  (fn.deleteOperationalIntervention as any)({ data: { id } });
+
+export const getOperationalEvidence = async () =>
+  (fn.getOperationalEvidence as any)();
+
+export const saveOperationalEvidence = async (evidence: any) =>
+  (fn.saveOperationalEvidence as any)({ data: { evidence } });
+
+export const saveDecisionAudit = async (audit: any) =>
+  (fn.saveDecisionAudit as any)({ data: { audit } });
+
+
 
 
 

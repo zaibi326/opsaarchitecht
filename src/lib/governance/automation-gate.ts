@@ -373,6 +373,41 @@ export function evaluateAutomationGate(
         commercialCandidate.isBlockedFromAutomation = true;
       }
     }
+
+    // Connect Operational Validation & Outcomes to Automation Candidates
+    const interventions = dbState?.operational_interventions || [];
+    const priorAuthCandidate = candidates.find((c) => c.id === "auto-prior-auth");
+    const validatedHealthcareInt = interventions.find(
+      (i: any) =>
+        (i.process?.toLowerCase().includes("discharge") ||
+          i.process?.toLowerCase().includes("auth") ||
+          i.domain === "Healthcare") &&
+        i.status === "VALIDATED" &&
+        (i.validationVerdict === "Validated" || i.validationVerdict === "Partially Validated"),
+    );
+
+    if (priorAuthCandidate) {
+      if (validatedHealthcareInt) {
+        // Reassessed only upon empirical validated outcome & sustained observation
+        priorAuthCandidate.automationReadinessScore = 72;
+        priorAuthCandidate.automationRiskScore = 44;
+        priorAuthCandidate.gateStatus = "YELLOW";
+        priorAuthCandidate.isBlockedFromAutomation = false;
+        priorAuthCandidate.blockedReasons = [
+          "Controlled automation: Clinical exception override authority validated; human review required for denials.",
+        ];
+        priorAuthCandidate.dimensions.forEach((d) => {
+          if (d.name.includes("Ownership") || d.name.includes("Decision Authority")) {
+            d.status = "PASS";
+            d.score = 82;
+          }
+        });
+      } else {
+        // Enforce strict DO NOT AUTOMATE YET if no validated evidence
+        priorAuthCandidate.isBlockedFromAutomation = true;
+        priorAuthCandidate.gateStatus = "RED";
+      }
+    }
   }
 
   const blockedProcesses = candidates.filter((c) => c.isBlockedFromAutomation);

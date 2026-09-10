@@ -181,6 +181,9 @@ function defaultDbStructure() {
       hospitality_traces: [],
       hospitality_fingerprints: [],
       hospitality_feedback: [],
+      operational_interventions: [],
+      operational_evidence: [],
+      operational_decision_audits: [],
   };
 }
 
@@ -694,6 +697,142 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         });
         await saveJsonDb(db);
         return { rows: [{ id }], rowCount: 1 };
+      } else if (tableName === "operational_interventions") {
+        const colsMatch = cleanSql.match(/INSERT\s+INTO\s+operational_interventions\s*\(([^)]+)\)/i);
+        const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
+        const recordId = (params && typeof params[0] === "string" && params[0].startsWith("int-")) ? params[0] : `int-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const record: any = {
+          id: recordId,
+          organization_id: "",
+          domain: "Enterprise",
+          process: "",
+          problem: "",
+          process_owner: "—",
+          decision_owner: "—",
+          decision_authority: "—",
+          baseline_period: "",
+          baseline_value: 0,
+          baseline_unit: "",
+          intervention_date: new Date().toISOString().split("T")[0],
+          action_description: "",
+          target_outcome: "",
+          target_value: 0,
+          current_value: 0,
+          previous_value: 0,
+          leading_indicators: [],
+          lagging_indicators: [],
+          operational_signals: [],
+          expected_improvement: "",
+          risk_consequence: "",
+          evidence_sources: [],
+          measurement_period: "",
+          status: "PLANNED",
+          sustainability_status: {},
+          estimated_friction_annual: 0,
+          observed_friction_reduction: 0,
+          validation_verdict: "Not Yet Measured",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+
+        if (colsMatch && valsMatch) {
+          const cols = colsMatch[1].split(",").map((c) => c.trim());
+          const vals = valsMatch[1].split(",").map((v) => v.trim());
+          cols.forEach((col, i) => {
+            const raw = vals[i];
+            if (raw === undefined) return;
+            if (/^\$\d+$/.test(raw)) {
+              let val = params[Number(raw.slice(1)) - 1];
+              if (typeof val === "string" && (col === "leading_indicators" || col === "lagging_indicators" || col === "operational_signals" || col === "sustainability_status")) {
+                try { val = JSON.parse(val); } catch {}
+              }
+              record[col] = val;
+            } else if (/^'.*'$/.test(raw)) {
+              record[col] = raw.slice(1, -1);
+            } else if (/^-?\d+(\.\d+)?$/.test(raw)) {
+              record[col] = Number(raw);
+            }
+          });
+        }
+
+        // Upsert if exists with same ID
+        const existingIdx = db.operational_interventions.findIndex((x: any) => x.id === record.id);
+        if (existingIdx !== -1) {
+          db.operational_interventions[existingIdx] = { ...db.operational_interventions[existingIdx], ...record, updated_at: new Date().toISOString() };
+        } else {
+          db.operational_interventions.push(record);
+        }
+        await saveJsonDb(db);
+        return { rows: [{ id: record.id }], rowCount: 1 };
+      } else if (tableName === "operational_evidence") {
+        const colsMatch = cleanSql.match(/INSERT\s+INTO\s+operational_evidence\s*\(([^)]+)\)/i);
+        const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
+        const recordId = `evid-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const record: any = {
+          id: recordId,
+          organization_id: "",
+          intervention_id: "",
+          evidence_id: `EVID-${Date.now().toString().slice(-4)}`,
+          process: "",
+          problem: "",
+          owner: "—",
+          decision_owner: "—",
+          authority: "—",
+          baseline: "",
+          intervention: "",
+          measurement: "",
+          outcome: "",
+          evidence_source: "",
+          measurement_period: "",
+          before_value: 0,
+          after_value: 0,
+          target_value: 0,
+          unit: "",
+          confidence: "INSUFFICIENT",
+          confidence_rationale: "",
+          validation_status: "NOT STARTED",
+          notes: "",
+          created_at: new Date().toISOString(),
+        };
+
+        if (colsMatch && valsMatch) {
+          const cols = colsMatch[1].split(",").map((c) => c.trim());
+          const vals = valsMatch[1].split(",").map((v) => v.trim());
+          cols.forEach((col, i) => {
+            const raw = vals[i];
+            if (raw === undefined) return;
+            if (/^\$\d+$/.test(raw)) {
+              record[col] = params[Number(raw.slice(1)) - 1];
+            } else if (/^'.*'$/.test(raw)) {
+              record[col] = raw.slice(1, -1);
+            } else if (/^-?\d+(\.\d+)?$/.test(raw)) {
+              record[col] = Number(raw);
+            }
+          });
+        }
+        db.operational_evidence.push(record);
+        await saveJsonDb(db);
+        return { rows: [{ id: record.id, evidence_id: record.evidence_id }], rowCount: 1 };
+      } else if (tableName === "operational_decision_audits") {
+        const recordId = `audit-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const record: any = {
+          id: recordId,
+          organization_id: params[0],
+          intervention_id: params[1],
+          workflow_name: params[2],
+          decision_made: Boolean(params[3]),
+          made_within_expected_time: Boolean(params[4]),
+          correct_authority_involved: Boolean(params[5]),
+          required_info_available: Boolean(params[6]),
+          exception_encountered: Boolean(params[7]),
+          what_happened_after: params[8] || "",
+          expected_outcome_occurred: Boolean(params[9]),
+          audit_notes: params[10] || "",
+          audited_at: new Date().toISOString(),
+        };
+        db.operational_decision_audits.push(record);
+        await saveJsonDb(db);
+        return { rows: [{ id: record.id }], rowCount: 1 };
       }
 
       await saveJsonDb(db);

@@ -2,11 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, toggleRemediationItem } from "@/lib/api";
+import { getDbState, toggleRemediationItem, saveOperationalIntervention } from "@/lib/api";
 import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { recommendations } from "@/lib/ops-data";
 import { toast } from "sonner";
-import { Check, Users, Target, ShieldCheck, DollarSign, Sparkles, AlertTriangle } from "lucide-react";
+import { Check, Users, Target, ShieldCheck, DollarSign, Sparkles, AlertTriangle, ArrowRight, Play } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 
 const TITLE = "Executive Recommendations — OpsArchitect AI";
 const DESC =
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/recommendations")({
 
 function Recommendations() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
 
   useEffect(() => {
@@ -88,6 +90,77 @@ function Recommendations() {
     });
 
     toggleItemMutation.mutate(item);
+  };
+
+  const handleConvertToIntervention = async (rec: any) => {
+    try {
+      const interventionPayload = {
+        id: `int-${Date.now()}`,
+        domain: "Core Enterprise",
+        process: rec.problem,
+        problem: rec.problem,
+        processOwner: rec.owner,
+        decisionOwner: rec.owner,
+        decisionAuthority: "Authorized Process Signer",
+        baselinePeriod: "30 Operating Days Baseline",
+        baselineValue: 100,
+        baselineUnit: "Operational Latency (Index)",
+        interventionDate: new Date().toISOString().split("T")[0],
+        actionDescription: rec.requiredAction,
+        targetOutcome: rec.expectedImpact,
+        targetValue: 40,
+        currentValue: null,
+        previousValue: null,
+        leadingIndicators: [
+          {
+            id: `lead-${Date.now()}-1`,
+            name: "Pending Process Approval Backlog",
+            baseline: 12,
+            current: null,
+            target: 2,
+            unit: "Tasks",
+            status: "AWAITING_EVIDENCE",
+          },
+        ],
+        laggingIndicators: [
+          {
+            id: `lag-${Date.now()}-1`,
+            name: "Process Cycle Turnaround",
+            baseline: 48,
+            current: null,
+            target: 12,
+            unit: "Hours",
+            status: "AWAITING_EVIDENCE",
+          },
+        ],
+        operationalSignals: [rec.rootCause],
+        expectedImprovement: rec.expectedImpact,
+        riskConsequence: "Ongoing operating friction and turnaround delay.",
+        evidenceSources: ["Diagnostic findings & System logs"],
+        measurementPeriod: "30 Operating Days",
+        status: "PLANNED",
+        sustainability: {
+          initialImprovement: "Awaiting implementation.",
+          d30Status: "NOT_YET_MEASURED",
+          d60Status: "NOT_YET_MEASURED",
+          d90Status: "NOT_YET_MEASURED",
+          recurrenceStatus: "NOT_YET_MEASURED",
+          ownershipStability: "STABLE",
+          authorityStability: "RESPECTED",
+          signalStability: "STABLE",
+        },
+        estimatedFrictionAnnual: 60000,
+        observedFrictionReduction: null,
+        validationVerdict: "Not Yet Measured",
+      };
+
+      await saveOperationalIntervention(interventionPayload);
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      toast.success("Converted to Operational Intervention! Opening Validation Workbench...");
+      navigate({ to: "/outcomes" });
+    } catch (err: any) {
+      toast.error("Failed to convert recommendation.");
+    }
   };
 
   if (isLoading || !dbState) {
@@ -305,6 +378,17 @@ function Recommendations() {
                         <span className="font-bold text-foreground block">REASSESSMENT:</span>
                         <span>{rec.reassessmentCondition}</span>
                       </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-border flex justify-end">
+                      <button
+                        onClick={() => handleConvertToIntervention(rec)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-accent/15 hover:bg-accent/25 text-accent text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Play className="size-3" />
+                        <span>Convert to Operational Intervention</span>
+                        <ArrowRight className="size-3" />
+                      </button>
                     </div>
                   </div>
                 </div>
