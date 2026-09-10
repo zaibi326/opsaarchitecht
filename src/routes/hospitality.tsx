@@ -2216,6 +2216,14 @@ export function HospitalityPage() {
         {/* ========================================== */}
         {/* TAB 6: OPERATIONAL FINGERPRINT & LEARNING  */}
         {/* ========================================== */}
+        {activeTab === "fingerprint" && !fingerprint && (
+          <div className="p-12 rounded-xl border border-border bg-card text-center text-xs text-muted-foreground space-y-3">
+            <Activity className="size-8 text-primary mx-auto animate-pulse" />
+            <p className="font-medium text-foreground">Loading Organizational Operational Fingerprint...</p>
+            <p className="text-[11px] text-muted-foreground">Synthesizing empirical telemetry, decision latency, and recurring failure traces.</p>
+          </div>
+        )}
+
         {activeTab === "fingerprint" && fingerprint && (
           <div className="space-y-6">
             <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-6">
@@ -2321,48 +2329,111 @@ export function HospitalityPage() {
 
               {/* Recurring Fractures, Ownership Gaps, & Dependencies */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-2 text-xs">
-                  <div className="font-bold text-foreground flex items-center gap-1.5">
-                    <GitPullRequest className="w-3.5 h-3.5 text-primary" />
-                    Recurring Handoff Fractures
+                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-3 text-xs">
+                  <div className="font-bold text-foreground flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <GitPullRequest className="w-3.5 h-3.5 text-primary" />
+                      Recurring Handoff Fractures
+                    </span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {(fingerprint.recurringHandoffFractures || []).length} patterns
+                    </span>
                   </div>
-                  <ul className="space-y-1.5 text-muted-foreground">
-                    {(fingerprint.recurringHandoffFractures || []).map((item: string, idx: number) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="text-primary font-mono">•</span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
+                  <ul className="space-y-2.5 text-muted-foreground">
+                    {(fingerprint.recurringHandoffFractures || []).map((item: any, idx: number) => {
+                      const isObj = typeof item === "object" && item !== null;
+                      return (
+                        <li key={idx} className="space-y-0.5 border-b border-border/40 pb-2 last:border-0 last:pb-0">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-foreground">
+                              {isObj ? item.departmentPair : item}
+                            </span>
+                            {isObj && item.count && (
+                              <span className="px-1.5 py-0.2 rounded font-mono text-[9px] bg-primary/15 text-primary font-bold">
+                                {item.count} traces
+                              </span>
+                            )}
+                          </div>
+                          {isObj && item.impact && (
+                            <p className="text-[11px] text-muted-foreground leading-snug">{item.impact}</p>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
 
-                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-2 text-xs">
-                  <div className="font-bold text-foreground flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-amber-400" />
-                    Recurring Ownership Gaps
+                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-3 text-xs">
+                  <div className="font-bold text-foreground flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <UserCheck className="w-3.5 h-3.5 text-amber-400" />
+                      Recurring Ownership Gaps
+                    </span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {(fingerprint.recurringOwnershipGaps || []).length} gaps
+                    </span>
                   </div>
-                  <ul className="space-y-1.5 text-muted-foreground">
-                    {(fingerprint.recurringOwnershipGaps || []).map((item: string, idx: number) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="text-amber-400 font-mono">•</span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
+                  <ul className="space-y-2.5 text-muted-foreground">
+                    {(fingerprint.recurringOwnershipGaps || []).map((item: any, idx: number) => {
+                      const isObj = typeof item === "object" && item !== null;
+                      return (
+                        <li key={idx} className="space-y-0.5 border-b border-border/40 pb-2 last:border-0 last:pb-0">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-foreground">
+                              {isObj ? item.area : item}
+                            </span>
+                            {isObj && item.unresolvedOccurrences && (
+                              <span className="px-1.5 py-0.2 rounded font-mono text-[9px] bg-amber-400/15 text-amber-400 font-bold">
+                                {item.unresolvedOccurrences} open
+                              </span>
+                            )}
+                          </div>
+                          {isObj && item.authorityMismatch && (
+                            <p className="text-[11px] text-muted-foreground leading-snug">{item.authorityMismatch}</p>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
 
-                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-2 text-xs">
-                  <div className="font-bold text-foreground flex items-center gap-1.5">
-                    <Network className="w-3.5 h-3.5 text-rose-400" />
-                    Relationship Dependencies
+                <div className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-3 text-xs">
+                  <div className="font-bold text-foreground flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Network className="w-3.5 h-3.5 text-rose-400" />
+                      Relationship Dependencies
+                    </span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {(fingerprint.recurringRelationshipDependencies || []).length} ties
+                    </span>
                   </div>
-                  <ul className="space-y-1.5 text-muted-foreground">
-                    {(fingerprint.recurringRelationshipDependencies || []).map((item: string, idx: number) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="text-rose-400 font-mono">•</span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
+                  <ul className="space-y-2.5 text-muted-foreground">
+                    {(fingerprint.recurringRelationshipDependencies || []).map((item: any, idx: number) => {
+                      const isObj = typeof item === "object" && item !== null;
+                      return (
+                        <li key={idx} className="space-y-0.5 border-b border-border/40 pb-2 last:border-0 last:pb-0">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-foreground">
+                              {isObj ? item.personOrRole : item}
+                            </span>
+                            {isObj && item.criticality && (
+                              <span className={`px-1.5 py-0.2 rounded font-mono text-[9px] font-bold ${
+                                item.criticality === "CRITICAL"
+                                  ? "bg-rose-500/15 text-rose-400"
+                                  : "bg-amber-400/15 text-amber-400"
+                              }`}>
+                                {item.criticality}
+                              </span>
+                            )}
+                          </div>
+                          {isObj && (
+                            <p className="text-[11px] text-muted-foreground leading-snug">
+                              Counterparty: <strong className="text-foreground font-normal">{item.counterparty}</strong> · {item.institutionalizationStatus}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               </div>

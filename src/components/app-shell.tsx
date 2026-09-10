@@ -1,8 +1,8 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDbState, logoutUser } from "@/lib/api";
-import { computeMetrics } from "@/lib/scoring";
+import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import {
   Sun,
   Moon,
@@ -101,9 +101,11 @@ const navGroups: NavGroup[] = [
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const currentPath = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [operatingContext, setOperatingContext] = useState<string>("enterprise");
+  const [executiveRole, setExecutiveRole] = useState<RoleKey>("CEO");
 
   const { data: dbState, isLoading, isFetching, isFetchedAfterMount } = useQuery({
     queryKey: ["dbState"],
@@ -124,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Context & role state loading
+  // Context state loading and route synchronization
   useEffect(() => {
     const savedContext = localStorage.getItem("operating_context") || "enterprise";
     setOperatingContext(savedContext);
@@ -135,6 +137,39 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     window.addEventListener("operating_context_changed", handleContextChange);
     return () => window.removeEventListener("operating_context_changed", handleContextChange);
+  }, []);
+
+  // Sync operating context based on current route
+  useEffect(() => {
+    let matchedContext = "enterprise";
+    if (currentPath.startsWith("/hospitality")) {
+      matchedContext = "hospitality";
+    } else if (currentPath.startsWith("/healthcare")) {
+      matchedContext = "healthcare";
+    } else if (currentPath.startsWith("/custom-industry")) {
+      matchedContext = "custom";
+    } else {
+      matchedContext = localStorage.getItem("operating_context") || "enterprise";
+    }
+
+    if (matchedContext !== operatingContext) {
+      setOperatingContext(matchedContext);
+      localStorage.setItem("operating_context", matchedContext);
+    }
+  }, [currentPath]);
+
+  // Executive Role synchronization
+  useEffect(() => {
+    const savedRole = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
+    setExecutiveRole(savedRole);
+
+    const handleRoleChange = () => {
+      const updated = (localStorage.getItem("executive_role") as RoleKey) || "CEO";
+      setExecutiveRole(updated);
+    };
+
+    window.addEventListener("executive_role_changed", handleRoleChange);
+    return () => window.removeEventListener("executive_role_changed", handleRoleChange);
   }, []);
 
   // Redirect to login if not authenticated
@@ -305,9 +340,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div>
               <div className="label-eyebrow mb-1 text-[9px]">Executive Perspective</div>
               <select
-                value={typeof window !== "undefined" ? localStorage.getItem("executive_role") || "CEO" : "CEO"}
+                value={executiveRole}
                 onChange={(e) => {
-                  const role = e.target.value;
+                  const role = e.target.value as RoleKey;
+                  setExecutiveRole(role);
                   localStorage.setItem("executive_role", role);
                   window.dispatchEvent(new Event("executive_role_changed"));
                   toast.info(`Switched executive perspective to ${role}`);

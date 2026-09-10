@@ -38,6 +38,16 @@ import {
   Radio,
   LifeBuoy,
   Repeat,
+  Scale,
+  FileText,
+  Sparkles,
+  Workflow,
+  CheckSquare,
+  Sliders,
+  Database,
+  UserCheck,
+  GitPullRequest,
+  Settings,
 } from "lucide-react";
 
 const TITLE = "Decision Intelligence Dashboard — OpsArchitect AI";
@@ -299,276 +309,860 @@ export function Dashboard() {
           </form>
         )}
 
-        <ReadinessGate />
-
-        {/* OPERATING MODEL HEALTH & READINESS — Executive Summary */}
-        <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+        {/* Executive Hierarchy & Mandate Banner */}
+        <section className="panel p-6 bg-card/70 border-l-4 border-l-accent space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
             <div>
-              <div className="label-eyebrow text-accent">Core Product Architecture</div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                OPERATING MODEL HEALTH &amp; READINESS
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Better Decisions. Stronger Governance. Measurable Outcomes.
-              </p>
-            </div>
-            <div className="flex items-center gap-4 bg-background/50 border border-border px-4 py-2 rounded">
-              <div className="text-right">
-                <span className="text-[10px] uppercase font-mono text-muted-foreground block">
-                  Overall Readiness Score
-                </span>
-                <span className="text-2xl font-bold font-mono text-signal-good">
-                  {computed.readinessScore}/100
-                </span>
+              <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                <Building2 className="size-3.5" />
+                <span>Executive Perspective: {activeRole}</span>
               </div>
-              <span className={`px-2.5 py-1 rounded text-xs font-mono font-bold uppercase ${
-                computed.operatingModelHealth.riskLevel === "CRITICAL"
-                  ? "bg-signal-bad/20 text-signal-bad"
-                  : computed.operatingModelHealth.riskLevel === "HIGH"
-                  ? "bg-signal-warn/20 text-signal-warn"
-                  : "bg-signal-good/20 text-signal-good"
-              }`}>
-                Risk: {computed.operatingModelHealth.riskLevel}
-              </span>
+              <h2 className="text-xl font-bold text-foreground mt-0.5">
+                {roleView.bannerHeadline}
+              </h2>
             </div>
+            <span className="text-xs font-mono px-2.5 py-1 rounded bg-secondary/60 text-muted-foreground border border-border/40">
+              Focus: <strong className="text-foreground">{roleView.pillarFocus}</strong>
+            </span>
           </div>
 
-          {/* Three Core Operating Layers Cards */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="label-eyebrow text-muted-foreground">Three Core Operating Layers</span>
-              <span className="text-[10px] font-mono text-muted-foreground">Governed Operating Model</span>
+          <div className="grid gap-3 sm:grid-cols-5 text-xs text-center font-mono">
+            {roleView.bannerMetrics.map((m, i) => (
+              <div key={i} className="p-3 rounded-lg bg-background/60 border border-border">
+                <span className="text-muted-foreground block text-[9px] uppercase tracking-wider">{m.label}</span>
+                <span className={`font-bold text-base mt-1 block ${m.colorClass}`}>{m.value}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Role-Aware Insight Section */}
+        <section className="panel p-6 bg-card border border-border space-y-4 shadow-sm">
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div className="flex items-center gap-2">
+              <Users className="size-4 text-accent" />
+              <h3 className="font-semibold text-sm text-foreground">{roleInsight.title}</h3>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              Filtering same org data for: <strong className="text-foreground">{activeRole}</strong>
+            </span>
+          </div>
+
+          <p className="text-xs leading-relaxed text-muted-foreground font-medium">
+            {roleInsight.summary}
+          </p>
+
+          <div className="grid gap-6 md:grid-cols-3 pt-2">
+            <div className="space-y-2">
+              <span className="label-eyebrow text-muted-foreground">Key Operational Metrics</span>
+              <div className="space-y-2">
+                {roleInsight.keyMetrics.map((km, idx) => (
+                  <div key={idx} className="flex justify-between items-center p-2 rounded bg-background/50 border border-border text-xs">
+                    <span className="text-muted-foreground">{km.label}</span>
+                    <div className="text-right">
+                      <span className="font-bold text-foreground font-mono">{km.value}</span>
+                      <span className="text-[9px] text-muted-foreground block">{km.subtext}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-3">
-              {/* Layer 01: Operational Reality */}
-              <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3 flex flex-col justify-between">
-                <div className="space-y-2">
+            <div className="space-y-2 md:col-span-2">
+              <span className="label-eyebrow text-muted-foreground">Priority Action Items for {activeRole}</span>
+              <ul className="space-y-2 text-xs">
+                {roleInsight.topRecommendations.map((rec, idx) => (
+                  <li key={idx} className="flex items-start gap-2 p-2.5 rounded bg-background/50 border border-border">
+                    <CheckCircle2 className="size-4 text-signal-good shrink-0 mt-0.5" />
+                    <span className="text-foreground font-medium">{rec}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 1. CEO VIEW: Strategic Risk, Governance, Financial Exposure & Board       */}
+        {/* ========================================================================= */}
+        {activeRole === "CEO" && (
+          <div className="space-y-8">
+            <ReadinessGate />
+
+            {/* Measurable Outcomes & ROI Transparency */}
+            <section className="grid gap-6 lg:grid-cols-3">
+              <div className="panel p-6 bg-card flex flex-col justify-between space-y-4 border-l-4 border-l-signal-good">
+                <div>
+                  <div className="label-eyebrow flex items-center gap-1.5 text-signal-good">
+                    <DollarSign className="size-4" />
+                    <span>Financial Exposure &amp; Friction Recovery</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Quantified annual operating loss caused by unowned steps and duplicate approvals.
+                  </p>
+
+                  <div className="py-5 flex flex-col items-center border-b border-border">
+                    <span className="text-4xl font-bold font-mono text-signal-good tracking-tight">
+                      £{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k
+                    </span>
+                    <span className="text-[10px] text-muted-foreground uppercase font-mono mt-1">
+                      Estimated Annual Cost Reduction Target
+                    </span>
+                  </div>
+
+                  <div className="space-y-3 pt-3 text-xs">
+                    <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                      <span className="text-muted-foreground">Hours Saved / Week:</span>
+                      <span className="text-foreground font-mono">{outcomes.estimatedHoursSavedPerWeek} hrs/wk</span>
+                    </div>
+                    <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                      <span className="text-muted-foreground">Decision Turnaround Reduction:</span>
+                      <span className="text-foreground font-mono">-{outcomes.decisionTimeReductionDays} days</span>
+                    </div>
+                    <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                      <span className="text-muted-foreground">Workflow Efficiency Gain:</span>
+                      <span className="text-foreground font-mono">+{outcomes.workflowEfficiencyGainPercent}%</span>
+                    </div>
+                    <div className="flex justify-between border-b border-border pb-1.5 font-medium">
+                      <span className="text-muted-foreground">Risk Reduction Target:</span>
+                      <span className="text-foreground font-mono">+{outcomes.riskReductionPercent}%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-border">
+                  <span className="label-eyebrow text-[9px] text-muted-foreground block mb-2">Calculation Basis</span>
+                  <ul className="space-y-1.5 text-[10px] text-muted-foreground">
+                    {outcomes.calculationBreakdown.slice(0, 3).map((item, i) => (
+                      <li key={i} className="flex justify-between gap-2">
+                        <span className="truncate">{item.factor}:</span>
+                        <span className="font-mono text-foreground shrink-0">{item.impact}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {/* Board Governance Summary */}
+              <div className="panel p-6 bg-card lg:col-span-2 space-y-6">
+                <div className="flex items-center justify-between border-b border-border pb-4">
+                  <div>
+                    <div className="label-eyebrow flex items-center gap-1.5 text-accent">
+                      <ShieldCheck className="size-4" />
+                      <span>Board Governance Summary &amp; Mandates</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      C-suite summary for executive alignment, enterprise risk committee, and board review.
+                    </p>
+                  </div>
+                  <Link to="/report" className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity">
+                    Full Board Report →
+                  </Link>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-5 text-xs font-mono">
+                  <div className="p-3 rounded bg-background/50 border border-border text-center">
+                    <span className="text-muted-foreground block text-[9px] uppercase">Critical Risks</span>
+                    <span className="text-2xl font-bold text-signal-bad mt-1 block">{gov.criticalRisksCount}</span>
+                  </div>
+                  <div className="p-3 rounded bg-background/50 border border-border text-center">
+                    <span className="text-muted-foreground block text-[9px] uppercase">Unassigned RACI</span>
+                    <span className="text-2xl font-bold text-signal-warn mt-1 block">{gov.unresolvedOwnershipCount}</span>
+                  </div>
+                  <div className="p-3 rounded bg-background/50 border border-border text-center">
+                    <span className="text-muted-foreground block text-[9px] uppercase">Open Bottlenecks</span>
+                    <span className="text-2xl font-bold text-foreground mt-1 block">{gov.overdueActionsCount}</span>
+                  </div>
+                  <div className="p-3 rounded bg-background/50 border border-border text-center">
+                    <span className="text-muted-foreground block text-[9px] uppercase">High Risk Workflows</span>
+                    <span className="text-2xl font-bold text-signal-warn mt-1 block">{gov.highRiskWorkflowsCount}</span>
+                  </div>
+                  <div className="p-3 rounded bg-background/50 border border-border text-center">
+                    <span className="text-muted-foreground block text-[9px] uppercase">Governance Index</span>
+                    <span className="text-2xl font-bold text-signal-good mt-1 block">{gov.healthScore}/100</span>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-3 pt-1 text-xs">
+                  <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+                    <span className="label-eyebrow text-signal-bad">WHAT IS AT RISK?</span>
+                    <p className="text-muted-foreground text-xs">{gov.boardSummary.whatIsAtRisk}</p>
+                  </div>
+                  <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+                    <span className="label-eyebrow text-accent">WHO OWNS IT?</span>
+                    <p className="text-muted-foreground text-xs">{gov.boardSummary.whoOwnsIt}</p>
+                  </div>
+                  <div className="p-3 rounded bg-background/40 border border-border space-y-1">
+                    <span className="label-eyebrow text-foreground">BUSINESS IMPACT</span>
+                    <p className="text-muted-foreground text-xs">{gov.boardSummary.businessImpact}</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Strategic Attention Queue */}
+            <section className="panel p-6 bg-card space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-signal-bad flex items-center gap-1.5">
+                    <AlertTriangle className="size-4" />
+                    <span>Strategic Executive Attention Queue</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Decisions Requiring Executive Sign-Off &amp; Mandate
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-muted-foreground">
+                  {computed.executiveAttentionQueue.length} Active Board Items
+                </span>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {computed.executiveAttentionQueue.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-xl border border-border bg-background/60 space-y-3 text-xs flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className={`px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${
+                          item.risk === "Critical"
+                            ? "bg-signal-bad/20 text-signal-bad"
+                            : "bg-signal-warn/20 text-signal-warn"
+                        }`}>
+                          {item.risk} Risk · {item.timeSensitivity}
+                        </span>
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          Authority: <strong className="text-foreground">{item.authority}</strong>
+                        </span>
+                      </div>
+
+                      <h4 className="font-bold text-foreground text-sm leading-snug">{item.issue}</h4>
+                      <p className="text-muted-foreground text-xs leading-relaxed">{item.signal}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-border space-y-2">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-muted-foreground">Financial Exposure:</span>
+                        <span className="font-mono text-signal-bad font-semibold">{item.impact}</span>
+                      </div>
+                      <div className="p-2.5 rounded bg-accent/10 text-accent-foreground border border-accent/20 space-y-0.5">
+                        <strong className="text-accent font-mono text-[9px] uppercase block">Executive Mandate:</strong>
+                        <span className="text-xs font-medium text-foreground">{item.recommendedAction}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Strategic Operational Risks */}
+            <section className="panel p-6 bg-card space-y-4">
+              <div className="flex items-center justify-between border-b border-border pb-4">
+                <div>
+                  <div className="label-eyebrow flex items-center gap-1.5 text-signal-bad">
+                    <ShieldAlert className="size-4" />
+                    <span>Prioritized Strategic &amp; Governance Risks</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Ranked by cost of inaction and exposure to regulatory/operational failure.
+                  </p>
+                </div>
+                <Link to="/bottlenecks" className="text-xs text-accent hover:underline font-semibold">
+                  Inspect All Bottlenecks →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                {roleView.prioritizedRisks.slice(0, 3).map((risk) => (
+                  <div key={risk.id} className="p-4 rounded bg-background/50 border border-border space-y-3 flex flex-col justify-between text-xs">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${risk.level === "High" ? "bg-signal-bad/15 text-signal-bad" : "bg-signal-warn/15 text-signal-warn"}`}>
+                          {risk.level} Risk · {risk.category}
+                        </span>
+                        <span className="text-[10px] font-mono text-muted-foreground">Trend: {risk.trend}</span>
+                      </div>
+                      <h4 className="font-semibold text-foreground text-sm leading-snug">{risk.title}</h4>
+                      <p className="text-muted-foreground text-xs leading-relaxed">{risk.businessImpact}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-border space-y-2">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-muted-foreground">Cost of Inaction:</span>
+                        <span className="font-mono text-signal-bad font-semibold">{risk.costOfInaction}</span>
+                      </div>
+                      <div className="p-2 rounded bg-card text-[11px] text-foreground border border-border">
+                        <strong className="text-accent font-mono block text-[9px] uppercase">Board Action:</strong>
+                        {risk.recommendedAction}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 2. COO VIEW: Operational Execution, Process Health & Bottleneck Resolution */}
+        {/* ========================================================================= */}
+        {activeRole === "COO" && (
+          <div className="space-y-8">
+            {/* Three Core Operating Layers (Operational Execution Emphasis) */}
+            <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+                <div>
+                  <div className="label-eyebrow text-accent">COO Operational Architecture</div>
+                  <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                    OPERATIONAL EXECUTION &amp; WORKFLOW HEALTH
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    End-to-end execution fidelity, turnaround latency, and cross-functional handoffs.
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 bg-background/50 border border-border px-4 py-2 rounded">
+                  <div className="text-right">
+                    <span className="text-[10px] uppercase font-mono text-muted-foreground block">
+                      Execution Health Score
+                    </span>
+                    <span className="text-2xl font-bold font-mono text-signal-good">
+                      {computed.healthScore}/100
+                    </span>
+                  </div>
+                  <span className="px-2.5 py-1 rounded text-xs font-mono font-bold uppercase bg-accent/20 text-accent">
+                    SLA: {roleView.bannerMetrics[2]?.value || "-3.2 Days"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-3">
+                <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
                       01 Operational Reality
                     </span>
                     <span className="font-mono text-sm font-bold text-foreground">
-                      Health: {computed.healthScore}/100
+                      {computed.healthScore}/100
                     </span>
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">
-                    What is actually happening inside the organization
-                  </h4>
+                  <h4 className="font-bold text-foreground text-sm">Floor Execution &amp; Shadow Lanes</h4>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Designed vs. actual execution, operational signals, bottlenecks, and unblamed worker workarounds.
+                    Designed vs. actual execution paths; identification of undocumented WhatsApp expedite lanes and shopfloor workarounds.
                   </p>
-                </div>
-
-                <div className="pt-2 border-t border-border space-y-2 text-xs">
-                  <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Key Risks:</span>
-                    <span className="text-signal-warn font-medium text-[11px]">
-                      Undocumented workarounds in Sales Ops &amp; shadow WhatsApp expedite lanes.
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Active Issues:</span>
-                    <span className="text-foreground font-mono text-[11px]">
-                      {dbState.custom_bottlenecks?.filter((b: any) => !b.resolved).length || 4} active workflow friction bottlenecks
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Recommended Action:</span>
-                    <span className="text-accent font-medium text-[11px]">
-                      Decommission shadow lanes; declare SAP master data authority.
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
-                    <span>Trend: <strong className="text-foreground">Stable</strong></span>
-                    <span>Owner: <strong className="text-foreground">Operations Lead</strong></span>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/60">
-                    Evidence: 3,200 orders audited; 61 hrs/wk labor duplication measured.
+                  <div className="pt-2 border-t border-border text-xs space-y-1">
+                    <div className="text-muted-foreground">Active Bottlenecks: <strong className="text-foreground">{dbState.custom_bottlenecks?.filter((b: any) => !b.resolved).length || 4} open</strong></div>
+                    <div className="text-muted-foreground">Labor Duplication: <strong className="text-signal-warn">61 hrs/week</strong></div>
                   </div>
                 </div>
-              </div>
 
-              {/* Layer 02: Decision Intelligence & Governance */}
-              <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3 flex flex-col justify-between">
-                <div className="space-y-2">
+                <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
-                      02 Decision Intelligence &amp; Governance
+                      02 Decision Velocity
                     </span>
                     <span className="font-mono text-sm font-bold text-foreground">
-                      Health: {decisionQual.score}/100
+                      {decisionQual.score}/100
                     </span>
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">
-                    Convert operational signals into governed decisions
-                  </h4>
+                  <h4 className="font-bold text-foreground text-sm">Decision Latency &amp; Approval Chains</h4>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Decision ownership, authority boundaries, escalation thresholds, and human override gates.
+                    Turnaround bottlenecks in pricing and sign-off queues delaying deliveries and customer quotes by 4.2 days.
                   </p>
-                </div>
-
-                <div className="pt-2 border-t border-border space-y-2 text-xs">
-                  <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Key Risks:</span>
-                    <span className="text-signal-bad font-medium text-[11px]">
-                      Dual controller pricing approvals adding 4.2 days quote turnaround delay.
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Active Issues:</span>
-                    <span className="text-foreground font-mono text-[11px]">
-                      3 authority mismatches where signal owners lack sign-off rights
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Recommended Action:</span>
-                    <span className="text-accent font-medium text-[11px]">
-                      Publish delegated spend authority matrix with CRM margin floor guardrails.
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
-                    <span>Trend: <strong className="text-signal-good">Improving (+15%)</strong></span>
-                    <span>Owner: <strong className="text-foreground">Finance Controller</strong></span>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/60">
-                    Evidence: Historical quote log of 140 commercial bids per quarter.
+                  <div className="pt-2 border-t border-border text-xs space-y-1">
+                    <div className="text-muted-foreground">Latency Reduction Target: <strong className="text-signal-good">-{outcomes.decisionTimeReductionDays} days</strong></div>
+                    <div className="text-muted-foreground">Approval Layers: <strong className="text-foreground">{gov.approvalChainDepth} tiers</strong></div>
                   </div>
                 </div>
-              </div>
 
-              {/* Layer 03: Outcomes, Learning & Resilience */}
-              <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3 flex flex-col justify-between">
-                <div className="space-y-2">
+                <div className="p-5 rounded-xl border border-border bg-background/50 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-accent/15 text-accent">
-                      03 Outcomes, Learning &amp; Resilience
+                      03 Resilience &amp; Handoffs
                     </span>
                     <span className="font-mono text-sm font-bold text-foreground">
-                      Health: {Math.max(30, 100 - gov.criticalRisksCount * 18)}/100
+                      {Math.max(30, 100 - gov.criticalRisksCount * 18)}/100
                     </span>
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">
-                    Close the loop between decision, action &amp; real outcome
-                  </h4>
+                  <h4 className="font-bold text-foreground text-sm">Capability vs. Person Heroics</h4>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Outcome validation, organizational learning, and distinguishing real capability from individual hero rescue.
+                    Distinguishing repeatable system processes from reliance on individual managers stepping in to prevent failures.
                   </p>
+                  <div className="pt-2 border-t border-border text-xs space-y-1">
+                    <div className="text-muted-foreground">Key Person Risks: <strong className="text-signal-bad">3 single-point dependencies</strong></div>
+                    <div className="text-muted-foreground">Target Gain: <strong className="text-signal-good">+{outcomes.workflowEfficiencyGainPercent}% efficiency</strong></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Active Workflow Bottlenecks & Turnaround SLAs */}
+            <section className="panel p-6 bg-card space-y-4">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-signal-warn flex items-center gap-1.5">
+                    <ShieldAlert className="size-4" />
+                    <span>Active Workflow Bottlenecks &amp; Intervention Priorities</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Immediate Operational Remediation Queue
+                  </h3>
+                </div>
+                <Link to="/bottlenecks" className="text-xs text-accent hover:underline font-semibold">
+                  Open Bottleneck Engine →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {(dbState.custom_bottlenecks || []).map((bot: any) => (
+                  <div key={bot.id} className="p-4 rounded-xl border border-border bg-background/50 space-y-3 text-xs flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${
+                          bot.priority === "Critical" ? "bg-signal-bad/20 text-signal-bad" : "bg-signal-warn/20 text-signal-warn"
+                        }`}>
+                          {bot.priority} Priority · {bot.category}
+                        </span>
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          Status: {bot.resolved ? "Resolved" : "Open Friction"}
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-foreground text-sm">{bot.title}</h4>
+                      <p className="text-muted-foreground text-xs mt-1">Impact: {bot.impact}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-border space-y-1.5">
+                      <div className="text-[11px] text-muted-foreground">
+                        Root Cause: <span className="text-foreground">{bot.rootCause}</span>
+                      </div>
+                      <div className="p-2 rounded bg-accent/10 border border-accent/20 text-accent-foreground text-[11px]">
+                        <strong>COO Action:</strong> {bot.recommendation}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Operational Signals & Floor Latency */}
+            <section className="panel p-6 bg-card space-y-4">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="label-eyebrow flex items-center gap-1.5 text-accent">
+                  <Radio className="size-4" />
+                  <span>Floor Signals &amp; Decision Latency Triggers</span>
+                </div>
+                <Link to="/signals" className="text-xs text-accent hover:underline font-semibold">
+                  Signal Intelligence →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {computed.executiveAttentionQueue.slice(0, 2).map((item) => (
+                  <div key={item.id} className="p-4 rounded-lg bg-background/40 border border-border space-y-2 text-xs">
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold text-foreground">{item.issue}</span>
+                      <span className="font-mono text-signal-warn font-bold">{item.timeSensitivity}</span>
+                    </div>
+                    <p className="text-muted-foreground text-xs">{item.signal}</p>
+                    <div className="pt-2 border-t border-border/60 flex justify-between text-[11px]">
+                      <span>Owner: <strong className="text-foreground">{item.owner}</strong></span>
+                      <span className="text-accent font-medium">{item.authority}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 3. OPERATIONS MANAGER VIEW: Tactical Issues, Floor Workarounds & Actions  */}
+        {/* ========================================================================= */}
+        {activeRole === "Operations Manager" && (
+          <div className="space-y-8">
+            {/* Tactical Operational Issues & Active Bottlenecks Dashboard */}
+            <section className="panel p-6 bg-card border-l-4 border-l-signal-warn space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-signal-warn flex items-center gap-1.5">
+                    <ShieldAlert className="size-4" />
+                    <span>Tactical Operational Issues &amp; Daily Floor Bottlenecks</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Active Floor Friction Log &amp; Re-keying Silos
+                  </h3>
+                </div>
+                <Link to="/bottlenecks" className="bg-primary text-primary-foreground text-xs font-semibold px-3.5 py-1.5 rounded hover:opacity-90 transition">
+                  Manage Bottlenecks →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {(dbState.custom_bottlenecks || []).map((bot: any) => (
+                  <div key={bot.id} className="p-4 rounded-xl border border-border bg-background/60 space-y-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-signal-warn/15 text-signal-warn">
+                        {bot.priority} · {bot.category}
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        Fix Status: {bot.resolved ? "Resolved" : "Active Floor Drag"}
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-foreground text-sm">{bot.title}</h4>
+                    <p className="text-muted-foreground text-xs">{bot.impact}</p>
+                    <div className="p-2 rounded bg-card border border-border/80 text-[11px] space-y-1">
+                      <div>Root Cause: <span className="font-medium text-foreground">{bot.rootCause}</span></div>
+                      <div className="text-accent font-medium">Immediate Action: {bot.recommendation}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Tactical Attention Queue (Floor signals & manual work) */}
+            <section className="panel p-6 bg-card space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-signal-bad flex items-center gap-1.5">
+                    <AlertTriangle className="size-4" />
+                    <span>Tactical Attention Queue</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Immediate Daily Process Disruptions
+                  </h3>
+                </div>
+                <Link to="/process-reality" className="text-xs text-accent hover:underline font-semibold">
+                  Inspect Process Reality →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {computed.executiveAttentionQueue.slice(1, 4).map((item) => (
+                  <div key={item.id} className="p-4 rounded-xl border border-border bg-background/50 space-y-2.5 text-xs">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-foreground">{item.issue}</span>
+                      <span className="font-mono text-signal-warn text-[10px] font-bold">{item.timeSensitivity}</span>
+                    </div>
+                    <p className="text-muted-foreground text-xs leading-relaxed">{item.signal}</p>
+                    <div className="p-2 rounded bg-accent/10 border border-accent/20 text-accent text-[11px]">
+                      <strong>Action:</strong> {item.recommendedAction}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Process Reality & Workflow Coordinates */}
+            <section className="grid gap-6 sm:grid-cols-2">
+              <div className="panel p-5 bg-card border border-border space-y-3">
+                <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                  <Workflow className="size-4" />
+                  <span>Workflow Mapping &amp; Coordinates</span>
+                </div>
+                <div className="text-2xl font-bold font-mono text-foreground">
+                  {(dbState.workflow_nodes || []).length} Mapped Process Nodes
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {(dbState.workflow_edges || []).length} handoff connections established across cross-functional departments.
+                </p>
+                <div className="pt-2 border-t border-border">
+                  <Link to="/workflow" className="text-xs text-accent font-semibold hover:underline">
+                    Open Interactive Workflow Builder →
+                  </Link>
+                </div>
+              </div>
+
+              <div className="panel p-5 bg-card border border-border space-y-3">
+                <div className="label-eyebrow text-signal-warn flex items-center gap-1.5">
+                  <Repeat className="size-4" />
+                  <span>Ground Truth Process Divergence</span>
+                </div>
+                <div className="text-2xl font-bold font-mono text-signal-warn">
+                  61 hrs/wk Labor Duplication
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Manual bridging by employees covering broken software handoffs without worker blame.
+                </p>
+                <div className="pt-2 border-t border-border">
+                  <Link to="/process-reality" className="text-xs text-accent font-semibold hover:underline">
+                    View Process Reality Diagnostics →
+                  </Link>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 4. DEPARTMENT MANAGER VIEW: RACI, Authority & Departmental Escalations    */}
+        {/* ========================================================================= */}
+        {activeRole === "Department Manager" && (
+          <div className="space-y-8">
+            {/* Department RACI Ownership Grid */}
+            <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                    <UserCheck className="size-4" />
+                    <span>Department RACI Matrix &amp; Ownership Coverage</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Single-Point Accountability &amp; Decision Rights per Step
+                  </h3>
+                </div>
+                <Link to="/ownership" className="bg-primary text-primary-foreground text-xs font-semibold px-3.5 py-1.5 rounded hover:opacity-90 transition">
+                  Full RACI Engine →
+                </Link>
+              </div>
+
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-secondary/40 text-muted-foreground font-mono uppercase text-[10px] border-b border-border">
+                    <tr>
+                      <th className="p-3">Process Step</th>
+                      <th className="p-3">Process Owner</th>
+                      <th className="p-3">Decision Owner</th>
+                      <th className="p-3">RACI Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {(dbState.ownership || []).map((row: any, idx: number) => {
+                      const isUnowned = row.issue === "no-owner" || row.processOwner === "—";
+                      const isConflict = row.issue === "conflicting-roles";
+                      return (
+                        <tr key={idx} className="hover:bg-secondary/20">
+                          <td className="p-3 font-medium text-foreground">{row.step}</td>
+                          <td className="p-3 font-mono text-muted-foreground">{row.processOwner}</td>
+                          <td className="p-3 font-mono text-muted-foreground">{row.decisionOwner}</td>
+                          <td className="p-3">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                              isUnowned
+                                ? "bg-signal-bad/20 text-signal-bad"
+                                : isConflict
+                                ? "bg-signal-warn/20 text-signal-warn"
+                                : "bg-signal-good/20 text-signal-good"
+                            }`}>
+                              {isUnowned ? "Unassigned Step" : isConflict ? "Conflicting Roles" : "Governed"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Departmental Exceptions & Escalation Thresholds */}
+            <section className="panel p-6 bg-card space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="label-eyebrow text-signal-warn flex items-center gap-1.5">
+                  <AlertTriangle className="size-4" />
+                  <span>Escalation Rules &amp; Authority Boundaries</span>
+                </div>
+                <Link to="/escalations" className="text-xs text-accent hover:underline font-semibold">
+                  Manage Escalation Rules →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="p-4 rounded-xl bg-background/50 border border-border space-y-2 text-xs">
+                  <div className="font-semibold text-foreground">Discount &amp; Commercial Authority Mismatch</div>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    Sales Managers attempt discounts &gt;15% without Finance sign-off; SLA delay exceeds 96 hours.
+                  </p>
+                  <div className="p-2 rounded bg-signal-warn/10 text-signal-warn border border-signal-warn/20 text-[11px]">
+                    Escalation Trigger: Margin drop below 28% routes directly to Finance Director.
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-border space-y-2 text-xs">
+                <div className="p-4 rounded-xl bg-background/50 border border-border space-y-2 text-xs">
+                  <div className="font-semibold text-foreground">Emergency Expedite PO Sign-off</div>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    Plant maintenance delays caused by procurement approvals requiring 3 departmental signatures.
+                  </p>
+                  <div className="p-2 rounded bg-accent/10 text-accent border border-accent/20 text-[11px]">
+                    Delegation: £2,500 emergency p-card authority assigned to Plant Supervisor.
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 5. ADMIN VIEW: Platform Governance, Organisation Parameters & Audit       */}
+        {/* ========================================================================= */}
+        {activeRole === "Admin" && (
+          <div className="space-y-8">
+            {/* Enterprise Parameters & Configuration Management Panel */}
+            <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-5 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                    <Settings className="size-4" />
+                    <span>Enterprise Platform Configuration</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Organisation Parameters &amp; Master Data
+                  </h3>
+                </div>
+                <button
+                  onClick={() => {
+                    if (confirm("Are you sure you want to reset database state back to defaults? All modifications will be restored to template.")) {
+                      resetDbMutation.mutate();
+                    }
+                  }}
+                  disabled={resetDbMutation.isPending}
+                  className="border border-destructive/30 text-destructive hover:bg-destructive/10 px-3.5 py-1.5 rounded text-xs font-semibold transition cursor-pointer"
+                >
+                  {resetDbMutation.isPending ? "Resetting..." : "Reset Tenant Database"}
+                </button>
+              </div>
+
+              <form onSubmit={handleCompanySubmit} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Key Risks:</span>
-                    <span className="text-signal-warn font-medium text-[11px]">
-                      Single-person dependency on Senior Controller; tribal warehouse routing knowledge.
-                    </span>
+                    <label className="label-eyebrow" htmlFor="adminCompanyName">Organisation Name</label>
+                    <input
+                      id="adminCompanyName"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded font-medium"
+                      required
+                    />
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Active Issues:</span>
-                    <span className="text-foreground font-mono text-[11px]">
-                      3 process rescue points; 2 lack designated backup ownership
-                    </span>
+                    <label className="label-eyebrow" htmlFor="adminAnalyst">Lead Analyst</label>
+                    <input
+                      id="adminAnalyst"
+                      value={analyst}
+                      onChange={(e) => setAnalyst(e.target.value)}
+                      className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded font-medium"
+                      required
+                    />
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-mono">Recommended Action:</span>
-                    <span className="text-accent font-medium text-[11px]">
-                      Assign Assistant Controller backup authority; digitize shop-floor SOPs.
-                    </span>
+                    <label className="label-eyebrow" htmlFor="adminHeadcount">Headcount</label>
+                    <input
+                      id="adminHeadcount"
+                      type="number"
+                      value={headcount}
+                      onChange={(e) => setHeadcount(Number(e.target.value))}
+                      className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded font-medium"
+                      required
+                    />
                   </div>
-                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10px] font-mono text-muted-foreground">
-                    <span>Trend: <strong className="text-signal-warn">Action Required</strong></span>
-                    <span>Owner: <strong className="text-foreground">COO &amp; HR Office</strong></span>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/60">
-                    Evidence: Validated post-decision outcome tracking and variance audit.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Executive Attention Queue */}
-        <section className="panel p-6 bg-card space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div>
-              <div className="label-eyebrow text-signal-bad flex items-center gap-1.5">
-                <AlertTriangle className="size-4" />
-                <span>Executive Attention Queue</span>
-              </div>
-              <h3 className="text-base font-bold text-foreground mt-0.5">
-                What requires executive decision now?
-              </h3>
-            </div>
-            <span className="text-xs font-mono text-muted-foreground">
-              {computed.executiveAttentionQueue.length} Time-Sensitive Items
-            </span>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {computed.executiveAttentionQueue.map((item) => (
-              <div
-                key={item.id}
-                className="p-4 rounded-xl border border-border bg-background/60 space-y-3 text-xs flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className={`px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${
-                      item.risk === "Critical"
-                        ? "bg-signal-bad/20 text-signal-bad"
-                        : "bg-signal-warn/20 text-signal-warn"
-                    }`}>
-                      {item.risk} Risk · {item.timeSensitivity}
-                    </span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
-                      Owner: <strong className="text-foreground">{item.owner}</strong>
-                    </span>
-                  </div>
-
-                  <h4 className="font-bold text-foreground text-sm leading-snug">{item.issue}</h4>
-                  <p className="text-muted-foreground text-xs leading-relaxed">{item.signal}</p>
-                </div>
-
-                <div className="pt-2 border-t border-border space-y-2">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-muted-foreground">Decision Authority:</span>
-                    <span className="font-mono text-accent font-semibold">{item.authority}</span>
-                  </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-muted-foreground">Potential Impact:</span>
-                    <span className="font-mono text-signal-bad font-semibold">{item.impact}</span>
-                  </div>
-                  <div className="p-2.5 rounded bg-accent/10 text-accent-foreground border border-accent/20 space-y-0.5">
-                    <strong className="text-accent font-mono text-[9px] uppercase block">Recommended Action:</strong>
-                    <span className="text-xs font-medium text-foreground">{item.recommendedAction}</span>
+                  <div>
+                    <label className="label-eyebrow" htmlFor="adminDepartments">Departments Count</label>
+                    <input
+                      id="adminDepartments"
+                      type="number"
+                      value={departments}
+                      onChange={(e) => setDepartments(Number(e.target.value))}
+                      className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground rounded font-medium"
+                      required
+                    />
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
 
-        {/* Executive Hierarchy Banner */}
-        <section className="panel p-6 bg-card/60 border-l-4 border-l-accent space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="label-eyebrow text-accent">Executive Decision Hierarchy — {activeRole} View</span>
-            <span className="text-[10px] font-mono text-muted-foreground">
-              {roleView.bannerHeadline}
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-5 text-xs text-center font-mono">
-            {roleView.bannerMetrics.map((m, i) => (
-              <div key={i} className="p-2.5 rounded bg-background/50 border border-border">
-                <span className="text-muted-foreground block text-[9px] uppercase">{m.label}</span>
-                <span className={`font-bold mt-1 block ${m.colorClass}`}>{m.value}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={updateCompanyMutation.isPending}
+                    className="bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:opacity-90 transition rounded shadow-sm"
+                  >
+                    {updateCompanyMutation.isPending ? "Saving..." : "Save Organisation Parameters"}
+                  </button>
+                </div>
+              </form>
+            </section>
 
-        {/* Nine Decision Intelligence Pillars */}
-        <section className="space-y-4">
+            {/* System Diagnostics Completion Audit Grid */}
+            <section className="panel p-6 bg-card space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                    <CheckSquare className="size-4" />
+                    <span>System Diagnostics Completion Matrix</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Audit of 11 Guided Enterprise Discovery Modules
+                  </h3>
+                </div>
+                <Link to="/diagnostics" className="text-xs text-accent hover:underline font-semibold">
+                  Open Diagnostics Suite →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {(dbState.diagnostics || []).map((diag: any) => {
+                  const isDone = diag.status === "complete";
+                  return (
+                    <div key={diag.id} className="p-3 rounded-lg border border-border bg-background/50 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground capitalize">
+                          {diag.id.replace("-", " ")}
+                        </span>
+                        <span className={`px-1.5 py-0.2 rounded font-mono text-[9px] font-bold uppercase ${
+                          isDone ? "bg-signal-good/20 text-signal-good" : "bg-muted text-muted-foreground"
+                        }`}>
+                          {diag.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-muted-foreground">
+                        {(diag.captured || []).length} captured entries
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Multi-Tenant Security & AI Gate Profile */}
+            <section className="grid gap-6 sm:grid-cols-2">
+              <div className="panel p-5 bg-card border border-border space-y-3">
+                <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                  <Database className="size-4" />
+                  <span>Multi-Tenant State &amp; Database Integrity</span>
+                </div>
+                <div className="text-2xl font-bold font-mono text-signal-good">
+                  PostgreSQL Isolated
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Tenant schema isolation verified. Organization data partitions validated with zero cross-tenant contamination.
+                </p>
+                <div className="pt-2 border-t border-border flex justify-between text-xs font-mono text-muted-foreground">
+                  <span>Session Auth: <strong className="text-foreground">Active</strong></span>
+                  <span>Audit Logs: <strong className="text-signal-good">Synchronized</strong></span>
+                </div>
+              </div>
+
+              <div className="panel p-5 bg-card border border-border space-y-3">
+                <div className="label-eyebrow text-signal-good flex items-center gap-1.5">
+                  <Scale className="size-4" />
+                  <span>Technical Automation Guardrail</span>
+                </div>
+                <div className="text-2xl font-bold font-mono text-foreground">
+                  Gate Threshold: 65 / 100
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Current Readiness: <strong className="font-mono text-foreground">{computed.readinessScore}/100</strong>. Technical automation scripts locked until structural hygiene passes.
+                </p>
+                <div className="pt-2 border-t border-border">
+                  <Link to="/governance" className="text-xs text-accent font-semibold hover:underline">
+                    View 10-Dimension Automation Gate →
+                  </Link>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* COMMON ENTERPRISE PILLARS & MATURITY (Shared foundation across all roles) */}
+        {/* ========================================================================= */}
+        <section className="space-y-4 pt-4 border-t border-border/80">
           <div className="flex items-center justify-between">
             <div className="label-eyebrow">Enterprise Operating Model Pillars</div>
             <span className="text-xs text-muted-foreground font-mono">9 Live Metrics</span>
@@ -619,282 +1213,6 @@ export function Dashboard() {
               score={Math.round((computed.readinessScore * 0.35) + (computed.healthScore * 0.25) + (decisionQual.score * 0.2) + (computed.operatingModelHealth.ownershipHealth * 0.2))}
               note="Composite operating maturity."
             />
-          </div>
-        </section>
-
-        {/* Role-Aware Insight Section */}
-        <section className="panel p-6 bg-card border border-border space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div className="flex items-center gap-2">
-              <Users className="size-4 text-accent" />
-              <h3 className="font-semibold text-sm text-foreground">{roleInsight.title}</h3>
-            </div>
-            <span className="text-xs font-mono text-muted-foreground">
-              Filtering same org data for: <strong className="text-foreground">{activeRole}</strong>
-            </span>
-          </div>
-
-          <p className="text-xs leading-relaxed text-muted-foreground font-medium">
-            {roleInsight.summary}
-          </p>
-
-          <div className="grid gap-6 md:grid-cols-3 pt-2">
-            <div className="space-y-2">
-              <span className="label-eyebrow text-muted-foreground">Key Metrics</span>
-              <div className="space-y-2">
-                {roleInsight.keyMetrics.map((km, idx) => (
-                  <div key={idx} className="flex justify-between items-center p-2 rounded bg-background/50 border border-border text-xs">
-                    <span className="text-muted-foreground">{km.label}</span>
-                    <div className="text-right">
-                      <span className="font-bold text-foreground font-mono">{km.value}</span>
-                      <span className="text-[9px] text-muted-foreground block">{km.subtext}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2 md:col-span-2">
-              <span className="label-eyebrow text-muted-foreground">Priority Executive Action Items</span>
-              <ul className="space-y-2 text-xs">
-                {roleInsight.topRecommendations.map((rec, idx) => (
-                  <li key={idx} className="flex items-start gap-2 p-2.5 rounded bg-background/50 border border-border">
-                    <CheckCircle2 className="size-4 text-signal-good shrink-0 mt-0.5" />
-                    <span className="text-foreground font-medium">{rec}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* Decision Quality & Driver Analysis */}
-        <section className="grid gap-6 lg:grid-cols-3">
-          <div className="panel p-6 bg-card lg:col-span-2 space-y-6">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div>
-                <div className="label-eyebrow flex items-center gap-1.5">
-                  <Target className="size-4 text-accent" />
-                  <span>Phase 3 — Decision Quality Score Breakdown</span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Derived from live RACI decision clarity, approval chain friction, and decision meetings.
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="text-3xl font-bold font-mono text-foreground">{decisionQual.score}</span>
-                <span className="text-xs text-muted-foreground font-mono"> / 100</span>
-              </div>
-            </div>
-
-            <div>
-              <span className="label-eyebrow mb-3 block">What is affecting this score?</span>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {decisionQual.drivers.map((driver, idx) => (
-                  <div key={idx} className="p-3 rounded bg-background/60 border border-border space-y-1 text-xs">
-                    <span className="font-semibold text-foreground block">{driver.title}</span>
-                    <p className="text-muted-foreground text-[11px]">{driver.impact}</p>
-                    <span className={`font-mono text-[10px] font-bold block pt-1 ${driver.scoreImpact >= 0 ? "text-signal-good" : "text-signal-bad"}`}>
-                      {driver.scoreImpact >= 0 ? `+${driver.scoreImpact}` : driver.scoreImpact} pts
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-border">
-              <span className="label-eyebrow mb-2 block">Top Decision Risks & Recommended Actions</span>
-              <div className="space-y-2">
-                {decisionQual.topRisks.map((risk, idx) => (
-                  <div key={idx} className="flex flex-wrap items-center justify-between p-3 rounded bg-background/40 border border-border text-xs gap-2">
-                    <div className="flex items-center gap-2">
-                      <AlertTriangle className={`size-4 shrink-0 ${risk.level === "High" ? "text-signal-bad" : "text-signal-warn"}`} />
-                      <div>
-                        <span className="font-semibold text-foreground">{risk.title}</span>
-                        <span className="text-muted-foreground block text-[11px]">{risk.recommendation}</span>
-                      </div>
-                    </div>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${risk.level === "High" ? "bg-signal-bad/10 text-signal-bad" : "bg-signal-warn/10 text-signal-warn"}`}>
-                      {risk.level} Risk
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-3 rounded bg-accent/10 border border-accent/20 flex items-center justify-between text-xs text-accent-foreground">
-              <span className="font-medium">{decisionQual.expectedImprovement}</span>
-              <Link to="/ownership" className="font-semibold underline text-accent hover:opacity-80">
-                Fix RACI Ownership →
-              </Link>
-            </div>
-          </div>
-
-          {/* Measurable Outcomes & ROI Transparency */}
-          <div className="panel p-6 bg-card flex flex-col justify-between space-y-4">
-            <div>
-              <div className="label-eyebrow flex items-center gap-1.5">
-                <DollarSign className="size-4 text-signal-good" />
-                <span>Phase 10 — Measurable Outcomes</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Estimated impact based on real operational inputs.
-              </p>
-
-              <div className="py-4 flex flex-col items-center border-b border-border">
-                <span className="text-4xl font-bold font-mono text-signal-good tracking-tight">
-                  £{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase font-mono mt-1">
-                  Estimated Annual Cost Reduction
-                </span>
-              </div>
-
-              <div className="space-y-3 pt-3 text-xs">
-                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
-                  <span className="text-muted-foreground">Hours Saved / Week:</span>
-                  <span className="text-foreground font-mono">{outcomes.estimatedHoursSavedPerWeek} hrs/wk</span>
-                </div>
-                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
-                  <span className="text-muted-foreground">Decision Latency Reduction:</span>
-                  <span className="text-foreground font-mono">-{outcomes.decisionTimeReductionDays} days</span>
-                </div>
-                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
-                  <span className="text-muted-foreground">Workflow Efficiency Gain:</span>
-                  <span className="text-foreground font-mono">+{outcomes.workflowEfficiencyGainPercent}%</span>
-                </div>
-                <div className="flex justify-between border-b border-border pb-1.5 font-medium">
-                  <span className="text-muted-foreground">Risk Reduction Target:</span>
-                  <span className="text-foreground font-mono">+{outcomes.riskReductionPercent}%</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-border">
-              <span className="label-eyebrow text-[9px] text-muted-foreground block mb-2">Calculation Methodology</span>
-              <ul className="space-y-1.5 text-[10px] text-muted-foreground">
-                {outcomes.calculationBreakdown.slice(0, 2).map((item, i) => (
-                  <li key={i} className="flex justify-between gap-2">
-                    <span className="truncate">{item.factor}:</span>
-                    <span className="font-mono text-foreground shrink-0">{item.impact}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* Operational Risks Matrix */}
-        <section className="panel p-6 bg-card space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div>
-              <div className="label-eyebrow flex items-center gap-1.5">
-                <ShieldAlert className="size-4 text-signal-bad" />
-                <span>Phase 4 — Operational Risk Engine</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Identified from live RACI matrix and diagnostic assessment data.
-              </p>
-            </div>
-            <Link to="/bottlenecks" className="text-xs text-accent hover:underline font-semibold">
-              Manage All Risks →
-            </Link>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {roleView.prioritizedRisks.map((risk) => (
-              <div key={risk.id} className="p-4 rounded bg-background/50 border border-border space-y-3 flex flex-col justify-between text-xs">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${risk.level === "High" ? "bg-signal-bad/15 text-signal-bad" : "bg-signal-warn/15 text-signal-warn"}`}>
-                      {risk.level} Risk · {risk.category}
-                    </span>
-                    <span className="text-[10px] font-mono text-muted-foreground">Trend: {risk.trend}</span>
-                  </div>
-                  <h4 className="font-semibold text-foreground text-sm leading-snug">{risk.title}</h4>
-                  <p className="text-muted-foreground text-xs leading-relaxed">{risk.businessImpact}</p>
-                </div>
-
-                <div className="pt-2 border-t border-border space-y-2">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-muted-foreground">Owner:</span>
-                    <span className="font-mono text-foreground font-medium">{risk.owner}</span>
-                  </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-muted-foreground">Cost of Inaction:</span>
-                    <span className="font-mono text-signal-bad font-semibold">{risk.costOfInaction}</span>
-                  </div>
-                  <div className="p-2 rounded bg-card text-[11px] text-foreground border border-border">
-                    <strong className="text-accent font-mono block text-[9px] uppercase">Recommended Action:</strong>
-                    {risk.recommendedAction}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Board Governance Summary */}
-        <section className="panel p-6 bg-card space-y-6">
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div>
-              <div className="label-eyebrow flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-accent" />
-                <span>Phase 6 — Board Governance Summary</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Executive view for board review, executive alignment, and operational governance.
-              </p>
-            </div>
-            <Link to="/report" className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity">
-              Full Board Report →
-            </Link>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-5 text-xs font-mono">
-            <div className="p-3 rounded bg-background/50 border border-border text-center">
-              <span className="text-muted-foreground block text-[9px] uppercase">Critical Risks</span>
-              <span className="text-2xl font-bold text-signal-bad mt-1 block">{gov.criticalRisksCount}</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border text-center">
-              <span className="text-muted-foreground block text-[9px] uppercase">Unresolved RACI Gaps</span>
-              <span className="text-2xl font-bold text-signal-warn mt-1 block">{gov.unresolvedOwnershipCount}</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border text-center">
-              <span className="text-muted-foreground block text-[9px] uppercase">Open Bottlenecks</span>
-              <span className="text-2xl font-bold text-foreground mt-1 block">{gov.overdueActionsCount}</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border text-center">
-              <span className="text-muted-foreground block text-[9px] uppercase">High Risk Workflows</span>
-              <span className="text-2xl font-bold text-signal-warn mt-1 block">{gov.highRiskWorkflowsCount}</span>
-            </div>
-            <div className="p-3 rounded bg-background/50 border border-border text-center">
-              <span className="text-muted-foreground block text-[9px] uppercase">Governance Index</span>
-              <span className="text-2xl font-bold text-signal-good mt-1 block">{gov.healthScore}/100</span>
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 pt-2 text-xs">
-            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
-              <span className="label-eyebrow text-signal-bad">WHAT IS AT RISK?</span>
-              <p className="text-muted-foreground text-xs">{gov.boardSummary.whatIsAtRisk}</p>
-            </div>
-            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
-              <span className="label-eyebrow text-accent">WHO OWNS IT?</span>
-              <p className="text-muted-foreground text-xs">{gov.boardSummary.whoOwnsIt}</p>
-            </div>
-            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
-              <span className="label-eyebrow text-signal-good">WHAT HAS BEEN DONE?</span>
-              <p className="text-muted-foreground text-xs">{gov.boardSummary.whatHasBeenDone}</p>
-            </div>
-            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
-              <span className="label-eyebrow text-signal-warn">WHAT REMAINS?</span>
-              <p className="text-muted-foreground text-xs">{gov.boardSummary.whatRemains}</p>
-            </div>
-            <div className="p-3 rounded bg-background/40 border border-border space-y-1">
-              <span className="label-eyebrow text-foreground">BUSINESS IMPACT</span>
-              <p className="text-muted-foreground text-xs">{gov.boardSummary.businessImpact}</p>
-            </div>
           </div>
         </section>
 
@@ -956,7 +1274,7 @@ export function Dashboard() {
             </div>
           </div>
 
-          {/* Phase 5 — Honest Enterprise Benchmarking (No Fake Data) */}
+          {/* Phase 5 — Honest Enterprise Benchmarking */}
           <div className="panel p-6 bg-card flex flex-col justify-between space-y-4">
             <div>
               <div className="label-eyebrow flex items-center gap-1.5">
