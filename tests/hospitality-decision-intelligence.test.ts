@@ -629,6 +629,123 @@ async function runHospitalityTests() {
     "Fingerprint tracks recurring relationship dependencies",
   );
 
+  // ----------------------------------------------------
+  // TEST PHASE 15: REAL-FLOOR STRESS TEST SUITE (SCENARIOS A, B, C)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 15: REAL-FLOOR STRESS TESTS (SCENARIOS A, B, C) ---");
+
+  // CASE 1: Scenario A - VIP Exception Loop
+  const scenarioAResult = runStressTest({
+    id: "stress-a-test",
+    title: "Scenario A: VIP Exception Loop",
+    category: "CAPACITY_OVERBOOKING",
+    scenarioId: "SCENARIO_A_VIP_EXCEPTION_LOOP",
+    occupancyPercent: 96,
+    vipGuestTier: "VIP_TIER_1",
+    supervisorRole: "Front Desk Floor Supervisor",
+    bypassGateAttempted: true,
+    raciAuthorizationObtained: false,
+    displacedCorporateCount: 1,
+    rushHousekeepingUnits: 2,
+    costOfInaction: 8840,
+    stressParameters: { surgeMultiplier: 1.35, laborDeficitPercent: 20, supplierLeadTimeDays: 2 },
+  });
+
+  assert(scenarioAResult.vipAudit !== undefined, "Scenario A generates structured VIP Exception Audit");
+  assert(scenarioAResult.vipAudit?.exceptionType === "UNAUTHORIZED_EXCEPTION", "Scenario A classifies bypass as UNAUTHORIZED_EXCEPTION");
+  assert(scenarioAResult.vipAudit?.isLegitimate === true, "Scenario A validates exception is contextually legitimate (not auto-branded bad)");
+  assert(scenarioAResult.vipAudit?.raciAuthorized === false, "Scenario A confirms RACI authorization was NOT obtained");
+  assert(scenarioAResult.vipAudit?.authorizedOwner === "Director of Operations / General Manager", "Scenario A identifies correct authority owner");
+  assert(scenarioAResult.vipAudit?.decisionGateBypassed === "Gate 2: Operational Capacity & RACI Authorization", "Scenario A identifies bypassed decision gate");
+  assert(scenarioAResult.gateResult.decision_status === "HUMAN_OVERRIDE_REQUIRED", "Scenario A sets decision state to HUMAN_OVERRIDE_REQUIRED");
+  assert(scenarioAResult.failureMode?.code === "VIP_GATE_BYPASS", "Scenario A classifies failure mode as VIP_GATE_BYPASS");
+  assert(scenarioAResult.vipAudit?.floorAuditAnswers.length === 8, "Scenario A provides answers to all 8 real-floor operational questions");
+  assert(scenarioAResult.decisionTrace.steps.length === 12, "Scenario A creates full 12-stage decision trace");
+  assert(scenarioAResult.vipAudit?.cascadingFriction.length === 4, "Scenario A traces complete cascade (corporate displacement, HK overtime, defect rework, relation capital)");
+
+  // CASE 2: Scenario B - Cross-Departmental Silent Failure
+  const scenarioBResult = runStressTest({
+    id: "stress-b-test",
+    title: "Scenario B: Cross-Departmental Silent Failure",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "SCENARIO_B_CROSS_DEPT_SILENT_FAILURE",
+    fAndBConfidenceScore: 99,
+    housekeepingTurnoverLagMinutes: 42,
+    uninspectedRoomsCount: 16,
+    crossDeptDependencyActive: true,
+    costOfInaction: 6420,
+    stressParameters: { surgeMultiplier: 1.25, laborDeficitPercent: 15, supplierLeadTimeDays: 1 },
+  });
+
+  assert(scenarioBResult.crossDeptAudit !== undefined, "Scenario B generates Cross-Departmental Silent Failure audit");
+  assert(scenarioBResult.crossDeptAudit?.fAndBTelemetryConfidence === 99, "Scenario B records F&B telemetry at 99% confidence");
+  assert(
+    (scenarioBResult.crossDeptAudit?.operationalConfidence ?? 100) < 50,
+    `Scenario B proves High Data Confidence ≠ High Operational Confidence (${scenarioBResult.crossDeptAudit?.operationalConfidence}%)`,
+  );
+  assert(scenarioBResult.crossDeptAudit?.siloConflictIdentified === true, "Scenario B surfaces cross-silo conflict");
+  assert(scenarioBResult.crossDeptAudit?.hiddenFailureDetected === true, "Scenario B detects hidden Housekeeping operational degradation");
+  assert(scenarioBResult.gateResult.decision_status === "ESCALATE", "Scenario B sets decision state to ESCALATE for cross-silo mobilization");
+  assert(scenarioBResult.failureMode?.code === "SILO_CONFIDENCE_MISMATCH", "Scenario B classifies failure mode as SILO_CONFIDENCE_MISMATCH");
+
+  // CASE 3: Scenario C - Premature Automation Threshold
+  const scenarioCResult = runStressTest({
+    id: "stress-c-test",
+    title: "Scenario C: Premature Automation Threshold",
+    category: "VIP_ESCALATION",
+    scenarioId: "SCENARIO_C_PREMATURE_AUTOMATION_THRESHOLD",
+    anomalyDetected: true,
+    persistenceIntervalsObserved: 1,
+    persistenceRequired: 5,
+    dataVolatilityPercent: 86,
+    rateSpikeMagnitudePercent: 48,
+    costOfInaction: 24500,
+    stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 10, supplierLeadTimeDays: 1 },
+  });
+
+  assert(scenarioCResult.automationAudit !== undefined, "Scenario C generates Premature Automation Threshold audit");
+  assert(scenarioCResult.automationAudit?.oneOffAnomaly === true, "Scenario C recognizes one-off anomaly data skew");
+  assert(scenarioCResult.automationAudit?.sufficientEvidence === false, "Scenario C identifies insufficient persistence (1/5 intervals)");
+  assert(scenarioCResult.automationAudit?.automationThresholdMet === false, "Scenario C detects automation threshold is NOT met");
+  assert(scenarioCResult.automationAudit?.confidenceDegradationApplied === true, "Scenario C applies confidence degradation");
+  assert(scenarioCResult.gateResult.decision_status === "ABSTAIN", "Scenario C triggers HARD STOP / ABSTAIN");
+  assert(
+    scenarioCResult.gateResult.reason.includes("Insufficient persistence and conflicting evidence. Automated action withheld pending human validation."),
+    "Scenario C outputs exact mandated STOP explanation",
+  );
+  assert(scenarioCResult.failureMode?.code === "PREMATURE_AUTOMATION", "Scenario C classifies failure mode as PREMATURE_AUTOMATION");
+
+  // Operational Fingerprint Verification for all 3 stress tests
+  const updatedFp = computeOperationalFingerprint();
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "VIP_GATE_BYPASS"),
+    "Operational Fingerprint logs VIP_GATE_BYPASS failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "SILO_CONFIDENCE_MISMATCH"),
+    "Operational Fingerprint logs SILO_CONFIDENCE_MISMATCH failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "PREMATURE_AUTOMATION"),
+    "Operational Fingerprint logs PREMATURE_AUTOMATION failure mode",
+  );
+  assert(
+    updatedFp.recurringHandoffFractures.some((f) => f.type === "SHADOW_BACKCHANNEL"),
+    "Operational Fingerprint logs SHADOW_BACKCHANNEL handoff fracture",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #7")),
+    "Operational Fingerprint integrates Rule #7: VIP Gate Reconciliation",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #8")),
+    "Operational Fingerprint integrates Rule #8: Cross-Silo Confidence Discount",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #9")),
+    "Operational Fingerprint integrates Rule #9: Anomalous Rate Persistence Threshold",
+  );
+
   console.log("==================================================");
   console.log(`PRODUCTION SUITE SUMMARY: ${passed} PASSED | ${failed} FAILED`);
   console.log("==================================================");

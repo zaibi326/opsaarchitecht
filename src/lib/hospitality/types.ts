@@ -21,7 +21,10 @@ export type FailureModeCode =
   | "PROCESS_FAILURE"
   | "DATA_SYNC_FAILURE"
   | "HUMAN_OVERRIDE"
-  | "POLICY_EXCEPTION";
+  | "POLICY_EXCEPTION"
+  | "VIP_GATE_BYPASS"
+  | "SILO_CONFIDENCE_MISMATCH"
+  | "PREMATURE_AUTOMATION";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -47,12 +50,16 @@ export interface DecisionTraceStep {
   stage:
     | "SIGNAL"
     | "CONTEXT"
+    | "INTERPRETATION"
     | "CONFIDENCE"
     | "OWNERSHIP"
     | "AUTHORITY"
+    | "DECISION_GATE"
     | "DECISION"
+    | "HUMAN_INTERVENTION"
     | "ACTION"
     | "OUTCOME"
+    | "FAILURE_MODE"
     | "FEEDBACK"
     | "LEARNING";
   title: string;
@@ -241,7 +248,104 @@ export interface HospitalityCase {
   };
 }
 
+export type StressScenarioId =
+  | "A_VIP_EXCEPTION"
+  | "B_CROSS_DEPT_FAILURE"
+  | "C_PREMATURE_AUTOMATION"
+  | "CUSTOM";
+
+export type VipExceptionType =
+  | "LEGITIMATE_CONTEXTUAL_EXCEPTION"
+  | "UNAUTHORIZED_EXCEPTION"
+  | "EMERGENCY_OVERRIDE"
+  | "POLICY_VIOLATION";
+
+export interface VipExceptionAudit {
+  exceptionType: VipExceptionType;
+  wasLegitimate: boolean;
+  isLegitimate?: boolean;
+  legitimacyAnalysis: string;
+  whoHadAuthority: string;
+  authorizedOwner?: string;
+  wasRaciObtained: boolean;
+  raciAuthorized?: boolean;
+  gateBypassed: string;
+  decisionGateBypassed?: string;
+  downstreamDepartmentsAffected: string[];
+  operationalAndFinancialImpact: string;
+  recommendedGateState: DecisionStatus;
+  wasHumanActionValid: boolean;
+  validityAnalysis: string;
+  floorAuditAnswers?: Array<{
+    questionNumber: number;
+    question: string;
+    answer: string;
+    status: "VALID" | "VIOLATION" | "NEUTRAL";
+  }>;
+  cascadingFriction?: Array<{
+    stepNumber: number;
+    department: string;
+    event: string;
+    frictionConsequence: string;
+    financialVariance: string;
+  }>;
+  cascadeTimeline: Array<{
+    stepNumber: number;
+    department: string;
+    event: string;
+    frictionConsequence: string;
+    financialVariance: string;
+  }>;
+}
+
+export interface CrossDeptSilentFailureAudit {
+  highConfidenceSilo: {
+    department: string;
+    telemetryConfidence: number;
+    metricsTracked: string;
+    status: string;
+  };
+  hiddenFailureSilo: {
+    department: string;
+    operationalDegradation: string;
+    failureSeverity: "CRITICAL" | "HIGH" | "MEDIUM";
+    lagLatencyMinutes: number;
+    status: string;
+  };
+  siloConfidenceMismatchDetected: boolean;
+  siloConflictIdentified?: boolean;
+  hiddenFailureDetected?: boolean;
+  fAndBTelemetryConfidence?: number;
+  operationalConfidence?: number;
+  affectedGuestTouchpoint: string;
+  systemLevelRiskScore: number;
+  operationalConfidenceDiscountPercent: number;
+  coreInsight: string;
+  escalationRequirement: string;
+}
+
+export interface PrematureAutomationAudit {
+  anomalyType: string;
+  evidencePersistence: "SUFFICIENT" | "INSUFFICIENT" | "ONE_OFF_ANOMALY" | "CONFLICTING";
+  persistenceIntervalsObserved: number;
+  persistenceIntervalsRequired: number;
+  signalVolatilityPercent: number;
+  automationThresholdMet: boolean;
+  hardStopTriggered: boolean;
+  stopReason: string;
+  safeguardedCapitalExposure: number;
+  oneOffAnomaly?: boolean;
+  sufficientEvidence?: boolean;
+  confidenceDegradationApplied?: boolean;
+  distinctionMatrix: Array<{
+    category: string;
+    status: "PASS" | "FAIL" | "WARN";
+    evidence: string;
+  }>;
+}
+
 export interface StressTestScenario {
+  scenarioId?: StressScenarioId;
   occupancyPercent: number;
   demandVelocityIndex: number;
   fbCapacityPerHour: number;
@@ -254,9 +358,29 @@ export interface StressTestScenario {
   responseLatencyMinutes: number;
   decisionConfidenceThreshold: number;
   humanOverrideAvailable: boolean;
+  // Specific Real-Floor Stress Parameters
+  // Case A (VIP Exception Loop) fields
+  vipGuestTier?: "VIP_TIER_1" | "VIP_TIER_2" | "STANDARD";
+  supervisorRole?: string;
+  bypassGateAttempted?: boolean;
+  raciAuthorizationObtained?: boolean;
+  displacedCorporateCount?: number;
+  // Case B (Cross-Departmental Silent Failure) fields
+  fbDataConfidencePercent?: number;
+  housekeepingTurnaroundLatencyMinutes?: number;
+  uninspectedRoomsCount?: number;
+  crossSiloDependencyLevel?: number;
+  // Case C (Premature Automation Threshold) fields
+  dataAnomalyType?: string;
+  persistenceIntervalsObserved?: number;
+  persistenceIntervalsRequired?: number;
+  signalVolatilityPercent?: number;
+  conflictingTelemetryDetected?: boolean;
 }
 
 export interface StressTestResult {
+  scenarioId?: StressScenarioId;
+  scenarioName?: string;
   baseline: {
     occupancy: number;
     capacity: number;
@@ -267,14 +391,18 @@ export interface StressTestResult {
     capacityPressureRatio: number;
     pickupVariance: number;
     roomReleaseBacklog: number;
+    primarySignalSummary?: string;
   };
   contextual_interpretation: {
     demandType: DemandInterpretation;
     occupancyVsOperationalParity: boolean;
     criticalBlockers: string[];
+    marketContext?: string;
+    operationalContext?: string;
   };
   decision: string;
   decision_status: DecisionStatus;
+  decision_gate_label?: string;
   economic_impact: {
     grossRevenue: number;
     operationalOverrun: number;
@@ -289,6 +417,54 @@ export interface StressTestResult {
   expected_outcome: string;
   cost_of_inaction: CostOfInaction;
   learning: string;
+  // Real Decision Engine Integration Fields
+  dataConfidence?: number;
+  operationalConfidence?: number;
+  siloConfidenceMismatch?: boolean;
+  owner?: {
+    decisionOwner: string;
+    responsibleRole: string;
+    raciResponsible: string;
+    raciAccountable: string;
+  };
+  authority?: {
+    authorityOwner: string;
+    raciAuthorizationObtained: boolean;
+    authorityBoundary: string;
+    gateBypassed?: string;
+    mismatchWarning?: string;
+  };
+  crossDepartmentConflict?: {
+    hasConflict: boolean;
+    conflictType: string;
+    departmentsInConflict: DepartmentName[];
+    discrepancyDescription: string;
+    frictionIndex: number;
+  };
+  rootCause?: string;
+  failureModeRecord?: FailureModeRecord;
+  decisionTrace?: DecisionTrace;
+  humanInterventionRequirement?: {
+    required: boolean;
+    actionTitle: string;
+    description: string;
+    urgencyMinutes: number;
+    ratificationRequired?: boolean;
+  };
+  fingerprintImpact?: {
+    patternKey: string;
+    patternName: string;
+    description: string;
+    recordedToFingerprint: boolean;
+  };
+  vipExceptionAudit?: VipExceptionAudit;
+  vipAudit?: VipExceptionAudit;
+  crossDeptSilentFailureAudit?: CrossDeptSilentFailureAudit;
+  crossDeptAudit?: CrossDeptSilentFailureAudit;
+  prematureAutomationAudit?: PrematureAutomationAudit;
+  automationAudit?: PrematureAutomationAudit;
+  gateResult?: HumanJudgmentGateResult;
+  failureMode?: FailureModeRecord;
 }
 
 // ==========================================

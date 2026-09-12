@@ -1056,20 +1056,7 @@ export const evaluateHospitalityDecision = createServerFn({ method: "POST" })
   });
 
 export const runHospitalityStressTest = createServerFn({ method: "POST" })
-  .validator((d: {
-    occupancyPercent: number;
-    demandVelocityIndex: number;
-    fbCapacityPerHour: number;
-    laborAvailabilityPercent: number;
-    roomReadinessSpeedMinutes: number;
-    maintenanceBacklogCount: number;
-    pickupPaceVariancePercent: number;
-    eventContextShiftDays: number;
-    vipGuestRatioPercent: number;
-    responseLatencyMinutes: number;
-    decisionConfidenceThreshold: number;
-    humanOverrideAvailable: boolean;
-  }) => d)
+  .validator((d: import("./hospitality/types").StressTestScenario) => d)
   .handler(async ({ data }) => {
     const { runStressTest } = await import("./hospitality/engine");
     return runStressTest(data);
@@ -1116,8 +1103,39 @@ export const recordHospitalityFeedback = createServerFn({ method: "POST" })
 
 export const getHospitalityFailureModes = createServerFn({ method: "GET" }).handler(async () => {
   const { HOSPITALITY_CASES } = await import("./hospitality/cases");
-  const allFailures = HOSPITALITY_CASES.flatMap((c) => c.evaluation.failureModes);
-  return allFailures;
+  const {
+    evaluateVipExceptionLoop,
+    evaluateCrossDeptSilentFailure,
+    evaluatePrematureAutomationThreshold,
+  } = await import("./hospitality/engine");
+  const caseFailures = HOSPITALITY_CASES.flatMap((c) => c.evaluation.failureModes);
+
+  const defaultBase = {
+    occupancyPercent: 94,
+    demandVelocityIndex: 120,
+    fbCapacityPerHour: 250,
+    laborAvailabilityPercent: 85,
+    roomReadinessSpeedMinutes: 38,
+    maintenanceBacklogCount: 3,
+    pickupPaceVariancePercent: -5,
+    eventContextShiftDays: 0,
+    vipGuestRatioPercent: 12,
+    responseLatencyMinutes: 25,
+    decisionConfidenceThreshold: 75,
+    humanOverrideAvailable: true,
+  };
+
+  const stressA = evaluateVipExceptionLoop(defaultBase);
+  const stressB = evaluateCrossDeptSilentFailure(defaultBase);
+  const stressC = evaluatePrematureAutomationThreshold(defaultBase);
+
+  const stressFailures = [
+    stressA.failureModeRecord,
+    stressB.failureModeRecord,
+    stressC.failureModeRecord,
+  ].filter(Boolean) as import("./hospitality/types").FailureModeRecord[];
+
+  return [...caseFailures, ...stressFailures];
 });
 
 export const importHospitalityData = createServerFn({ method: "POST" })

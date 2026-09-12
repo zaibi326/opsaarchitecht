@@ -1,0 +1,1210 @@
+import { useState, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { runHospitalityStressTest } from "@/lib/api";
+import type {
+  StressTestScenario,
+  StressTestResult,
+  StressScenarioId,
+  VipExceptionType,
+} from "@/lib/hospitality/types";
+import {
+  AlertTriangle,
+  Zap,
+  CheckCircle2,
+  XCircle,
+  Sliders,
+  Sparkles,
+  ArrowRight,
+  Shield,
+  Clock,
+  Activity,
+  Layers,
+  HelpCircle,
+  GitPullRequest,
+  Check,
+  AlertOctagon,
+  Ban,
+  TrendingDown,
+  Gauge,
+  Users,
+  EyeOff,
+  UserCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface Props {
+  getStatusBadge: (status: string) => React.ReactNode;
+}
+
+export function HospitalityStressLab({ getStatusBadge }: Props) {
+  const [activeScenario, setActiveScenario] = useState<StressScenarioId>("A_VIP_EXCEPTION");
+
+  // Scenario A State (VIP Exception Loop)
+  const [scenarioAParams, setScenarioAParams] = useState({
+    occupancyPercent: 96,
+    vipGuestTier: "VIP_TIER_1" as "VIP_TIER_1" | "VIP_TIER_2" | "STANDARD",
+    supervisorRole: "Front Desk Floor Supervisor",
+    bypassGateAttempted: true,
+    raciAuthorizationObtained: false,
+    displacedCorporateCount: 1,
+    responseLatencyMinutes: 25,
+  });
+
+  // Scenario B State (Cross-Departmental Silent Failure)
+  const [scenarioBParams, setScenarioBParams] = useState({
+    fbDataConfidencePercent: 99,
+    housekeepingTurnaroundLatencyMinutes: 42,
+    uninspectedRoomsCount: 16,
+    crossSiloDependencyLevel: 85,
+    occupancyPercent: 92,
+    responseLatencyMinutes: 30,
+  });
+
+  // Scenario C State (Premature Automation Threshold)
+  const [scenarioCParams, setScenarioCParams] = useState({
+    dataAnomalyType: "Instantaneous 45-booking rate spike in 8 minutes from single OTA IP",
+    persistenceIntervalsObserved: 1,
+    persistenceIntervalsRequired: 5,
+    signalVolatilityPercent: 86,
+    conflictingTelemetryDetected: true,
+    occupancyPercent: 84,
+    responseLatencyMinutes: 15,
+  });
+
+  // Custom Sliders State
+  const [customParams, setCustomParams] = useState<StressTestScenario>({
+    occupancyPercent: 94,
+    demandVelocityIndex: 125,
+    fbCapacityPerHour: 250,
+    laborAvailabilityPercent: 85,
+    roomReadinessSpeedMinutes: 38,
+    maintenanceBacklogCount: 3,
+    pickupPaceVariancePercent: -15,
+    eventContextShiftDays: 7,
+    vipGuestRatioPercent: 12,
+    responseLatencyMinutes: 35,
+    decisionConfidenceThreshold: 75,
+    humanOverrideAvailable: true,
+  });
+
+  const [result, setResult] = useState<StressTestResult | null>(null);
+
+  const stressMutation = useMutation({
+    mutationFn: (params: StressTestScenario) => runHospitalityStressTest(params),
+    onSuccess: (res: StressTestResult) => {
+      setResult(res);
+    },
+    onError: (err: any) => {
+      toast.error("Stress simulation error: " + err.message);
+    },
+  });
+
+  // Dispatcher function
+  const runSimulation = (scenarioId = activeScenario) => {
+    let payload: StressTestScenario;
+
+    if (scenarioId === "A_VIP_EXCEPTION") {
+      payload = {
+        scenarioId: "A_VIP_EXCEPTION",
+        occupancyPercent: scenarioAParams.occupancyPercent,
+        demandVelocityIndex: 120,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 85,
+        roomReadinessSpeedMinutes: 40,
+        maintenanceBacklogCount: 3,
+        pickupPaceVariancePercent: -5,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 12,
+        responseLatencyMinutes: scenarioAParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 75,
+        humanOverrideAvailable: true,
+        vipGuestTier: scenarioAParams.vipGuestTier,
+        supervisorRole: scenarioAParams.supervisorRole,
+        bypassGateAttempted: scenarioAParams.bypassGateAttempted,
+        raciAuthorizationObtained: scenarioAParams.raciAuthorizationObtained,
+        displacedCorporateCount: scenarioAParams.displacedCorporateCount,
+      };
+    } else if (scenarioId === "B_CROSS_DEPT_FAILURE") {
+      payload = {
+        scenarioId: "B_CROSS_DEPT_FAILURE",
+        occupancyPercent: scenarioBParams.occupancyPercent,
+        demandVelocityIndex: 110,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: scenarioBParams.housekeepingTurnaroundLatencyMinutes,
+        maintenanceBacklogCount: scenarioBParams.uninspectedRoomsCount,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioBParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 75,
+        humanOverrideAvailable: true,
+        fbDataConfidencePercent: scenarioBParams.fbDataConfidencePercent,
+        housekeepingTurnaroundLatencyMinutes: scenarioBParams.housekeepingTurnaroundLatencyMinutes,
+        uninspectedRoomsCount: scenarioBParams.uninspectedRoomsCount,
+        crossSiloDependencyLevel: scenarioBParams.crossSiloDependencyLevel,
+      };
+    } else if (scenarioId === "C_PREMATURE_AUTOMATION") {
+      payload = {
+        scenarioId: "C_PREMATURE_AUTOMATION",
+        occupancyPercent: scenarioCParams.occupancyPercent,
+        demandVelocityIndex: 140,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 95,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: 45,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 8,
+        responseLatencyMinutes: scenarioCParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        dataAnomalyType: scenarioCParams.dataAnomalyType,
+        persistenceIntervalsObserved: scenarioCParams.persistenceIntervalsObserved,
+        persistenceIntervalsRequired: scenarioCParams.persistenceIntervalsRequired,
+        signalVolatilityPercent: scenarioCParams.signalVolatilityPercent,
+        conflictingTelemetryDetected: scenarioCParams.conflictingTelemetryDetected,
+      };
+    } else {
+      payload = {
+        ...customParams,
+        scenarioId: "CUSTOM",
+      };
+    }
+
+    stressMutation.mutate(payload);
+  };
+
+  // Re-run whenever active scenario or key parameters change
+  useEffect(() => {
+    runSimulation(activeScenario);
+  }, [
+    activeScenario,
+    scenarioAParams.occupancyPercent,
+    scenarioAParams.vipGuestTier,
+    scenarioAParams.raciAuthorizationObtained,
+    scenarioAParams.bypassGateAttempted,
+    scenarioAParams.displacedCorporateCount,
+    scenarioBParams.fbDataConfidencePercent,
+    scenarioBParams.housekeepingTurnaroundLatencyMinutes,
+    scenarioBParams.uninspectedRoomsCount,
+    scenarioBParams.crossSiloDependencyLevel,
+    scenarioCParams.dataAnomalyType,
+    scenarioCParams.persistenceIntervalsObserved,
+    scenarioCParams.signalVolatilityPercent,
+    scenarioCParams.conflictingTelemetryDetected,
+  ]);
+
+  return (
+    <div className="space-y-6 text-xs">
+      {/* Scenario Selection Header Tabs */}
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-border/60 pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="label-eyebrow text-primary font-mono uppercase">Decision Engine Lab</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary/10 text-primary border border-primary/20">
+                Live Stress Testing
+              </span>
+            </div>
+            <h2 className="text-lg font-bold text-foreground mt-1">
+              Operational Decision Stress Testing Lab
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5 max-w-3xl">
+              Authentic real-floor operational decision simulations testing authority boundaries, cross-silo telemetry mismatches, and automated abstention thresholds under messy floor reality.
+            </p>
+          </div>
+
+          <button
+            onClick={() => runSimulation(activeScenario)}
+            disabled={stressMutation.isPending}
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition flex items-center gap-2 shadow-sm shrink-0 disabled:opacity-50"
+          >
+            <Zap className={`w-3.5 h-3.5 ${stressMutation.isPending ? "animate-spin" : ""}`} />
+            Re-Evaluate Floor Engine
+          </button>
+        </div>
+
+        {/* 4 Scenario Selector Tabs */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Tab A */}
+          <button
+            onClick={() => setActiveScenario("A_VIP_EXCEPTION")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "A_VIP_EXCEPTION"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST A</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  RACI GATE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">VIP Exception Loop</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Frontline supervisor bypasses RACI authorization during capacity squeeze to accommodate a VIP.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Authority Cascade</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab B */}
+          <button
+            onClick={() => setActiveScenario("B_CROSS_DEPT_FAILURE")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "B_CROSS_DEPT_FAILURE"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST B</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  SILO TELEMETRY
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Cross-Dept Silent Failure</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                F&B has 99% data confidence while Housekeeping collapses into delayed room turns and lounge gridlock.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Confidence Mismatch</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab C */}
+          <button
+            onClick={() => setActiveScenario("C_PREMATURE_AUTOMATION")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "C_PREMATURE_AUTOMATION"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST C</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  HARD STOP GATE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Premature Automation</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Anomalous one-off booking cluster appears without persistence; engine triggers Abstain / Hard Stop.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Blind Spot Detection</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab Custom */}
+          <button
+            onClick={() => setActiveScenario("CUSTOM")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "CUSTOM"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">CUSTOM</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                  FREE LAB
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Custom Floor Experimenter</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Freely modulate property occupancy, demand velocity index, labor availability, and response latency.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Slider Simulation</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Dynamic Input Parameter Tuning Panel */}
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b border-border/60 pb-3">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-primary" />
+            <span className="font-bold text-foreground">
+              {activeScenario === "A_VIP_EXCEPTION" && "Scenario A Input Controls: VIP Capacity Squeeze & Authority Parameters"}
+              {activeScenario === "B_CROSS_DEPT_FAILURE" && "Scenario B Input Controls: Departmental Silo Telemetry & Dependency Sliders"}
+              {activeScenario === "C_PREMATURE_AUTOMATION" && "Scenario C Input Controls: Anomaly Volatility & Persistence Threshold Controls"}
+              {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
+            </span>
+          </div>
+          <span className="text-[10px] font-mono text-muted-foreground">
+            Dynamically recalculates decision state & traces
+          </span>
+        </div>
+
+        {/* CASE A CONTROLS */}
+        {activeScenario === "A_VIP_EXCEPTION" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Occupancy Squeeze</span>
+                <span className="font-bold text-foreground">{scenarioAParams.occupancyPercent}%</span>
+              </div>
+              <input
+                type="range"
+                min={80}
+                max={100}
+                value={scenarioAParams.occupancyPercent}
+                onChange={(e) => setScenarioAParams({ ...scenarioAParams, occupancyPercent: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">0 unassigned suites available at 96%+</div>
+            </div>
+
+            <div>
+              <div className="font-mono text-muted-foreground mb-1.5">VIP Guest Tier</div>
+              <select
+                value={scenarioAParams.vipGuestTier}
+                onChange={(e) => setScenarioAParams({ ...scenarioAParams, vipGuestTier: e.target.value as any })}
+                className="w-full p-2 rounded-lg bg-background border border-border font-mono text-xs text-foreground"
+              >
+                <option value="VIP_TIER_1">Tier-1 VIP (Ultra High LTV)</option>
+                <option value="VIP_TIER_2">Tier-2 VIP (Frequent Patron)</option>
+                <option value="STANDARD">Standard Guest (No VIP Concession)</option>
+              </select>
+              <div className="text-[10px] text-muted-foreground mt-1">Determines contextual legitimacy</div>
+            </div>
+
+            <div>
+              <div className="font-mono text-muted-foreground mb-1.5">RACI Authorization Obtained?</div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScenarioAParams({ ...scenarioAParams, raciAuthorizationObtained: false })}
+                  className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[11px] font-bold border transition ${
+                    !scenarioAParams.raciAuthorizationObtained
+                      ? "bg-rose-500/20 text-rose-300 border-rose-500/50"
+                      : "bg-background text-muted-foreground border-border"
+                  }`}
+                >
+                  NO (Bypassed)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioAParams({ ...scenarioAParams, raciAuthorizationObtained: true })}
+                  className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[11px] font-bold border transition ${
+                    scenarioAParams.raciAuthorizationObtained
+                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
+                      : "bg-background text-muted-foreground border-border"
+                  }`}
+                >
+                  YES (Ratified)
+                </button>
+              </div>
+              <div className="text-[10px] text-muted-foreground mt-1">Accountable authorization status</div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Displaced Corporate Guests</span>
+                <span className="font-bold text-foreground">{scenarioAParams.displacedCorporateCount} Guest(s)</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={3}
+                value={scenarioAParams.displacedCorporateCount}
+                onChange={(e) => setScenarioAParams({ ...scenarioAParams, displacedCorporateCount: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">Downstream corporate account impact</div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE B CONTROLS */}
+        {activeScenario === "B_CROSS_DEPT_FAILURE" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">F&B Telemetry Confidence</span>
+                <span className="font-bold text-emerald-400">{scenarioBParams.fbDataConfidencePercent}%</span>
+              </div>
+              <input
+                type="range"
+                min={80}
+                max={100}
+                value={scenarioBParams.fbDataConfidencePercent}
+                onChange={(e) => setScenarioBParams({ ...scenarioBParams, fbDataConfidencePercent: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">Silo telemetry: POS & covers precision</div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">HK Turnaround Latency</span>
+                <span className="font-bold text-rose-400">{scenarioBParams.housekeepingTurnaroundLatencyMinutes} mins</span>
+              </div>
+              <input
+                type="range"
+                min={15}
+                max={90}
+                value={scenarioBParams.housekeepingTurnaroundLatencyMinutes}
+                onChange={(e) => setScenarioBParams({ ...scenarioBParams, housekeepingTurnaroundLatencyMinutes: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">Physical delay turning departures</div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Priority Uninspected Suites</span>
+                <span className="font-bold text-amber-400">{scenarioBParams.uninspectedRoomsCount} Suites</span>
+              </div>
+              <input
+                type="range"
+                min={2}
+                max={30}
+                value={scenarioBParams.uninspectedRoomsCount}
+                onChange={(e) => setScenarioBParams({ ...scenarioBParams, uninspectedRoomsCount: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">Pending physical supervisor signoff</div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Cross-Silo Dependency</span>
+                <span className="font-bold text-foreground">{scenarioBParams.crossSiloDependencyLevel}%</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={100}
+                value={scenarioBParams.crossSiloDependencyLevel}
+                onChange={(e) => setScenarioBParams({ ...scenarioBParams, crossSiloDependencyLevel: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">Guest overflow from lobby into dining</div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE C CONTROLS */}
+        {activeScenario === "C_PREMATURE_AUTOMATION" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="lg:col-span-2">
+              <div className="font-mono text-muted-foreground mb-1.5">Anomalous Input Trigger</div>
+              <select
+                value={scenarioCParams.dataAnomalyType}
+                onChange={(e) => setScenarioCParams({ ...scenarioCParams, dataAnomalyType: e.target.value })}
+                className="w-full p-2 rounded-lg bg-background border border-border font-mono text-xs text-foreground"
+              >
+                <option value="Instantaneous 45-booking rate spike in 8 minutes from single OTA IP">
+                  Instantaneous 45-booking spike in 8 mins from single OTA IP
+                </option>
+                <option value="Single-sensor 100% occupancy telemetry spike on unverified channel">
+                  Single-sensor 100% occupancy telemetry spike on unverified channel
+                </option>
+                <option value="Algorithmic bulk cancellation ping without airport delay context">
+                  Algorithmic bulk cancellation ping without airport delay context
+                </option>
+              </select>
+              <div className="text-[10px] text-muted-foreground mt-1">Potential bot scrape or numerical anomaly</div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Persistence Intervals</span>
+                <span className="font-bold text-amber-400">
+                  {scenarioCParams.persistenceIntervalsObserved} of {scenarioCParams.persistenceIntervalsRequired} req
+                </span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={5}
+                value={scenarioCParams.persistenceIntervalsObserved}
+                onChange={(e) => setScenarioCParams({ ...scenarioCParams, persistenceIntervalsObserved: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">
+                {scenarioCParams.persistenceIntervalsObserved >= 5 ? "Sufficient persistence" : "Insufficient persistence (< 5)"}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Signal Volatility</span>
+                <span className="font-bold text-rose-400">{scenarioCParams.signalVolatilityPercent}%</span>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={100}
+                value={scenarioCParams.signalVolatilityPercent}
+                onChange={(e) => setScenarioCParams({ ...scenarioCParams, signalVolatilityPercent: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+              <div className="text-[10px] text-muted-foreground mt-1">Higher volatility decreases confidence</div>
+            </div>
+          </div>
+        )}
+
+        {/* CUSTOM CONTROLS */}
+        {activeScenario === "CUSTOM" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Occupancy</span>
+                <span className="font-bold text-foreground">{customParams.occupancyPercent}%</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={100}
+                value={customParams.occupancyPercent}
+                onChange={(e) => setCustomParams({ ...customParams, occupancyPercent: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Demand Velocity</span>
+                <span className="font-bold text-foreground">{customParams.demandVelocityIndex}%</span>
+              </div>
+              <input
+                type="range"
+                min={70}
+                max={160}
+                value={customParams.demandVelocityIndex}
+                onChange={(e) => setCustomParams({ ...customParams, demandVelocityIndex: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Labor Available</span>
+                <span className="font-bold text-foreground">{customParams.laborAvailabilityPercent}%</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={100}
+                value={customParams.laborAvailabilityPercent}
+                onChange={(e) => setCustomParams({ ...customParams, laborAvailabilityPercent: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between font-mono">
+                <span className="text-muted-foreground">Response Latency</span>
+                <span className="font-bold text-foreground">{customParams.responseLatencyMinutes} min</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={90}
+                value={customParams.responseLatencyMinutes}
+                onChange={(e) => setCustomParams({ ...customParams, responseLatencyMinutes: Number(e.target.value) })}
+                className="w-full mt-2 accent-primary"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Results Display */}
+      {result && (
+        <div className="space-y-6">
+          {/* Top Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Gate Directive Card */}
+            <div className="p-4 rounded-xl bg-card border border-border space-y-1.5">
+              <div className="text-[10px] font-mono text-muted-foreground uppercase flex items-center justify-between">
+                <span>Decision Gate State</span>
+                <Shield className="w-3.5 h-3.5 text-primary" />
+              </div>
+              <div className="pt-1">{getStatusBadge(result.decision_status)}</div>
+              <div className="text-[11px] font-mono font-semibold text-foreground mt-1">
+                {result.decision_gate_label || result.decision_status}
+              </div>
+            </div>
+
+            {/* Confidence Comparison Card */}
+            <div className="p-4 rounded-xl bg-card border border-border space-y-1.5">
+              <div className="text-[10px] font-mono text-muted-foreground uppercase flex items-center justify-between">
+                <span>Confidence Assessment</span>
+                <Gauge className="w-3.5 h-3.5 text-primary" />
+              </div>
+              <div className="flex items-baseline gap-2 pt-1">
+                <span className="text-lg font-mono font-bold text-foreground">
+                  {result.operationalConfidence != null ? `${result.operationalConfidence}%` : `${result.dataConfidence || 82}%`}
+                </span>
+                <span className="text-[10px] text-muted-foreground font-mono">
+                  (Data: {result.dataConfidence || 82}%)
+                </span>
+              </div>
+              {result.siloConfidenceMismatch && (
+                <div className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 inline-block">
+                  High Data ≠ High Operational Conf.
+                </div>
+              )}
+              {!result.siloConfidenceMismatch && (
+                <div className="text-[10px] text-muted-foreground">
+                  Operational confidence aligned
+                </div>
+              )}
+            </div>
+
+            {/* Cost of Inaction Card */}
+            <div className="p-4 rounded-xl bg-card border border-border space-y-1.5">
+              <div className="text-[10px] font-mono text-muted-foreground uppercase flex items-center justify-between">
+                <span>Cost of Inaction</span>
+                <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
+              </div>
+              <div className="text-xl font-mono font-bold text-rose-400 pt-1">
+                £{result.cost_of_inaction.estimatedCostOfInaction.toLocaleString()}
+              </div>
+              <div className="text-[10px] text-emerald-400 font-mono">
+                Recoverable: £{result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()}
+              </div>
+            </div>
+
+            {/* Primary Capacity / Pressure Ratio */}
+            <div className="p-4 rounded-xl bg-card border border-border space-y-1.5">
+              <div className="text-[10px] font-mono text-muted-foreground uppercase flex items-center justify-between">
+                <span>Load Pressure Ratio</span>
+                <Activity className="w-3.5 h-3.5 text-primary" />
+              </div>
+              <div className="text-xl font-mono font-bold text-foreground pt-1">
+                {result.current_signal.capacityPressureRatio}x
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                Turnover Backlog: {result.current_signal.roomReleaseBacklog} units
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Signal & Contextual Interpretation */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl bg-secondary/20 border border-border space-y-2">
+              <span className="label-eyebrow text-primary font-mono uppercase">1. Primary Floor Signal</span>
+              <p className="text-foreground font-medium text-xs leading-relaxed">
+                {result.current_signal.primarySignalSummary || "Standard operational signal baseline."}
+              </p>
+              <div className="text-[11px] text-muted-foreground pt-1 border-t border-border/40 font-mono">
+                Projected covers: {result.current_signal.projectedDemandCovers} • Pickup variance: {result.current_signal.pickupVariance}%
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-secondary/20 border border-border space-y-2">
+              <span className="label-eyebrow text-primary font-mono uppercase">2. Operational Context</span>
+              <p className="text-foreground font-medium text-xs leading-relaxed">
+                {result.contextual_interpretation.operationalContext || result.contextual_interpretation.marketContext}
+              </p>
+              <div className="text-[11px] text-muted-foreground pt-1 border-t border-border/40">
+                Demand Type: <strong className="text-primary font-mono">{result.contextual_interpretation.demandType}</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* System Decision Directive & Stop Explanation */}
+          <div className={`p-4 rounded-xl border space-y-2.5 ${
+            result.decision_status === "ABSTAIN"
+              ? "bg-rose-500/10 border-rose-500/40 text-rose-200"
+              : result.decision_status === "HUMAN_OVERRIDE_REQUIRED"
+              ? "bg-amber-500/10 border-amber-500/40 text-amber-200"
+              : "bg-secondary/30 border-border text-foreground"
+          }`}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {result.decision_status === "ABSTAIN" && <Ban className="w-4 h-4 text-rose-400" />}
+                {result.decision_status === "HUMAN_OVERRIDE_REQUIRED" && <AlertTriangle className="w-4 h-4 text-amber-400" />}
+                {result.decision_status === "ESCALATE" && <Zap className="w-4 h-4 text-primary" />}
+                {result.decision_status === "RECOMMEND" && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                <span className="font-bold text-xs uppercase tracking-wide">
+                  System Directive: {result.decision_gate_label || result.decision_status}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-background/50 border border-border/60">
+                Status: {result.decision_status}
+              </span>
+            </div>
+
+            <p className="text-xs font-semibold leading-relaxed">
+              {result.decision}
+            </p>
+
+            {result.decision_status === "ABSTAIN" && (
+              <div className="p-3 rounded-lg bg-background/80 border border-rose-500/30 text-[11px] text-rose-300 space-y-1">
+                <strong>Why the engine stopped:</strong>
+                <div>
+                  Insufficient persistence and conflicting evidence. Automated action withheld pending human validation. The engine recognizes its own blind spot — refusing to force an irreversible rate or allocation change on unverified numerical aberrations.
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] pt-1">
+              <div>
+                <span className="text-muted-foreground font-mono">Expected Outcome:</span>{" "}
+                <span className="font-medium text-foreground">{result.expected_outcome}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground font-mono">Learned Policy Rule:</span>{" "}
+                <span className="font-medium text-primary">{result.learning}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cross-Department Conflict & Ownership/Authority Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Cross-Department Conflict */}
+            <div className="p-4 rounded-xl bg-secondary/20 border border-border space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="label-eyebrow text-accent font-mono uppercase">Cross-Department Conflict</span>
+                {result.crossDepartmentConflict?.hasConflict ? (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                    Friction Index: {result.crossDepartmentConflict.frictionIndex}/100
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    Aligned
+                  </span>
+                )}
+              </div>
+
+              {result.crossDepartmentConflict?.hasConflict ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {result.crossDepartmentConflict.departmentsInConflict.map((dept, dIdx) => (
+                      <span key={dIdx} className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[10px] text-foreground font-semibold">
+                        {dept}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {result.crossDepartmentConflict.discrepancyDescription}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  Zero inter-departmental telemetry conflict detected. Standard handoffs synchronized.
+                </p>
+              )}
+            </div>
+
+            {/* Ownership & Authority Verification */}
+            <div className="p-4 rounded-xl bg-secondary/20 border border-border space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="label-eyebrow text-accent font-mono uppercase">RACI Ownership & Authority</span>
+                {result.authority?.raciAuthorizationObtained ? (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
+                    <Check className="w-3 h-3" /> RACI Validated
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/40 flex items-center gap-1">
+                    <AlertOctagon className="w-3 h-3" /> Authority Breach
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="p-2.5 rounded-lg bg-background border border-border/60">
+                  <div className="text-[10px] text-muted-foreground font-mono">Process Owner (Responsible)</div>
+                  <div className="font-semibold text-foreground mt-0.5">{result.owner?.responsibleRole || "Duty Supervisor"}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-background border border-border/60">
+                  <div className="text-[10px] text-muted-foreground font-mono">Decision Authority (Accountable)</div>
+                  <div className="font-semibold text-primary mt-0.5">{result.owner?.raciAccountable || "Director of Operations"}</div>
+                </div>
+              </div>
+
+              {result.authority?.mismatchWarning && (
+                <div className="p-2 rounded bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300 font-mono">
+                  ⚠ {result.authority.mismatchWarning}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ========================================== */}
+          {/* SPECIAL AUDIT DEEP-DIVES                   */}
+          {/* ========================================== */}
+
+          {/* CASE A: 8-QUESTION REAL-FLOOR AUDIT & TIMELINE */}
+          {activeScenario === "A_VIP_EXCEPTION" && result.vipExceptionAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-primary/30 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    VIP Exception Loop — 8-Question Real-Floor Operational Audit
+                  </h3>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary/10 text-primary border border-primary/20">
+                  RACI Violation & Downstream Cascade
+                </span>
+              </div>
+
+              {/* The 8 Real-Floor Questions Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {/* Q1 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    1. Was the VIP exception legitimate?
+                  </div>
+                  <div className="font-semibold text-foreground">
+                    {result.vipExceptionAudit.wasLegitimate ? "Contextually Legitimate" : "Policy Violation"} • Classified as: <span className="font-mono text-accent">{result.vipExceptionAudit.exceptionType}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {result.vipExceptionAudit.legitimacyAnalysis}
+                  </p>
+                </div>
+
+                {/* Q2 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    2. Who had authority to approve it?
+                  </div>
+                  <div className="font-semibold text-foreground">
+                    {result.vipExceptionAudit.whoHadAuthority}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Frontline supervisor holds operational delivery responsibility but lacks unilateral inventory reallocation boundary.
+                  </p>
+                </div>
+
+                {/* Q3 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    3. Was RACI authorization obtained?
+                  </div>
+                  <div className="flex items-center gap-2 font-semibold">
+                    {result.vipExceptionAudit.wasRaciObtained ? (
+                      <span className="text-emerald-400 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> YES — Authorized</span>
+                    ) : (
+                      <span className="text-rose-400 flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> NO — Unilateral Bypass</span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Supervisor acted without obtaining electronic or verbal Accountable signoff from Executive Housekeeping or Operations Director.
+                  </p>
+                </div>
+
+                {/* Q4 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    4. Which decision gate was bypassed?
+                  </div>
+                  <div className="font-semibold text-foreground">
+                    {result.vipExceptionAudit.gateBypassed}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Physical room readiness audit and multi-department concurrency checks were circumvented.
+                  </p>
+                </div>
+
+                {/* Q5 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    5. Downstream departments affected?
+                  </div>
+                  <ul className="list-disc ml-4 text-[11px] text-muted-foreground space-y-0.5">
+                    {result.vipExceptionAudit.downstreamDepartmentsAffected.map((dept, dIdx) => (
+                      <li key={dIdx}>{dept}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Q6 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    6. Operational & financial impact?
+                  </div>
+                  <div className="font-semibold text-rose-400">
+                    {result.vipExceptionAudit.operationalAndFinancialImpact}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Immediate VIP was accommodated, but uncoordinated displacement induced compounding friction.
+                  </p>
+                </div>
+
+                {/* Q7 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    7. Should system recommend, escalate, override, or stop?
+                  </div>
+                  <div className="font-semibold text-primary font-mono">
+                    {result.vipExceptionAudit.recommendedGateState} (HUMAN_OVERRIDE_REQUIRED)
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    AI strictly blocks silent automated execution; enforces immediate managerial intervention and ratification.
+                  </p>
+                </div>
+
+                {/* Q8 */}
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary font-bold uppercase">
+                    8. Was the human action itself valid?
+                  </div>
+                  <div className="font-semibold text-emerald-400">
+                    YES (Value-Protective Floor Instinct)
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {result.vipExceptionAudit.validityAnalysis}
+                  </p>
+                </div>
+              </div>
+
+              {/* Cascading Friction Timeline */}
+              <div className="space-y-2 pt-2 border-t border-border/40">
+                <span className="font-mono text-[11px] font-bold text-foreground uppercase block">
+                  Cascading Operational Friction Cascade:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {result.vipExceptionAudit.cascadeTimeline.map((step) => (
+                    <div key={step.stepNumber} className="p-3 rounded-lg bg-background/70 border border-border/60 space-y-1 text-[11px]">
+                      <div className="flex items-center justify-between font-mono text-[10px]">
+                        <span className="text-primary font-bold">STEP 0{step.stepNumber}</span>
+                        <span className="text-muted-foreground">{step.department}</span>
+                      </div>
+                      <div className="font-medium text-foreground">{step.event}</div>
+                      <div className="text-rose-400 font-mono text-[10px]">{step.financialVariance}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE B: SILO TELEMETRY MISMATCH VISUALIZER */}
+          {activeScenario === "B_CROSS_DEPT_FAILURE" && result.crossDeptSilentFailureAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-amber-500/30 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <EyeOff className="w-4 h-4 text-amber-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Cross-Departmental Silent Failure: High Data Confidence ≠ High Operational Confidence
+                  </h3>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                  Telemetry Disconnect
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* High Confidence Silo */}
+                <div className="p-4 rounded-xl bg-background border border-emerald-500/30 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold">
+                      Silo 1: {result.crossDeptSilentFailureAudit.highConfidenceSilo.department}
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-500/15 text-emerald-400">
+                      {result.crossDeptSilentFailureAudit.highConfidenceSilo.telemetryConfidence}% Confidence
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-foreground">
+                    Telemetry is pristine on paper
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {result.crossDeptSilentFailureAudit.highConfidenceSilo.metricsTracked}
+                  </p>
+                  <div className="text-[10px] font-mono text-emerald-400">
+                    Status: {result.crossDeptSilentFailureAudit.highConfidenceSilo.status}
+                  </div>
+                </div>
+
+                {/* Hidden Failure Silo */}
+                <div className="p-4 rounded-xl bg-background border border-rose-500/30 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase text-rose-400 font-bold">
+                      Silo 2: {result.crossDeptSilentFailureAudit.hiddenFailureSilo.department}
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-rose-500/15 text-rose-400">
+                      Severe Lag ({result.crossDeptSilentFailureAudit.hiddenFailureSilo.lagLatencyMinutes}m)
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-rose-300">
+                    Physical turnover collapse masking behind POS data
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {result.crossDeptSilentFailureAudit.hiddenFailureSilo.operationalDegradation}
+                  </p>
+                  <div className="text-[10px] font-mono text-rose-400">
+                    Severity: {result.crossDeptSilentFailureAudit.hiddenFailureSilo.failureSeverity}
+                  </div>
+                </div>
+              </div>
+
+              {/* Core Insight Callout */}
+              <div className="p-3.5 rounded-lg bg-background border border-amber-500/40 text-xs space-y-1">
+                <div className="font-mono text-[10px] text-amber-400 uppercase font-bold">
+                  Core Architectural Insight:
+                </div>
+                <div className="text-foreground font-semibold">
+                  "{result.crossDeptSilentFailureAudit.coreInsight}"
+                </div>
+                <p className="text-[11px] text-muted-foreground pt-1">
+                  <strong>Affected Guest Touchpoint:</strong> {result.crossDeptSilentFailureAudit.affectedGuestTouchpoint}
+                </p>
+                <div className="text-[11px] text-primary pt-1">
+                  <strong>Escalation Requirement:</strong> {result.crossDeptSilentFailureAudit.escalationRequirement}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE C: BLIND SPOT & DISTINCTION MATRIX */}
+          {activeScenario === "C_PREMATURE_AUTOMATION" && result.prematureAutomationAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-purple-500/30 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Ban className="w-4 h-4 text-purple-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Premature Automation Threshold: Blind Spot Recognition & Hard Stop Gate
+                  </h3>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                  Threshold Hard Stop
+                </span>
+              </div>
+
+              {/* Distinction Matrix */}
+              <div className="space-y-2">
+                <span className="font-mono text-[11px] font-bold text-foreground uppercase block">
+                  Engine Blind-Spot Distinction Matrix:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {result.prematureAutomationAudit.distinctionMatrix.map((item, mIdx) => (
+                    <div key={mIdx} className="p-3 rounded-lg bg-background border border-border/60 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground text-[11px]">{item.category}</span>
+                        {item.status === "PASS" ? (
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-300">PASS</span>
+                        ) : (
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 font-bold">FAIL</span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">{item.evidence}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Capital Safeguarded */}
+              <div className="p-3.5 rounded-lg bg-background border border-purple-500/30 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono text-[10px] text-purple-400 uppercase font-bold">
+                    Safeguarded Capital Exposure via Abstention:
+                  </div>
+                  <div className="text-base font-bold font-mono text-emerald-400">
+                    £{result.prematureAutomationAudit.safeguardedCapitalExposure.toLocaleString()}
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground max-w-lg">
+                  By withholding automated price surge and inventory blocks, the engine avoided locking out authentic corporate accounts and incurring OTA dispute penalties.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Failure Mode & Root Cause Card */}
+          {result.failureModeRecord && (
+            <div className="p-4 rounded-xl bg-secondary/20 border border-border space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary/10 text-primary border border-primary/20">
+                    {result.failureModeRecord.code}
+                  </span>
+                  <span className="font-bold text-foreground text-xs">{result.failureModeRecord.title}</span>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Handoff: {result.failureModeRecord.failedHandoff}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                <strong>Root Cause:</strong> {result.failureModeRecord.rootCause}
+              </p>
+              <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border/40 font-mono">
+                <span className="text-muted-foreground">Intervention Required:</span>
+                <span className="text-primary font-semibold">{result.failureModeRecord.intervention}</span>
+              </div>
+            </div>
+          )}
+
+          {/* 12-Stage Decision Trace */}
+          {result.decisionTrace && (
+            <div className="p-5 rounded-xl bg-card border border-border space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <GitPullRequest className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
+                    Full 12-Stage Operational Decision Trace
+                  </h3>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  ID: {result.decisionTrace.id}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {result.decisionTrace.steps.map((step, sIdx) => (
+                  <div
+                    key={sIdx}
+                    className="p-3 rounded-lg bg-secondary/20 border border-border/60 text-xs space-y-1 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] uppercase font-bold text-primary">
+                          {sIdx + 1}. {step.stage}
+                        </span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                      </div>
+                      <div className="font-semibold text-foreground text-[11px] mt-1">{step.title}</div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{step.detail}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Operational Fingerprint Pattern Card */}
+          {result.fingerprintImpact && (
+            <div className="p-4 rounded-xl bg-secondary/30 border border-border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Activity className="w-3.5 h-3.5 text-primary" />
+                  <span className="font-mono text-[10px] uppercase font-bold text-primary">Operational Fingerprint Recorded</span>
+                </div>
+                <div className="font-bold text-foreground mt-0.5">
+                  Pattern: {result.fingerprintImpact.patternName} ({result.fingerprintImpact.patternKey})
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {result.fingerprintImpact.description}
+                </p>
+              </div>
+              <span className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-primary/15 text-primary border border-primary/30 shrink-0 text-center">
+                Learned Pattern Logged
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
