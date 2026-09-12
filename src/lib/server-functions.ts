@@ -1514,7 +1514,7 @@ export const saveOperationalFinding = createServerFn({ method: "POST" })
     
     const auditHistory = Array.isArray(f.auditHistory) ? [...f.auditHistory] : [];
     auditHistory.push(createAuditEntry(
-      ctx.userEmail || "Operational Lead",
+      ctx.user.email || "Operational Lead",
       "Operational Finding Updated / Saved",
       `Status: ${f.status || 'OPEN'}. Owner: ${f.owner || '—'}.`
     ));
@@ -1579,7 +1579,7 @@ export const updateFindingStatus = createServerFn({ method: "POST" })
 
     const auditHistory = Array.isArray(existing.auditHistory) ? [...existing.auditHistory] : [];
     auditHistory.push(createAuditEntry(
-      data.actor || ctx.userEmail || "Operations Lead",
+      data.actor || ctx.user.email || "Operations Lead",
       `Lifecycle status transitioned to ${data.status}`,
       data.notes || `Updated via Attention Queue follow-through`,
       "status",
@@ -1614,7 +1614,7 @@ export const recordFindingOutcomeAndLearning = createServerFn({ method: "POST" }
 
     const auditHistory = Array.isArray(existing.auditHistory) ? [...existing.auditHistory] : [];
     auditHistory.push(createAuditEntry(
-      ctx.userEmail || "Executive Reviewer",
+      ctx.user.email || "Executive Reviewer",
       `Outcome Validated & Institutional Learning Recorded`,
       `Validation: ${data.validationStatus}. Variance: ${data.outcomeVariancePercent || 0}%. Policy: ${data.policyOrRuleUpdate || 'Standard Operating Procedure updated.'}`,
     ));
