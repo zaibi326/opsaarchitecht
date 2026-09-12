@@ -70,7 +70,10 @@ let memoryDb: any = null;
 const CLOUD_STATE_ID = "opsarchitect";
 let cloudUsable = true;
 let cache: { db: any; at: number } | null = null;
-const CACHE_TTL_MS = 750;
+// A dashboard read performs several sequential projections from the same
+// document. Keep that snapshot for the full request instead of downloading
+// the document again between queries.
+const CACHE_TTL_MS = 30_000;
 let batchDepth = 0;
 let batchDirty = false;
 let pendingDb: any = null;

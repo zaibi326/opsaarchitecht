@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [operatingContext, setOperatingContext] = useState<string>("enterprise");
   const [executiveRole, setExecutiveRole] = useState<RoleKey>("CEO");
 
-  const { data: dbState, isLoading, isFetching, isFetchedAfterMount } = useQuery({
+  const { data: dbState, isLoading, isFetching, isFetchedAfterMount, isError } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
     retry: false,
@@ -174,10 +174,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Redirect to login if not authenticated
   useEffect(() => {
-    if (isFetchedAfterMount && !isFetching && (!dbState || !dbState.authenticated)) {
+    if (isFetchedAfterMount && !isFetching && !isError && dbState === null) {
       navigate({ to: "/auth", replace: true });
     }
-  }, [dbState, isFetchedAfterMount, isFetching, navigate]);
+  }, [dbState, isError, isFetchedAfterMount, isFetching, navigate]);
 
   // Theme synchronization
   useEffect(() => {
