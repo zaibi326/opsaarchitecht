@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { getDbState, saveOperationalFinding } from "@/lib/api";
+import { toast } from "sonner";
 import {
   DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT,
   DEFAULT_DECISION_OBJECTS,
@@ -36,10 +39,16 @@ export const Route = createFileRoute("/signals")({
 });
 
 export function SignalIntelligencePage() {
+  const queryClient = useQueryClient();
   const [selectedSeverity, setSelectedSeverity] = useState<string>("ALL");
   const [selectedSignalId, setSelectedSignalId] = useState<string>(
     DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT[0]?.id || ""
   );
+
+  const { data: dbState } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
 
   const signals = DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT;
   const filteredSignals = signals.filter((s) => {
@@ -55,6 +64,102 @@ export function SignalIntelligencePage() {
   const totalDailyCostOfDelay = signals
     .filter((s) => !s.hasDirectAuthority)
     .reduce((acc, curr) => acc + curr.costOfDelayPerDay, 0);
+
+  const promoteMutation = useMutation({
+    mutationFn: saveOperationalFinding,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      queryClient.invalidateQueries({ queryKey: ["operationalFindings"] });
+      toast.success("Operational signal promoted to Attention Queue!");
+    },
+    onError: (err: any) => {
+      toast.error(`Failed to promote signal: ${err?.message || "Unknown error"}`);
+    },
+  });
+
+  const existingFinding = (dbState?.operational_findings || []).find(
+    (f: any) => f.signal?.includes(selectedItem?.signalName) || f.process?.includes(selectedItem?.signalName)
+  );
+
+  const handlePromoteSignal = (sig: typeof selectedItem) => {
+    if (!sig) return;
+    const today = new Date().toISOString().split("T")[0];
+    const day30 = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
+    const day60 = new Date(Date.now() + 60 * 86400000).toISOString().split("T")[0];
+    const day90 = new Date(Date.now() + 90 * 86400000).toISOString().split("T")[0];
+
+    promoteMutation.mutate({
+      id: `FIND-SIG-${sig.id}-${Date.now().toString(36)}`,
+      operatingContext: "Enterprise",
+      process: sig.signalName,
+      signal: `Signal Disconnect: ${sig.signalName} (${sig.hasDirectAuthority ? "Aligned" : "Authority Mismatch"})`,
+      category: sig.hasDirectAuthority ? "OPERATIONAL_RISK" : "AUTHORITY_AMBIGUITY",
+      severity: sig.latencyGapHours > 24 ? "Critical" : "High",
+      sourceEvidence: `Signal Intelligence: Detected by "${sig.signalOwnerRole}" with ${sig.actualResponseTimeHours}h actual response time vs ${sig.expectedResponseTimeHours}h expected (+${sig.latencyGapHours}h latency). Escalation: ${sig.escalationPath}. Daily Cost of Delay: £${sig.costOfDelayPerDay.toLocaleString()}/day.`,
+      businessImpact: `${sig.impactOfDelay}. Monthly latency friction: £${(sig.costOfDelayPerDay * 30).toLocaleString()}/month.`,
+      owner: sig.signalOwnerRole,
+      decisionOwner: sig.decisionOwnerRole,
+      decisionRight: `Sanction direct decision right to ${sig.signalOwnerRole} to eliminate ${sig.latencyGapHours}h delay loop. Escalation boundary: ${sig.authorityLevel}.`,
+      action: sig.governanceFix,
+      status: "DECISION_REQUIRED",
+      targetResolutionDate: day30,
+      escalationGovernance: {
+        isEscalated: !sig.hasDirectAuthority && sig.latencyGapHours > 24,
+        escalationThreshold: `SLA delay exceeding ${sig.expectedResponseTimeHours} hours`,
+        mandatoryHumanBoundary: `Mandatory managerial approval required if impact exceeds £${(sig.costOfDelayPerDay * 7).toLocaleString()}`,
+        unresolvedConsequence: sig.impactOfDelay,
+      },
+      targetOutcome: `Reduce signal-to-decision response latency from ${sig.actualResponseTimeHours} hrs to under ${sig.expectedResponseTimeHours} hrs.`,
+      actualOutcome: "",
+      outcomeVariancePercent: 0,
+      validationStatus: "BASELINE_CAPTURED",
+      learningGenerated: "",
+      policyOrRuleUpdate: "",
+      auditHistory: [
+        {
+          id: `aud-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          actor: "Signal Intelligence Engine",
+          action: "Signal promoted to Operational Attention Queue",
+        },
+      ],
+      followThroughMilestones: [
+        {
+          targetDay: 0,
+          name: "Baseline",
+          dueDate: today,
+          status: "COMPLETED",
+          evidenceNotes: `Baseline latency gap: ${sig.latencyGapHours} hours. Daily friction: £${sig.costOfDelayPerDay.toLocaleString()}/day.`,
+          metricSnapshot: "Baseline established",
+        },
+        {
+          targetDay: 30,
+          name: "Governance Realignment",
+          dueDate: day30,
+          status: "PENDING",
+          evidenceNotes: `Authorize ${sig.signalOwnerRole} with bounded decision rights to act directly upon detection.`,
+          metricSnapshot: "Leading indicators underway",
+        },
+        {
+          targetDay: 60,
+          name: "Outcome Validation",
+          dueDate: day60,
+          status: "PENDING",
+          evidenceNotes: `Measure real-world cycle latency; confirm reduction toward target ${sig.expectedResponseTimeHours} hrs.`,
+          metricSnapshot: "Lagging indicator audit",
+        },
+        {
+          targetDay: 90,
+          name: "Institutional Learning",
+          dueDate: day90,
+          status: "PENDING",
+          evidenceNotes: "Formalize SOP threshold and auto-escalation boundaries in system configuration.",
+          metricSnapshot: "Permanent policy adjustment",
+        },
+      ],
+      financialExposure: sig.costOfDelayPerDay * 365,
+    });
+  };
 
   return (
     <AppShell>
@@ -289,7 +394,36 @@ export function SignalIntelligencePage() {
                     <p className="text-xs text-foreground font-medium leading-relaxed">
                       {selectedItem.governanceFix}
                     </p>
-                    <div className="pt-2 flex justify-end">
+                    <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
+                      {existingFinding ? (
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded bg-signal-good/15 text-signal-good font-mono text-xs font-semibold flex items-center gap-1.5 border border-signal-good/30">
+                            <CheckCircle2 className="size-3.5" />
+                            <span>Active in Operational Attention Queue ({existingFinding.status})</span>
+                          </span>
+                          <Link
+                            to="/dashboard"
+                            className="text-xs font-semibold text-accent hover:underline flex items-center gap-1"
+                          >
+                            <span>View in Queue</span>
+                            <ArrowRight className="size-3" />
+                          </Link>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => handlePromoteSignal(selectedItem)}
+                          disabled={promoteMutation.isPending}
+                          className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer shadow-sm"
+                        >
+                          <Radio className="size-3.5" />
+                          <span>
+                            {promoteMutation.isPending
+                              ? "Promoting to Queue..."
+                              : "Promote Signal to Operational Attention Queue"}
+                          </span>
+                        </button>
+                      )}
+
                       <Link
                         to="/decision-intelligence"
                         className="text-xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"

@@ -1208,6 +1208,158 @@ export function Dashboard() {
                 </div>
               </div>
             </section>
+
+            {/* Workspace Governance & Role Permission Matrix */}
+            <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                    <Users className="size-4" />
+                    <span>Workspace Governance &amp; Role Permission Matrix</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Multi-Perspective Access Rights &amp; Authority Boundaries
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-muted-foreground">5 Governed Roles</span>
+              </div>
+
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-secondary/40 text-muted-foreground font-mono uppercase text-[10px] border-b border-border">
+                    <tr>
+                      <th className="p-3">Perspective Role</th>
+                      <th className="p-3">Primary Operating Lens</th>
+                      <th className="p-3">Decision &amp; Action Authority</th>
+                      <th className="p-3">Governance Boundary</th>
+                      <th className="p-3">Audit Access</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    <tr className="hover:bg-secondary/15">
+                      <td className="p-3 font-bold text-foreground flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent font-mono text-[10px]">CEO</span>
+                        <span>Chief Executive Officer</span>
+                      </td>
+                      <td className="p-3 text-muted-foreground">Strategic Risk, Board Mandate, Financial Exposure</td>
+                      <td className="p-3 text-foreground font-medium">Board sign-off, capital reallocation, transformation targets</td>
+                      <td className="p-3 font-mono text-signal-good">Full Enterprise</td>
+                      <td className="p-3 font-mono text-xs">Complete Board Audit</td>
+                    </tr>
+                    <tr className="hover:bg-secondary/15">
+                      <td className="p-3 font-bold text-foreground flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent font-mono text-[10px]">COO</span>
+                        <span>Chief Operating Officer</span>
+                      </td>
+                      <td className="p-3 text-muted-foreground">Operational Execution, SLA Turnaround, Bottleneck Clearance</td>
+                      <td className="p-3 text-foreground font-medium">Workflow reconfiguration, cross-silo SLA realignment</td>
+                      <td className="p-3 font-mono text-accent">Operations &amp; Floor</td>
+                      <td className="p-3 font-mono text-xs">Operational SLA Trail</td>
+                    </tr>
+                    <tr className="hover:bg-secondary/15">
+                      <td className="p-3 font-bold text-foreground flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-signal-warn/15 text-signal-warn font-mono text-[10px]">Ops Mgr</span>
+                        <span>Operations Manager</span>
+                      </td>
+                      <td className="p-3 text-muted-foreground">Tactical Attention Queue, Floor Workarounds, Labor Duplication</td>
+                      <td className="p-3 text-foreground font-medium">Immediate floor interventions, shift capacity reallocation</td>
+                      <td className="p-3 font-mono text-foreground">Plant &amp; Site Level</td>
+                      <td className="p-3 font-mono text-xs">Floor Actions &amp; Workarounds</td>
+                    </tr>
+                    <tr className="hover:bg-secondary/15">
+                      <td className="p-3 font-bold text-foreground flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-signal-good/15 text-signal-good font-mono text-[10px]">Dept Mgr</span>
+                        <span>Department Manager</span>
+                      </td>
+                      <td className="p-3 text-muted-foreground">Department RACI, Single Accountability, Escalation Exceptions</td>
+                      <td className="p-3 text-foreground font-medium">Step-level sign-offs, designated backup appointments</td>
+                      <td className="p-3 font-mono text-muted-foreground">Department Bound</td>
+                      <td className="p-3 font-mono text-xs">RACI Assignment Logs</td>
+                    </tr>
+                    <tr className="hover:bg-secondary/15">
+                      <td className="p-3 font-bold text-foreground flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-signal-bad/15 text-signal-bad font-mono text-[10px]">Admin</span>
+                        <span>Platform Administrator</span>
+                      </td>
+                      <td className="p-3 text-muted-foreground">Workspace Governance, Organization Master Data, System Security</td>
+                      <td className="p-3 text-foreground font-medium">Tenant reset, parameter configuration, audit log inspection</td>
+                      <td className="p-3 font-mono text-signal-bad">System &amp; Tenant Admin</td>
+                      <td className="p-3 font-mono text-xs">Full PostgreSQL Audit</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Operational Follow-Through Session Audit Log */}
+            <section className="panel p-6 bg-card space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                    <Activity className="size-4" />
+                    <span>Operational Follow-Through Audit Trail</span>
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mt-0.5">
+                    Immutable Historical Log of Operational Decisions &amp; Interventions
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-muted-foreground">
+                  {(dbState.operational_findings || []).length} Tracked Findings
+                </span>
+              </div>
+
+              {(() => {
+                const logs = (dbState?.operational_findings || [])
+                  .flatMap((f: any) =>
+                    (f.auditHistory || []).map((a: any) => ({
+                      ...a,
+                      findingProcess: f.process,
+                      findingSeverity: f.severity,
+                      findingStatus: f.status,
+                    }))
+                  )
+                  .sort(
+                    (a: any, b: any) =>
+                      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+                  )
+                  .slice(0, 6);
+
+                if (logs.length === 0) {
+                  return (
+                    <p className="text-xs text-muted-foreground italic py-3">
+                      No operational finding state changes recorded yet. Promote findings from Diagnostics, Bottlenecks, Resilience, or Signals to start logging.
+                    </p>
+                  );
+                }
+
+                return (
+                  <div className="space-y-2">
+                    {logs.map((log: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-lg border border-border bg-background/50 flex flex-wrap items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-secondary text-foreground">
+                            {log.actor || "System"}
+                          </span>
+                          <strong className="text-foreground">{log.action}</strong>
+                          <span className="text-muted-foreground truncate max-w-xs">
+                            · {log.findingProcess}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-muted-foreground font-mono text-[11px]">
+                          <span className="px-2 py-0.5 rounded text-[9px] uppercase bg-accent/10 text-accent">
+                            {log.findingStatus}
+                          </span>
+                          <span>{new Date(log.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </section>
           </div>
         )}
 

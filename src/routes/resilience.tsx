@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { getDbState, saveOperationalFinding } from "@/lib/api";
+import { toast } from "sonner";
 import {
   DEFAULT_RESILIENCE_ITEMS,
   getResilienceAnalysis,
@@ -41,9 +44,15 @@ export const Route = createFileRoute("/resilience")({
 });
 
 export function ResiliencePage() {
+  const queryClient = useQueryClient();
   const [selectedSeverity, setSelectedSeverity] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedItemId, setSelectedItemId] = useState<string>("res-1");
+
+  const { data: dbState } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
 
   const analysis = getResilienceAnalysis();
   const items = analysis.items;
@@ -55,6 +64,101 @@ export function ResiliencePage() {
   });
 
   const selectedItem = items.find((i) => i.id === selectedItemId) || items[0];
+
+  const promoteMutation = useMutation({
+    mutationFn: saveOperationalFinding,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      queryClient.invalidateQueries({ queryKey: ["operationalFindings"] });
+      toast.success("Resilience finding promoted to Operational Attention Queue!");
+    },
+    onError: (err: any) => {
+      toast.error(`Failed to promote finding: ${err?.message || "Unknown error"}`);
+    },
+  });
+
+  const existingFinding = (dbState?.operational_findings || []).find(
+    (f: any) => f.process === selectedItem.title || f.sourceEvidence?.includes(selectedItem.rescuePattern)
+  );
+
+  const handlePromoteToQueue = (item: DependencyResilienceItem) => {
+    const today = new Date().toISOString().split("T")[0];
+    const day30 = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
+    const day60 = new Date(Date.now() + 60 * 86400000).toISOString().split("T")[0];
+    const day90 = new Date(Date.now() + 90 * 86400000).toISOString().split("T")[0];
+
+    promoteMutation.mutate({
+      id: `FIND-RES-${item.id}-${Date.now().toString(36)}`,
+      operatingContext: "Enterprise",
+      process: item.title,
+      signal: `Fragility Alert: ${item.title} (${item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Rescued by People" : "Fragile Process Dependency"})`,
+      category: item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "SINGLE_PERSON_DEPENDENCY" : "OPERATIONAL_RISK",
+      severity: item.severity === "CRITICAL" ? "Critical" : item.severity === "HIGH" ? "High" : "Medium",
+      sourceEvidence: `Resilience Fragility Audit: "${item.rescuePattern}". Process Defect: "${item.underlyingProcessDefect}". Risk If Absent: "${item.riskIfPersonUnavailable}". Annual Cost of Rescue: £${item.costOfRescueAnnually.toLocaleString()}/yr.`,
+      businessImpact: `Annual operational friction £${item.costOfRescueAnnually.toLocaleString()}/yr. ${item.riskIfPersonUnavailable}`,
+      owner: item.keyRoleInvolved,
+      decisionOwner: item.backupRole || "Operations Director",
+      decisionRight: `Formalize institutional handover and codify standard operating procedure. Sanction designated backup decision authority for ${item.backupRole || "alternate operational lead"}.`,
+      action: item.recommendedRemediation,
+      status: "DECISION_REQUIRED",
+      targetResolutionDate: day30,
+      escalationGovernance: {
+        isEscalated: item.severity === "CRITICAL",
+        escalationThreshold: "Critical hero dependency with single point of failure and zero documented SOP",
+        mandatoryHumanBoundary: "Manual managerial sign-off required for all handovers exceeding standard capacity",
+        unresolvedConsequence: item.riskIfPersonUnavailable,
+      },
+      targetOutcome: `Eliminate personal heroics dependency; codify process in SOP with trained backup role in place within 60 days.`,
+      actualOutcome: "",
+      outcomeVariancePercent: 0,
+      validationStatus: "BASELINE_CAPTURED",
+      learningGenerated: "",
+      policyOrRuleUpdate: "",
+      auditHistory: [
+        {
+          id: `aud-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          actor: "Resilience Engine",
+          action: "Promoted to Operational Attention Queue from Fragility Audit",
+        },
+      ],
+      followThroughMilestones: [
+        {
+          targetDay: 0,
+          name: "Baseline",
+          dueDate: today,
+          status: "COMPLETED",
+          evidenceNotes: `Initial baseline: £${item.costOfRescueAnnually.toLocaleString()}/yr rescue cost. Tribal knowledge dependency in ${item.keyRoleInvolved}.`,
+          metricSnapshot: "Baseline established",
+        },
+        {
+          targetDay: 30,
+          name: "SOP & Backup Appointment",
+          dueDate: day30,
+          status: "PENDING",
+          evidenceNotes: `Document standard operating procedure and designate named backup role for ${item.keyRoleInvolved}.`,
+          metricSnapshot: "Leading indicators underway",
+        },
+        {
+          targetDay: 60,
+          name: "Outcome Validation",
+          dueDate: day60,
+          status: "PENDING",
+          evidenceNotes: `Verify process execution without heroics intervention; audit handoff latency.`,
+          metricSnapshot: "Lagging indicator audit",
+        },
+        {
+          targetDay: 90,
+          name: "Learning / Reassessment",
+          dueDate: day90,
+          status: "PENDING",
+          evidenceNotes: "Institutionalize learning into permanent policy and automated system governance.",
+          metricSnapshot: "Permanent policy adjustment",
+        },
+      ],
+      financialExposure: item.costOfRescueAnnually,
+    });
+  };
 
   const getSeverityBadge = (sev: ResilienceSeverity) => {
     switch (sev) {
@@ -372,10 +476,37 @@ export function ResiliencePage() {
                 </p>
               </div>
 
-              <div className="pt-2 flex justify-between items-center border-t border-border">
-                <span className="text-xs text-muted-foreground">
-                  Need to formalize backup authority?
-                </span>
+              {/* Operational Follow-Through Bridge */}
+              <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-3">
+                {existingFinding ? (
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded bg-signal-good/15 text-signal-good font-mono text-xs font-semibold flex items-center gap-1.5 border border-signal-good/30">
+                      <CheckCircle2 className="size-3.5" />
+                      <span>Active in Operational Attention Queue ({existingFinding.status})</span>
+                    </span>
+                    <Link
+                      to="/dashboard"
+                      className="text-xs font-semibold text-accent hover:underline flex items-center gap-1"
+                    >
+                      <span>View in Queue</span>
+                      <ArrowRight className="size-3" />
+                    </Link>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handlePromoteToQueue(selectedItem)}
+                    disabled={promoteMutation.isPending}
+                    className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <LifeBuoy className="size-3.5" />
+                    <span>
+                      {promoteMutation.isPending
+                        ? "Promoting to Queue..."
+                        : "Promote Risk to Operational Attention Queue"}
+                    </span>
+                  </button>
+                )}
+
                 <Link
                   to="/ownership"
                   className="text-xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"

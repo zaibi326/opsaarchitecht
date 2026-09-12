@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { getDbState } from "@/lib/api";
 import {
   DEFAULT_LEARNING_LOOP_ITEMS,
   findResilienceSignalsForRole,
@@ -42,8 +44,40 @@ export const Route = createFileRoute("/learning-loop")({
 });
 
 export function LearningLoopPage() {
-  const [selectedLearnId, setSelectedLearnId] = useState<string>("learn-1");
-  const items = DEFAULT_LEARNING_LOOP_ITEMS;
+  const { data: dbState } = useQuery({
+    queryKey: ["dbState"],
+    queryFn: () => getDbState(),
+  });
+
+  const liveTenantLearnings: LearningLoopItem[] = useMemo(() => {
+    const findings = dbState?.operational_findings || [];
+    return findings
+      .filter((f: any) => f.learningGenerated || f.actualOutcome || f.status === "LEARNED" || f.validationStatus === "VALIDATED")
+      .map((f: any) => ({
+        id: `tenant-${f.id}`,
+        decisionContext: f.process,
+        decisionMade: f.decisionRight || f.action,
+        authorizedActorRole: f.decisionOwner || f.owner || "Operating Lead",
+        actionTaken: f.action,
+        expectedOutcome: f.targetOutcome,
+        actualOutcome: f.actualOutcome || "Pending measurement",
+        variancePercent: f.outcomeVariancePercent || 0,
+        didExpectedOutcomeOccur: f.validationStatus === "VALIDATED" || (f.outcomeVariancePercent >= 0),
+        whatHappenedAfterDecision: f.actualOutcome || "Decision executed; outcome observation in progress.",
+        outcomeEvidence: f.sourceEvidence || "Continuous floor telemetry and operational audit trail.",
+        organisationalLearning: f.learningGenerated || `Institutional learning for ${f.process}: Validate authority alignment and monitor leading throughput.`,
+        ruleChangeRecommended: f.policyOrRuleUpdate || "Standard operating rule codified into operating procedures.",
+        workflowChangeRequired: "Workflow handoff gates adjusted to match empirical decision authority.",
+        policyUpdateStatus: f.status === "LEARNED" ? "APPLIED" : "IN_PROGRESS",
+        governanceSignOffRole: f.decisionOwner || "Operations Director",
+      }));
+  }, [dbState?.operational_findings]);
+
+  const items = useMemo(() => {
+    return [...liveTenantLearnings, ...DEFAULT_LEARNING_LOOP_ITEMS];
+  }, [liveTenantLearnings]);
+
+  const [selectedLearnId, setSelectedLearnId] = useState<string>("");
   const selectedItem = items.find((i) => i.id === selectedLearnId) || items[0];
 
   return (
@@ -139,15 +173,22 @@ export function LearningLoopPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${
-                        item.didExpectedOutcomeOccur
-                          ? "bg-signal-good/15 text-signal-good"
-                          : "bg-signal-warn/15 text-signal-warn"
-                      }`}
-                    >
-                      {item.didExpectedOutcomeOccur ? "Outcome Verified" : "Adjustment Required"}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${
+                          item.didExpectedOutcomeOccur
+                            ? "bg-signal-good/15 text-signal-good"
+                            : "bg-signal-warn/15 text-signal-warn"
+                        }`}
+                      >
+                        {item.didExpectedOutcomeOccur ? "Outcome Verified" : "Adjustment Required"}
+                      </span>
+                      {item.id.startsWith("tenant-") && (
+                        <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase bg-accent/20 text-accent border border-accent/30">
+                          Live Tenant Retrospective
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10px] font-mono text-muted-foreground">
                       Status: {item.policyUpdateStatus}
                     </span>

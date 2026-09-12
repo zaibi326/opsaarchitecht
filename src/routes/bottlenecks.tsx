@@ -1,8 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, toggleBottleneckResolved, addBottleneck, deleteBottleneck } from "@/lib/api";
+import {
+  getDbState,
+  toggleBottleneckResolved,
+  addBottleneck,
+  deleteBottleneck,
+  saveOperationalFinding,
+} from "@/lib/api";
 import { toast } from "sonner";
 import {
   Clock,
@@ -12,6 +18,9 @@ import {
   ArrowUpDown,
   ChevronDown,
   ChevronUp,
+  ShieldAlert,
+  CheckCircle2,
+  ArrowRight,
 } from "lucide-react";
 
 const TITLE = "Bottleneck Detection — OpsArchitect AI";
@@ -215,6 +224,18 @@ function Bottlenecks() {
     },
   });
 
+  const promoteFindingMutation = useMutation({
+    mutationFn: saveOperationalFinding,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      queryClient.invalidateQueries({ queryKey: ["operationalFindings"] });
+      toast.success("Bottleneck promoted to Operational Attention Queue!");
+    },
+    onError: (err: any) => {
+      toast.error(`Failed to promote bottleneck: ${err?.message || "Unknown error"}`);
+    },
+  });
+
   if (isLoading || !dbState) {
     return (
       <AppShell>
@@ -258,18 +279,48 @@ function Bottlenecks() {
   }
 
   // Rule 2: Accountability gaps in RACI matrix
-  const unownedSteps = dbState.ownership.filter((r) => r.issue === "no-owner");
+  const unownedSteps = dbState.ownership.filter((o) => o.issue === "no-owner");
   if (unownedSteps.length > 0) {
     autoBottlenecks.push({
       id: "auto-unowned-steps",
-      title: `Unowned steps in RACI matrix: ${unownedSteps.map((s) => s.step).join(", ")}`,
-      category: "Accountability gaps",
-      impact:
-        "Work is done ad-hoc; no individual ensures execution quality or standard compliance.",
+      title: `Accountability gaps: ${unownedSteps.length} unowned steps in operating model`,
+      category: "Information delays",
+      impact: "Process steps stall because no individual or role is accountable for completion.",
       priority: "Critical",
-      rootCause: "Workflow steps mapped without process/decision ownership.",
-      recommendation:
-        "Assign named operational roles as accountable owners in the Ownership Engine.",
+      rootCause: "RACI matrix incomplete; handoff points undefined between functional silos.",
+      recommendation: "Assign single accountable owner (A) to every workflow step in Ownership engine.",
+      isAuto: true,
+      resolved: false,
+    });
+  }
+
+  // Rule 3: Conflicting roles in RACI matrix
+  const conflictingSteps = dbState.ownership.filter((o) => o.issue === "conflicting-roles");
+  if (conflictingSteps.length > 0) {
+    autoBottlenecks.push({
+      id: "auto-conflicting-steps",
+      title: `Role ambiguity: ${conflictingSteps.length} steps with competing or conflicting owners`,
+      category: "Disconnected teams",
+      impact: "Decision paralysis and duplicate rework from competing departmental directives.",
+      priority: "High",
+      rootCause: "Multiple roles assigned as accountable or contradictory decision rights.",
+      recommendation: "Clarify single-point accountability and convert secondary roles to Consulted.",
+      isAuto: true,
+      resolved: false,
+    });
+  }
+
+  // Rule 4: System fragmentation (software sprawl)
+  const softwareDiag = dbState.diagnostics.find((d) => d.id === "software");
+  if (softwareDiag && softwareDiag.captured.length >= 6) {
+    autoBottlenecks.push({
+      id: "auto-software-sprawl",
+      title: `Tool sprawl: ${softwareDiag.captured.length} disconnected software platforms across departments`,
+      category: "Duplicate systems",
+      impact: "Data re-entry, record drift, and lack of a single source of operational truth.",
+      priority: "High",
+      rootCause: "Departmental point solutions adopted without integration architecture.",
+      recommendation: "Consolidate core workflows into system of record before introducing AI tools.",
       isAuto: true,
       resolved: false,
     });
@@ -322,6 +373,87 @@ function Bottlenecks() {
     if (confirm("Are you sure you want to delete this custom finding?")) {
       deleteBottleneckMutation.mutate(id);
     }
+  };
+
+  const handlePromoteBottleneck = (b: any) => {
+    const kpis = getBottleneckKpis(b.title, b.category, b.priority);
+    const today = new Date().toISOString().split("T")[0];
+    const day30 = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
+    const day60 = new Date(Date.now() + 60 * 86400000).toISOString().split("T")[0];
+    const day90 = new Date(Date.now() + 90 * 86400000).toISOString().split("T")[0];
+
+    promoteFindingMutation.mutate({
+      id: `FIND-BOT-${b.id}-${Date.now().toString(36)}`,
+      operatingContext: "Enterprise",
+      process: b.title,
+      signal: `Operational Bottleneck: ${b.title} [${b.priority}]`,
+      category: b.category === "Repeated approvals" ? "UNRESOLVED_DECISION" : "OPERATIONAL_RISK",
+      severity: b.priority === "Critical" ? "Critical" : b.priority === "High" ? "High" : "Medium",
+      sourceEvidence: `Bottleneck Diagnostic: "${b.title}". Category: ${b.category}. Root Cause: ${b.rootCause}. Impact: ${b.impact}. Lost Capacity: ${kpis.hoursLost} hrs/wk. Financial Drag: £${kpis.financialImpact.toLocaleString()}/yr.`,
+      businessImpact: `${b.impact} (£${kpis.financialImpact.toLocaleString()}/yr exposure, ${kpis.hoursLost} hrs lost weekly).`,
+      owner: kpis.departments[0] || "Operations Lead",
+      decisionOwner: "Operations Director",
+      decisionRight: `Sanction workflow realignment and remove redundant review gates for "${b.title}".`,
+      action: b.recommendation,
+      status: "DECISION_REQUIRED",
+      targetResolutionDate: day30,
+      escalationGovernance: {
+        isEscalated: b.priority === "Critical",
+        escalationThreshold: `Process cycle exceeds SLA by > 48 hours`,
+        mandatoryHumanBoundary: `Mandatory operational lead sign-off required for changes affecting ${kpis.departments.join(" and ")}`,
+        unresolvedConsequence: `Continued loss of ${kpis.hoursLost} hrs/wk and £${kpis.financialImpact.toLocaleString()} annual drag`,
+      },
+      targetOutcome: `Eliminate bottleneck friction; restore throughput and recover ${kpis.hoursLost} wasted hours weekly within 60 days.`,
+      actualOutcome: "",
+      outcomeVariancePercent: 0,
+      validationStatus: "BASELINE_CAPTURED",
+      learningGenerated: "",
+      policyOrRuleUpdate: "",
+      auditHistory: [
+        {
+          id: `aud-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          actor: "Bottleneck Engine",
+          action: "Bottleneck promoted to Operational Attention Queue",
+        },
+      ],
+      followThroughMilestones: [
+        {
+          targetDay: 0,
+          name: "Baseline",
+          dueDate: today,
+          status: "COMPLETED",
+          evidenceNotes: `Initial baseline: ${kpis.hoursLost} hrs/week lost, £${kpis.financialImpact.toLocaleString()}/yr drag.`,
+          metricSnapshot: "Baseline established",
+        },
+        {
+          targetDay: 30,
+          name: "Intervention Deployed",
+          dueDate: day30,
+          status: "PENDING",
+          evidenceNotes: `Deploy recommendation: ${b.recommendation}.`,
+          metricSnapshot: "Leading indicators underway",
+        },
+        {
+          targetDay: 60,
+          name: "Outcome Validation",
+          dueDate: day60,
+          status: "PENDING",
+          evidenceNotes: "Audit queue turnaround and verify friction reduction.",
+          metricSnapshot: "Lagging indicator audit",
+        },
+        {
+          targetDay: 90,
+          name: "Institutional Learning",
+          dueDate: day90,
+          status: "PENDING",
+          evidenceNotes: "Codify permanent SLA rules into standard procedures.",
+          metricSnapshot: "Permanent policy adjustment",
+        },
+      ],
+      financialExposure: kpis.financialImpact,
+      sourceBottleneckId: b.id,
+    });
   };
 
   // KPI aggregates calculations
@@ -633,20 +765,55 @@ function Bottlenecks() {
                       ))}
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggle(b.id, b.isAuto);
-                        }}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-all ${
-                          b.resolved
-                            ? "bg-signal-good/10 text-signal-good border border-signal-good/20 hover:bg-signal-good/20"
-                            : "border border-border hover:bg-secondary text-foreground bg-background"
-                        }`}
-                      >
-                        {b.resolved ? "✓ Resolved" : "Mark Resolved"}
-                      </button>
+                    <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggle(b.id, b.isAuto);
+                          }}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-all ${
+                            b.resolved
+                              ? "bg-signal-good/10 text-signal-good border border-signal-good/20 hover:bg-signal-good/20"
+                              : "border border-border hover:bg-secondary text-foreground bg-background"
+                          }`}
+                        >
+                          {b.resolved ? "✓ Resolved" : "Mark Resolved"}
+                        </button>
+
+                        {(() => {
+                          const existingF = (dbState?.operational_findings || []).find(
+                            (f: any) => f.process === b.title || f.sourceBottleneckId === b.id
+                          );
+                          if (existingF) {
+                            return (
+                              <Link
+                                to="/dashboard"
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-3 py-1.5 text-xs font-semibold rounded bg-signal-good/15 text-signal-good border border-signal-good/30 hover:bg-signal-good/20 flex items-center gap-1.5"
+                              >
+                                <CheckCircle2 className="size-3.5" />
+                                <span>In Queue ({existingF.status})</span>
+                              </Link>
+                            );
+                          }
+                          return (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePromoteBottleneck(b);
+                              }}
+                              disabled={promoteFindingMutation.isPending}
+                              className="bg-accent text-accent-foreground px-3 py-1.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-1.5"
+                            >
+                              <ShieldAlert className="size-3.5" />
+                              <span>
+                                {promoteFindingMutation.isPending ? "Promoting..." : "Promote to Attention Queue"}
+                              </span>
+                            </button>
+                          );
+                        })()}
+                      </div>
 
                       {!b.isAuto && (
                         <button

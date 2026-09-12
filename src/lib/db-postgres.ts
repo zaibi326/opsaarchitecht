@@ -327,34 +327,57 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         } else if (tableName === "operational_findings") {
           rows = rows.map((r: any) => ({
             id: r.id,
-            organizationId: r.organization_id,
+            organizationId: r.organization_id || r.organizationId,
+            organization_id: r.organization_id || r.organizationId,
             sourceEvidence: r.source_evidence || r.sourceEvidence || "",
+            source_evidence: r.source_evidence || r.sourceEvidence || "",
             operatingContext: r.operating_context || r.operatingContext || "Core Enterprise",
+            operating_context: r.operating_context || r.operatingContext || "Core Enterprise",
             process: r.process || "",
             signal: r.signal || "",
             category: r.category || "UNCLEAR_AUTHORITY",
             severity: r.severity || "High",
             businessImpact: r.business_impact || r.businessImpact || "",
+            business_impact: r.business_impact || r.businessImpact || "",
             owner: r.owner || "—",
             decisionOwner: r.decision_owner || r.decisionOwner || "—",
+            decision_owner: r.decision_owner || r.decisionOwner || "—",
             decisionRight: r.decision_right || r.decisionRight || "—",
+            decision_right: r.decision_right || r.decisionRight || "—",
             requiredAction: r.required_action || r.requiredAction || "",
+            required_action: r.required_action || r.requiredAction || "",
             status: r.status || "OPEN",
             dueDate: r.due_date || r.dueDate || "",
+            due_date: r.due_date || r.dueDate || "",
             escalationState: typeof r.escalation_state === "string" ? JSON.parse(r.escalation_state) : r.escalation_state || r.escalationState || { isEscalated: false },
+            escalation_state: typeof r.escalation_state === "string" ? JSON.parse(r.escalation_state) : r.escalation_state || r.escalationState || { isEscalated: false },
             targetOutcome: r.target_outcome || r.targetOutcome || "",
+            target_outcome: r.target_outcome || r.targetOutcome || "",
             actualOutcome: r.actual_outcome || r.actualOutcome || "",
+            actual_outcome: r.actual_outcome || r.actualOutcome || "",
             outcomeVariancePercent: r.outcome_variance_percent !== undefined ? Number(r.outcome_variance_percent) : r.outcomeVariancePercent || 0,
+            outcome_variance_percent: r.outcome_variance_percent !== undefined ? Number(r.outcome_variance_percent) : r.outcomeVariancePercent || 0,
             validationStatus: r.validation_status || r.validationStatus || "NOT_STARTED",
+            validation_status: r.validation_status || r.validationStatus || "NOT_STARTED",
             learningGenerated: r.learning_generated || r.learningGenerated || "",
+            learning_generated: r.learning_generated || r.learningGenerated || "",
             policyOrRuleUpdate: r.policy_or_rule_update || r.policyOrRuleUpdate || "",
+            policy_or_rule_update: r.policy_or_rule_update || r.policyOrRuleUpdate || "",
             auditHistory: typeof r.audit_history === "string" ? JSON.parse(r.audit_history) : r.audit_history || r.auditHistory || [],
+            audit_history: typeof r.audit_history === "string" ? JSON.parse(r.audit_history) : r.audit_history || r.auditHistory || [],
             milestones: typeof r.milestones === "string" ? JSON.parse(r.milestones) : r.milestones || [],
             sourceBottleneckId: r.source_bottleneck_id || r.sourceBottleneckId,
+            source_bottleneck_id: r.source_bottleneck_id || r.sourceBottleneckId,
             sourceOwnershipStep: r.source_ownership_step || r.sourceOwnershipStep,
-            costOfInactionAnnual: r.cost_of_inaction_annual || r.costOfInactionAnnual || 0,
+            source_ownership_step: r.source_ownership_step || r.sourceOwnershipStep,
+            costOfInactionAnnual: r.cost_of_inaction_annual !== undefined ? Number(r.cost_of_inaction_annual) : r.costOfInactionAnnual !== undefined ? Number(r.costOfInactionAnnual) : 0,
+            cost_of_inaction_annual: r.cost_of_inaction_annual !== undefined ? Number(r.cost_of_inaction_annual) : r.costOfInactionAnnual !== undefined ? Number(r.costOfInactionAnnual) : 0,
+            financial_exposure: r.cost_of_inaction_annual !== undefined ? Number(r.cost_of_inaction_annual) : r.financial_exposure || 0,
+            financialExposure: r.cost_of_inaction_annual !== undefined ? Number(r.cost_of_inaction_annual) : r.financialExposure || 0,
             createdAt: r.created_at || r.createdAt || new Date().toISOString(),
+            created_at: r.created_at || r.createdAt || new Date().toISOString(),
             updatedAt: r.updated_at || r.updatedAt || new Date().toISOString(),
+            updated_at: r.updated_at || r.updatedAt || new Date().toISOString(),
           }));
         }
 
@@ -927,7 +950,9 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
       } else if (tableName === "operational_findings") {
         const colsMatch = cleanSql.match(/INSERT\s+INTO\s+operational_findings\s*\(([^)]+)\)/i);
         const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
-        const recordId = (params && typeof params[0] === "string" && params[0].startsWith("opfind-")) ? params[0] : `opfind-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const recordId = (params && typeof params[0] === "string" && params[0].trim().length > 0)
+          ? params[0].trim()
+          : `opfind-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
         const record: any = {
           id: recordId,
           organization_id: "",

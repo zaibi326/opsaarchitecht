@@ -2,14 +2,20 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, saveOwnershipRow, addOwnershipRow, deleteOwnershipRow } from "@/lib/api";
+import {
+  getDbState,
+  saveOwnershipRow,
+  addOwnershipRow,
+  deleteOwnershipRow,
+  saveOperationalFinding,
+} from "@/lib/api";
 import { ownershipIssueLabel, type OwnershipRow } from "@/lib/ops-data";
 import {
   findResilienceSignalsForRole,
   findResilienceSignalsForProcess,
   getDependencyTypeLabel,
 } from "@/lib/outcomes-resilience/engine";
-import { LifeBuoy, ArrowRight, ShieldAlert } from "lucide-react";
+import { LifeBuoy, ArrowRight, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 const TITLE = "Ownership Engine — OpsArchitect AI";
@@ -102,6 +108,18 @@ function Ownership() {
     },
     onError: () => {
       toast.error("Failed to delete RACI step.");
+    },
+  });
+
+  const promoteFindingMutation = useMutation({
+    mutationFn: saveOperationalFinding,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      queryClient.invalidateQueries({ queryKey: ["operationalFindings"] });
+      toast.success("RACI conflict promoted to Operational Attention Queue!");
+    },
+    onError: (err: any) => {
+      toast.error(`Failed to promote conflict: ${err?.message || "Unknown error"}`);
     },
   });
 
@@ -314,6 +332,87 @@ function Ownership() {
     toast.success(
       `Previewing Resolution Impact for "${step}":\nWorkflow: ${rec.workflow}\nImprovement: ${rec.improvement}\nConfidence: ${rec.confidence}%`,
     );
+  };
+
+  const handlePromoteConflict = (r: OwnershipRow, rec: any) => {
+    const today = new Date().toISOString().split("T")[0];
+    const day30 = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
+    const day60 = new Date(Date.now() + 60 * 86400000).toISOString().split("T")[0];
+    const day90 = new Date(Date.now() + 90 * 86400000).toISOString().split("T")[0];
+    const issue = evaluateIssue(r);
+
+    promoteFindingMutation.mutate({
+      id: `FIND-OWN-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`,
+      operatingContext: "Enterprise",
+      process: r.step,
+      signal: `RACI Governance Conflict: ${r.step} (${ownershipIssueLabel[issue]})`,
+      category: "AUTHORITY_AMBIGUITY",
+      severity: issue === "no-owner" || issue === "multiple-accountable" ? "Critical" : "High",
+      sourceEvidence: `RACI Matrix Audit: Step "${r.step}" has status "${ownershipIssueLabel[issue]}". Process Owner: ${r.processOwner || "None"}. Decision Owner: ${r.decisionOwner || "None"}. Data: ${r.dataOwner || "None"}. KPI: ${r.kpiOwner || "None"}. AI: ${r.aiOwner || "None"}.`,
+      businessImpact: `Unowned or conflicting authority creates manual rework and unmonitored execution. Estimated friction drag: £45,000/yr.`,
+      owner: r.processOwner !== "—" && r.processOwner ? r.processOwner : "Operations Lead",
+      decisionOwner: r.decisionOwner !== "—" && r.decisionOwner ? r.decisionOwner : "Department Director",
+      decisionRight: `Assign single accountable owner (A) with full decision rights. Eliminate overlapping or orphaned authority.`,
+      action: rec?.recommendation || `Designate single accountable decision owner and codify authority boundary for "${r.step}".`,
+      status: "DECISION_REQUIRED",
+      targetResolutionDate: day30,
+      escalationGovernance: {
+        isEscalated: issue === "no-owner",
+        escalationThreshold: "Unowned step active in production workflow",
+        mandatoryHumanBoundary: "Manual sign-off required prior to deploying automated handoffs",
+        unresolvedConsequence: "Cascading process delays and lack of operational accountability",
+      },
+      targetOutcome: `Establish single-point accountability for "${r.step}" with zero RACI ambiguity.`,
+      actualOutcome: "",
+      outcomeVariancePercent: 0,
+      validationStatus: "BASELINE_CAPTURED",
+      learningGenerated: "",
+      policyOrRuleUpdate: "",
+      auditHistory: [
+        {
+          id: `aud-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          actor: "RACI Governance Engine",
+          action: "Ownership conflict promoted to Operational Attention Queue",
+        },
+      ],
+      followThroughMilestones: [
+        {
+          targetDay: 0,
+          name: "Baseline",
+          dueDate: today,
+          status: "COMPLETED",
+          evidenceNotes: `RACI status: ${ownershipIssueLabel[issue]} flagged in workflow step "${r.step}".`,
+          metricSnapshot: "Baseline established",
+        },
+        {
+          targetDay: 30,
+          name: "Owner Appointment",
+          dueDate: day30,
+          status: "PENDING",
+          evidenceNotes: "Formalize single accountable owner in RACI matrix and notify team.",
+          metricSnapshot: "Leading indicators underway",
+        },
+        {
+          targetDay: 60,
+          name: "Outcome Validation",
+          dueDate: day60,
+          status: "PENDING",
+          evidenceNotes: "Audit step execution to ensure single owner sign-off operates without friction.",
+          metricSnapshot: "Lagging indicator audit",
+        },
+        {
+          targetDay: 90,
+          name: "Institutional Learning",
+          dueDate: day90,
+          status: "PENDING",
+          evidenceNotes: "Update governance register and codify permanent authority boundary.",
+          metricSnapshot: "Permanent policy adjustment",
+        },
+      ],
+      financialExposure: 45000,
+      sourceOwnershipStep: r.step,
+    });
   };
 
   const activeConflicts = ownershipRows.filter((r) => evaluateIssue(r) !== "none");
@@ -549,13 +648,43 @@ function Ownership() {
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-border flex flex-wrap gap-2 justify-between">
+                    <div className="mt-6 pt-4 border-t border-border flex flex-wrap gap-2 justify-between items-center">
                       <button
                         onClick={() => handleAcceptRecommendation(r, rec.autoResolve)}
                         className="bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex-1 cursor-pointer text-center"
                       >
                         ✓ Accept AI Resolution
                       </button>
+
+                      {(() => {
+                        const existingF = (dbState?.operational_findings || []).find(
+                          (f: any) => f.process === r.step || f.sourceOwnershipStep === r.step
+                        );
+                        if (existingF) {
+                          return (
+                            <Link
+                              to="/dashboard"
+                              className="px-3 py-2 text-xs font-semibold rounded bg-signal-good/15 text-signal-good border border-signal-good/30 hover:bg-signal-good/20 flex items-center gap-1.5"
+                            >
+                              <CheckCircle2 className="size-3.5" />
+                              <span>In Queue ({existingF.status})</span>
+                            </Link>
+                          );
+                        }
+                        return (
+                          <button
+                            onClick={() => handlePromoteConflict(r, rec)}
+                            disabled={promoteFindingMutation.isPending}
+                            className="bg-accent text-accent-foreground px-3 py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-1.5"
+                          >
+                            <ShieldAlert className="size-3.5" />
+                            <span>
+                              {promoteFindingMutation.isPending ? "Promoting..." : "Promote to Queue"}
+                            </span>
+                          </button>
+                        );
+                      })()}
+
                       <button
                         onClick={() => handlePreviewImpact(r.step, rec)}
                         className="border border-border hover:bg-secondary px-3 py-2 text-xs font-medium rounded transition-colors cursor-pointer text-foreground"
