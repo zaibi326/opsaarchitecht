@@ -18,6 +18,12 @@ export const bandBar: Record<Band, string> = {
   bad: "bg-signal-bad",
 };
 
+export const bandBadge: Record<Band, string> = {
+  good: "bg-signal-good/15 text-signal-good border-signal-good/30",
+  warn: "bg-signal-warn/15 text-signal-warn border-signal-warn/30",
+  bad: "bg-signal-bad/15 text-signal-bad border-signal-bad/30",
+};
+
 export const company = {
   name: "Northwind Industrial Group",
   headcount: 480,

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { getDbState, toggleRemediationItem, saveOperationalIntervention } from "@/lib/api";
+import { getDbState, toggleRemediationItem, saveOperationalIntervention, saveOperationalFinding } from "@/lib/api";
 import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { recommendations } from "@/lib/ops-data";
 import { toast } from "sonner";
@@ -160,6 +160,29 @@ function Recommendations() {
       navigate({ to: "/outcomes" });
     } catch (err: any) {
       toast.error("Failed to convert recommendation.");
+    }
+  };
+
+  const handlePromoteToFinding = async (rec: any) => {
+    try {
+      await saveOperationalFinding({
+        process: rec.problem,
+        sourceEvidence: `Derived from Recommendation: ${rec.problem}. Root Cause: ${rec.rootCause}`,
+        owner: rec.owner,
+        decisionOwner: rec.owner.includes("Controller") || rec.owner.includes("COO") ? rec.owner : "VP Operations / COO",
+        decisionRight: "Authority to reallocate process resources and adjust operational procedure within threshold",
+        requiredAction: rec.requiredAction,
+        severity: rec.priority === "Critical" ? "Critical" : "High",
+        category: rec.problem.toLowerCase().includes("accountab") ? "UNCLEAR_AUTHORITY" : "RECURRING_BOTTLENECK",
+        status: "DECISION_REQUIRED",
+        targetOutcome: rec.expectedImpact,
+        costOfInactionAnnual: rec.priority === "Critical" ? 64000 : 32000,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      toast.success("Promoted to Operational Attention Queue! Opening Dashboard...");
+      navigate({ to: "/dashboard" });
+    } catch (err: any) {
+      toast.error("Failed to promote recommendation to finding.");
     }
   };
 
@@ -380,7 +403,30 @@ function Recommendations() {
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-border flex justify-end">
+                    {/* Full Recommendation Traceability Chain */}
+                    <div className="p-2.5 rounded bg-secondary/40 border border-border/80 font-mono text-[10px] space-y-1">
+                      <span className="text-primary font-bold uppercase tracking-wider block">Deterministic Recommendation Traceability Chain:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap text-muted-foreground">
+                        <span className="text-foreground font-semibold">Evidence</span> &rarr;
+                        <span className="text-foreground font-semibold">Finding</span> &rarr;
+                        <span className="text-rose-400 font-semibold">Risk ({rec.priority})</span> &rarr;
+                        <span className="text-foreground font-semibold">Recommendation</span> &rarr;
+                        <span className="text-amber-400 font-semibold">Decision Required</span> &rarr;
+                        <span className="text-foreground font-semibold">Owner ({rec.owner})</span> &rarr;
+                        <span className="text-foreground font-semibold">Action</span> &rarr;
+                        <span className="text-emerald-400 font-semibold">Target Outcome</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-border flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        onClick={() => handlePromoteToFinding(rec)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="size-3" />
+                        <span>Promote to Operational Finding (Queue)</span>
+                        <ArrowRight className="size-3" />
+                      </button>
                       <button
                         onClick={() => handleConvertToIntervention(rec)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-accent/15 hover:bg-accent/25 text-accent text-xs font-semibold transition-colors cursor-pointer"

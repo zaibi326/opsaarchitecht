@@ -109,6 +109,24 @@ export const saveOperationalEvidence = async (evidence: any) =>
 export const saveDecisionAudit = async (audit: any) =>
   (fn.saveDecisionAudit as any)({ data: { audit } });
 
+export const getOperationalFindings = async () =>
+  (fn.getOperationalFindings as any)();
+
+export const saveOperationalFinding = async (finding: any) =>
+  (fn.saveOperationalFinding as any)({ data: { finding } });
+
+export const updateFindingStatus = async (id: string, status: string, notes?: string, actor?: string) =>
+  (fn.updateFindingStatus as any)({ data: { id, status, notes, actor } });
+
+export const recordFindingOutcomeAndLearning = async (data: {
+  id: string;
+  actualOutcome: string;
+  outcomeVariancePercent?: number;
+  validationStatus: string;
+  learningGenerated: string;
+  policyOrRuleUpdate?: string;
+}) => (fn.recordFindingOutcomeAndLearning as any)({ data });
+
 
 
 

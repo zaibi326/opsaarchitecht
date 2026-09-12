@@ -3,8 +3,9 @@ import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScoreRow } from "@/components/score-panel";
+import { EvidenceTraceabilityModal } from "@/components/evidence-traceability-modal";
 import { getDbState } from "@/lib/api";
-import { computeMetrics } from "@/lib/scoring";
+import { computeMetrics, explainScoreTrace } from "@/lib/scoring";
 import { READINESS_THRESHOLD, blueprintItems } from "@/lib/ops-data";
 import {
   CheckCircle,
@@ -201,6 +202,7 @@ function Readiness() {
   ]);
 
   const [inspectedScenarioId, setInspectedScenarioId] = useState<string>("sc-3");
+  const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
 
   const computed = computeMetrics(dbState);
   const { dimensions, readinessScore, isAiReady, blockers } = computed;
@@ -295,11 +297,21 @@ function Readiness() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4 text-xs font-mono pt-2">
-            <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">1. CURRENT AUDIT SCORE</span>
-              <span className="text-2xl font-bold font-mono text-foreground mt-1 block">
-                {readinessScore} / 100
-              </span>
+            <div className="p-3 rounded bg-background/50 border border-border flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground block text-[9px] uppercase">1. CURRENT AUDIT SCORE</span>
+                  <button
+                    onClick={() => setIsTraceModalOpen(true)}
+                    className="text-[10px] font-mono text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
+                  >
+                    Why? Trace &rarr;
+                  </button>
+                </div>
+                <span className="text-2xl font-bold font-mono text-foreground mt-1 block">
+                  {readinessScore} / 100
+                </span>
+              </div>
             </div>
             <div className="p-3 rounded bg-background/50 border border-border">
               <span className="text-muted-foreground block text-[9px] uppercase">2. SIMULATED PROJECTED SCORE</span>
@@ -504,6 +516,12 @@ function Readiness() {
           </div>
         </section>
       </div>
+
+      <EvidenceTraceabilityModal
+        isOpen={isTraceModalOpen}
+        onClose={() => setIsTraceModalOpen(false)}
+        trace={explainScoreTrace("readiness", dbState)}
+      />
     </AppShell>
   );
 }

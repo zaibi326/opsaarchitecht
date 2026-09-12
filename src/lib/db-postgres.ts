@@ -60,6 +60,7 @@ export interface DbSchema {
     status: string;
     createdAt: string;
   }>;
+  operational_findings?: any[];
 }
 
 // Local fallback is memory-only; production persistence uses Lovable Cloud.
@@ -184,6 +185,7 @@ function defaultDbStructure() {
       operational_interventions: [],
       operational_evidence: [],
       operational_decision_audits: [],
+      operational_findings: [],
   };
 }
 
@@ -322,6 +324,38 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             result: r.result,
             createdAt: r.created_at,
           }));
+        } else if (tableName === "operational_findings") {
+          rows = rows.map((r: any) => ({
+            id: r.id,
+            organizationId: r.organization_id,
+            sourceEvidence: r.source_evidence || r.sourceEvidence || "",
+            operatingContext: r.operating_context || r.operatingContext || "Core Enterprise",
+            process: r.process || "",
+            signal: r.signal || "",
+            category: r.category || "UNCLEAR_AUTHORITY",
+            severity: r.severity || "High",
+            businessImpact: r.business_impact || r.businessImpact || "",
+            owner: r.owner || "—",
+            decisionOwner: r.decision_owner || r.decisionOwner || "—",
+            decisionRight: r.decision_right || r.decisionRight || "—",
+            requiredAction: r.required_action || r.requiredAction || "",
+            status: r.status || "OPEN",
+            dueDate: r.due_date || r.dueDate || "",
+            escalationState: typeof r.escalation_state === "string" ? JSON.parse(r.escalation_state) : r.escalation_state || r.escalationState || { isEscalated: false },
+            targetOutcome: r.target_outcome || r.targetOutcome || "",
+            actualOutcome: r.actual_outcome || r.actualOutcome || "",
+            outcomeVariancePercent: r.outcome_variance_percent !== undefined ? Number(r.outcome_variance_percent) : r.outcomeVariancePercent || 0,
+            validationStatus: r.validation_status || r.validationStatus || "NOT_STARTED",
+            learningGenerated: r.learning_generated || r.learningGenerated || "",
+            policyOrRuleUpdate: r.policy_or_rule_update || r.policyOrRuleUpdate || "",
+            auditHistory: typeof r.audit_history === "string" ? JSON.parse(r.audit_history) : r.audit_history || r.auditHistory || [],
+            milestones: typeof r.milestones === "string" ? JSON.parse(r.milestones) : r.milestones || [],
+            sourceBottleneckId: r.source_bottleneck_id || r.sourceBottleneckId,
+            sourceOwnershipStep: r.source_ownership_step || r.sourceOwnershipStep,
+            costOfInactionAnnual: r.cost_of_inaction_annual || r.costOfInactionAnnual || 0,
+            createdAt: r.created_at || r.createdAt || new Date().toISOString(),
+            updatedAt: r.updated_at || r.updatedAt || new Date().toISOString(),
+          }));
         }
 
         // Custom filter checks
@@ -457,6 +491,63 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             db.ownership[idx][field] = params[0];
             db.ownership[idx].issue = "none";
           }
+        }
+      } else if (tableName === "operational_findings") {
+        if (!db.operational_findings) db.operational_findings = [];
+        const setMatch = cleanSql.match(/\bSET\s+/i);
+        const whereMatch = cleanSql.match(/\bWHERE\s+/i);
+        const setStart = setMatch ? setMatch.index! + setMatch[0].length : 0;
+        const whereStart = whereMatch ? whereMatch.index! : cleanSql.length;
+        const setPart = cleanSql.slice(setStart, whereStart);
+
+        const idMatch = cleanSql.match(/\bid\s*=\s*(\$\d+|'[^']*'|[\w-]+)/i);
+        let targetId = "";
+        if (idMatch) {
+          const raw = idMatch[1];
+          if (/^\$\d+$/.test(raw)) targetId = params[Number(raw.slice(1)) - 1];
+          else if (/^'.*'$/.test(raw)) targetId = raw.slice(1, -1);
+          else targetId = raw;
+        }
+
+        const orgMatch = cleanSql.match(/\borganization_id\s*=\s*(\$\d+|'[^']*'|[\w-]+)/i);
+        let targetOrg = "";
+        if (orgMatch) {
+          const raw = orgMatch[1];
+          if (/^\$\d+$/.test(raw)) targetOrg = params[Number(raw.slice(1)) - 1];
+          else if (/^'.*'$/.test(raw)) targetOrg = raw.slice(1, -1);
+          else targetOrg = raw;
+        }
+
+        const idx = db.operational_findings.findIndex(
+          (x: any) => x.id === targetId && (!targetOrg || x.organization_id === targetOrg),
+        );
+        if (idx !== -1) {
+          for (const assign of setPart.split(/,(?![^(]*\))/)) {
+            const m = assign.trim().match(/^(\w+)\s*=\s*([\s\S]+)$/);
+            if (!m) continue;
+            const col = m[1].trim();
+            const raw = m[2].trim();
+            let value: any;
+            if (/^\$\d+$/.test(raw)) value = params[Number(raw.slice(1)) - 1];
+            else if (/^'.*'$/.test(raw)) value = raw.slice(1, -1);
+            else if (/^-?\d+(\.\d+)?$/.test(raw)) value = Number(raw);
+            else value = raw;
+            if (["escalation_state", "audit_history", "milestones"].includes(col) && typeof value === "string") {
+              try { value = JSON.parse(value); } catch {}
+            }
+            db.operational_findings[idx][col] = value;
+            if (col === "actual_outcome") db.operational_findings[idx].actualOutcome = value;
+            if (col === "actualOutcome") db.operational_findings[idx].actual_outcome = value;
+            if (col === "outcome_variance_percent") db.operational_findings[idx].outcomeVariancePercent = value;
+            if (col === "outcomeVariancePercent") db.operational_findings[idx].outcome_variance_percent = value;
+            if (col === "validation_status") db.operational_findings[idx].validationStatus = value;
+            if (col === "validationStatus") db.operational_findings[idx].validation_status = value;
+            if (col === "learning_generated") db.operational_findings[idx].learningGenerated = value;
+            if (col === "learningGenerated") db.operational_findings[idx].learning_generated = value;
+            if (col === "policy_or_rule_update") db.operational_findings[idx].policyOrRuleUpdate = value;
+            if (col === "policyOrRuleUpdate") db.operational_findings[idx].policy_or_rule_update = value;
+          }
+          db.operational_findings[idx].updated_at = new Date().toISOString();
         }
       }
       await saveJsonDb(db);
@@ -831,6 +922,76 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           audited_at: new Date().toISOString(),
         };
         db.operational_decision_audits.push(record);
+        await saveJsonDb(db);
+        return { rows: [{ id: record.id }], rowCount: 1 };
+      } else if (tableName === "operational_findings") {
+        const colsMatch = cleanSql.match(/INSERT\s+INTO\s+operational_findings\s*\(([^)]+)\)/i);
+        const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
+        const recordId = (params && typeof params[0] === "string" && params[0].startsWith("opfind-")) ? params[0] : `opfind-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const record: any = {
+          id: recordId,
+          organization_id: "",
+          source_evidence: "",
+          operating_context: "Core Enterprise",
+          process: "",
+          signal: "",
+          category: "UNCLEAR_AUTHORITY",
+          severity: "High",
+          business_impact: "",
+          owner: "—",
+          decision_owner: "—",
+          decision_right: "—",
+          required_action: "",
+          status: "OPEN",
+          due_date: "",
+          escalation_state: { isEscalated: false },
+          target_outcome: "",
+          actual_outcome: "",
+          outcome_variance_percent: 0,
+          validation_status: "NOT_STARTED",
+          learning_generated: "",
+          policy_or_rule_update: "",
+          audit_history: [],
+          milestones: [],
+          source_bottleneck_id: null,
+          source_ownership_step: null,
+          cost_of_inaction_annual: 0,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+
+        if (colsMatch && valsMatch) {
+          const cols = colsMatch[1].split(",").map((c) => c.trim());
+          const vals = valsMatch[1].split(",").map((v) => v.trim());
+          cols.forEach((col, i) => {
+            const raw = vals[i];
+            if (raw === undefined) return;
+            let val: any;
+            if (/^\$\d+$/.test(raw)) {
+              val = params[Number(raw.slice(1)) - 1];
+            } else if (/^'.*'$/.test(raw)) {
+              val = raw.slice(1, -1);
+            } else if (/^-?\d+(\.\d+)?$/.test(raw)) {
+              val = Number(raw);
+            } else {
+              val = raw;
+            }
+            if (["escalation_state", "audit_history", "milestones"].includes(col) && typeof val === "string") {
+              try { val = JSON.parse(val); } catch {}
+            }
+            record[col] = val;
+          });
+        }
+
+        if (!db.operational_findings) {
+          db.operational_findings = [];
+        }
+        const existingIdx = db.operational_findings.findIndex((x: any) => x.id === record.id);
+        if (existingIdx !== -1) {
+          db.operational_findings[existingIdx] = { ...db.operational_findings[existingIdx], ...record, updated_at: new Date().toISOString() };
+        } else {
+          db.operational_findings.push(record);
+        }
         await saveJsonDb(db);
         return { rows: [{ id: record.id }], rowCount: 1 };
       }

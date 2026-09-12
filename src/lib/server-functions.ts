@@ -9,6 +9,8 @@ import {
   normalizeEmail,
 } from "./auth-helpers";
 import { triggerAutomation } from "./automation-engine";
+import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
+import type { OperationalFinding } from "./findings/types";
 
 // Helper to pre-populate fresh templates for a new organization
 async function initializeOrgTemplates(orgId: string) {
@@ -409,6 +411,72 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     [ctx.organizationId],
   );
 
+  let findRes = await query(
+    "SELECT * FROM operational_findings WHERE organization_id = $1 ORDER BY created_at DESC",
+    [ctx.organizationId],
+  );
+
+  let operationalFindings = findRes.rows;
+  if (operationalFindings.length === 0) {
+    const synthesized = synthesizeOperationalFindings(
+      ctx.organizationId,
+      botRes.rows,
+      ownRes.rows,
+      diagRes.rows,
+      intRes.rows,
+    );
+    for (const f of synthesized) {
+      await query(
+        `INSERT INTO operational_findings (
+          id, organization_id, source_evidence, operating_context, process, signal,
+          category, severity, business_impact, owner, decision_owner, decision_right,
+          required_action, status, due_date, escalation_state, target_outcome, actual_outcome,
+          outcome_variance_percent, validation_status, learning_generated, policy_or_rule_update,
+          audit_history, milestones, source_bottleneck_id, source_ownership_step, cost_of_inaction_annual,
+          created_at, updated_at
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29
+        )`,
+        [
+          f.id,
+          f.organizationId,
+          f.sourceEvidence,
+          f.operatingContext,
+          f.process,
+          f.signal,
+          f.category,
+          f.severity,
+          f.businessImpact,
+          f.owner,
+          f.decisionOwner,
+          f.decisionRight,
+          f.requiredAction,
+          f.status,
+          f.dueDate,
+          JSON.stringify(f.escalationState),
+          f.targetOutcome,
+          f.actualOutcome || "",
+          f.outcomeVariancePercent || 0,
+          f.validationStatus,
+          f.learningGenerated || "",
+          f.policyOrRuleUpdate || "",
+          JSON.stringify(f.auditHistory),
+          JSON.stringify(f.milestones),
+          f.sourceBottleneckId || null,
+          f.sourceOwnershipStep || null,
+          f.costOfInactionAnnual || 0,
+          f.createdAt,
+          f.updatedAt,
+        ],
+      );
+    }
+    const freshRes = await query(
+      "SELECT * FROM operational_findings WHERE organization_id = $1 ORDER BY created_at DESC",
+      [ctx.organizationId],
+    );
+    operationalFindings = freshRes.rows;
+  }
+
   return {
     authenticated: true,
     company: {
@@ -429,6 +497,7 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     operational_interventions: intRes.rows,
     operational_evidence: evidRes.rows,
     operational_decision_audits: auditRes.rows,
+    operational_findings: operationalFindings,
   };
 });
 
@@ -450,6 +519,7 @@ export const resetDatabase = createServerFn({ method: "POST" }).handler(async ()
     await query("DELETE FROM operational_interventions WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM operational_evidence WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM operational_decision_audits WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM operational_findings WHERE organization_id = $1", [ctx.organizationId]);
 
     // Reset assessment metadata (organisation name is kept)
     await query(
@@ -1417,6 +1487,175 @@ export const saveDecisionAudit = createServerFn({ method: "POST" })
     );
 
     return { success: true, id: res.rows[0]?.id };
+  });
+
+export const getOperationalFindings = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) return [];
+  const state = await getDbState();
+  return state?.operational_findings || [];
+});
+
+export const saveOperationalFinding = createServerFn({ method: "POST" })
+  .validator((d: { finding: any }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+    const f = data.finding;
+    const now = new Date().toISOString();
+    const id = f.id || `opfind-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    
+    const auditHistory = Array.isArray(f.auditHistory) ? [...f.auditHistory] : [];
+    auditHistory.push(createAuditEntry(
+      ctx.userEmail || "Operational Lead",
+      "Operational Finding Updated / Saved",
+      `Status: ${f.status || 'OPEN'}. Owner: ${f.owner || '—'}.`
+    ));
+
+    const milestones = f.milestones && f.milestones.length > 0 ? f.milestones : createMilestonesForFinding(now);
+
+    const res = await query(
+      `INSERT INTO operational_findings (
+        id, organization_id, source_evidence, operating_context, process, signal,
+        category, severity, business_impact, owner, decision_owner, decision_right,
+        required_action, status, due_date, escalation_state, target_outcome, actual_outcome,
+        outcome_variance_percent, validation_status, learning_generated, policy_or_rule_update,
+        audit_history, milestones, source_bottleneck_id, source_ownership_step, cost_of_inaction_annual,
+        created_at, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29
+      ) RETURNING id`,
+      [
+        id,
+        ctx.organizationId,
+        f.sourceEvidence || "",
+        f.operatingContext || "Core Enterprise",
+        f.process || "",
+        f.signal || "",
+        f.category || "UNCLEAR_AUTHORITY",
+        f.severity || "High",
+        f.businessImpact || "",
+        f.owner || "—",
+        f.decisionOwner || "—",
+        f.decisionRight || "—",
+        f.requiredAction || "",
+        f.status || "OPEN",
+        f.dueDate || "",
+        JSON.stringify(f.escalationState || { isEscalated: false }),
+        f.targetOutcome || "",
+        f.actualOutcome || "",
+        f.outcomeVariancePercent || 0,
+        f.validationStatus || "NOT_STARTED",
+        f.learningGenerated || "",
+        f.policyOrRuleUpdate || "",
+        JSON.stringify(auditHistory),
+        JSON.stringify(milestones),
+        f.sourceBottleneckId || null,
+        f.sourceOwnershipStep || null,
+        f.costOfInactionAnnual || 0,
+        f.createdAt || now,
+        now,
+      ],
+    );
+    return { success: true, id: res.rows[0]?.id || id };
+  });
+
+export const updateFindingStatus = createServerFn({ method: "POST" })
+  .validator((d: { id: string; status: any; notes?: string; actor?: string }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const existingRes = await query("SELECT * FROM operational_findings WHERE id = $1 AND organization_id = $2", [data.id, ctx.organizationId]);
+    if (existingRes.rowCount === 0) throw new Error("Finding not found");
+    const existing = existingRes.rows[0];
+
+    const auditHistory = Array.isArray(existing.auditHistory) ? [...existing.auditHistory] : [];
+    auditHistory.push(createAuditEntry(
+      data.actor || ctx.userEmail || "Operations Lead",
+      `Lifecycle status transitioned to ${data.status}`,
+      data.notes || `Updated via Attention Queue follow-through`,
+      "status",
+      existing.status,
+      data.status
+    ));
+
+    await query(
+      `UPDATE operational_findings SET status = $1, audit_history = $2, updated_at = $3 WHERE id = $4 AND organization_id = $5`,
+      [data.status, JSON.stringify(auditHistory), new Date().toISOString(), data.id, ctx.organizationId]
+    );
+
+    return { success: true };
+  });
+
+export const recordFindingOutcomeAndLearning = createServerFn({ method: "POST" })
+  .validator((d: {
+    id: string;
+    actualOutcome: string;
+    outcomeVariancePercent?: number;
+    validationStatus: any;
+    learningGenerated: string;
+    policyOrRuleUpdate?: string;
+  }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const existingRes = await query("SELECT * FROM operational_findings WHERE id = $1 AND organization_id = $2", [data.id, ctx.organizationId]);
+    if (existingRes.rowCount === 0) throw new Error("Finding not found");
+    const existing = existingRes.rows[0];
+
+    const auditHistory = Array.isArray(existing.auditHistory) ? [...existing.auditHistory] : [];
+    auditHistory.push(createAuditEntry(
+      ctx.userEmail || "Executive Reviewer",
+      `Outcome Validated & Institutional Learning Recorded`,
+      `Validation: ${data.validationStatus}. Variance: ${data.outcomeVariancePercent || 0}%. Policy: ${data.policyOrRuleUpdate || 'Standard Operating Procedure updated.'}`,
+    ));
+
+    const milestones = Array.isArray(existing.milestones) ? [...existing.milestones] : createMilestonesForFinding();
+    if (data.validationStatus === "VALIDATED" || data.validationStatus === "PARTIALLY_VALIDATED") {
+      const m60 = milestones.find((m: any) => m.targetDay === 60);
+      if (m60) {
+        m60.status = "COMPLETED";
+        m60.evidenceNotes = `Outcome confirmed: ${data.actualOutcome}`;
+      }
+      const m90 = milestones.find((m: any) => m.targetDay === 90);
+      if (m90 && data.learningGenerated) {
+        m90.status = "COMPLETED";
+        m90.evidenceNotes = `Learnings codified: ${data.learningGenerated}`;
+      }
+    }
+
+    const nextStatus = data.validationStatus === "VALIDATED" ? "LEARNED" : "OUTCOME_PENDING";
+
+    await query(
+      `UPDATE operational_findings SET
+        actual_outcome = $1,
+        outcome_variance_percent = $2,
+        validation_status = $3,
+        learning_generated = $4,
+        policy_or_rule_update = $5,
+        status = $6,
+        audit_history = $7,
+        milestones = $8,
+        updated_at = $9
+      WHERE id = $10 AND organization_id = $11`,
+      [
+        data.actualOutcome,
+        data.outcomeVariancePercent || 0,
+        data.validationStatus,
+        data.learningGenerated,
+        data.policyOrRuleUpdate || "",
+        nextStatus,
+        JSON.stringify(auditHistory),
+        JSON.stringify(milestones),
+        new Date().toISOString(),
+        data.id,
+        ctx.organizationId,
+      ]
+    );
+
+    return { success: true };
   });
 
 

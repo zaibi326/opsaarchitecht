@@ -4,8 +4,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScorePanel } from "@/components/score-panel";
 import { ReadinessGate } from "@/components/readiness-gate";
-import { getDbState, updateCompany, resetDatabase } from "@/lib/api";
-import { computeMetrics, type RoleKey } from "@/lib/scoring";
+import { OperationalAttentionQueue } from "@/components/operational-attention-queue";
+import { CommercialProductJourney } from "@/components/commercial-product-journey";
+import { EvidenceTraceabilityModal } from "@/components/evidence-traceability-modal";
+import {
+  getDbState,
+  updateCompany,
+  resetDatabase,
+  updateFindingStatus,
+  recordFindingOutcomeAndLearning,
+  saveOperationalFinding,
+} from "@/lib/api";
+import { computeMetrics, explainScoreTrace, type RoleKey } from "@/lib/scoring";
+import type { ScoreEvidenceTrace } from "@/lib/findings/types";
 import { toast } from "sonner";
 import {
   BarChart,
@@ -71,6 +82,8 @@ export function Dashboard() {
   const [mounted, setMounted] = useState(false);
   const [editing, setEditing] = useState(false);
   const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
+  const [selectedTrace, setSelectedTrace] = useState<ScoreEvidenceTrace | null>(null);
+  const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
 
   // Form states for company editing
   const [companyName, setCompanyName] = useState("");
@@ -131,6 +144,13 @@ export function Dashboard() {
       toast.error("Failed to reset database.");
     },
   });
+
+  const handleOpenTrace = (metricKey: string) => {
+    if (!dbState) return;
+    const trace = explainScoreTrace(metricKey, dbState);
+    setSelectedTrace(trace);
+    setIsTraceModalOpen(true);
+  };
 
   if (isLoading || !dbState) {
     return (
@@ -308,6 +328,38 @@ export function Dashboard() {
             </button>
           </form>
         )}
+
+        {/* Continuous Operational Attention Queue (What Needs Attention Now) */}
+        <OperationalAttentionQueue
+          findings={dbState?.operational_findings || []}
+          activeRole={activeRole}
+          onRoleChange={(role) => {
+            setActiveRole(role);
+            localStorage.setItem("executive_role", role);
+            window.dispatchEvent(new Event("executive_role_changed"));
+          }}
+          onUpdateStatus={async (id, status, notes, actor) => {
+            await updateFindingStatus(id, status, notes, actor);
+            await queryClient.invalidateQueries({ queryKey: ["dbState"] });
+            toast.success(`Operational finding status transitioned to ${status}`);
+          }}
+          onRecordOutcome={async (data) => {
+            await recordFindingOutcomeAndLearning(data);
+            await queryClient.invalidateQueries({ queryKey: ["dbState"] });
+            toast.success("Outcome validated and institutional learning saved.");
+          }}
+          onSaveFinding={async (finding) => {
+            await saveOperationalFinding(finding);
+            await queryClient.invalidateQueries({ queryKey: ["dbState"] });
+            toast.success("Operational finding promoted to attention queue.");
+          }}
+          onRefresh={async () => {
+            await queryClient.refetchQueries({ queryKey: ["dbState"] });
+          }}
+        />
+
+        {/* Commercial Product Journey (13-Step Operational Architecture) */}
+        <CommercialProductJourney dbState={dbState} computedMetrics={computed} />
 
         {/* Executive Hierarchy & Mandate Banner */}
         <section className="panel p-6 bg-card/70 border-l-4 border-l-accent space-y-4 shadow-sm">
@@ -1172,46 +1224,55 @@ export function Dashboard() {
               label="1. Operational Reality"
               score={computed.healthScore}
               note="Ground-truth process alignment."
+              onViewEvidence={() => handleOpenTrace("health")}
             />
             <ScorePanel
               label="2. Signal Health"
               score={computed.operatingModelHealth.signalHealth}
               note="Telemetry & detection latency."
+              onViewEvidence={() => handleOpenTrace("health")}
             />
             <ScorePanel
               label="3. Decision Health"
               score={decisionQual.score}
               note="RACI decision velocity."
+              onViewEvidence={() => handleOpenTrace("decision")}
             />
             <ScorePanel
               label="4. Governance / Ownership"
               score={computed.operatingModelHealth.ownershipHealth}
               note="Single-named role coverage."
+              onViewEvidence={() => handleOpenTrace("ownership")}
             />
             <ScorePanel
               label="5. Workflow Health"
               score={computed.operatingModelHealth.workflowHealth}
               note="Mapped path efficiency."
+              onViewEvidence={() => handleOpenTrace("workflow")}
             />
             <ScorePanel
               label="6. Outcome Health"
               score={Math.min(100, Math.round(55 + (dbState.remediation_completed.length * 12)))}
               note="Validated operational impact."
+              onViewEvidence={() => handleOpenTrace("health")}
             />
             <ScorePanel
               label="7. Resilience Health"
               score={Math.max(20, Math.round(100 - (gov.criticalRisksCount * 18)))}
               note="Capability vs person rescue."
+              onViewEvidence={() => handleOpenTrace("health")}
             />
             <ScorePanel
               label="8. AI Readiness"
               score={computed.readinessScore}
               note="Gate threshold: 65."
+              onViewEvidence={() => handleOpenTrace("readiness")}
             />
             <ScorePanel
               label="9. Model Readiness"
               score={Math.round((computed.readinessScore * 0.35) + (computed.healthScore * 0.25) + (decisionQual.score * 0.2) + (computed.operatingModelHealth.ownershipHealth * 0.2))}
               note="Composite operating maturity."
+              onViewEvidence={() => handleOpenTrace("readiness")}
             />
           </div>
         </section>
@@ -1323,6 +1384,12 @@ export function Dashboard() {
           </div>
         </section>
       </div>
+
+      <EvidenceTraceabilityModal
+        isOpen={isTraceModalOpen}
+        onClose={() => setIsTraceModalOpen(false)}
+        trace={selectedTrace}
+      />
     </AppShell>
   );
 }

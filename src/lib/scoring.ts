@@ -1,5 +1,6 @@
 import type { DbSchema } from "./db-postgres";
 import { band, type Band } from "./ops-data";
+import type { ScoreEvidenceTrace, ScoreEvidenceFactor } from "./findings/types";
 
 export interface DecisionDriver {
   title: string;
@@ -522,11 +523,11 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       id: `risk-bottleneck-${b.id || idx}`,
       title: b.title,
       level: b.priority === "Critical" ? "High" : b.priority === "High" ? "Medium" : "Low",
-      category: b.category.includes("Manual") || b.category.includes("Duplicate") ? "Data" : "Workflow",
-      businessImpact: b.impact,
-      affectedDepartment: b.category.includes("Sales") ? "Sales" : "Operations",
+      category: (b.category || "").includes("Manual") || (b.category || "").includes("Duplicate") ? "Data" : "Workflow",
+      businessImpact: b.impact || "Operational latency",
+      affectedDepartment: (b.category || "").includes("Sales") ? "Sales" : "Operations",
       owner: "Department Lead",
-      recommendedAction: b.recommendation,
+      recommendedAction: b.recommendation || "Remediate bottleneck",
       costOfInaction: `£${Math.round(headcount * 220).toLocaleString()}/year operational impact`,
       trend: b.priority === "Critical" ? "Increasing" : "Stable",
     });
@@ -916,6 +917,334 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
     operatingModelHealth,
     executiveAttentionQueue,
     evidenceQuality,
+  };
+}
+
+export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenceTrace {
+  const metrics = computeMetrics(dbState);
+  const diagnostics: any[] = dbState?.diagnostics || [];
+  const ownership: any[] = dbState?.ownership || [];
+  const bottlenecks: any[] = dbState?.custom_bottlenecks || [];
+  const activeBottlenecks = bottlenecks.filter((b) => !b.resolved);
+  const workflowNodes: any[] = dbState?.workflow_nodes || [];
+
+  const rawKey = (metricKey || "readiness").toLowerCase().replace(/[-_]/g, "");
+
+  const nowStr = new Date().toISOString();
+  const duplicateNodeFlags = workflowNodes.filter((n) => n.flag === "duplicate").length;
+  const delayNodeFlags = workflowNodes.filter((n) => n.flag === "delay" || n.flag === "no-owner").length;
+
+  const ownershipGaps = ownership
+    .filter((o) => o.issue && o.issue !== "none")
+    .map((o) => `${o.step} (${o.issue})`);
+
+  const decisionConflicts = ownership
+    .filter((o) => o.issue && (o.issue.includes("conflict") || o.issue.includes("multiple")))
+    .map((o) => `${o.step} (Disputed authority)`);
+
+  const affectedProcesses = Array.from(
+    new Set([
+      ...activeBottlenecks.map((b) => b.title.split(" - ")[0] || b.title),
+      ...ownership.filter((o) => o.issue && o.issue !== "none").map((o) => o.step),
+    ]),
+  );
+
+  // 1. AI READINESS SCORE
+  if (rawKey.includes("readiness")) {
+    const factors: ScoreEvidenceFactor[] = metrics.dimensions.map((d) => ({
+      name: d.label,
+      weightPercent: 12.5,
+      impactScore: d.score,
+      description: d.comment,
+      isPositive: d.score >= 65,
+    }));
+
+    const contributingEvidence = [
+      ...activeBottlenecks.map((b) => ({
+        source: `Bottleneck: ${b.title}`,
+        finding: b.impact || b.rootCause || "Operational execution friction",
+        severity: (b.priority === "High" ? "Critical" : "High") as "Critical" | "High",
+        linkTo: "/bottlenecks",
+      })),
+      ...ownership
+        .filter((o) => o.issue && o.issue !== "none")
+        .map((o) => ({
+          source: `RACI Handoff: ${o.step}`,
+          finding: `Governance issue: ${o.issue}. Missing single accountable authority.`,
+          severity: "High" as const,
+          linkTo: "/ownership",
+        })),
+    ];
+
+    const isReady = metrics.isAiReady;
+    return {
+      metricKey: "readinessScore",
+      metricLabel: "Operational AI Readiness Score",
+      currentScore: metrics.readinessScore,
+      band: band(metrics.readinessScore),
+      plainEnglishExplanation: isReady
+        ? `This operating environment scored ${metrics.readinessScore}/100, crossing the 65 threshold for selective automation. Core ownership and decision structures are sufficiently stabilized.`
+        : `This operating environment scored ${metrics.readinessScore}/100 (below the 65 gate). Automating now carries high failure risk because foundational decision rights, RACI lines, or data silos remain unaddressed.`,
+      mathematicalFormula: "Readiness = round( (Structure + Ownership + Documentation + Data + Workflow + Decision + Stability + Human Adoption) / 8 )",
+      factors,
+      contributingEvidence,
+      affectedProcesses,
+      ownershipGapsIdentified: ownershipGaps,
+      decisionAuthorityConflicts: decisionConflicts,
+      relevantSignalsOrCases: [
+        "Readiness gate threshold = 65/100",
+        `Active bottlenecks contributing drag: ${activeBottlenecks.length}`,
+        `Unresolved RACI friction points: ${ownershipGaps.length}`,
+      ],
+      recommendationTriggered: isReady
+        ? "Proceed with bounded pilot automations on well-defined steps with designated human escalation boundaries."
+        : "Halt automation rollout; clear identified RACI conflicts and decision bottlenecks first.",
+      recommendationWhy: isReady
+        ? "Automating verified processes yields immediate cycle time reduction with minimal risk of uncontrolled exceptions."
+        : "Automating an unowned or fragmented process accelerates error propagation and amplifies institutional liability.",
+      isRealCalculatedData: true,
+      evaluatedAt: nowStr,
+    };
+  }
+
+  // 2. OWNERSHIP SCORE
+  if (rawKey.includes("ownership")) {
+    const totalRaciSteps = ownership.length;
+    const stepsWithClearOwners = ownership.filter(
+      (row) =>
+        row.processOwner !== "—" &&
+        row.decisionOwner !== "—" &&
+        (row.issue === "none" || !row.issue),
+    ).length;
+
+    const unownedCount = ownership.filter(
+      (row) =>
+        row.issue === "no-owner" ||
+        row.issue === "unclear-decision-rights" ||
+        row.processOwner === "—" ||
+        row.decisionOwner === "—",
+    ).length;
+
+    const conflictingCount = ownership.filter(
+      (row) => row.issue === "conflicting" || row.issue === "multiple" || row.issue === "multiple-accountable",
+    ).length;
+
+    const factors: ScoreEvidenceFactor[] = [
+      {
+        name: "Steps With Clear Single Owners",
+        weightPercent: 60,
+        impactScore: stepsWithClearOwners,
+        description: `${stepsWithClearOwners} of ${totalRaciSteps} operational steps have unambiguous named process and decision owners.`,
+        isPositive: true,
+      },
+      {
+        name: "Unowned or Missing Authority Steps",
+        weightPercent: 25,
+        impactScore: -unownedCount * 15,
+        description: `${unownedCount} steps lack a named responsible or accountable owner, causing unhandled exceptions.`,
+        isPositive: unownedCount === 0,
+      },
+      {
+        name: "Conflicting / Split Authority",
+        weightPercent: 15,
+        impactScore: -conflictingCount * 20,
+        description: `${conflictingCount} steps suffer from split accountability or multiple competing approvers.`,
+        isPositive: conflictingCount === 0,
+      },
+    ];
+
+    return {
+      metricKey: "ownershipScore",
+      metricLabel: "RACI & Ownership Integrity",
+      currentScore: metrics.ownershipScore,
+      band: band(metrics.ownershipScore),
+      plainEnglishExplanation: `RACI integrity is measured at ${metrics.ownershipScore}%. There are ${unownedCount} unowned steps and ${conflictingCount} split authority conflicts out of ${totalRaciSteps} mapped steps.`,
+      mathematicalFormula: "RACI Ownership % = round( (Steps with designated process & decision owner with no conflict / Total Steps) * 100 )",
+      factors,
+      contributingEvidence: ownership
+        .filter((o) => o.issue && o.issue !== "none")
+        .map((o) => ({
+          source: `RACI Matrix: ${o.step}`,
+          finding: `Issue: ${o.issue}. Process Owner: ${o.processOwner || '—'}, Decision Owner: ${o.decisionOwner || '—'}.`,
+          severity: "High" as const,
+          linkTo: "/ownership",
+        })),
+      affectedProcesses,
+      ownershipGapsIdentified: ownershipGaps,
+      decisionAuthorityConflicts: decisionConflicts,
+      relevantSignalsOrCases: [
+        `Mapped steps: ${totalRaciSteps}`,
+        `Clean handoffs: ${stepsWithClearOwners}`,
+      ],
+      recommendationTriggered: "Codify single accountable decision rights across all disputed steps.",
+      recommendationWhy: "Processes without a single designated authority freeze during unexpected exceptions and resist automation.",
+      isRealCalculatedData: true,
+      evaluatedAt: nowStr,
+    };
+  }
+
+  // 3. DECISION QUALITY SCORE
+  if (rawKey.includes("decision")) {
+    const decisionBottlenecks = activeBottlenecks.filter(
+      (b) => b.category === "Repeated meetings" || b.category === "Repeated approvals",
+    ).length;
+
+    const factors: ScoreEvidenceFactor[] = [
+      {
+        name: "Baseline Score",
+        weightPercent: 100,
+        impactScore: 100,
+        description: "Initial perfect governance baseline.",
+        isPositive: true,
+      },
+      {
+        name: "Approval & Meeting Bottlenecks",
+        weightPercent: 30,
+        impactScore: -decisionBottlenecks * 12,
+        description: `${decisionBottlenecks} recurring bottlenecks tied to duplicate sign-offs or consensus loops.`,
+        isPositive: decisionBottlenecks === 0,
+      },
+      {
+        name: "Split Authority Conflicts",
+        weightPercent: 30,
+        impactScore: -decisionConflicts.length * 12,
+        description: `${decisionConflicts.length} steps with contested decision authority.`,
+        isPositive: decisionConflicts.length === 0,
+      },
+      {
+        name: "Duplicate Workflow Approvals",
+        weightPercent: 20,
+        impactScore: -duplicateNodeFlags * 10,
+        description: `${duplicateNodeFlags} redundant approval steps mapped in operational workflow.`,
+        isPositive: duplicateNodeFlags === 0,
+      },
+    ];
+
+    return {
+      metricKey: "decisionScore",
+      metricLabel: "Decision Quality & Authority Flow",
+      currentScore: metrics.decisionScore,
+      band: band(metrics.decisionScore),
+      plainEnglishExplanation: `Decision Flow scored ${metrics.decisionScore}/100. Friction is driven by ${decisionBottlenecks} approval bottlenecks and ${decisionConflicts.length} authority conflicts.`,
+      mathematicalFormula: "Decision = clamp(15..100, 100 - (conflicts * 12) - (unowned * 10) - (duplicate approvals * 10) - (decision bottlenecks * 12) - (missing diagnostics * 25))",
+      factors,
+      contributingEvidence: activeBottlenecks
+        .filter((b) => b.category === "Repeated meetings" || b.category === "Repeated approvals")
+        .map((b) => ({
+          source: `Decision Bottleneck: ${b.title}`,
+          finding: b.impact || "Recurring delay in operational authorization.",
+          severity: "High" as const,
+          linkTo: "/bottlenecks",
+        })),
+      affectedProcesses,
+      ownershipGapsIdentified: ownershipGaps,
+      decisionAuthorityConflicts: decisionConflicts,
+      relevantSignalsOrCases: [
+        `Redundant approval nodes: ${duplicateNodeFlags}`,
+        `Unowned decision gates: ${ownershipGaps.length}`,
+      ],
+      recommendationTriggered: "Establish delegated dollar-value and operational decision thresholds.",
+      recommendationWhy: "Delegating authority to frontline leads with clear upper boundaries removes consensus drag and unblocks throughput.",
+      isRealCalculatedData: true,
+      evaluatedAt: nowStr,
+    };
+  }
+
+  // 4. WORKFLOW CLARITY SCORE
+  if (rawKey.includes("workflow")) {
+    const factors: ScoreEvidenceFactor[] = [
+      {
+        name: "Baseline Flow",
+        weightPercent: 100,
+        impactScore: 100,
+        description: "Fully streamlined ideal workflow path.",
+        isPositive: true,
+      },
+      {
+        name: "Duplicate Routing Nodes",
+        weightPercent: 40,
+        impactScore: -duplicateNodeFlags * 15,
+        description: `${duplicateNodeFlags} duplicate nodes detected in mapped workflow.`,
+        isPositive: duplicateNodeFlags === 0,
+      },
+      {
+        name: "Delay / Unowned Nodes",
+        weightPercent: 30,
+        impactScore: -delayNodeFlags * 10,
+        description: `${delayNodeFlags} nodes flagged as delay points or unowned steps.`,
+        isPositive: delayNodeFlags === 0,
+      },
+      {
+        name: "Active Handoff Bottlenecks",
+        weightPercent: 30,
+        impactScore: -activeBottlenecks.filter((b) => b.category === "Repeated approvals" || b.category === "Shadow processes").length * 10,
+        description: "Bottlenecks causing workarounds and delayed handoffs.",
+        isPositive: activeBottlenecks.length === 0,
+      },
+    ];
+
+    return {
+      metricKey: "workflowScore",
+      metricLabel: "Workflow Clarity & Efficiency",
+      currentScore: metrics.workflowScore,
+      band: band(metrics.workflowScore),
+      plainEnglishExplanation: `Workflow clarity is calculated at ${metrics.workflowScore}/100 based on ${workflowNodes.length} mapped steps, ${duplicateNodeFlags} duplicate handoffs, and ${delayNodeFlags} delay points.`,
+      mathematicalFormula: "Workflow = clamp(10..100, 100 - (duplicate nodes * 15) - (delay nodes * 10) - (handoff bottlenecks * 10))",
+      factors,
+      contributingEvidence: workflowNodes
+        .filter((n) => n.flag && n.flag !== "none")
+        .map((n) => ({
+          source: `Workflow Node: ${n.label}`,
+          finding: `Flagged as "${n.flag}": ${n.description || 'Process execution delay point.'}`,
+          severity: "Medium" as const,
+          linkTo: "/workflow",
+        })),
+      affectedProcesses,
+      ownershipGapsIdentified: ownershipGaps,
+      decisionAuthorityConflicts: decisionConflicts,
+      relevantSignalsOrCases: [
+        `Mapped workflow nodes: ${workflowNodes.length}`,
+        `Duplicate checkpoints: ${duplicateNodeFlags}`,
+      ],
+      recommendationTriggered: "Prune redundant handoffs and automate sequential handoff notifications.",
+      recommendationWhy: "Simplifying the core execution path cuts friction before deploying automated workflows.",
+      isRealCalculatedData: true,
+      evaluatedAt: nowStr,
+    };
+  }
+
+  // 5. OPERATIONAL HEALTH SCORE / FALLBACK
+  return {
+    metricKey: "healthScore",
+    metricLabel: "Overall Operational Health",
+    currentScore: metrics.healthScore,
+    band: band(metrics.healthScore),
+    plainEnglishExplanation: `Overall organizational operating health stands at ${metrics.healthScore}/100, synthesized across 7 diagnostic dimensions including Ownership (${metrics.ownershipScore}%), Workflow (${metrics.workflowScore}%), and Decision Quality (${metrics.decisionScore}%).`,
+    mathematicalFormula: "Health = round( sum(Primary Dimension Scores) / Dimension Count )",
+    factors: metrics.dimensions.slice(0, 5).map((d) => ({
+      name: d.label,
+      weightPercent: 20,
+      impactScore: d.score,
+      description: d.comment,
+      isPositive: d.score >= 60,
+    })),
+    contributingEvidence: activeBottlenecks.map((b) => ({
+      source: `Bottleneck: ${b.title}`,
+      finding: b.impact || "Operational cost friction.",
+      severity: "High" as const,
+      linkTo: "/bottlenecks",
+    })),
+    affectedProcesses,
+    ownershipGapsIdentified: ownershipGaps,
+    decisionAuthorityConflicts: decisionConflicts,
+    relevantSignalsOrCases: [
+      `Active operational bottlenecks: ${activeBottlenecks.length}`,
+      `RACI friction points: ${ownershipGaps.length}`,
+    ],
+    recommendationTriggered: "Execute prioritized follow-through queue to lift overall operating health.",
+    recommendationWhy: "Lifting operational health unlocks enterprise capacity and insulates teams from exception cascades.",
+    isRealCalculatedData: true,
+    evaluatedAt: nowStr,
   };
 }
 
