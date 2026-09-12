@@ -97,10 +97,11 @@ async function initializeOrgTemplates(orgId: string) {
   }
 
   const defaultNodes = [
-    { id: "n1", label: "Lead captured", layer: "Information Flow", x: 32, y: 32 },
+    { id: "n1", label: "Lead captured", department: "Sales", layer: "Information Flow", x: 32, y: 32 },
     {
       id: "n2",
       label: "Quote prepared",
+      department: "Sales",
       layer: "Information Flow",
       x: 250,
       y: 32,
@@ -109,6 +110,7 @@ async function initializeOrgTemplates(orgId: string) {
     {
       id: "n3",
       label: "Pricing approval",
+      department: "Sales",
       layer: "Approval Flow",
       x: 468,
       y: 32,
@@ -117,6 +119,7 @@ async function initializeOrgTemplates(orgId: string) {
     {
       id: "n4",
       label: "Finance re-approval",
+      department: "Sales",
       layer: "Approval Flow",
       x: 686,
       y: 32,
@@ -125,20 +128,21 @@ async function initializeOrgTemplates(orgId: string) {
     {
       id: "n5",
       label: "Order entered in SAP",
+      department: "Sales",
       layer: "Information Flow",
       x: 32,
       y: 196,
       flag: "no-owner",
     },
-    { id: "n6", label: "Production scheduled", layer: "Decision Flow", x: 250, y: 196 },
-    { id: "n7", label: "Dispatch confirmed", layer: "Information Flow", x: 468, y: 196 },
-    { id: "n8", label: "Invoice raised", layer: "Approval Flow", x: 686, y: 196, flag: "delay" },
+    { id: "n6", label: "Production scheduled", department: "Sales", layer: "Decision Flow", x: 250, y: 196 },
+    { id: "n7", label: "Dispatch confirmed", department: "Sales", layer: "Information Flow", x: 468, y: 196 },
+    { id: "n8", label: "Invoice raised", department: "Sales", layer: "Approval Flow", x: 686, y: 196, flag: "delay" },
   ];
 
   for (const node of defaultNodes) {
     await query(
-      "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
-      [orgId, node.id, node.label, node.x, node.y, node.layer, node.flag || "none", ""],
+      "INSERT INTO workflow_nodes (organization_id, node_id, label, department, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING",
+      [orgId, node.id, node.label, node.department, node.x, node.y, node.layer, node.flag || "none", ""],
     );
   }
 
@@ -361,7 +365,7 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     [ctx.organizationId],
   );
   const nodesRes = await query(
-    "SELECT node_id as id, label, x, y, layer, flag, description FROM workflow_nodes WHERE organization_id = $1",
+    "SELECT node_id as id, label, department, x, y, layer, flag, description FROM workflow_nodes WHERE organization_id = $1",
     [ctx.organizationId],
   );
   const edgesRes = await query(
@@ -609,6 +613,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
       nodes: Array<{
         id: string;
         label: string;
+        department?: string;
         x: number;
         y: number;
         layer: string;
@@ -621,15 +626,23 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
     const ctx = await getAuthenticatedContext();
     if (!ctx) throw new Error("Unauthenticated");
 
-    await query("DELETE FROM workflow_nodes WHERE organization_id = $1", [ctx.organizationId]);
-
     for (const n of nodes) {
       await query(
-        "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        `INSERT INTO workflow_nodes (organization_id, node_id, label, department, x, y, layer, flag, description) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (organization_id, node_id) DO UPDATE SET
+           x = EXCLUDED.x,
+           y = EXCLUDED.y,
+           label = EXCLUDED.label,
+           department = EXCLUDED.department,
+           layer = EXCLUDED.layer,
+           flag = EXCLUDED.flag,
+           description = EXCLUDED.description`,
         [
           ctx.organizationId,
           n.id,
           n.label,
+          n.department || "Sales",
           n.x,
           n.y,
           n.layer,
@@ -660,24 +673,54 @@ export const saveWorkflowEdges = createServerFn({ method: "POST" })
 
 export const addWorkflowNode = createServerFn({ method: "POST" })
   .validator(
-    (node: { label: string; layer: string; x: number; y: number; flag?: string }) => node,
+    (node: {
+      label: string;
+      department?: string;
+      layer: string;
+      x?: number;
+      y?: number;
+      flag?: string;
+      description?: string;
+    }) => node,
   )
   .handler(async ({ data }) => {
     const ctx = await getAuthenticatedContext();
-    if (!ctx) throw new Error("Unauthenticated");
+    if (!ctx) throw new Error("Unauthenticated. Please ensure an active session.");
 
     const newId = `n-${Date.now()}`;
+    const department = data.department || "Sales";
+    const x = typeof data.x === "number" ? data.x : 100;
+    const y = typeof data.y === "number" ? data.y : 100;
+    const flag = data.flag || "none";
+    const description = data.description || "";
+
     await query(
-      "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, '')",
-      [ctx.organizationId, newId, data.label, data.x, data.y, data.layer, data.flag || "none"],
+      "INSERT INTO workflow_nodes (organization_id, node_id, label, department, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+      [ctx.organizationId, newId, data.label, department, x, y, data.layer, flag, description],
     );
 
-    // Default RACI step entry
+    // Default RACI step entry for this process step
     await query(
       "INSERT INTO ownership (organization_id, step, process_owner, decision_owner, data_owner, kpi_owner, ai_owner, issue) VALUES ($1, $2, '—', '—', '—', '—', '—', 'no-owner') ON CONFLICT DO NOTHING",
       [ctx.organizationId, data.label],
     );
-    return { success: true };
+
+    const createdNode = {
+      id: newId,
+      node_id: newId,
+      label: data.label,
+      department,
+      x,
+      y,
+      layer: data.layer,
+      flag,
+      description,
+    };
+
+    return {
+      success: true,
+      node: createdNode,
+    };
   });
 
 export const deleteWorkflowNode = createServerFn({ method: "POST" })

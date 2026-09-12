@@ -48,12 +48,14 @@ const flagLabel: Record<string, string> = {
 
 function WorkflowMapping() {
   const queryClient = useQueryClient();
+
+  // Department (domain) is the primary source of truth for workflow steps
   const [domain, setDomain] = useState<string>("Sales");
+  // Flow layer filter ("All layers", "Information Flow", "Decision Flow", "Approval Flow")
   const [layer, setLayer] = useState<string>("All layers");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
-  // Edit / Add form states
-  const [showAddForm, setShowAddForm] = useState(false);
+  // Add Step Form States
   const [newLabel, setNewLabel] = useState("");
   const [newLayer, setNewLayer] = useState<(typeof flowLayers)[number]>("Information Flow");
   const [newFlag, setNewFlag] = useState<"duplicate" | "no-owner" | "delay" | "none">("none");
@@ -69,25 +71,57 @@ function WorkflowMapping() {
     queryFn: () => getDbState(),
   });
 
-  const nodes = useMemo(() => dbState?.workflow_nodes || [], [dbState?.workflow_nodes]);
+  const rawNodes = useMemo(() => dbState?.workflow_nodes || [], [dbState?.workflow_nodes]);
   const edges = useMemo(() => dbState?.workflow_edges || [], [dbState?.workflow_edges]);
 
-  // Local drag coordinates during active dragging, to avoid React Query delay
-  const [localNodes, setLocalNodes] = useState(nodes);
+  // Local state for immediate responsiveness and fluid dragging
+  const [localNodes, setLocalNodes] = useState<DbSchema["workflow_nodes"]>([]);
 
+  // Keep localNodes in sync with server state
   useEffect(() => {
-    if (nodes.length > 0) {
-      setLocalNodes(nodes);
-    }
-  }, [nodes]);
+    setLocalNodes(rawNodes);
+  }, [rawNodes]);
 
+  // Sync newLayer with active layer selection when user clicks a specific flow tab
+  const handleSelectLayer = (selectedLayer: string) => {
+    setLayer(selectedLayer);
+    setSelectedNodeId(null);
+    setConnectSource(null);
+    if (selectedLayer !== "All layers") {
+      setNewLayer(selectedLayer as (typeof flowLayers)[number]);
+    }
+  };
+
+  const handleSelectDomain = (selectedDomain: string) => {
+    setDomain(selectedDomain);
+    setSelectedNodeId(null);
+    setConnectSource(null);
+  };
+
+  // Filter nodes strictly by currently selected Department (domain)
+  const departmentNodes = useMemo(() => {
+    return localNodes.filter((n) => (n.department || "Sales") === domain);
+  }, [localNodes, domain]);
+
+  // Filter department nodes by active Flow Layer
+  const visibleNodes = useMemo(() => {
+    return departmentNodes.filter((n) => layer === "All layers" || n.layer === layer);
+  }, [departmentNodes, layer]);
+
+  // Visible edges strictly within the current department view
+  const visibleEdges = useMemo(() => {
+    const visibleIds = new Set(visibleNodes.map((n) => n.id));
+    return edges.filter((e) => visibleIds.has(e.source) && visibleIds.has(e.target));
+  }, [edges, visibleNodes]);
+
+  // Mutations with transactional guarantees
   const saveNodesMutation = useMutation({
     mutationFn: saveWorkflowNodes,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
     },
-    onError: () => {
-      toast.error("Failed to save node coordinates.");
+    onError: (err: any) => {
+      toast.error(`Failed to save node coordinates: ${err?.message || "Server error"}`);
     },
   });
 
@@ -97,33 +131,78 @@ function WorkflowMapping() {
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
       toast.success("Workflow path updated.");
     },
-    onError: () => {
-      toast.error("Failed to save connection.");
+    onError: (err: any) => {
+      toast.error(`Failed to save connection: ${err?.message || "Server error"}`);
     },
   });
 
   const addNodeMutation = useMutation({
     mutationFn: addWorkflowNode,
-    onSuccess: () => {
+    onSuccess: (res) => {
+      const createdNode = res?.node;
+      if (createdNode) {
+        // 1. Transactional immediate local state update
+        setLocalNodes((prev) => {
+          const exists = prev.some((n) => n.id === createdNode.id);
+          if (exists) return prev;
+          return [...prev, createdNode];
+        });
+
+        // 2. Immediate React Query cache update so switching views preserves it instantly
+        queryClient.setQueryData(["dbState"], (old: any) => {
+          if (!old) return old;
+          const currentNodes = old.workflow_nodes || [];
+          const exists = currentNodes.some((n: any) => n.id === createdNode.id);
+          if (exists) return old;
+          return {
+            ...old,
+            workflow_nodes: [...currentNodes, createdNode],
+          };
+        });
+
+        // 3. Highlight the newly created node
+        setSelectedNodeId(createdNode.id);
+      }
+
+      // 4. Background refetch to ensure durable synchronization
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
-      setShowAddForm(false);
+
+      // 5. Reset input form & confirm success
       setNewLabel("");
-      toast.success("Process step added successfully.");
+      toast.success(
+        `Process step "${createdNode?.label || newLabel}" created under ${domain} (${newLayer}).`,
+      );
     },
-    onError: () => {
-      toast.error("Failed to create process step.");
+    onError: (err: any) => {
+      console.error("[WORKFLOW_ADD_ERROR]", err);
+      toast.error(`Failed to create process step: ${err?.message || "Server error"}`);
     },
   });
 
   const deleteNodeMutation = useMutation({
     mutationFn: deleteWorkflowNode,
-    onSuccess: () => {
+    onSuccess: (_, deletedId) => {
+      // Immediate local state update
+      setLocalNodes((prev) => prev.filter((n) => n.id !== deletedId));
+
+      // Optimistic cache removal
+      queryClient.setQueryData(["dbState"], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          workflow_nodes: (old.workflow_nodes || []).filter((n: any) => n.id !== deletedId),
+          workflow_edges: (old.workflow_edges || []).filter(
+            (e: any) => e.source !== deletedId && e.target !== deletedId,
+          ),
+        };
+      });
+
       queryClient.invalidateQueries({ queryKey: ["dbState"] });
       setSelectedNodeId(null);
       toast.success("Process step removed.");
     },
-    onError: () => {
-      toast.error("Failed to delete process step.");
+    onError: (err: any) => {
+      toast.error(`Failed to delete process step: ${err?.message || "Server error"}`);
     },
   });
 
@@ -137,9 +216,6 @@ function WorkflowMapping() {
       </AppShell>
     );
   }
-
-  // Filter nodes by layer if needed
-  const visibleNodes = localNodes.filter((n) => layer === "All layers" || n.layer === layer);
 
   // Dragging Handlers
   function onPointerDown(e: React.PointerEvent, node: DbSchema["workflow_nodes"][number]) {
@@ -174,18 +250,11 @@ function WorkflowMapping() {
 
   function onPointerUp(e: React.PointerEvent) {
     if (!dragRef.current) return;
-    const draggedId = dragRef.current.id;
     dragRef.current = null;
     (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
 
-    // Sync back to db state
-    const updatedNode = localNodes.find((n) => n.id === draggedId);
-    if (updatedNode) {
-      const dbNodes = nodes.map((n) =>
-        n.id === draggedId ? { ...n, x: updatedNode.x, y: updatedNode.y } : n,
-      );
-      saveNodesMutation.mutate(dbNodes);
-    }
+    // Sync updated coordinates back to database (upsert preserves all departments)
+    saveNodesMutation.mutate(localNodes);
   }
 
   // Edge and Path Connections CRUD
@@ -226,13 +295,25 @@ function WorkflowMapping() {
   // Node CRUD triggers
   const handleAddStepSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLabel.trim()) return;
+    const trimmed = newLabel.trim();
+    if (!trimmed) {
+      toast.error("Please enter a label for the process step.");
+      return;
+    }
+
+    // Layout position offset based on existing department nodes
+    const count = departmentNodes.length;
+    const col = count % 3;
+    const row = Math.floor(count / 3);
+    const posX = 32 + col * 218;
+    const posY = 32 + row * 164;
 
     addNodeMutation.mutate({
-      label: newLabel,
+      label: trimmed,
+      department: domain,
       layer: newLayer,
-      x: 100,
-      y: 100,
+      x: posX,
+      y: posY,
       flag: newFlag === "none" ? undefined : newFlag,
     });
   };
@@ -248,10 +329,18 @@ function WorkflowMapping() {
   };
 
   // Quick edit flag
-  const handleUpdateNodeFlag = (id: string, flag: "delay" | "duplicate" | "none") => {
-    const updated = nodes.map((n) =>
+  const handleUpdateNodeFlag = (id: string, flag: "delay" | "duplicate" | "no-owner" | "none") => {
+    const updated = localNodes.map((n) =>
       n.id === id ? { ...n, flag: flag === "none" ? undefined : flag } : n,
     );
+    setLocalNodes(updated);
+    queryClient.setQueryData(["dbState"], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        workflow_nodes: updated,
+      };
+    });
     saveNodesMutation.mutate(updated);
     toast.success("Step flag updated.");
   };
@@ -265,37 +354,66 @@ function WorkflowMapping() {
       />
 
       <div className="space-y-6 px-6 py-10 md:px-10">
+        {/* Department / Domain selector */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
-            {workflowDomains.map((d) => (
-              <button
-                key={d}
-                onClick={() => setDomain(d)}
-                className={`border px-4 py-2 text-xs transition-colors cursor-pointer ${
-                  domain === d
-                    ? "border-accent text-foreground bg-accent/5 font-medium"
-                    : "border-border text-muted-foreground hover:text-foreground hover:bg-secondary/30"
-                }`}
-              >
-                {d}
-              </button>
-            ))}
+            {workflowDomains.map((d) => {
+              const deptNodes = localNodes.filter((n) => (n.department || "Sales") === d);
+              const count = deptNodes.length;
+              const alertCount = deptNodes.filter((n) => n.flag && n.flag !== "none").length;
+              return (
+                <button
+                  key={d}
+                  onClick={() => handleSelectDomain(d)}
+                  className={`border px-3.5 py-2 text-xs transition-colors cursor-pointer flex items-center gap-2 ${
+                    domain === d
+                      ? "border-accent text-foreground bg-accent/5 font-medium shadow-sm"
+                      : "border-border text-muted-foreground hover:text-foreground hover:bg-secondary/30"
+                  }`}
+                >
+                  <span>{d}</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                      count > 0
+                        ? "bg-accent/15 text-accent font-semibold"
+                        : "bg-muted/40 text-muted-foreground"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                  {alertCount > 0 && (
+                    <span
+                      className="size-1.5 rounded-full bg-signal-bad"
+                      title={`${alertCount} active alerts`}
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
+          {/* Flow Layer selector tabs */}
           <div className="flex flex-wrap gap-2">
-            {["All layers", ...flowLayers].map((l) => (
-              <button
-                key={l}
-                onClick={() => setLayer(l)}
-                className={`px-3 py-1.5 font-mono text-[11px] tracking-widest uppercase transition-colors cursor-pointer ${
-                  layer === l
-                    ? "text-accent font-medium border-b border-accent"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {l}
-              </button>
-            ))}
+            {["All layers", ...flowLayers].map((l) => {
+              const layerCount =
+                l === "All layers"
+                  ? departmentNodes.length
+                  : departmentNodes.filter((n) => n.layer === l).length;
+              return (
+                <button
+                  key={l}
+                  onClick={() => handleSelectLayer(l)}
+                  className={`px-3 py-1.5 font-mono text-[11px] tracking-widest uppercase transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    layer === l
+                      ? "text-accent font-medium border-b-2 border-accent"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span>{l}</span>
+                  <span className="text-[9px] opacity-70">({layerCount})</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -306,6 +424,23 @@ function WorkflowMapping() {
               ref={canvasRef}
               className="hairline-grid panel relative h-[500px] w-full touch-none overflow-hidden select-none bg-background/50 border border-border"
             >
+              {/* Empty state when department/layer has 0 nodes */}
+              {visibleNodes.length === 0 && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center select-none pointer-events-none">
+                  <div className="size-10 rounded-full border border-dashed border-border flex items-center justify-center text-muted-foreground mb-2">
+                    <span className="font-mono text-xs">0</span>
+                  </div>
+                  <div className="text-xs font-semibold text-foreground">
+                    No process steps mapped for {domain}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 max-w-xs">
+                    {layer !== "All layers"
+                      ? `No steps in "${layer}" layer for ${domain}.`
+                      : `Use "Add Process Step" on the right to start mapping ${domain}'s workflow.`}
+                  </div>
+                </div>
+              )}
+
               {/* SVG edge/path lines */}
               <svg className="absolute inset-0 pointer-events-none w-full h-full">
                 <defs>
@@ -321,18 +456,11 @@ function WorkflowMapping() {
                     <path d="M 0 0 L 10 5 L 0 10 z" fill="oklch(0.68 0.012 250)" />
                   </marker>
                 </defs>
-                {edges.map((edge) => {
-                  const sourceNode = localNodes.find((n) => n.id === edge.source);
-                  const targetNode = localNodes.find((n) => n.id === edge.target);
+                {visibleEdges.map((edge) => {
+                  const sourceNode = visibleNodes.find((n) => n.id === edge.source);
+                  const targetNode = visibleNodes.find((n) => n.id === edge.target);
 
-                  // Hide edges if the nodes are hidden by layer filter
                   if (!sourceNode || !targetNode) return null;
-                  if (
-                    layer !== "All layers" &&
-                    sourceNode.layer !== layer &&
-                    targetNode.layer !== layer
-                  )
-                    return null;
 
                   // Node dimensions: width=190, height=76
                   const startX = sourceNode.x + 95;
@@ -358,7 +486,7 @@ function WorkflowMapping() {
                 })}
               </svg>
 
-              {/* Render Nodes */}
+              {/* Render Nodes strictly for current department & layer */}
               {visibleNodes.map((n) => (
                 <div
                   key={n.id}
@@ -367,14 +495,14 @@ function WorkflowMapping() {
                   onPointerUp={onPointerUp}
                   style={{ left: n.x, top: n.y }}
                   className={`absolute w-[190px] h-[76px] cursor-grab border bg-card p-3 rounded select-none active:cursor-grabbing hover:border-accent/40 transition-shadow ${
-                    n.flag ? flagStyle[n.flag] : "border-border"
+                    n.flag && n.flag !== "none" ? flagStyle[n.flag] : "border-border"
                   } ${selectedNodeId === n.id ? "ring-1 ring-accent border-accent" : ""} ${
                     connectSource === n.id ? "ring-2 ring-accent border-accent animate-pulse" : ""
                   }`}
                 >
                   <div className="flex justify-between items-start">
                     <span className="label-eyebrow text-[9px]">{n.layer.replace(" Flow", "")}</span>
-                    {n.flag && (
+                    {n.flag && n.flag !== "none" && (
                       <span className="size-1.5 rounded-full bg-signal-bad animate-ping" />
                     )}
                   </div>
@@ -382,7 +510,7 @@ function WorkflowMapping() {
                     {n.label}
                   </div>
 
-                  {n.flag && (
+                  {n.flag && n.flag !== "none" && (
                     <div
                       className={`mt-1 font-mono text-[9px] uppercase font-medium truncate ${
                         n.flag === "duplicate" ? "text-signal-bad" : "text-signal-warn"
@@ -406,7 +534,7 @@ function WorkflowMapping() {
             {/* selected node inspector */}
             {selectedNodeId ? (
               (() => {
-                const node = nodes.find((n) => n.id === selectedNodeId);
+                const node = localNodes.find((n) => n.id === selectedNodeId);
                 if (!node) return null;
                 return (
                   <div className="panel p-5 space-y-4">
@@ -425,10 +553,18 @@ function WorkflowMapping() {
                       <div className="label-eyebrow">Step Label</div>
                       <div className="text-sm font-semibold mt-1">{node.label}</div>
                     </div>
-                    <div>
-                      <div className="label-eyebrow">Flow Layer</div>
-                      <div className="text-xs mt-1 text-muted-foreground font-mono">
-                        {node.layer}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <div className="label-eyebrow">Department</div>
+                        <div className="text-xs mt-1 text-foreground font-mono font-medium">
+                          {node.department || domain}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="label-eyebrow">Flow Layer</div>
+                        <div className="text-xs mt-1 text-muted-foreground font-mono">
+                          {node.layer}
+                        </div>
                       </div>
                     </div>
 
@@ -436,7 +572,12 @@ function WorkflowMapping() {
                       <div className="label-eyebrow">Operational Flag</div>
                       <select
                         value={node.flag || "none"}
-                        onChange={(e) => handleUpdateNodeFlag(node.id, e.target.value as "none" | "duplicate" | "delay")}
+                        onChange={(e) =>
+                          handleUpdateNodeFlag(
+                            node.id,
+                            e.target.value as "none" | "duplicate" | "no-owner" | "delay",
+                          )
+                        }
                         className="w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
                       >
                         <option value="none">No Issues (Clear)</option>
@@ -467,7 +608,8 @@ function WorkflowMapping() {
                             </Link>
                           </div>
                           <p className="text-muted-foreground leading-tight">
-                            Key Actor: <strong>{sig.keyRoleInvolved}</strong>. {sig.riskIfPersonUnavailable}
+                            Key Actor: <strong>{sig.keyRoleInvolved}</strong>.{" "}
+                            {sig.riskIfPersonUnavailable}
                           </p>
                         </div>
                       );
@@ -493,23 +635,43 @@ function WorkflowMapping() {
                 );
               })()
             ) : (
-              <div className="panel p-5 text-center text-xs text-muted-foreground py-10">
-                Click a process block in the map to inspect, edit flag, draw connection arrow, or
-                delete it.
+              <div className="panel p-5 text-center text-xs text-muted-foreground py-8">
+                Click a process block in the map to inspect, edit flags, connect flows, or delete
+                steps.
               </div>
             )}
 
-            {/* Add Node form */}
+            {/* Add Process Step Form - Department and Layer bound source of truth */}
             <div className="panel p-5 space-y-4">
-              <div className="font-semibold text-xs uppercase tracking-wider">Add Process Step</div>
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="font-semibold text-xs uppercase tracking-wider">
+                  Add Process Step
+                </div>
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-accent/15 text-accent border border-accent/25">
+                  {domain}
+                </span>
+              </div>
+
+              <div className="text-[11px] text-muted-foreground">
+                Target Department: <strong className="text-foreground">{domain}</strong>
+              </div>
+
               <form onSubmit={handleAddStepSubmit} className="space-y-3">
                 <div>
                   <label htmlFor="newLabel" className="label-eyebrow">
-                    Label Name
+                    Step Label Name
                   </label>
                   <input
                     id="newLabel"
-                    placeholder="e.g. Schedule audit"
+                    placeholder={`e.g. ${
+                      domain === "Marketing"
+                        ? "Campaign brief sign-off"
+                        : domain === "Finance"
+                          ? "Vendor invoice reconciliation"
+                          : domain === "Operations"
+                            ? "Dispatch audit checklist"
+                            : "Schedule review"
+                    }`}
                     value={newLabel}
                     onChange={(e) => setNewLabel(e.target.value)}
                     className="mt-1.5 w-full border border-input bg-background px-3 py-2 text-xs outline-none focus:border-accent text-foreground"
@@ -540,10 +702,10 @@ function WorkflowMapping() {
                   <select
                     id="newFlagSelect"
                     value={newFlag}
-                    onChange={(e) => setNewFlag(e.target.value as "delay" | "duplicate" | "none")}
+                    onChange={(e) => setNewFlag(e.target.value as "delay" | "duplicate" | "no-owner" | "none")}
                     className="mt-1.5 w-full border border-input bg-background p-2 text-xs outline-none focus:border-accent text-foreground"
                   >
-                    <option value="none">No Issues</option>
+                    <option value="none">No Issues (Clear)</option>
                     <option value="duplicate">Duplicate Approval</option>
                     <option value="no-owner">No named Owner</option>
                     <option value="delay">Information Delay</option>
@@ -552,31 +714,38 @@ function WorkflowMapping() {
                 <button
                   type="submit"
                   disabled={addNodeMutation.isPending}
-                  className="w-full bg-primary text-primary-foreground py-2 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                  className="w-full bg-primary text-primary-foreground py-2 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer flex items-center justify-center gap-2"
                 >
-                  {addNodeMutation.isPending ? "Adding..." : "+ Create Step"}
+                  {addNodeMutation.isPending ? "Persisting step..." : `+ Create Step in ${domain}`}
                 </button>
               </form>
             </div>
           </div>
         </div>
 
-        {/* Dynamic statistics row */}
+        {/* Dynamic statistics row strictly calculated for currently selected department */}
         <div className="grid gap-4 md:grid-cols-3">
           {flowLayers.map((l) => {
-            const count = nodes.filter((n) => n.layer === l).length;
-            const flagCount = nodes.filter((n) => n.layer === l && n.flag).length;
+            const count = departmentNodes.filter((n) => n.layer === l).length;
+            const flagCount = departmentNodes.filter(
+              (n) => n.layer === l && n.flag && n.flag !== "none",
+            ).length;
             return (
               <div key={l} className="panel p-5">
-                <div className="label-eyebrow">{l}</div>
+                <div className="flex items-center justify-between">
+                  <div className="label-eyebrow">
+                    {domain} — {l}
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground">{domain}</span>
+                </div>
                 <div className="mt-3 flex items-baseline gap-2">
                   <span className="font-mono text-3xl">{count}</span>
                   <span className="text-xs text-muted-foreground">steps</span>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground font-mono">
                   {flagCount > 0
-                    ? `⚠️ ${flagCount} alerts active in this layer.`
-                    : "✓ No process flags in this layer."}
+                    ? `⚠️ ${flagCount} alerts active in ${domain} ${l}.`
+                    : `✓ No process flags in ${domain} ${l}.`}
                 </p>
               </div>
             );

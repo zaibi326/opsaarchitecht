@@ -73,6 +73,7 @@ export async function runMigrations() {
         organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
         node_id VARCHAR(255) NOT NULL,
         label VARCHAR(255) NOT NULL,
+        department VARCHAR(255) NOT NULL DEFAULT 'Sales',
         x REAL NOT NULL,
         y REAL NOT NULL,
         layer VARCHAR(255) NOT NULL,
@@ -80,6 +81,11 @@ export async function runMigrations() {
         description TEXT,
         UNIQUE(organization_id, node_id)
       )
+    `);
+
+    // Ensure department column exists on existing deployments
+    await query(`
+      ALTER TABLE workflow_nodes ADD COLUMN IF NOT EXISTS department VARCHAR(255) DEFAULT 'Sales'
     `);
 
     // 7. Workflow Edges Table

@@ -15,7 +15,9 @@ export interface DbSchema {
   }>;
   workflow_nodes: Array<{
     id: string;
+    node_id?: string;
     label: string;
+    department?: string;
     layer: "Information Flow" | "Decision Flow" | "Approval Flow";
     x: number;
     y: number;
@@ -260,13 +262,15 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           }));
         } else if (tableName === "workflow_nodes") {
           rows = rows.map((r: any) => ({
-            id: r.node_id,
+            id: r.node_id || r.id,
+            node_id: r.node_id || r.id,
             label: r.label,
-            x: r.x,
-            y: r.y,
+            department: r.department || "Sales",
+            x: Number(r.x ?? 100),
+            y: Number(r.y ?? 100),
             layer: r.layer,
-            flag: r.flag,
-            description: r.description,
+            flag: r.flag || "none",
+            description: r.description || "",
           }));
         } else if (tableName === "workflow_edges") {
           rows = rows.map((r: any) => ({
@@ -431,7 +435,11 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           );
         } else if (cleanSql.includes("organization_id = $1 AND node_id = $2")) {
           db[tableName] = db[tableName].filter(
-            (x: any) => !(x.organization_id === params[0] && x.node_id === params[1]),
+            (x: any) => !(x.organization_id === params[0] && (x.node_id === params[1] || x.id === params[1])),
+          );
+        } else if (cleanSql.includes("organization_id = $1 AND department = $2")) {
+          db[tableName] = db[tableName].filter(
+            (x: any) => !(x.organization_id === params[0] && (x.department || "Sales") === params[1]),
           );
         } else if (cleanSql.includes("organization_id = $1 AND (source = $2 OR target = $2)")) {
           db[tableName] = db[tableName].filter(
@@ -695,16 +703,70 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           db.ownership.push(row);
         }
       } else if (tableName === "workflow_nodes") {
-        db.workflow_nodes.push({
-          organization_id: params[0],
-          node_id: params[1],
-          label: params[2],
-          x: params[3],
-          y: params[4],
-          layer: params[5],
-          flag: params[6],
-          description: params[7] || "",
-        });
+        const colsMatch = cleanSql.match(/INSERT\s+INTO\s+workflow_nodes\s*\(([^)]+)\)/i);
+        const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
+        const record: any = {
+          organization_id: params[0] || "",
+          node_id: params[1] || "",
+          id: params[1] || "",
+          label: "",
+          department: "Sales",
+          x: 100,
+          y: 100,
+          layer: "Information Flow",
+          flag: "none",
+          description: "",
+        };
+
+        if (colsMatch && valsMatch) {
+          const cols = colsMatch[1].split(",").map((c) => c.trim().toLowerCase());
+          const rawValues = valsMatch[1].match(/(?:'[^']*'|[^,])+/g) || [];
+          cols.forEach((col, idx) => {
+            const rawVal = rawValues[idx]?.trim();
+            if (rawVal === undefined) return;
+            let val: any;
+            if (/^\$\d+$/.test(rawVal)) {
+              val = params[Number(rawVal.slice(1)) - 1];
+            } else if (/^'.*'$/.test(rawVal)) {
+              val = rawVal.slice(1, -1);
+            } else if (/^-?\d+(\.\d+)?$/.test(rawVal)) {
+              val = Number(rawVal);
+            } else {
+              val = rawVal;
+            }
+
+            if (col === "x" || col === "y") {
+              record[col] = Number(val ?? 100);
+            } else {
+              record[col] = val;
+            }
+          });
+        } else {
+          record.label = params[2] || "";
+          record.department = params[3] && typeof params[3] === "string" && !Number(params[3]) ? params[3] : "Sales";
+          record.x = Number(params[4] ?? params[3] ?? 100);
+          record.y = Number(params[5] ?? params[4] ?? 100);
+          record.layer = params[6] ?? params[5] ?? "Information Flow";
+          record.flag = params[7] ?? params[6] ?? "none";
+          record.description = params[8] ?? params[7] ?? "";
+        }
+
+        if (!record.department) record.department = "Sales";
+        if (!record.node_id) record.node_id = record.id;
+        if (!record.id) record.id = record.node_id;
+
+        const existingIdx = db.workflow_nodes.findIndex(
+          (x: any) =>
+            x.organization_id === record.organization_id &&
+            (x.node_id === record.node_id || x.id === record.node_id),
+        );
+        if (existingIdx !== -1) {
+          db.workflow_nodes[existingIdx] = { ...db.workflow_nodes[existingIdx], ...record };
+        } else {
+          db.workflow_nodes.push(record);
+        }
+        await saveJsonDb(db);
+        return { rows: [record], rowCount: 1 };
       } else if (tableName === "workflow_edges") {
         db.workflow_edges.push({
           organization_id: params[0],
