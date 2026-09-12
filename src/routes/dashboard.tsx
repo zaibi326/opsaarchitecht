@@ -59,6 +59,7 @@ import {
   UserCheck,
   GitPullRequest,
   Settings,
+  Activity,
 } from "lucide-react";
 
 const TITLE = "Decision Intelligence Dashboard — OpsArchitect AI";
@@ -1313,14 +1314,15 @@ export function Dashboard() {
                   .flatMap((f: any) =>
                     (f.auditHistory || []).map((a: any) => ({
                       ...a,
-                      findingProcess: f.process,
-                      findingSeverity: f.severity,
-                      findingStatus: f.status,
+                      findingProcess: f.process || "Operational Process",
+                      findingSeverity: f.severity || "Medium",
+                      findingStatus: f.status || "open",
                     }))
                   )
                   .sort(
                     (a: any, b: any) =>
-                      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+                      (new Date(b.timestamp || 0).getTime() || 0) -
+                      (new Date(a.timestamp || 0).getTime() || 0)
                   )
                   .slice(0, 6);
 
@@ -1352,7 +1354,11 @@ export function Dashboard() {
                           <span className="px-2 py-0.5 rounded text-[9px] uppercase bg-accent/10 text-accent">
                             {log.findingStatus}
                           </span>
-                          <span>{new Date(log.timestamp).toLocaleTimeString()}</span>
+                          <span>
+                            {log.timestamp && !isNaN(new Date(log.timestamp).getTime())
+                              ? new Date(log.timestamp).toLocaleTimeString()
+                              : "Recent"}
+                          </span>
                         </div>
                       </div>
                     ))}
@@ -1404,7 +1410,7 @@ export function Dashboard() {
             />
             <ScorePanel
               label="6. Outcome Health"
-              score={Math.min(100, Math.round(55 + (dbState.remediation_completed.length * 12)))}
+              score={Math.min(100, Math.round(55 + ((dbState.remediation_completed || []).length * 12)))}
               note="Validated operational impact."
               onViewEvidence={() => handleOpenTrace("health")}
             />
