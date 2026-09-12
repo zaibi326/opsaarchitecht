@@ -68,7 +68,7 @@ export function LearningLoopPage() {
         organisationalLearning: f.learningGenerated || `Institutional learning for ${f.process}: Validate authority alignment and monitor leading throughput.`,
         ruleChangeRecommended: f.policyOrRuleUpdate || "Standard operating rule codified into operating procedures.",
         workflowChangeRequired: "Workflow handoff gates adjusted to match empirical decision authority.",
-        policyUpdateStatus: f.status === "LEARNED" ? "APPLIED" : "IN_PROGRESS",
+        policyUpdateStatus: (f.status === "LEARNED" ? "APPLIED" : "UNDER_REVIEW") as LearningLoopItem["policyUpdateStatus"],
         governanceSignOffRole: f.decisionOwner || "Operations Director",
       }));
   }, [dbState?.operational_findings]);

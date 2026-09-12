@@ -2847,7 +2847,7 @@ export function evaluateBanquetCancellationRipple(
     banquetRevenueLost,
     scheduledLaborHours: laborHours,
     partTimeLaborHours: partTimeHours,
-    agencyHoursCancelled: (laborAction === "THROTTLE_AGENCY_LABOR" || laborAction === "THROTTLE_PART_TIME") ? partTimeHours : 0,
+    agencyHoursCancelled: laborAction === "THROTTLE_AGENCY_LABOR" ? partTimeHours : 0,
     coreHoursReallocated: Math.max(0, laborHours - partTimeHours),
     hourlyLaborRate: laborRate,
     laborCostSaved: laborExposureAvoided,

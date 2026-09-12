@@ -1980,7 +1980,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     -{(result.banquetAudit || result.banquetCancellationAudit)?.agencyHoursCancelled} Agency Hrs
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Saved: £{(result.banquetAudit || result.banquetCancellationAudit)?.laborCostSaved.toLocaleString()}
+                    Saved: £{(result.banquetAudit || result.banquetCancellationAudit)?.laborCostSaved?.toLocaleString()}
                   </p>
                 </div>
 
@@ -1990,7 +1990,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     +{(result.banquetAudit || result.banquetCancellationAudit)?.coreHoursReallocated} Core Hrs
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Deployed to: {(result.banquetAudit || result.banquetCancellationAudit)?.targetOutlets.join(", ")}
+                    Deployed to: {(result.banquetAudit || result.banquetCancellationAudit)?.targetOutlets?.join(", ")}
                   </p>
                 </div>
               </div>
