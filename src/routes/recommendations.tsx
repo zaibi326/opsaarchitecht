@@ -213,11 +213,11 @@ function Recommendations() {
       });
     });
 
-    (dbState?.ownership || []).filter((r: any) => r.issue !== "none").forEach((r: any) => {
+    (dbState?.ownership || []).filter((r: any) => r.issue && r.issue !== "none").forEach((r: any) => {
       list.push({
         id: `raci-${r.step}`,
         problem: `Unclear Accountability on Step: "${r.step}"`,
-        rootCause: `Status is flagged as "${r.issue.replace("-", " ")}". Missing single accountable decision authority.`,
+        rootCause: `Status is flagged as "${String(r.issue).replaceAll("-", " ")}". Missing single accountable decision authority.`,
         owner: r.decisionOwner !== "—" ? r.decisionOwner : "COO",
         priority: r.step.toLowerCase().includes("quote") || r.step.toLowerCase().includes("pricing") ? "Critical" : "High",
         expectedImpact: "Eliminates decision stalling and removes rework write-offs.",
