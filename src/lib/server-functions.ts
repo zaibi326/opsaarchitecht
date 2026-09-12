@@ -425,9 +425,13 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
       diagRes.rows,
       intRes.rows,
     );
-    for (const f of synthesized) {
-      await query(
-        `INSERT INTO operational_findings (
+    // Persist the initial finding set in one cloud write. Writing every row
+    // separately makes the first dashboard request exceed the RPC timeout,
+    // which causes the client to treat a valid session as signed out.
+    await runBatched(async () => {
+      for (const f of synthesized) {
+        await query(
+          `INSERT INTO operational_findings (
           id, organization_id, source_evidence, operating_context, process, signal,
           category, severity, business_impact, owner, decision_owner, decision_right,
           required_action, status, due_date, escalation_state, target_outcome, actual_outcome,
@@ -437,39 +441,40 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29
         )`,
-        [
-          f.id,
-          f.organizationId,
-          f.sourceEvidence,
-          f.operatingContext,
-          f.process,
-          f.signal,
-          f.category,
-          f.severity,
-          f.businessImpact,
-          f.owner,
-          f.decisionOwner,
-          f.decisionRight,
-          f.requiredAction,
-          f.status,
-          f.dueDate,
-          JSON.stringify(f.escalationState),
-          f.targetOutcome,
-          f.actualOutcome || "",
-          f.outcomeVariancePercent || 0,
-          f.validationStatus,
-          f.learningGenerated || "",
-          f.policyOrRuleUpdate || "",
-          JSON.stringify(f.auditHistory),
-          JSON.stringify(f.milestones),
-          f.sourceBottleneckId || null,
-          f.sourceOwnershipStep || null,
-          f.costOfInactionAnnual || 0,
-          f.createdAt,
-          f.updatedAt,
-        ],
-      );
-    }
+          [
+            f.id,
+            f.organizationId,
+            f.sourceEvidence,
+            f.operatingContext,
+            f.process,
+            f.signal,
+            f.category,
+            f.severity,
+            f.businessImpact,
+            f.owner,
+            f.decisionOwner,
+            f.decisionRight,
+            f.requiredAction,
+            f.status,
+            f.dueDate,
+            JSON.stringify(f.escalationState),
+            f.targetOutcome,
+            f.actualOutcome || "",
+            f.outcomeVariancePercent || 0,
+            f.validationStatus,
+            f.learningGenerated || "",
+            f.policyOrRuleUpdate || "",
+            JSON.stringify(f.auditHistory),
+            JSON.stringify(f.milestones),
+            f.sourceBottleneckId || null,
+            f.sourceOwnershipStep || null,
+            f.costOfInactionAnnual || 0,
+            f.createdAt,
+            f.updatedAt,
+          ],
+        );
+      }
+    });
     const freshRes = await query(
       "SELECT * FROM operational_findings WHERE organization_id = $1 ORDER BY created_at DESC",
       [ctx.organizationId],
