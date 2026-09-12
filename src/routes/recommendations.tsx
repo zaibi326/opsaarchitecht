@@ -186,6 +186,50 @@ function Recommendations() {
     }
   };
 
+  const structuredRecommendations = useMemo(() => {
+    const list: Array<{
+      id: string;
+      problem: string;
+      rootCause: string;
+      owner: string;
+      priority: "Critical" | "High" | "Medium";
+      expectedImpact: string;
+      requiredAction: string;
+      successMetric: string;
+      reassessmentCondition: string;
+    }> = [];
+
+    (dbState?.custom_bottlenecks || []).forEach((b: any) => {
+      list.push({
+        id: b.id || b.title,
+        problem: b.title,
+        rootCause: b.rootCause || "Undefined cross-department handoff and non-delegated authority.",
+        owner: b.category === "Repeated approvals" ? "Finance Controller" : b.category === "Manual work" ? "Logistics Coord." : "Regional Ops Manager",
+        priority: b.priority || "High",
+        expectedImpact: b.impact || "Reduces operating cycle delay and eliminates duplicate labor.",
+        requiredAction: b.recommendation || "Establish standardized process boundary and publish delegated sign-off criteria.",
+        successMetric: "Zero unapproved bypasses for 30 consecutive operating days.",
+        reassessmentCondition: "Verify via weekly audit log and throughput measurement.",
+      });
+    });
+
+    (dbState?.ownership || []).filter((r: any) => r.issue !== "none").forEach((r: any) => {
+      list.push({
+        id: `raci-${r.step}`,
+        problem: `Unclear Accountability on Step: "${r.step}"`,
+        rootCause: `Status is flagged as "${r.issue.replace("-", " ")}". Missing single accountable decision authority.`,
+        owner: r.decisionOwner !== "—" ? r.decisionOwner : "COO",
+        priority: r.step.toLowerCase().includes("quote") || r.step.toLowerCase().includes("pricing") ? "Critical" : "High",
+        expectedImpact: "Eliminates decision stalling and removes rework write-offs.",
+        requiredAction: `Assign one named accountable role in RACI matrix for "${r.step}".`,
+        successMetric: "100% of decisions on this step recorded with single accountable signer.",
+        reassessmentCondition: "Reassess in RACI matrix upon role confirmation.",
+      });
+    });
+
+    return list;
+  }, [dbState?.custom_bottlenecks, dbState?.ownership]);
+
   if (isLoading || !dbState) {
     return (
       <AppShell>
@@ -215,52 +259,6 @@ function Recommendations() {
       }
     });
   });
-
-  const structuredRecommendations = useMemo(() => {
-    const list: Array<{
-      id: string;
-      problem: string;
-      rootCause: string;
-      owner: string;
-      priority: "Critical" | "High" | "Medium";
-      expectedImpact: string;
-      requiredAction: string;
-      successMetric: string;
-      reassessmentCondition: string;
-    }> = [];
-
-    // From active custom bottlenecks in database
-    (dbState?.custom_bottlenecks || []).forEach((b: any) => {
-      list.push({
-        id: b.id || b.title,
-        problem: b.title,
-        rootCause: b.rootCause || "Undefined cross-department handoff and non-delegated authority.",
-        owner: b.category === "Repeated approvals" ? "Finance Controller" : b.category === "Manual work" ? "Logistics Coord." : "Regional Ops Manager",
-        priority: b.priority || "High",
-        expectedImpact: b.impact || "Reduces operating cycle delay and eliminates duplicate labor.",
-        requiredAction: b.recommendation || "Establish standardized process boundary and publish delegated sign-off criteria.",
-        successMetric: "Zero unapproved bypasses for 30 consecutive operating days.",
-        reassessmentCondition: "Verify via weekly audit log and throughput measurement.",
-      });
-    });
-
-    // From unowned / conflicting ownership steps
-    (dbState?.ownership || []).filter((r: any) => r.issue !== "none").forEach((r: any) => {
-      list.push({
-        id: `raci-${r.step}`,
-        problem: `Unclear Accountability on Step: "${r.step}"`,
-        rootCause: `Status is flagged as "${r.issue.replace("-", " ")}". Missing single accountable decision authority.`,
-        owner: r.decisionOwner !== "—" ? r.decisionOwner : "COO",
-        priority: r.step.toLowerCase().includes("quote") || r.step.toLowerCase().includes("pricing") ? "Critical" : "High",
-        expectedImpact: "Eliminates decision stalling and removes rework write-offs.",
-        requiredAction: `Assign one named accountable role in RACI matrix for "${r.step}".`,
-        successMetric: "100% of decisions on this step recorded with single accountable signer.",
-        reassessmentCondition: "Reassess in RACI matrix upon role confirmation.",
-      });
-    });
-
-    return list;
-  }, [dbState?.custom_bottlenecks, dbState?.ownership]);
 
   return (
     <AppShell>

@@ -361,7 +361,7 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     [ctx.organizationId],
   );
   const nodesRes = await query(
-    "SELECT node_id as id, label, x, y, layer, flag, description FROM workflow_nodes WHERE organization_id = $1",
+    "SELECT node_id as id, label, x, y, layer, flag, description, domain FROM workflow_nodes WHERE organization_id = $1",
     [ctx.organizationId],
   );
   const edgesRes = await query(
@@ -619,6 +619,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
         layer: string;
         flag?: string;
         description?: string;
+        domain?: string;
       }>,
     ) => nodes,
   )
@@ -630,7 +631,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
 
     for (const n of nodes) {
       await query(
-        "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description, domain) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         [
           ctx.organizationId,
           n.id,
@@ -640,6 +641,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
           n.layer,
           n.flag || "none",
           n.description || "",
+          n.domain || "Sales",
         ],
       );
     }
@@ -665,7 +667,7 @@ export const saveWorkflowEdges = createServerFn({ method: "POST" })
 
 export const addWorkflowNode = createServerFn({ method: "POST" })
   .validator(
-    (node: { label: string; layer: string; x: number; y: number; flag?: string }) => node,
+    (node: { label: string; layer: string; x: number; y: number; flag?: string; domain?: string }) => node,
   )
   .handler(async ({ data }) => {
     const ctx = await getAuthenticatedContext();
@@ -673,8 +675,8 @@ export const addWorkflowNode = createServerFn({ method: "POST" })
 
     const newId = `n-${Date.now()}`;
     await query(
-      "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description) VALUES ($1, $2, $3, $4, $5, $6, $7, '')",
-      [ctx.organizationId, newId, data.label, data.x, data.y, data.layer, data.flag || "none"],
+      "INSERT INTO workflow_nodes (organization_id, node_id, label, x, y, layer, flag, description, domain) VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8)",
+      [ctx.organizationId, newId, data.label, data.x, data.y, data.layer, data.flag || "none", data.domain || "Sales"],
     );
 
     // Default RACI step entry

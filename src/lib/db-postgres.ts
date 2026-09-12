@@ -21,6 +21,7 @@ export interface DbSchema {
     y: number;
     flag?: "duplicate" | "no-owner" | "delay" | "none";
     description?: string;
+    domain?: string;
   }>;
   workflow_edges: Array<{ id: string; source: string; target: string }>;
   ownership: Array<{
@@ -270,6 +271,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             layer: r.layer,
             flag: r.flag,
             description: r.description,
+            domain: r.domain || "Sales",
           }));
         } else if (tableName === "workflow_edges") {
           rows = rows.map((r: any) => ({
@@ -707,6 +709,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           layer: params[5],
           flag: params[6],
           description: params[7] || "",
+          domain: params[8] || "Sales",
         });
       } else if (tableName === "workflow_edges") {
         db.workflow_edges.push({

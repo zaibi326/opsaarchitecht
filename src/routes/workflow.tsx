@@ -140,6 +140,7 @@ function WorkflowMapping() {
 
   // Filter nodes by layer if needed
   const visibleNodes = localNodes.filter((n) => layer === "All layers" || n.layer === layer);
+  const domainNodes = visibleNodes.filter((n) => (n.domain || "Sales") === domain);
 
   // Dragging Handlers
   function onPointerDown(e: React.PointerEvent, node: DbSchema["workflow_nodes"][number]) {
@@ -234,6 +235,7 @@ function WorkflowMapping() {
       x: 100,
       y: 100,
       flag: newFlag === "none" ? undefined : newFlag,
+      domain,
     });
   };
 
@@ -270,7 +272,11 @@ function WorkflowMapping() {
             {workflowDomains.map((d) => (
               <button
                 key={d}
-                onClick={() => setDomain(d)}
+                onClick={() => {
+                  setDomain(d);
+                  setSelectedNodeId(null);
+                  setConnectSource(null);
+                }}
                 className={`border px-4 py-2 text-xs transition-colors cursor-pointer ${
                   domain === d
                     ? "border-accent text-foreground bg-accent/5 font-medium"
@@ -327,6 +333,7 @@ function WorkflowMapping() {
 
                   // Hide edges if the nodes are hidden by layer filter
                   if (!sourceNode || !targetNode) return null;
+                  if ((sourceNode.domain || "Sales") !== domain || (targetNode.domain || "Sales") !== domain) return null;
                   if (
                     layer !== "All layers" &&
                     sourceNode.layer !== layer &&
@@ -359,7 +366,7 @@ function WorkflowMapping() {
               </svg>
 
               {/* Render Nodes */}
-              {visibleNodes.map((n) => (
+              {domainNodes.map((n) => (
                 <div
                   key={n.id}
                   onPointerDown={(e) => onPointerDown(e, n)}
@@ -393,6 +400,14 @@ function WorkflowMapping() {
                   )}
                 </div>
               ))}
+              {domainNodes.length === 0 && (
+                <div className="absolute inset-0 flex items-center justify-center text-center pointer-events-none">
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">No {domain} workflow mapped yet</div>
+                    <div className="mt-1 text-xs text-muted-foreground">Create the first process step using the form.</div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="text-xs text-muted-foreground text-center">
@@ -564,8 +579,8 @@ function WorkflowMapping() {
         {/* Dynamic statistics row */}
         <div className="grid gap-4 md:grid-cols-3">
           {flowLayers.map((l) => {
-            const count = nodes.filter((n) => n.layer === l).length;
-            const flagCount = nodes.filter((n) => n.layer === l && n.flag).length;
+            const count = nodes.filter((n) => (n.domain || "Sales") === domain && n.layer === l).length;
+            const flagCount = nodes.filter((n) => (n.domain || "Sales") === domain && n.layer === l && n.flag && n.flag !== "none").length;
             return (
               <div key={l} className="panel p-5">
                 <div className="label-eyebrow">{l}</div>
