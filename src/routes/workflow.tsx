@@ -315,6 +315,7 @@ function WorkflowMapping() {
       x: posX,
       y: posY,
       flag: newFlag === "none" ? undefined : newFlag,
+      domain,
     });
   };
 
@@ -358,7 +359,9 @@ function WorkflowMapping() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
             {workflowDomains.map((d) => {
-              const deptNodes = localNodes.filter((n) => (n.department || "Sales") === d);
+              const deptNodes = localNodes.filter(
+                (n) => (n.department || n.domain || "Sales") === d,
+              );
               const count = deptNodes.length;
               const alertCount = deptNodes.filter((n) => n.flag && n.flag !== "none").length;
               return (
@@ -462,6 +465,7 @@ function WorkflowMapping() {
 
                   if (!sourceNode || !targetNode) return null;
 
+
                   // Node dimensions: width=190, height=76
                   const startX = sourceNode.x + 95;
                   const startY = sourceNode.y + 38;
@@ -521,6 +525,14 @@ function WorkflowMapping() {
                   )}
                 </div>
               ))}
+              {domainNodes.length === 0 && (
+                <div className="absolute inset-0 flex items-center justify-center text-center pointer-events-none">
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">No {domain} workflow mapped yet</div>
+                    <div className="mt-1 text-xs text-muted-foreground">Create the first process step using the form.</div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="text-xs text-muted-foreground text-center">

@@ -537,7 +537,7 @@ export function OperationalAttentionQueue({
                     <input
                       type="text"
                       value={actorName}
-                      onChange={(e) => setActorName(e.target.value)}
+                      onChange={(e) => setActorName(e.target.value as typeof activeRole)}
                       placeholder="e.g. Head of Operations"
                       className="w-full bg-secondary border border-border rounded px-2.5 py-1.5 text-xs text-foreground focus:ring-1 focus:ring-primary"
                     />

@@ -23,6 +23,7 @@ export interface DbSchema {
     y: number;
     flag?: "duplicate" | "no-owner" | "delay" | "none";
     description?: string;
+    domain?: string;
   }>;
   workflow_edges: Array<{ id: string; source: string; target: string }>;
   ownership: Array<{
@@ -72,7 +73,10 @@ let memoryDb: any = null;
 const CLOUD_STATE_ID = "opsarchitect";
 let cloudUsable = true;
 let cache: { db: any; at: number } | null = null;
-const CACHE_TTL_MS = 750;
+// A dashboard read performs several sequential projections from the same
+// document. Keep that snapshot for the full request instead of downloading
+// the document again between queries.
+const CACHE_TTL_MS = 30_000;
 let batchDepth = 0;
 let batchDirty = false;
 let pendingDb: any = null;
@@ -265,7 +269,8 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             id: r.node_id || r.id,
             node_id: r.node_id || r.id,
             label: r.label,
-            department: r.department || "Sales",
+            department: r.department || r.domain || "Sales",
+            domain: r.department || r.domain || "Sales",
             x: Number(r.x ?? 100),
             y: Number(r.y ?? 100),
             layer: r.layer,
@@ -711,6 +716,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           id: params[1] || "",
           label: "",
           department: "Sales",
+          domain: "Sales",
           x: 100,
           y: 100,
           layer: "Information Flow",
@@ -737,6 +743,12 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
 
             if (col === "x" || col === "y") {
               record[col] = Number(val ?? 100);
+            } else if (col === "domain") {
+              record.domain = val;
+              record.department = val;
+            } else if (col === "department") {
+              record.department = val;
+              record.domain = val;
             } else {
               record[col] = val;
             }
@@ -744,6 +756,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         } else {
           record.label = params[2] || "";
           record.department = params[3] && typeof params[3] === "string" && !Number(params[3]) ? params[3] : "Sales";
+          record.domain = record.department;
           record.x = Number(params[4] ?? params[3] ?? 100);
           record.y = Number(params[5] ?? params[4] ?? 100);
           record.layer = params[6] ?? params[5] ?? "Information Flow";
@@ -751,7 +764,8 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           record.description = params[8] ?? params[7] ?? "";
         }
 
-        if (!record.department) record.department = "Sales";
+        if (!record.department) record.department = record.domain || "Sales";
+        if (!record.domain) record.domain = record.department;
         if (!record.node_id) record.node_id = record.id;
         if (!record.id) record.id = record.node_id;
 

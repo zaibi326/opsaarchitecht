@@ -429,9 +429,13 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
       diagRes.rows,
       intRes.rows,
     );
-    for (const f of synthesized) {
-      await query(
-        `INSERT INTO operational_findings (
+    // Persist the initial finding set in one cloud write. Writing every row
+    // separately makes the first dashboard request exceed the RPC timeout,
+    // which causes the client to treat a valid session as signed out.
+    await runBatched(async () => {
+      for (const f of synthesized) {
+        await query(
+          `INSERT INTO operational_findings (
           id, organization_id, source_evidence, operating_context, process, signal,
           category, severity, business_impact, owner, decision_owner, decision_right,
           required_action, status, due_date, escalation_state, target_outcome, actual_outcome,
@@ -441,39 +445,40 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29
         )`,
-        [
-          f.id,
-          f.organizationId,
-          f.sourceEvidence,
-          f.operatingContext,
-          f.process,
-          f.signal,
-          f.category,
-          f.severity,
-          f.businessImpact,
-          f.owner,
-          f.decisionOwner,
-          f.decisionRight,
-          f.requiredAction,
-          f.status,
-          f.dueDate,
-          JSON.stringify(f.escalationState),
-          f.targetOutcome,
-          f.actualOutcome || "",
-          f.outcomeVariancePercent || 0,
-          f.validationStatus,
-          f.learningGenerated || "",
-          f.policyOrRuleUpdate || "",
-          JSON.stringify(f.auditHistory),
-          JSON.stringify(f.milestones),
-          f.sourceBottleneckId || null,
-          f.sourceOwnershipStep || null,
-          f.costOfInactionAnnual || 0,
-          f.createdAt,
-          f.updatedAt,
-        ],
-      );
-    }
+          [
+            f.id,
+            f.organizationId,
+            f.sourceEvidence,
+            f.operatingContext,
+            f.process,
+            f.signal,
+            f.category,
+            f.severity,
+            f.businessImpact,
+            f.owner,
+            f.decisionOwner,
+            f.decisionRight,
+            f.requiredAction,
+            f.status,
+            f.dueDate,
+            JSON.stringify(f.escalationState),
+            f.targetOutcome,
+            f.actualOutcome || "",
+            f.outcomeVariancePercent || 0,
+            f.validationStatus,
+            f.learningGenerated || "",
+            f.policyOrRuleUpdate || "",
+            JSON.stringify(f.auditHistory),
+            JSON.stringify(f.milestones),
+            f.sourceBottleneckId || null,
+            f.sourceOwnershipStep || null,
+            f.costOfInactionAnnual || 0,
+            f.createdAt,
+            f.updatedAt,
+          ],
+        );
+      }
+    });
     const freshRes = await query(
       "SELECT * FROM operational_findings WHERE organization_id = $1 ORDER BY created_at DESC",
       [ctx.organizationId],
@@ -619,6 +624,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
         layer: string;
         flag?: string;
         description?: string;
+        domain?: string;
       }>,
     ) => nodes,
   )
@@ -627,6 +633,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
     if (!ctx) throw new Error("Unauthenticated");
 
     for (const n of nodes) {
+      const dept = n.department || n.domain || "Sales";
       await query(
         `INSERT INTO workflow_nodes (organization_id, node_id, label, department, x, y, layer, flag, description) 
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -642,7 +649,7 @@ export const saveWorkflowNodes = createServerFn({ method: "POST" })
           ctx.organizationId,
           n.id,
           n.label,
-          n.department || "Sales",
+          dept,
           n.x,
           n.y,
           n.layer,
@@ -676,6 +683,7 @@ export const addWorkflowNode = createServerFn({ method: "POST" })
     (node: {
       label: string;
       department?: string;
+      domain?: string;
       layer: string;
       x?: number;
       y?: number;
@@ -688,7 +696,7 @@ export const addWorkflowNode = createServerFn({ method: "POST" })
     if (!ctx) throw new Error("Unauthenticated. Please ensure an active session.");
 
     const newId = `n-${Date.now()}`;
-    const department = data.department || "Sales";
+    const department = data.department || data.domain || "Sales";
     const x = typeof data.x === "number" ? data.x : 100;
     const y = typeof data.y === "number" ? data.y : 100;
     const flag = data.flag || "none";
@@ -1550,7 +1558,7 @@ export const saveOperationalFinding = createServerFn({ method: "POST" })
     
     const auditHistory = Array.isArray(f.auditHistory) ? [...f.auditHistory] : [];
     auditHistory.push(createAuditEntry(
-      ctx.userEmail || "Operational Lead",
+      ctx.user.email || "Operational Lead",
       "Operational Finding Updated / Saved",
       `Status: ${f.status || 'OPEN'}. Owner: ${f.owner || '—'}.`
     ));
@@ -1615,7 +1623,7 @@ export const updateFindingStatus = createServerFn({ method: "POST" })
 
     const auditHistory = Array.isArray(existing.auditHistory) ? [...existing.auditHistory] : [];
     auditHistory.push(createAuditEntry(
-      data.actor || ctx.userEmail || "Operations Lead",
+      data.actor || ctx.user.email || "Operations Lead",
       `Lifecycle status transitioned to ${data.status}`,
       data.notes || `Updated via Attention Queue follow-through`,
       "status",
@@ -1650,7 +1658,7 @@ export const recordFindingOutcomeAndLearning = createServerFn({ method: "POST" }
 
     const auditHistory = Array.isArray(existing.auditHistory) ? [...existing.auditHistory] : [];
     auditHistory.push(createAuditEntry(
-      ctx.userEmail || "Executive Reviewer",
+      ctx.user.email || "Executive Reviewer",
       `Outcome Validated & Institutional Learning Recorded`,
       `Validation: ${data.validationStatus}. Variance: ${data.outcomeVariancePercent || 0}%. Policy: ${data.policyOrRuleUpdate || 'Standard Operating Procedure updated.'}`,
     ));

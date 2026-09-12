@@ -724,7 +724,7 @@ export function Dashboard() {
                   </p>
                   <div className="pt-2 border-t border-border text-xs space-y-1">
                     <div className="text-muted-foreground">Latency Reduction Target: <strong className="text-signal-good">-{outcomes.decisionTimeReductionDays} days</strong></div>
-                    <div className="text-muted-foreground">Approval Layers: <strong className="text-foreground">{gov.approvalChainDepth} tiers</strong></div>
+                    <div className="text-muted-foreground">Approval Layers: <strong className="text-foreground">{gov.highRiskWorkflowsCount} tiers</strong></div>
                   </div>
                 </div>
 
