@@ -29,6 +29,13 @@ import {
   Users,
   EyeOff,
   UserCheck,
+  Lock,
+  Unlock,
+  RefreshCw,
+  FileSpreadsheet,
+  DollarSign,
+  Utensils,
+  BedDouble,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -68,6 +75,41 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     signalVolatilityPercent: 86,
     conflictingTelemetryDetected: true,
     occupancyPercent: 84,
+    responseLatencyMinutes: 15,
+  });
+
+  // Scenario D State (Phantom Inventory Trap)
+  const [scenarioDParams, setScenarioDParams] = useState({
+    pmsAvailableInventory: 4,
+    otaChannelInventory: 18,
+    syncAgeMinutes: 45,
+    bookingVelocityPerHour: 12,
+    compressionLevelPercent: 98,
+    controlledReleaseExecuted: false,
+    responseLatencyMinutes: 20,
+  });
+
+  // Scenario E State (Banquet Cancellation Ripple)
+  const [scenarioEParams, setScenarioEParams] = useState({
+    expectedCovers: 450,
+    banquetRevenue: 38000,
+    laborHoursScheduled: 180,
+    partTimeLaborHours: 120,
+    hourlyLaborRate: 26,
+    cancellationNoticeHours: 18,
+    alternativeOutletDemand: 80,
+    serviceObligationsSafe: true,
+    responseLatencyMinutes: 25,
+  });
+
+  // Scenario F State (Night Audit Discrepancy Gate)
+  const [scenarioFParams, setScenarioFParams] = useState({
+    posTotalRevenue: 84650,
+    bankReconciledTotal: 78200,
+    approvedSafetyMarginPercent: 1.0,
+    maxToleranceAmount: 500,
+    unsettledTerminalCount: 3,
+    financialControllerOverride: false,
     responseLatencyMinutes: 15,
   });
 
@@ -165,6 +207,74 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         signalVolatilityPercent: scenarioCParams.signalVolatilityPercent,
         conflictingTelemetryDetected: scenarioCParams.conflictingTelemetryDetected,
       };
+    } else if (scenarioId === "D_PHANTOM_INVENTORY") {
+      payload = {
+        scenarioId: "D_PHANTOM_INVENTORY",
+        occupancyPercent: scenarioDParams.compressionLevelPercent,
+        demandVelocityIndex: scenarioDParams.bookingVelocityPerHour * 10,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioDParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 75,
+        humanOverrideAvailable: true,
+        pmsAvailableInventory: scenarioDParams.pmsAvailableInventory,
+        otaChannelInventory: scenarioDParams.otaChannelInventory,
+        syncAgeMinutes: scenarioDParams.syncAgeMinutes,
+        bookingVelocityPerHour: scenarioDParams.bookingVelocityPerHour,
+        compressionLevelPercent: scenarioDParams.compressionLevelPercent,
+        controlledReleaseExecuted: scenarioDParams.controlledReleaseExecuted,
+      };
+    } else if (scenarioId === "E_BANQUET_CANCELLATION") {
+      payload = {
+        scenarioId: "E_BANQUET_CANCELLATION",
+        occupancyPercent: 90,
+        demandVelocityIndex: 90,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 85,
+        roomReadinessSpeedMinutes: 35,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: -scenarioEParams.expectedCovers,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioEParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 75,
+        humanOverrideAvailable: true,
+        expectedCovers: scenarioEParams.expectedCovers,
+        banquetRevenue: scenarioEParams.banquetRevenue,
+        laborHoursScheduled: scenarioEParams.laborHoursScheduled,
+        partTimeLaborHours: scenarioEParams.partTimeLaborHours,
+        hourlyLaborRate: scenarioEParams.hourlyLaborRate,
+        cancellationNoticeHours: scenarioEParams.cancellationNoticeHours,
+        alternativeOutletDemand: scenarioEParams.alternativeOutletDemand,
+        serviceObligationsSafe: scenarioEParams.serviceObligationsSafe,
+      };
+    } else if (scenarioId === "F_NIGHT_AUDIT_GATE") {
+      payload = {
+        scenarioId: "F_NIGHT_AUDIT_GATE",
+        occupancyPercent: 92,
+        demandVelocityIndex: 100,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioFParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        posTotalRevenue: scenarioFParams.posTotalRevenue,
+        bankReconciledTotal: scenarioFParams.bankReconciledTotal,
+        approvedSafetyMarginPercent: scenarioFParams.approvedSafetyMarginPercent,
+        maxToleranceAmount: scenarioFParams.maxToleranceAmount,
+        unsettledTerminalCount: scenarioFParams.unsettledTerminalCount,
+        financialControllerOverride: scenarioFParams.financialControllerOverride,
+      };
     } else {
       payload = {
         ...customParams,
@@ -193,6 +303,26 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioCParams.persistenceIntervalsObserved,
     scenarioCParams.signalVolatilityPercent,
     scenarioCParams.conflictingTelemetryDetected,
+    scenarioDParams.pmsAvailableInventory,
+    scenarioDParams.otaChannelInventory,
+    scenarioDParams.syncAgeMinutes,
+    scenarioDParams.bookingVelocityPerHour,
+    scenarioDParams.compressionLevelPercent,
+    scenarioDParams.controlledReleaseExecuted,
+    scenarioEParams.expectedCovers,
+    scenarioEParams.banquetRevenue,
+    scenarioEParams.laborHoursScheduled,
+    scenarioEParams.partTimeLaborHours,
+    scenarioEParams.hourlyLaborRate,
+    scenarioEParams.cancellationNoticeHours,
+    scenarioEParams.alternativeOutletDemand,
+    scenarioEParams.serviceObligationsSafe,
+    scenarioFParams.posTotalRevenue,
+    scenarioFParams.bankReconciledTotal,
+    scenarioFParams.approvedSafetyMarginPercent,
+    scenarioFParams.maxToleranceAmount,
+    scenarioFParams.unsettledTerminalCount,
+    scenarioFParams.financialControllerOverride,
   ]);
 
   return (
@@ -225,8 +355,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
           </button>
         </div>
 
-        {/* 4 Scenario Selector Tabs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* 7 Scenario Selector Tabs */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {/* Tab A */}
           <button
             onClick={() => setActiveScenario("A_VIP_EXCEPTION")}
@@ -308,6 +438,87 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           </button>
 
+          {/* Tab D */}
+          <button
+            onClick={() => setActiveScenario("D_PHANTOM_INVENTORY")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "D_PHANTOM_INVENTORY"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST D</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  CHANNEL SYNC
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Phantom Inventory Trap</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                OTA distribution inventory desynchronizes from PMS during compression; halts distribution exposure before walking guests.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Distribution Hard Stop</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab E */}
+          <button
+            onClick={() => setActiveScenario("E_BANQUET_CANCELLATION")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "E_BANQUET_CANCELLATION"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST E</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  PRIME COST CASCADE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Banquet Cancellation</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                450-cover convention abruptly cancels; models downstream operational cascade, agency labor throttle & floor repurposing.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Labor Throttle & Margin</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab F */}
+          <button
+            onClick={() => setActiveScenario("F_NIGHT_AUDIT_GATE")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "F_NIGHT_AUDIT_GATE"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST F</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                  REPORTING LOCK
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Night Audit Discrepancy</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                POS revenue drifts from bank settlement outside 1.0% tolerance; enforces Financial Reporting Lock pending Controller override.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Financial Governance</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
           {/* Tab Custom */}
           <button
             onClick={() => setActiveScenario("CUSTOM")}
@@ -346,6 +557,9 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               {activeScenario === "A_VIP_EXCEPTION" && "Scenario A Input Controls: VIP Capacity Squeeze & Authority Parameters"}
               {activeScenario === "B_CROSS_DEPT_FAILURE" && "Scenario B Input Controls: Departmental Silo Telemetry & Dependency Sliders"}
               {activeScenario === "C_PREMATURE_AUTOMATION" && "Scenario C Input Controls: Anomaly Volatility & Persistence Threshold Controls"}
+              {activeScenario === "D_PHANTOM_INVENTORY" && "Scenario D Input Controls: Phantom Inventory & Channel Sync Delay Controls"}
+              {activeScenario === "E_BANQUET_CANCELLATION" && "Scenario E Input Controls: Banquet Cancellation Ripple & Labor Throttle Controls"}
+              {activeScenario === "F_NIGHT_AUDIT_GATE" && "Scenario F Input Controls: Night Audit Revenue Drift & Tolerance Margins"}
               {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
             </span>
           </div>
@@ -388,38 +602,28 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
 
             <div>
-              <div className="font-mono text-muted-foreground mb-1.5">RACI Authorization Obtained?</div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setScenarioAParams({ ...scenarioAParams, raciAuthorizationObtained: false })}
-                  className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[11px] font-bold border transition ${
-                    !scenarioAParams.raciAuthorizationObtained
-                      ? "bg-rose-500/20 text-rose-300 border-rose-500/50"
-                      : "bg-background text-muted-foreground border-border"
-                  }`}
-                >
-                  NO (Bypassed)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScenarioAParams({ ...scenarioAParams, raciAuthorizationObtained: true })}
-                  className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[11px] font-bold border transition ${
-                    scenarioAParams.raciAuthorizationObtained
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
-                      : "bg-background text-muted-foreground border-border"
-                  }`}
-                >
-                  YES (Ratified)
-                </button>
+              <div className="flex items-center justify-between font-mono mb-2">
+                <span className="text-muted-foreground">RACI Signoff</span>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioAParams.raciAuthorizationObtained ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+                  {scenarioAParams.raciAuthorizationObtained ? "Authorized" : "Bypass"}
+                </span>
               </div>
-              <div className="text-[10px] text-muted-foreground mt-1">Accountable authorization status</div>
+              <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground">
+                <input
+                  type="checkbox"
+                  checked={scenarioAParams.raciAuthorizationObtained}
+                  onChange={(e) => setScenarioAParams({ ...scenarioAParams, raciAuthorizationObtained: e.target.checked })}
+                  className="rounded border-border accent-primary"
+                />
+                <span>Accountable Signoff Obtained</span>
+              </label>
+              <div className="text-[10px] text-muted-foreground mt-1">If unchecked, frontline acted unilaterally</div>
             </div>
 
             <div>
               <div className="flex justify-between font-mono">
-                <span className="text-muted-foreground">Displaced Corporate Guests</span>
-                <span className="font-bold text-foreground">{scenarioAParams.displacedCorporateCount} Guest(s)</span>
+                <span className="text-muted-foreground">Displaced Corporate</span>
+                <span className="font-bold text-rose-400">{scenarioAParams.displacedCorporateCount} Guests</span>
               </div>
               <input
                 type="range"
@@ -429,7 +633,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 onChange={(e) => setScenarioAParams({ ...scenarioAParams, displacedCorporateCount: Number(e.target.value) })}
                 className="w-full mt-2 accent-primary"
               />
-              <div className="text-[10px] text-muted-foreground mt-1">Downstream corporate account impact</div>
+              <div className="text-[10px] text-muted-foreground mt-1">Lobby friction & compensation exposure</div>
             </div>
           </div>
         )}
@@ -439,13 +643,13 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
             <div>
               <div className="flex justify-between font-mono">
-                <span className="text-muted-foreground">F&B Telemetry Confidence</span>
+                <span className="text-muted-foreground">F&B Data Confidence</span>
                 <span className="font-bold text-emerald-400">{scenarioBParams.fbDataConfidencePercent}%</span>
               </div>
               <input
                 type="range"
-                min={80}
-                max={100}
+                min={50}
+                max={99}
                 value={scenarioBParams.fbDataConfidencePercent}
                 onChange={(e) => setScenarioBParams({ ...scenarioBParams, fbDataConfidencePercent: Number(e.target.value) })}
                 className="w-full mt-2 accent-primary"
@@ -564,6 +768,474 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
           </div>
         )}
 
+        {/* CASE D: PHANTOM INVENTORY TRAP CONTROLS */}
+        {activeScenario === "D_PHANTOM_INVENTORY" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <span className="text-[11px] font-mono font-semibold text-foreground">
+                Distribution Sync & Channel Latency Simulator
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-mono text-muted-foreground mr-1">Quick Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => setScenarioDParams({
+                    pmsAvailableInventory: 10,
+                    otaChannelInventory: 10,
+                    syncAgeMinutes: 2,
+                    bookingVelocityPerHour: 2,
+                    compressionLevelPercent: 80,
+                    controlledReleaseExecuted: false,
+                    responseLatencyMinutes: 10,
+                  })}
+                  className="px-2 py-1 rounded bg-secondary text-[10px] font-mono hover:bg-secondary/80 text-foreground"
+                >
+                  1. Safe / Synced
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioDParams({
+                    pmsAvailableInventory: 6,
+                    otaChannelInventory: 9,
+                    syncAgeMinutes: 14,
+                    bookingVelocityPerHour: 4,
+                    compressionLevelPercent: 90,
+                    controlledReleaseExecuted: false,
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-amber-500/15 text-[10px] font-mono text-amber-300 hover:bg-amber-500/25"
+                >
+                  2. Warning Drift
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioDParams({
+                    pmsAvailableInventory: 2,
+                    otaChannelInventory: 18,
+                    syncAgeMinutes: 45,
+                    bookingVelocityPerHour: 12,
+                    compressionLevelPercent: 98,
+                    controlledReleaseExecuted: false,
+                    responseLatencyMinutes: 20,
+                  })}
+                  className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
+                >
+                  3. Critical Breach
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioDParams({
+                    pmsAvailableInventory: 2,
+                    otaChannelInventory: 18,
+                    syncAgeMinutes: 45,
+                    bookingVelocityPerHour: 12,
+                    compressionLevelPercent: 98,
+                    controlledReleaseExecuted: true,
+                    responseLatencyMinutes: 20,
+                  })}
+                  className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
+                >
+                  4. Controlled Release
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">PMS Available</span>
+                  <span className="font-bold text-foreground">{scenarioDParams.pmsAvailableInventory} Rooms</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={25}
+                  value={scenarioDParams.pmsAvailableInventory}
+                  onChange={(e) => setScenarioDParams({ ...scenarioDParams, pmsAvailableInventory: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">Physical inventory in core property system</div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">OTA / Channel Inventory</span>
+                  <span className="font-bold text-rose-400">{scenarioDParams.otaChannelInventory} Rooms</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  value={scenarioDParams.otaChannelInventory}
+                  onChange={(e) => setScenarioDParams({ ...scenarioDParams, otaChannelInventory: Number(e.target.value) })}
+                  className="w-full mt-2 accent-rose-400"
+                />
+                <div className="text-[10px] text-rose-400/90 font-mono mt-1">
+                  Discrepancy: +{Math.max(0, scenarioDParams.otaChannelInventory - scenarioDParams.pmsAvailableInventory)} phantom rooms
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Sync Latency / Age</span>
+                  <span className="font-bold text-amber-400">{scenarioDParams.syncAgeMinutes} mins</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={90}
+                  value={scenarioDParams.syncAgeMinutes}
+                  onChange={(e) => setScenarioDParams({ ...scenarioDParams, syncAgeMinutes: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  {scenarioDParams.syncAgeMinutes > 15 ? "Sync threshold breached (>15m)" : "Within sync tolerance"}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Compression & Velocity</span>
+                  <span className="font-bold text-foreground">
+                    {scenarioDParams.compressionLevelPercent}% / {scenarioDParams.bookingVelocityPerHour} bk/hr
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={75}
+                  max={100}
+                  value={scenarioDParams.compressionLevelPercent}
+                  onChange={(e) => setScenarioDParams({ ...scenarioDParams, compressionLevelPercent: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <label className="flex items-center gap-2 cursor-pointer mt-2 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioDParams.controlledReleaseExecuted}
+                    onChange={(e) => setScenarioDParams({ ...scenarioDParams, controlledReleaseExecuted: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Human Controlled Release Executed</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE E: BANQUET CANCELLATION RIPPLE CONTROLS */}
+        {activeScenario === "E_BANQUET_CANCELLATION" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <span className="text-[11px] font-mono font-semibold text-foreground">
+                Banquet Demand Shock & Prime Cost Protection Simulator
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-mono text-muted-foreground mr-1">Quick Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => setScenarioEParams({
+                    expectedCovers: 450,
+                    banquetRevenue: 38000,
+                    laborHoursScheduled: 180,
+                    partTimeLaborHours: 120,
+                    hourlyLaborRate: 26,
+                    cancellationNoticeHours: 72,
+                    alternativeOutletDemand: 80,
+                    serviceObligationsSafe: true,
+                    responseLatencyMinutes: 10,
+                  })}
+                  className="px-2 py-1 rounded bg-secondary text-[10px] font-mono hover:bg-secondary/80 text-foreground"
+                >
+                  1. Normal In-Play
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioEParams({
+                    expectedCovers: 180,
+                    banquetRevenue: 16000,
+                    laborHoursScheduled: 140,
+                    partTimeLaborHours: 80,
+                    hourlyLaborRate: 26,
+                    cancellationNoticeHours: 36,
+                    alternativeOutletDemand: 60,
+                    serviceObligationsSafe: true,
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-amber-500/15 text-[10px] font-mono text-amber-300 hover:bg-amber-500/25"
+                >
+                  2. Warning Attrition
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioEParams({
+                    expectedCovers: 0,
+                    banquetRevenue: 0,
+                    laborHoursScheduled: 180,
+                    partTimeLaborHours: 120,
+                    hourlyLaborRate: 26,
+                    cancellationNoticeHours: 6,
+                    alternativeOutletDemand: 40,
+                    serviceObligationsSafe: true,
+                    responseLatencyMinutes: 20,
+                  })}
+                  className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
+                >
+                  3. Critical Cancel (6h)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioEParams({
+                    expectedCovers: 0,
+                    banquetRevenue: 0,
+                    laborHoursScheduled: 180,
+                    partTimeLaborHours: 120,
+                    hourlyLaborRate: 26,
+                    cancellationNoticeHours: 6,
+                    alternativeOutletDemand: 40,
+                    serviceObligationsSafe: false,
+                    responseLatencyMinutes: 20,
+                  })}
+                  className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
+                >
+                  4. Service Exception
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Expected Covers</span>
+                  <span className="font-bold text-foreground">{scenarioEParams.expectedCovers} Guests</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={500}
+                  value={scenarioEParams.expectedCovers}
+                  onChange={(e) => setScenarioEParams({ ...scenarioEParams, expectedCovers: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Revenue booked: £{scenarioEParams.banquetRevenue.toLocaleString()}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Scheduled Agency Labor</span>
+                  <span className="font-bold text-rose-400">{scenarioEParams.partTimeLaborHours} hrs</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={180}
+                  value={scenarioEParams.partTimeLaborHours}
+                  onChange={(e) => setScenarioEParams({ ...scenarioEParams, partTimeLaborHours: Number(e.target.value) })}
+                  className="w-full mt-2 accent-rose-400"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Total roster: {scenarioEParams.laborHoursScheduled} hrs @ £{scenarioEParams.hourlyLaborRate}/hr
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Cancellation Notice</span>
+                  <span className="font-bold text-amber-400">{scenarioEParams.cancellationNoticeHours} Hours</span>
+                </div>
+                <input
+                  type="range"
+                  min={2}
+                  max={72}
+                  value={scenarioEParams.cancellationNoticeHours}
+                  onChange={(e) => setScenarioEParams({ ...scenarioEParams, cancellationNoticeHours: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  {scenarioEParams.cancellationNoticeHours >= 12 ? "Outside agency charge window (Cut penalty: £0)" : "Inside penalty window (Partial cancel fee)"}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between font-mono mb-2">
+                  <span className="text-muted-foreground">Service Safety</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioEParams.serviceObligationsSafe ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+                    {scenarioEParams.serviceObligationsSafe ? "Protected" : "Exception Risk"}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioEParams.serviceObligationsSafe}
+                    onChange={(e) => setScenarioEParams({ ...scenarioEParams, serviceObligationsSafe: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Service Obligations Safe</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  If false, cutting labor breaches core outlet coverage
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE F: NIGHT AUDIT DISCREPANCY GATE CONTROLS */}
+        {activeScenario === "F_NIGHT_AUDIT_GATE" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <span className="text-[11px] font-mono font-semibold text-foreground">
+                Night Audit Financial Close-Out & Reporting Lock Simulator
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-mono text-muted-foreground mr-1">Quick Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => setScenarioFParams({
+                    posTotalRevenue: 50000,
+                    bankReconciledTotal: 49850,
+                    approvedSafetyMarginPercent: 1.0,
+                    maxToleranceAmount: 500,
+                    unsettledTerminalCount: 0,
+                    financialControllerOverride: false,
+                    responseLatencyMinutes: 10,
+                  })}
+                  className="px-2 py-1 rounded bg-secondary text-[10px] font-mono hover:bg-secondary/80 text-foreground"
+                >
+                  1. Within Tolerance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioFParams({
+                    posTotalRevenue: 50000,
+                    bankReconciledTotal: 49300,
+                    approvedSafetyMarginPercent: 1.0,
+                    maxToleranceAmount: 500,
+                    unsettledTerminalCount: 1,
+                    financialControllerOverride: false,
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-amber-500/15 text-[10px] font-mono text-amber-300 hover:bg-amber-500/25"
+                >
+                  2. Warning Drift
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioFParams({
+                    posTotalRevenue: 84650,
+                    bankReconciledTotal: 78200,
+                    approvedSafetyMarginPercent: 1.0,
+                    maxToleranceAmount: 500,
+                    unsettledTerminalCount: 3,
+                    financialControllerOverride: false,
+                    responseLatencyMinutes: 20,
+                  })}
+                  className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
+                >
+                  3. Critical Breach
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioFParams({
+                    posTotalRevenue: 84650,
+                    bankReconciledTotal: 78200,
+                    approvedSafetyMarginPercent: 1.0,
+                    maxToleranceAmount: 500,
+                    unsettledTerminalCount: 3,
+                    financialControllerOverride: true,
+                    responseLatencyMinutes: 20,
+                  })}
+                  className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
+                >
+                  4. Controller Override
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">POS Gross Total</span>
+                  <span className="font-bold text-foreground">£{scenarioFParams.posTotalRevenue.toLocaleString()}</span>
+                </div>
+                <input
+                  type="range"
+                  min={30000}
+                  max={120000}
+                  step={500}
+                  value={scenarioFParams.posTotalRevenue}
+                  onChange={(e) => setScenarioFParams({ ...scenarioFParams, posTotalRevenue: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">Aggregated front-office & F&B POS transactions</div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Bank Reconciled Total</span>
+                  <span className="font-bold text-cyan-400">£{scenarioFParams.bankReconciledTotal.toLocaleString()}</span>
+                </div>
+                <input
+                  type="range"
+                  min={30000}
+                  max={120000}
+                  step={500}
+                  value={scenarioFParams.bankReconciledTotal}
+                  onChange={(e) => setScenarioFParams({ ...scenarioFParams, bankReconciledTotal: Number(e.target.value) })}
+                  className="w-full mt-2 accent-cyan-400"
+                />
+                <div className="text-[10px] font-mono text-rose-400 mt-1">
+                  Variance: £{Math.abs(scenarioFParams.posTotalRevenue - scenarioFParams.bankReconciledTotal).toLocaleString()} (
+                  {((Math.abs(scenarioFParams.posTotalRevenue - scenarioFParams.bankReconciledTotal) / (scenarioFParams.posTotalRevenue || 1)) * 100).toFixed(2)}%)
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Safety Margin Threshold</span>
+                  <span className="font-bold text-amber-400">
+                    {scenarioFParams.approvedSafetyMarginPercent}% (Max £{scenarioFParams.maxToleranceAmount})
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={3.0}
+                  step={0.1}
+                  value={scenarioFParams.approvedSafetyMarginPercent}
+                  onChange={(e) => setScenarioFParams({ ...scenarioFParams, approvedSafetyMarginPercent: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Unsettled Card Terminals: <strong>{scenarioFParams.unsettledTerminalCount} units</strong>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between font-mono mb-2">
+                  <span className="text-muted-foreground">Controller Signoff</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioFParams.financialControllerOverride ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+                    {scenarioFParams.financialControllerOverride ? "Authorized" : "Reporting Locked"}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioFParams.financialControllerOverride}
+                    onChange={(e) => setScenarioFParams({ ...scenarioFParams, financialControllerOverride: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Controller Signed Exception</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Unlocks executive dashboard display
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* CUSTOM CONTROLS */}
         {activeScenario === "CUSTOM" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
@@ -630,6 +1302,44 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
       {/* Results Display */}
       {result && (
         <div className="space-y-6">
+          {/* Active Containment State Directive Banner */}
+          {result.containmentState && result.containmentState !== "NORMAL" && (
+            <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md ${
+              result.containmentState === "DISTRIBUTION HARD STOP"
+                ? "bg-rose-500/15 border-rose-500/50 text-rose-200"
+                : result.containmentState === "FINANCIAL REPORTING LOCK"
+                ? "bg-amber-500/15 border-amber-500/50 text-amber-200"
+                : "bg-cyan-500/15 border-cyan-500/50 text-cyan-200"
+            }`}>
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-lg bg-background/80 shrink-0 border border-current">
+                  {result.containmentState === "DISTRIBUTION HARD STOP" && <Ban className="w-5 h-5 text-rose-400" />}
+                  {result.containmentState === "FINANCIAL REPORTING LOCK" && <Lock className="w-5 h-5 text-amber-400" />}
+                  {result.containmentState === "LABOR THROTTLE / CONTROLLED REALLOCATION" && <Users className="w-5 h-5 text-cyan-400" />}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-background/70 border border-current">
+                      CONTAINMENT DIRECTIVE ACTIVE
+                    </span>
+                    <span className="font-bold text-xs uppercase tracking-wide">
+                      {result.containmentState}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold mt-1">
+                    {result.decision_gate_label} — {result.decision}
+                  </p>
+                </div>
+              </div>
+              <div className="text-left sm:text-right shrink-0">
+                <span className="text-[10px] font-mono text-muted-foreground block uppercase">Protection Safeguard</span>
+                <span className="text-sm font-mono font-bold text-emerald-400">
+                  £{result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()} Preserved
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Top Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Gate Directive Card */}
@@ -1118,6 +1828,307 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <p className="text-[11px] text-muted-foreground max-w-lg">
                   By withholding automated price surge and inventory blocks, the engine avoided locking out authentic corporate accounts and incurring OTA dispute penalties.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {/* CASE D: PHANTOM INVENTORY AUDIT DEEP-DIVE */}
+          {activeScenario === "D_PHANTOM_INVENTORY" && (result.phantomInventoryAudit || result.phantomAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-rose-500/40 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Ban className="w-4 h-4 text-rose-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Test D: Phantom Inventory Trap — Channel Latency & Distribution Hard Stop Gate
+                  </h3>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                  (result.phantomAudit || result.phantomInventoryAudit)?.distributionGateState === "DISTRIBUTION_HARD_STOP"
+                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                    : (result.phantomAudit || result.phantomInventoryAudit)?.distributionGateState === "CONTROLLED_RELEASE"
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                }`}>
+                  {(result.phantomAudit || result.phantomInventoryAudit)?.distributionGateState}
+                </span>
+              </div>
+
+              {/* Telemetry Comparison Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">PMS Physical Available</div>
+                  <div className="text-lg font-bold font-mono text-foreground">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.pmsAvailableInventory} Rooms
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Internal property inventory</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-rose-500/40 space-y-1">
+                  <div className="font-mono text-[10px] text-rose-400 uppercase font-bold">OTA / Third-Party Channel</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.otaChannelInventory} Rooms
+                  </div>
+                  <p className="text-[10px] text-rose-300">
+                    +{(result.phantomAudit || result.phantomInventoryAudit)?.discrepancySize} Phantom Over-Allocation
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Sync Latency Age</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.syncAgeMinutes} mins
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Safety tolerance threshold: 15 mins</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Velocity & Compression</div>
+                  <div className="text-lg font-bold font-mono text-foreground">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.compressionLevelPercent}% / {(result.phantomAudit || result.phantomInventoryAudit)?.bookingVelocityPerHour} bk/hr
+                  </div>
+                  <p className="text-[10px] text-rose-400 font-semibold">
+                    Risk: {(result.phantomAudit || result.phantomInventoryAudit)?.distributionRiskLevel}
+                  </p>
+                </div>
+              </div>
+
+              {/* Containment Directive & Exposure */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-2">
+                  <div className="font-mono text-[10px] text-primary uppercase font-bold">Containment Protocol</div>
+                  <p className="text-foreground font-semibold">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.containmentAction}
+                  </p>
+                  <div className="text-[11px] text-muted-foreground space-y-1 pt-1 border-t border-border/40">
+                    <div><strong>Responsible Role:</strong> {(result.phantomAudit || result.phantomInventoryAudit)?.responsibleRole}</div>
+                    <div><strong>Accountable Authority:</strong> {(result.phantomAudit || result.phantomInventoryAudit)?.accountableRole}</div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-emerald-500/30 space-y-2">
+                  <div className="font-mono text-[10px] text-emerald-400 uppercase font-bold">Preserved Downside Capital</div>
+                  <div className="text-xl font-bold font-mono text-emerald-400">
+                    £{(result.phantomAudit || result.phantomInventoryAudit)?.safeguardedExposure.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground space-y-0.5 pt-1 border-t border-border/40">
+                    <div>• Avoided Luxury Walk Packages: £{(result.phantomAudit || result.phantomInventoryAudit)?.potentialWalkCost.toLocaleString()}</div>
+                    <div>• Avoided OTA Contract Dispute Fees & Brand Churn: £{(result.phantomAudit || result.phantomInventoryAudit)?.reputationPenalty.toLocaleString()}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Verification Checklist */}
+              <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-2 text-xs">
+                <div className="font-mono text-[10px] text-foreground uppercase font-bold">
+                  Human Controller Verification Checklist:
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {(result.phantomAudit || result.phantomInventoryAudit)?.verificationSteps.map((step, idx) => (
+                    <div key={idx} className="flex items-center gap-2 p-2 rounded bg-secondary/30 border border-border/40 font-mono text-[11px]">
+                      <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>{step}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE E: BANQUET CANCELLATION RIPPLE AUDIT DEEP-DIVE */}
+          {activeScenario === "E_BANQUET_CANCELLATION" && (result.banquetCancellationAudit || result.banquetAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-cyan-500/40 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-cyan-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Test E: Banquet Cancellation Ripple — Operational Labor Cascade & Prime Cost Safeguard
+                  </h3>
+                </div>
+                <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                  {(result.banquetAudit || result.banquetCancellationAudit)?.laborDecisionAction}
+                </span>
+              </div>
+
+              {/* Operational Shock Metrics Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Demand Drop</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    -{(result.banquetAudit || result.banquetCancellationAudit)?.expectedCoversCancelled} Covers
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Lost revenue: £{(result.banquetAudit || result.banquetCancellationAudit)?.banquetRevenueLost.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Prime Cost Shock</div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-base font-bold font-mono text-rose-400 line-through">
+                      {(result.banquetAudit || result.banquetCancellationAudit)?.unmanagedPrimeCostPercent}%
+                    </span>
+                    <span className="text-lg font-bold font-mono text-emerald-400">
+                      → {(result.banquetAudit || result.banquetCancellationAudit)?.protectedPrimeCostPercent}%
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-emerald-400 font-mono">Protected target achieved</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Labor Throttling</div>
+                  <div className="text-lg font-bold font-mono text-cyan-400">
+                    -{(result.banquetAudit || result.banquetCancellationAudit)?.agencyHoursCancelled} Agency Hrs
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Saved: £{(result.banquetAudit || result.banquetCancellationAudit)?.laborCostSaved.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Core Staff Reallocated</div>
+                  <div className="text-lg font-bold font-mono text-primary">
+                    +{(result.banquetAudit || result.banquetCancellationAudit)?.coreHoursReallocated} Core Hrs
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Deployed to: {(result.banquetAudit || result.banquetCancellationAudit)?.targetOutlets.join(", ")}
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Summary & RACI Authority */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-2">
+                  <div className="font-mono text-[10px] text-cyan-400 uppercase font-bold">Labor Rebalancing Directive</div>
+                  <p className="text-foreground font-semibold">
+                    {(result.banquetAudit || result.banquetCancellationAudit)?.actionSummary}
+                  </p>
+                  <div className="text-[11px] text-muted-foreground space-y-0.5 pt-1 border-t border-border/40">
+                    <div>• Notice Provided: {(result.banquetAudit || result.banquetCancellationAudit)?.cancellationNoticeHours}h (Contractual Threshold: {(result.banquetAudit || result.banquetCancellationAudit)?.contractualNoticeThresholdHours}h)</div>
+                    <div>• Service Obligations Safe: <strong>{(result.banquetAudit || result.banquetCancellationAudit)?.serviceObligationsSafe ? "YES — Protected" : "NO — Exception Flagged"}</strong></div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-emerald-500/30 space-y-2">
+                  <div className="font-mono text-[10px] text-emerald-400 uppercase font-bold">Prime Cost Capital Safeguarded</div>
+                  <div className="text-xl font-bold font-mono text-emerald-400">
+                    £{(result.banquetAudit || result.banquetCancellationAudit)?.primeCostSafeguarded.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground space-y-0.5 pt-1 border-t border-border/40">
+                    <div>• Responsible Owner: {(result.banquetAudit || result.banquetCancellationAudit)?.responsibleRole}</div>
+                    <div>• Accountable Authority: {(result.banquetAudit || result.banquetCancellationAudit)?.accountableRole}</div>
+                    <div className="text-primary font-mono pt-0.5">{(result.banquetAudit || result.banquetCancellationAudit)?.learningRule}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE F: NIGHT AUDIT DISCREPANCY GATE AUDIT DEEP-DIVE */}
+          {activeScenario === "F_NIGHT_AUDIT_GATE" && (result.nightAuditDiscrepancyAudit || result.nightAuditGate) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-amber-500/40 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Test F: Night Audit Discrepancy Gate — Financial Close-Out & Executive Reporting Lock
+                  </h3>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                  (result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.reportingStatus === "VERIFIED"
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                }`}>
+                  {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.reportingStatus}
+                </span>
+              </div>
+
+              {/* Reconciliation Balance Sheet Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">POS Gross Total</div>
+                  <div className="text-lg font-bold font-mono text-foreground">
+                    £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.posTotalRevenue.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Front Office & F&B electronic capture</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-cyan-500/30 space-y-1">
+                  <div className="font-mono text-[10px] text-cyan-400 uppercase">Bank Settlement Total</div>
+                  <div className="text-lg font-bold font-mono text-cyan-400">
+                    £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.bankReconciledTotal.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Acquiring bank merchant settlement batch</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-rose-500/40 space-y-1">
+                  <div className="font-mono text-[10px] text-rose-400 uppercase font-bold">Unreconciled Variance</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.varianceAmount.toLocaleString()} ({(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.variancePercent}%)
+                  </div>
+                  <p className="text-[10px] text-rose-300">
+                    Threshold: {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.approvedSafetyMarginPercent}% (Max £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.maxToleranceAmount})
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Offline EDC Terminals</div>
+                  <div className="text-lg font-bold font-mono text-foreground">
+                    {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.unsettledTerminalCount} Terminals
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Unbatched offline transactions pending</p>
+                </div>
+              </div>
+
+              {/* Executive Dashboard Status Banner */}
+              <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                (result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.executiveDashboardLocked
+                  ? "bg-rose-500/15 border-rose-500/40 text-rose-200"
+                  : "bg-emerald-500/15 border-emerald-500/40 text-emerald-200"
+              }`}>
+                <div>
+                  <div className="flex items-center gap-2">
+                    {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.executiveDashboardLocked ? (
+                      <Lock className="w-4 h-4 text-rose-400" />
+                    ) : (
+                      <Unlock className="w-4 h-4 text-emerald-400" />
+                    )}
+                    <span className="font-mono text-xs font-bold uppercase">
+                      Executive Dashboard Status: {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.executiveDashboardLocked ? "PENDING FINANCIAL REVIEW (LOCKED)" : "VERIFIED & PUBLISHED"}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-1">
+                    {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.lockReason}
+                  </p>
+                </div>
+                <div className="font-mono text-[11px] shrink-0">
+                  Override Status: <strong>{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.financialControllerOverride ? "AUTHORIZED BY CONTROLLER" : "MANDATORY REVIEW REQUIRED"}</strong>
+                </div>
+              </div>
+
+              {/* Audit Checklist & RACI */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-2">
+                  <div className="font-mono text-[10px] text-primary uppercase font-bold">Night Audit Checklist</div>
+                  <div className="space-y-1 font-mono text-[11px]">
+                    {((result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.auditChecklist || (result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.auditTrailNotes || []).map((item: string, idx: number) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span>{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-2">
+                  <div className="font-mono text-[10px] text-accent uppercase font-bold">RACI Authority Boundaries</div>
+                  <div className="space-y-1 text-[11px] text-muted-foreground">
+                    <div><strong>Process Owner:</strong> {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.responsibleRole}</div>
+                    <div><strong>Exclusive Decision Authority:</strong> {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.accountableRole}</div>
+                    <div className="pt-1 text-rose-400 font-mono">
+                      Cost of Inaction: £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.costOfInaction.toLocaleString()}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

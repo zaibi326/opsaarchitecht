@@ -24,7 +24,10 @@ export type FailureModeCode =
   | "POLICY_EXCEPTION"
   | "VIP_GATE_BYPASS"
   | "SILO_CONFIDENCE_MISMATCH"
-  | "PREMATURE_AUTOMATION";
+  | "PREMATURE_AUTOMATION"
+  | "PHANTOM_INVENTORY"
+  | "LABOR_OVERRUN_RISK"
+  | "FINANCIAL_RECONCILIATION_LOCK";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -252,6 +255,9 @@ export type StressScenarioId =
   | "A_VIP_EXCEPTION"
   | "B_CROSS_DEPT_FAILURE"
   | "C_PREMATURE_AUTOMATION"
+  | "D_PHANTOM_INVENTORY"
+  | "E_BANQUET_CANCELLATION"
+  | "F_NIGHT_AUDIT_GATE"
   | "CUSTOM";
 
 export type VipExceptionType =
@@ -344,6 +350,109 @@ export interface PrematureAutomationAudit {
   }>;
 }
 
+// TEST D: Phantom Inventory Trap Types
+export type DistributionGateState =
+  | "SAFE"
+  | "MONITOR"
+  | "ESCALATE"
+  | "DISTRIBUTION_HARD_STOP"
+  | "CONTROLLED_RELEASE";
+
+export interface PhantomInventoryAudit {
+  pmsAvailableInventory: number;
+  otaChannelInventory: number;
+  discrepancySize: number;
+  syncAgeMinutes: number;
+  bookingVelocityPerHour: number;
+  compressionLevelPercent: number;
+  dataConfidencePercent: number;
+  distributionRiskLevel: "LOW" | "MODERATE" | "HIGH" | "CRITICAL_OVERBOOKING_IMMOBILIZATION" | "CRITICAL";
+  gateState: DistributionGateState;
+  distributionGateState?: DistributionGateState;
+  hardStopTriggered: boolean;
+  controlledReleaseExecuted: boolean;
+  containmentAction: string;
+  safeguardedExposure: number;
+  potentialWalkCost: number;
+  reputationPenalty: number;
+  responsibleRole: string;
+  accountableRole: string;
+  verificationSteps: string[];
+}
+
+// TEST E: Banquet Cancellation Ripple Types
+export type LaborDecisionAction =
+  | "REMAIN_UNCHANGED"
+  | "THROTTLE_PART_TIME"
+  | "THROTTLE_AGENCY_LABOR"
+  | "REALLOCATE"
+  | "REALLOCATE_CORE_STAFF"
+  | "ESCALATE_AUTHORIZATION"
+  | "ESCALATE_FOR_AUTHORIZATION"
+  | "MAINTAIN_CURRENT_ROSTER";
+
+export interface BanquetCancellationAudit {
+  expectedCovers: number;
+  expectedCoversCancelled?: number;
+  banquetRevenueLost: number;
+  scheduledLaborHours: number;
+  partTimeLaborHours: number;
+  hourlyLaborRate: number;
+  cancellationNoticeHours: number;
+  unmanagedPrimeCostPercent: number;
+  protectedPrimeCostPercent: number;
+  laborExposureAvoided: number;
+  perishableFoodExposure: number;
+  alternativeOutletDemand: number;
+  laborAction: LaborDecisionAction;
+  laborDecisionAction?: LaborDecisionAction;
+  agencyHoursCancelled?: number;
+  coreHoursReallocated?: number;
+  laborCostSaved?: number;
+  contractualNoticeThresholdHours?: number;
+  targetOutlets?: string[];
+  actionSummary: string;
+  serviceObligationsSafe: boolean;
+  reallocationDepartment?: string;
+  humanOverrideRequired: boolean;
+  responsibleRole: string;
+  accountableRole: string;
+  primeCostSafeguarded: number;
+  learningRule?: string;
+}
+
+// TEST F: Night Audit Discrepancy Gate Types
+export type NightAuditReportingStatus =
+  | "VERIFIED"
+  | "PENDING_FINANCIAL_REVIEW"
+  | "FINANCIAL_REPORTING_LOCK"
+  | "VERIFIED_WITH_AUDIT_NOTE";
+
+export interface NightAuditDiscrepancyAudit {
+  posTotalRevenue: number;
+  bankReconciledTotal: number;
+  varianceAmount: number;
+  variancePercent: number;
+  approvedSafetyThresholdPercent: number;
+  approvedSafetyMarginPercent?: number;
+  maxToleranceAmount: number;
+  unsettledTerminalCount: number;
+  discrepancySeverity: "WITHIN_TOLERANCE" | "OUTSIDE_TOLERANCE" | "CRITICAL_UNEXPLAINED";
+  reportingStatus: NightAuditReportingStatus;
+  reportingLocked: boolean;
+  executiveDashboardLocked?: boolean;
+  reportingPermitted?: boolean;
+  financialControllerOverride: boolean;
+  overrideRequirement?: string;
+  dataConfidence: number;
+  lockReason: string;
+  costOfInaction: number;
+  responsibleRole: string;
+  accountableRole: string;
+  auditTrailNotes: string[];
+  auditChecklist?: string[];
+}
+
 export interface StressTestScenario {
   scenarioId?: StressScenarioId;
   occupancyPercent: number;
@@ -376,6 +485,29 @@ export interface StressTestScenario {
   persistenceIntervalsRequired?: number;
   signalVolatilityPercent?: number;
   conflictingTelemetryDetected?: boolean;
+  // Case D (Phantom Inventory Trap) fields
+  pmsAvailableInventory?: number;
+  otaChannelInventory?: number;
+  syncAgeMinutes?: number;
+  bookingVelocityPerHour?: number;
+  compressionLevelPercent?: number;
+  controlledReleaseExecuted?: boolean;
+  // Case E (Banquet Cancellation Ripple) fields
+  expectedCovers?: number;
+  banquetRevenue?: number;
+  laborHoursScheduled?: number;
+  partTimeLaborHours?: number;
+  hourlyLaborRate?: number;
+  cancellationNoticeHours?: number;
+  alternativeOutletDemand?: number;
+  serviceObligationsSafe?: boolean;
+  // Case F (Night Audit Discrepancy Gate) fields
+  posTotalRevenue?: number;
+  bankReconciledTotal?: number;
+  approvedSafetyMarginPercent?: number;
+  maxToleranceAmount?: number;
+  unsettledTerminalCount?: number;
+  financialControllerOverride?: boolean;
 }
 
 export interface StressTestResult {
@@ -463,6 +595,17 @@ export interface StressTestResult {
   crossDeptAudit?: CrossDeptSilentFailureAudit;
   prematureAutomationAudit?: PrematureAutomationAudit;
   automationAudit?: PrematureAutomationAudit;
+  phantomInventoryAudit?: PhantomInventoryAudit;
+  phantomAudit?: PhantomInventoryAudit;
+  banquetCancellationAudit?: BanquetCancellationAudit;
+  banquetAudit?: BanquetCancellationAudit;
+  nightAuditDiscrepancyAudit?: NightAuditDiscrepancyAudit;
+  nightAuditGate?: NightAuditDiscrepancyAudit;
+  containmentState?:
+    | "DISTRIBUTION HARD STOP"
+    | "LABOR THROTTLE / CONTROLLED REALLOCATION"
+    | "FINANCIAL REPORTING LOCK"
+    | "NORMAL";
   gateResult?: HumanJudgmentGateResult;
   failureMode?: FailureModeRecord;
 }

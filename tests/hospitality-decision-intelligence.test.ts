@@ -715,7 +715,270 @@ async function runHospitalityTests() {
   );
   assert(scenarioCResult.failureMode?.code === "PREMATURE_AUTOMATION", "Scenario C classifies failure mode as PREMATURE_AUTOMATION");
 
-  // Operational Fingerprint Verification for all 3 stress tests
+  // ----------------------------------------------------
+  // CASE 4: SCENARIO D — PHANTOM INVENTORY TRAP
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 16: TEST D — PHANTOM INVENTORY TRAP ---");
+
+  // 1. Normal / Safe condition
+  const scenarioDSafe = runStressTest({
+    id: "stress-d-safe",
+    title: "Scenario D: Synchronized Inventory Baseline",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "D_PHANTOM_INVENTORY",
+    pmsAvailableInventory: 10,
+    otaChannelInventory: 10,
+    syncAgeMinutes: 2,
+    bookingVelocityPerHour: 2,
+    compressionLevelPercent: 80,
+    controlledReleaseExecuted: false,
+    costOfInaction: 0,
+    stressParameters: { surgeMultiplier: 1.0, laborDeficitPercent: 0, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioDSafe.phantomAudit !== undefined, "Scenario D produces structured Phantom Inventory Audit");
+  assert(scenarioDSafe.phantomAudit?.distributionGateState === "SAFE", "Scenario D Safe: Gate state is SAFE");
+  assert(scenarioDSafe.gateResult.decision_status === "RECOMMEND", "Scenario D Safe: Decision status is RECOMMEND");
+  assert(scenarioDSafe.phantomAudit?.hardStopTriggered === false, "Scenario D Safe: Hard stop is FALSE");
+
+  // 2. Threshold Warning condition
+  const scenarioDWarning = runStressTest({
+    id: "stress-d-warning",
+    title: "Scenario D: Latency Drift Warning",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "D_PHANTOM_INVENTORY",
+    pmsAvailableInventory: 6,
+    otaChannelInventory: 9,
+    syncAgeMinutes: 14,
+    bookingVelocityPerHour: 4,
+    compressionLevelPercent: 90,
+    controlledReleaseExecuted: false,
+    costOfInaction: 2500,
+    stressParameters: { surgeMultiplier: 1.1, laborDeficitPercent: 5, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioDWarning.phantomAudit?.distributionGateState === "MONITOR", "Scenario D Warning: Gate state is MONITOR");
+  assert(scenarioDWarning.gateResult.decision_status === "ESCALATE", "Scenario D Warning: Decision status is ESCALATE");
+
+  // 3. Critical Breach (Hard Stop)
+  const scenarioDCritical = runStressTest({
+    id: "stress-d-critical",
+    title: "Scenario D: Critical Phantom Inventory Breach",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "D_PHANTOM_INVENTORY",
+    pmsAvailableInventory: 2,
+    otaChannelInventory: 18,
+    syncAgeMinutes: 45,
+    bookingVelocityPerHour: 12,
+    compressionLevelPercent: 98,
+    controlledReleaseExecuted: false,
+    costOfInaction: 18620,
+    stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 20, supplierLeadTimeDays: 1 },
+  });
+  assert(scenarioDCritical.phantomAudit?.distributionGateState === "DISTRIBUTION_HARD_STOP", "Scenario D Critical: Triggers DISTRIBUTION_HARD_STOP");
+  assert(scenarioDCritical.gateResult.decision_status === "ABSTAIN", "Scenario D Critical: Engine halts via ABSTAIN");
+  assert(scenarioDCritical.containmentState === "DISTRIBUTION HARD STOP", "Scenario D Critical: Enforces DISTRIBUTION HARD STOP containment state");
+  assert(scenarioDCritical.phantomAudit?.hardStopTriggered === true, "Scenario D Critical: hardStopTriggered is TRUE");
+  assert(scenarioDCritical.dataConfidence <= 25, `Scenario D Critical: Data confidence collapses due to stale sync (${scenarioDCritical.dataConfidence}%)`);
+  assert(scenarioDCritical.cost_of_inaction.estimatedCostOfInaction > 10000, "Scenario D Critical: Accurately calculates Cost of Inaction (£18,620)");
+  assert(scenarioDCritical.decisionTrace.steps.length === 12, "Scenario D Critical: Generates complete 12-stage decision trace");
+  assert(scenarioDCritical.failureMode?.code === "PHANTOM_INVENTORY", "Scenario D Critical: Classifies failure mode as PHANTOM_INVENTORY");
+
+  // 4. Human Override / Controlled Release
+  const scenarioDOverride = runStressTest({
+    id: "stress-d-override",
+    title: "Scenario D: Human Authorized Controlled Release",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "D_PHANTOM_INVENTORY",
+    pmsAvailableInventory: 2,
+    otaChannelInventory: 18,
+    syncAgeMinutes: 45,
+    bookingVelocityPerHour: 12,
+    compressionLevelPercent: 98,
+    controlledReleaseExecuted: true,
+    costOfInaction: 18620,
+    stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 20, supplierLeadTimeDays: 1 },
+  });
+  assert(scenarioDOverride.phantomAudit?.distributionGateState === "CONTROLLED_RELEASE", "Scenario D Override: Transitions to CONTROLLED_RELEASE");
+  assert(scenarioDOverride.gateResult.decision_status === "RECOMMEND", "Scenario D Override: Decision status unlocks to RECOMMEND");
+  assert(scenarioDOverride.operationalConfidence === 92, "Scenario D Override: Operational confidence restored to 92%");
+
+  // ----------------------------------------------------
+  // CASE 5: SCENARIO E — BANQUET CANCELLATION RIPPLE
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 17: TEST E — BANQUET CANCELLATION RIPPLE ---");
+
+  // 1. Normal Banquet In-Play
+  const scenarioENormal = runStressTest({
+    id: "stress-e-normal",
+    title: "Scenario E: Active Banquet Execution",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "E_BANQUET_CANCELLATION",
+    expectedCovers: 450,
+    banquetRevenue: 38000,
+    laborHoursScheduled: 180,
+    partTimeLaborHours: 120,
+    hourlyLaborRate: 26,
+    cancellationNoticeHours: 72,
+    alternativeOutletDemand: 80,
+    serviceObligationsSafe: true,
+    costOfInaction: 0,
+    stressParameters: { surgeMultiplier: 1.0, laborDeficitPercent: 0, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioENormal.banquetAudit !== undefined, "Scenario E produces structured Banquet Cancellation Audit");
+  assert(scenarioENormal.banquetAudit?.laborDecisionAction === "MAINTAIN_CURRENT_ROSTER", "Scenario E Normal: Maintains current labor roster");
+  assert(scenarioENormal.gateResult.decision_status === "RECOMMEND", "Scenario E Normal: Decision status is RECOMMEND");
+
+  // 2. Warning Condition (Early Attrition)
+  const scenarioEWarning = runStressTest({
+    id: "stress-e-warning",
+    title: "Scenario E: Early Attrition Warning",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "E_BANQUET_CANCELLATION",
+    expectedCovers: 180,
+    banquetRevenue: 16000,
+    laborHoursScheduled: 140,
+    partTimeLaborHours: 80,
+    hourlyLaborRate: 26,
+    cancellationNoticeHours: 36,
+    alternativeOutletDemand: 60,
+    serviceObligationsSafe: true,
+    costOfInaction: 2100,
+    stressParameters: { surgeMultiplier: 1.1, laborDeficitPercent: 5, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioEWarning.banquetAudit?.laborDecisionAction === "REALLOCATE_CORE_STAFF", "Scenario E Warning: Reallocates core staff");
+  assert(scenarioEWarning.gateResult.decision_status === "ESCALATE", "Scenario E Warning: Decision status is ESCALATE");
+
+  // 3. Critical Breach (Abrupt Cancellation & Labor Throttle)
+  const scenarioECritical = runStressTest({
+    id: "stress-e-critical",
+    title: "Scenario E: Abrupt Convention Cancellation",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "E_BANQUET_CANCELLATION",
+    expectedCovers: 0,
+    banquetRevenue: 0,
+    laborHoursScheduled: 180,
+    partTimeLaborHours: 120,
+    hourlyLaborRate: 26,
+    cancellationNoticeHours: 6,
+    alternativeOutletDemand: 40,
+    serviceObligationsSafe: true,
+    costOfInaction: 5040,
+    stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 15, supplierLeadTimeDays: 1 },
+  });
+  assert(scenarioECritical.banquetAudit?.laborDecisionAction === "THROTTLE_AGENCY_LABOR", "Scenario E Critical: Triggers THROTTLE_AGENCY_LABOR");
+  assert(scenarioECritical.containmentState === "LABOR THROTTLE / CONTROLLED REALLOCATION", "Scenario E Critical: Enforces LABOR THROTTLE / CONTROLLED REALLOCATION containment state");
+  assert(scenarioECritical.banquetAudit?.agencyHoursCancelled === 120, "Scenario E Critical: Cancels 120 part-time agency labor hours");
+  assert((scenarioECritical.banquetAudit?.laborCostSaved ?? 0) >= 3000, "Scenario E Critical: Safeguards > £3,000 in direct labor cost");
+  assert((scenarioECritical.banquetAudit?.unmanagedPrimeCostPercent ?? 0) > 100, "Scenario E Critical: Identifies unmanaged prime cost runaway (>100%)");
+  assert((scenarioECritical.banquetAudit?.protectedPrimeCostPercent ?? 100) <= 65, "Scenario E Critical: Stabilizes protected prime cost (≤65%)");
+  assert(scenarioECritical.failureMode?.code === "LABOR_OVERRUN_RISK", "Scenario E Critical: Classifies failure mode as LABOR_OVERRUN_RISK");
+
+  // 4. Human Override / Service Exception
+  const scenarioEOverride = runStressTest({
+    id: "stress-e-override",
+    title: "Scenario E: Service Exception Flagged",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "E_BANQUET_CANCELLATION",
+    expectedCovers: 0,
+    banquetRevenue: 0,
+    laborHoursScheduled: 180,
+    partTimeLaborHours: 120,
+    hourlyLaborRate: 26,
+    cancellationNoticeHours: 6,
+    alternativeOutletDemand: 40,
+    serviceObligationsSafe: false, // Cutting violates floor service
+    costOfInaction: 5040,
+    stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 15, supplierLeadTimeDays: 1 },
+  });
+  assert(scenarioEOverride.gateResult.decision_status === "HUMAN_OVERRIDE_REQUIRED", "Scenario E Exception: Enforces HUMAN_OVERRIDE_REQUIRED");
+  assert(scenarioEOverride.human_override.required === true, "Scenario E Exception: Human override is strictly required");
+  assert(scenarioEOverride.banquetAudit?.laborDecisionAction === "ESCALATE_FOR_AUTHORIZATION", "Scenario E Exception: Action is ESCALATE_FOR_AUTHORIZATION");
+
+  // ----------------------------------------------------
+  // CASE 6: SCENARIO F — NIGHT AUDIT DISCREPANCY GATE
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 18: TEST F — NIGHT AUDIT DISCREPANCY GATE ---");
+
+  // 1. Within Tolerance
+  const scenarioFNormal = runStressTest({
+    id: "stress-f-normal",
+    title: "Scenario F: Balanced Reconciliation Close-Out",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "F_NIGHT_AUDIT_GATE",
+    posTotalRevenue: 50000,
+    bankReconciledTotal: 49850,
+    approvedSafetyMarginPercent: 1.0,
+    maxToleranceAmount: 500,
+    unsettledTerminalCount: 0,
+    financialControllerOverride: false,
+    costOfInaction: 0,
+    stressParameters: { surgeMultiplier: 1.0, laborDeficitPercent: 0, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioFNormal.nightAuditGate !== undefined, "Scenario F produces structured Night Audit Discrepancy Audit");
+  assert(scenarioFNormal.nightAuditGate?.reportingStatus === "VERIFIED", "Scenario F Normal: Reporting status is VERIFIED");
+  assert(scenarioFNormal.nightAuditGate?.executiveDashboardLocked === false, "Scenario F Normal: Executive dashboard is UNLOCKED");
+  assert(scenarioFNormal.gateResult.decision_status === "RECOMMEND", "Scenario F Normal: Decision status is RECOMMEND");
+
+  // 2. Warning Drift
+  const scenarioFWarning = runStressTest({
+    id: "stress-f-warning",
+    title: "Scenario F: Borderline Reconciliation Drift",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "F_NIGHT_AUDIT_GATE",
+    posTotalRevenue: 50000,
+    bankReconciledTotal: 49300,
+    approvedSafetyMarginPercent: 1.0,
+    maxToleranceAmount: 500,
+    unsettledTerminalCount: 1,
+    financialControllerOverride: false,
+    costOfInaction: 700,
+    stressParameters: { surgeMultiplier: 1.0, laborDeficitPercent: 0, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioFWarning.nightAuditGate?.reportingStatus === "PENDING_FINANCIAL_REVIEW", "Scenario F Warning: Status is PENDING_FINANCIAL_REVIEW");
+  assert(scenarioFWarning.gateResult.decision_status === "ESCALATE", "Scenario F Warning: Decision status is ESCALATE");
+  assert(scenarioFWarning.nightAuditGate?.executiveDashboardLocked === true, "Scenario F Warning: Executive dashboard is LOCKED pending review");
+
+  // 3. Critical Reconciliation Breach
+  const scenarioFCritical = runStressTest({
+    id: "stress-f-critical",
+    title: "Scenario F: Critical Night Audit Drift Lock",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "F_NIGHT_AUDIT_GATE",
+    posTotalRevenue: 84650,
+    bankReconciledTotal: 78200,
+    approvedSafetyMarginPercent: 1.0,
+    maxToleranceAmount: 500,
+    unsettledTerminalCount: 3,
+    financialControllerOverride: false,
+    costOfInaction: 10950,
+    stressParameters: { surgeMultiplier: 1.2, laborDeficitPercent: 10, supplierLeadTimeDays: 1 },
+  });
+  assert(scenarioFCritical.nightAuditGate?.reportingStatus === "FINANCIAL_REPORTING_LOCK", "Scenario F Critical: Triggers FINANCIAL_REPORTING_LOCK");
+  assert(scenarioFCritical.containmentState === "FINANCIAL REPORTING LOCK", "Scenario F Critical: Enforces FINANCIAL REPORTING LOCK containment state");
+  assert(scenarioFCritical.gateResult.decision_status === "ABSTAIN", "Scenario F Critical: Decision status is ABSTAIN");
+  assert(scenarioFCritical.nightAuditGate?.executiveDashboardLocked === true, "Scenario F Critical: Executive reporting strictly locked");
+  assert(scenarioFCritical.cost_of_inaction.estimatedCostOfInaction === 10950, "Scenario F Critical: Records Cost of Inaction (£10,950)");
+  assert(scenarioFCritical.failureMode?.code === "FINANCIAL_RECONCILIATION_LOCK", "Scenario F Critical: Classifies failure mode as FINANCIAL_RECONCILIATION_LOCK");
+
+  // 4. Financial Controller Override
+  const scenarioFOverride = runStressTest({
+    id: "stress-f-override",
+    title: "Scenario F: Financial Controller Verified Override",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "F_NIGHT_AUDIT_GATE",
+    posTotalRevenue: 84650,
+    bankReconciledTotal: 78200,
+    approvedSafetyMarginPercent: 1.0,
+    maxToleranceAmount: 500,
+    unsettledTerminalCount: 3,
+    financialControllerOverride: true,
+    costOfInaction: 10950,
+    stressParameters: { surgeMultiplier: 1.2, laborDeficitPercent: 10, supplierLeadTimeDays: 1 },
+  });
+  assert(scenarioFOverride.nightAuditGate?.reportingStatus === "VERIFIED", "Scenario F Override: Reporting status unlocked to VERIFIED");
+  assert(scenarioFOverride.nightAuditGate?.executiveDashboardLocked === false, "Scenario F Override: Executive dashboard unlocked");
+  assert(scenarioFOverride.gateResult.decision_status === "RECOMMEND", "Scenario F Override: Decision status is RECOMMEND");
+
+  // Operational Fingerprint Verification for all stress tests (A-F)
   const updatedFp = computeOperationalFingerprint();
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "VIP_GATE_BYPASS"),
@@ -728,6 +991,18 @@ async function runHospitalityTests() {
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "PREMATURE_AUTOMATION"),
     "Operational Fingerprint logs PREMATURE_AUTOMATION failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "PHANTOM_INVENTORY"),
+    "Operational Fingerprint logs PHANTOM_INVENTORY failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "LABOR_OVERRUN_RISK"),
+    "Operational Fingerprint logs LABOR_OVERRUN_RISK failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "FINANCIAL_RECONCILIATION_LOCK"),
+    "Operational Fingerprint logs FINANCIAL_RECONCILIATION_LOCK failure mode",
   );
   assert(
     updatedFp.recurringHandoffFractures.some((f) => f.type === "SHADOW_BACKCHANNEL"),
@@ -744,6 +1019,18 @@ async function runHospitalityTests() {
   assert(
     updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #9")),
     "Operational Fingerprint integrates Rule #9: Anomalous Rate Persistence Threshold",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #10")),
+    "Operational Fingerprint integrates Rule #10: Real-Time Channel Latency Guard",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #11")),
+    "Operational Fingerprint integrates Rule #11: Banquet Demand Throttle & Prime Cost Cascade",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #12")),
+    "Operational Fingerprint integrates Rule #12: Night Audit Safety Margin Gate",
   );
 
   console.log("==================================================");

@@ -260,7 +260,7 @@ export function HospitalityPage() {
 
   const currentCase: HospitalityCase | undefined = cases[selectedCaseIndex] || cases[0];
 
-  const getStatusBadge = (status: DecisionStatus) => {
+  const getStatusBadge = (status: DecisionStatus | string) => {
     switch (status) {
       case "RECOMMEND":
         return (
@@ -284,6 +284,12 @@ export function HospitalityPage() {
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/30">
             <XCircle className="w-3.5 h-3.5" /> ABSTAIN (AI HALTED)
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-primary/10 text-primary border border-primary/30">
+            <ShieldAlert className="w-3.5 h-3.5" /> {status}
           </span>
         );
     }

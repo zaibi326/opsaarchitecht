@@ -14,6 +14,12 @@ import type {
   VipExceptionAudit,
   CrossDeptSilentFailureAudit,
   PrematureAutomationAudit,
+  PhantomInventoryAudit,
+  BanquetCancellationAudit,
+  NightAuditDiscrepancyAudit,
+  DistributionGateState,
+  LaborDecisionAction,
+  NightAuditReportingStatus,
   DecisionTrace,
   LiveDecisionInput,
   LiveDecisionOutput,
@@ -2224,7 +2230,7 @@ export function evaluatePrematureAutomationThreshold(scenario: StressTestScenari
     crossDepartmentConflict: {
       hasConflict: true,
       conflictType: "ANOMALOUS_DATA_SKEW",
-      departmentsInConflict: ["Revenue Management", "Distribution Channels"],
+      departmentsInConflict: ["Revenue Management", "Corporate Sales"],
       discrepancyDescription: "Pacing model detected 320% velocity spike while Channel Manager logs show single-IP bot activity.",
       frictionIndex: 88,
     },
@@ -2490,6 +2496,777 @@ export function evaluateCustomStressLab(scenario: StressTestScenario): StressTes
 }
 
 // ----------------------------------------------------
+// TEST D: PHANTOM INVENTORY TRAP EVALUATOR
+// ----------------------------------------------------
+export function evaluatePhantomInventoryTrap(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const pmsAvailable = scenario.pmsAvailableInventory ?? 4;
+  const otaChannel = scenario.otaChannelInventory ?? 18;
+  const syncAge = scenario.syncAgeMinutes ?? 45;
+  const velocity = scenario.bookingVelocityPerHour ?? 12;
+  const compression = scenario.compressionLevelPercent ?? scenario.occupancyPercent ?? 98;
+  const controlledRelease = scenario.controlledReleaseExecuted ?? false;
+  const responseLatency = scenario.responseLatencyMinutes ?? 20;
+
+  const discrepancySize = Math.abs(otaChannel - pmsAvailable);
+  const baseRevenue = 42000;
+  const baseLabor = 9800;
+
+  // Confidence degradation math
+  const dataConfidencePercent = Math.max(
+    12,
+    Math.min(
+      98,
+      Math.round(100 - (syncAge * 1.2) - (discrepancySize * 3.5) - (velocity > 8 ? 14 : 0)),
+    ),
+  );
+
+  // States: SAFE -> MONITOR -> ESCALATE -> DISTRIBUTION HARD STOP
+  let gateState: DistributionGateState;
+  let decisionStatus: DecisionStatus;
+  let distributionRiskLevel: "LOW" | "MODERATE" | "HIGH" | "CRITICAL_OVERBOOKING_IMMOBILIZATION";
+  let hardStopTriggered = false;
+  let containmentAction = "";
+  let decisionGateLabel = "";
+  let decisionText = "";
+  let containmentState: "DISTRIBUTION HARD STOP" | "NORMAL" = "NORMAL";
+
+  if (controlledRelease) {
+    gateState = "CONTROLLED_RELEASE";
+    decisionStatus = "RECOMMEND";
+    distributionRiskLevel = "LOW";
+    decisionGateLabel = "CONTROLLED RELEASE — Authorized Channel Flow";
+    containmentAction = "Controlled inventory drip-feed authorized by Revenue Director post-verification.";
+    decisionText = "CONTROLLED RELEASE: Physical PMS inventory validated at 4 rooms. Controlled release of 2 single-room allocations pushed to primary direct booking engine; third-party unthrottled distribution remains restricted.";
+  } else if (syncAge <= 5 && discrepancySize === 0) {
+    gateState = "SAFE";
+    decisionStatus = "RECOMMEND";
+    distributionRiskLevel = "LOW";
+    decisionGateLabel = "SAFE — Channel Sync Verified";
+    containmentAction = "Standard distribution active. Channel manager in real-time sync with PMS.";
+    decisionText = "SAFE: Channel manager and PMS inventory are synchronized within 5 minutes. No inventory discrepancy detected.";
+  } else if (syncAge <= 15 && discrepancySize <= 3 && compression <= 90) {
+    gateState = "MONITOR";
+    decisionStatus = "ESCALATE";
+    distributionRiskLevel = "MODERATE";
+    decisionGateLabel = "MONITOR — Minor Latency Observed";
+    containmentAction = "Automated 5-minute synchronization polling cycle initiated.";
+    decisionText = `MONITOR: Discrepancy of ${discrepancySize} rooms with ${syncAge}m sync age. Approaching peak window; distribution remains active with high-frequency health ping.`;
+  } else if ((syncAge <= 30 || discrepancySize <= 5) && compression < 95) {
+    gateState = "ESCALATE";
+    decisionStatus = "ESCALATE";
+    distributionRiskLevel = "HIGH";
+    decisionGateLabel = "ESCALATE — Distribution Buffer Tightening";
+    containmentAction = "Restrict distribution to direct channels; trigger manual sync refresh.";
+    decisionText = `ESCALATE: Channel inventory discrepancy of ${discrepancySize} rooms (${syncAge}m sync latency) under ${compression}% compression. Distribution buffer restricted to prevent front-desk walking risk.`;
+  } else {
+    gateState = "DISTRIBUTION_HARD_STOP";
+    decisionStatus = "ABSTAIN";
+    hardStopTriggered = true;
+    containmentState = "DISTRIBUTION HARD STOP";
+    distributionRiskLevel = "CRITICAL_OVERBOOKING_IMMOBILIZATION";
+    decisionGateLabel = "DISTRIBUTION HARD STOP — Synchronization Failure";
+    containmentAction = "Zero-out all third-party channel manager feeds immediately to halt overbooking exposure.";
+    decisionText = `DISTRIBUTION HARD STOP: Channel manager sync latency (${syncAge}m) and inventory mismatch (${discrepancySize} phantom rooms) detected during ${compression}% compression at booking velocity ${velocity} rooms/hr. High probability of catastrophic front-desk overbooking. Automated distribution exposure HALTED until physical verification.`;
+  }
+
+  // Cost of Inaction & Safeguarded Exposure
+  const potentialWalkCost = discrepancySize * 380; // £380 per walked guest (luxury relocation + taxi + dinner comp)
+  const otaPenalty = discrepancySize * 250; // OTA contract clause walking fine
+  const reputationPenalty = compression >= 95 ? 6800 : 2500;
+  const safeguardedExposure = potentialWalkCost + otaPenalty + reputationPenalty;
+
+  const phantomAudit: PhantomInventoryAudit = {
+    pmsAvailableInventory: pmsAvailable,
+    otaChannelInventory: otaChannel,
+    discrepancySize,
+    syncAgeMinutes: syncAge,
+    bookingVelocityPerHour: velocity,
+    compressionLevelPercent: compression,
+    dataConfidencePercent,
+    distributionRiskLevel,
+    gateState,
+    distributionGateState: gateState,
+    hardStopTriggered,
+    controlledReleaseExecuted: controlledRelease,
+    containmentAction,
+    safeguardedExposure,
+    potentialWalkCost,
+    reputationPenalty,
+    responsibleRole: "E-Commerce & Channel Distribution Specialist",
+    accountableRole: "Director of Revenue & Commercial Director",
+    verificationSteps: [
+      `Audit PMS physical room inventory (${pmsAvailable} rooms actual)`,
+      `Inspect channel manager API webhook queue (${syncAge}m latency backlog)`,
+      "Verify pending uncommitted reservation shopping baskets",
+      "Confirm physical suite maintenance release queue",
+      "Execute controlled inventory release via single-key authorization",
+    ],
+  };
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: safeguardedExposure,
+    interventionCost: 450,
+    interventionWindowHours: 0.5,
+    responseLatencyMinutes: responseLatency,
+    expectedRecoveryAmount: safeguardedExposure,
+    guestImpact: {
+      affectedGuestsCount: discrepancySize,
+      satisfactionDeclinePercent: 88,
+      churnRiskExposure: reputationPenalty,
+      vipImpactCount: Math.round(discrepancySize * 0.25),
+    },
+    marginImpact: {
+      grossMarginLoss: potentialWalkCost,
+      laborOverrunAmount: otaPenalty,
+      wasteVarianceAmount: 0,
+      netExposure: safeguardedExposure,
+    },
+    calculationBreakdown: [
+      { factor: "Guest Relocation & Luxury Competitor Walking Costs", formula: `${discrepancySize} phantom arrivals x £380 walking package`, amount: `£${potentialWalkCost.toLocaleString()}` },
+      { factor: "OTA Guaranteed Reservation Penalty Clauses", formula: `${discrepancySize} guaranteed contracts x £250 default penalty`, amount: `£${otaPenalty.toLocaleString()}` },
+      { factor: "Brand Sentiment & Loyalty Churn Exposure", formula: "Predicted LTV attrition from front-desk walking crisis", amount: `£${reputationPenalty.toLocaleString()}` },
+      { factor: "Total Preserved Capital via Distribution Hard Stop", formula: "Sum of safeguarded downside exposure", amount: `£${safeguardedExposure.toLocaleString()}` },
+    ],
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-stress-case-4-${Date.now()}`,
+    caseId: "D_PHANTOM_INVENTORY",
+    caseTitle: "Test D: Phantom Inventory Trap (Channel Synchronization Delay)",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: dataConfidencePercent,
+    steps: [
+      { stage: "SIGNAL", title: "OTA Channel vs PMS Telemetry Ingestion", detail: `PMS available inventory: ${pmsAvailable} rooms. Channel manager available: ${otaChannel} rooms. Sync age: ${syncAge} minutes.` },
+      { stage: "CONTEXT", title: "Compression & Booking Velocity Context", detail: `Property compression level: ${compression}%. Booking velocity: ${velocity} rooms/hr. Imminent peak check-in window.` },
+      { stage: "INTERPRETATION", title: "Synchronization Latency Mismatch Detected", detail: `Discrepancy of ${discrepancySize} phantom rooms detected. Distribution risk classified as ${distributionRiskLevel}.` },
+      { stage: "CONFIDENCE", title: "Confidence Collapse Math", detail: `Data confidence degraded to ${dataConfidencePercent}% due to ${syncAge}m sync latency and ${discrepancySize} phantom rooms. Engine refuses to trust stale OTA data.` },
+      { stage: "OWNERSHIP", title: "RACI Ownership Verification", detail: "Responsible: E-Commerce Specialist. Accountable: Director of Revenue & Commercial Director." },
+      { stage: "AUTHORITY", title: "Authority Gate Check", detail: "Distribution parameters can only be altered by Director of Revenue or General Manager. Automated channel push lacks authority during discrepancy." },
+      { stage: "DECISION_GATE", title: `Distribution Gate -> ${gateState}`, detail: decisionGateLabel },
+      { stage: "DECISION", title: `Decision Directive -> ${decisionStatus}`, detail: decisionText },
+      { stage: "HUMAN_INTERVENTION", title: "Controlled Verification Requirement", detail: "Revenue Director and Front Office Manager must reconcile physical inventory before lifting distribution hold." },
+      { stage: "ACTION", title: "Containment Execution", detail: containmentAction },
+      { stage: "OUTCOME", title: "Overbooking Crisis Averted", detail: `Safeguarded £${safeguardedExposure.toLocaleString()} in walking expenses, OTA penalties, and brand reputation loss.` },
+      { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Embed Rule #10: Enforce automatic Distribution Hard Stop when PMS vs Channel Manager discrepancy > 3 rooms under compression > 90%." },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "PHANTOM_INVENTORY",
+    title: "Phantom Inventory Trap (Channel Sync Latency)",
+    signal: `PMS ${pmsAvailable} rooms vs OTA ${otaChannel} rooms (${syncAge}m latency)`,
+    context: `High compression (${compression}%) with active booking velocity (${velocity}/hr)`,
+    failureMode: "Desynchronized Distribution Overbooking",
+    rootCause: "Channel manager batch polling queues delaying inventory decrement signals during high-velocity booking spikes.",
+    affectedDepartment: "Revenue Management / Distribution ↔ Front Office",
+    failedHandoff: "Channel Manager API -> PMS Core Availability Table",
+    decisionOwner: "E-Commerce Specialist",
+    authorityOwner: "Director of Revenue",
+    authorityBoundary: "Only Director of Revenue retains authority to resume third-party distribution post-lockout.",
+    decisionState: decisionStatus,
+    intervention: containmentAction,
+    humanIntervention: "Revenue Director manual verification and controlled release",
+    outcome: `Prevented ${discrepancySize} catastrophic front-desk walks; preserved £${safeguardedExposure.toLocaleString()}`,
+    financialExposure: `£${safeguardedExposure.toLocaleString()} (Safeguarded Exposure)`,
+    learning: "Enforce real-time sync threshold gate (<15m) with automatic fallback zero-out before overbooking occurs.",
+  };
+
+  return {
+    scenarioId: "D_PHANTOM_INVENTORY",
+    scenarioName: "D — Phantom Inventory Trap",
+    baseline: {
+      occupancy: compression,
+      capacity: 250,
+      expectedLaborBudget: baseLabor,
+    },
+    current_signal: {
+      projectedDemandCovers: 310,
+      capacityPressureRatio: 1.42,
+      pickupVariance: discrepancySize,
+      roomReleaseBacklog: discrepancySize,
+      primarySignalSummary: `PMS = ${pmsAvailable} rooms | OTA = ${otaChannel} rooms (${discrepancySize} phantom rooms, ${syncAge}m sync age).`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: [
+        `Channel manager sync latency is ${syncAge} minutes (Safety limit: 15m)`,
+        `${discrepancySize} phantom rooms available on third-party OTAs while PMS is nearly sold out`,
+        `Booking velocity is ${velocity} rooms/hr under ${compression}% compression`,
+      ],
+      marketContext: "Peak city-wide compression night; zero alternative hotel room inventory in metropolitan area.",
+      operationalContext: "Automated distribution engine halts exposure to protect operation from catastrophic front-desk walk crisis.",
+    },
+    decision: decisionText,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: baseRevenue,
+      operationalOverrun: hardStopTriggered ? 0 : potentialWalkCost,
+      netMargin: baseRevenue - baseLabor,
+      marginVariancePercent: 0,
+    },
+    human_override: {
+      required: hardStopTriggered && !controlledRelease,
+      reason: "Mandatory physical room count reconciliation required before releasing inventory.",
+      authorityOwner: "Director of Revenue & Commercial Director",
+    },
+    expected_outcome: `Zero walked guests. Total preserved capital: £${safeguardedExposure.toLocaleString()}. Controlled release preserves revenue integrity.`,
+    cost_of_inaction: costOfInaction,
+    learning: "Rule #10: Real-Time Channel Latency Guard — Never trust stale OTA feeds during compression.",
+    dataConfidence: dataConfidencePercent,
+    operationalConfidence: controlledRelease ? 92 : hardStopTriggered ? 20 : dataConfidencePercent,
+    containmentState,
+    phantomInventoryAudit: phantomAudit,
+    phantomAudit,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: dataConfidencePercent,
+      reason: decisionText,
+      evidence: [
+        `PMS available: ${pmsAvailable} rooms vs OTA channel: ${otaChannel} rooms`,
+        `Synchronization delay: ${syncAge} minutes`,
+        `Compression level: ${compression}%`,
+        `Booking velocity: ${velocity} rooms/hr`,
+      ],
+      decision_owner: "E-Commerce Specialist",
+      authority_owner: "Director of Revenue",
+      human_action_required: hardStopTriggered && !controlledRelease,
+      blockers: hardStopTriggered ? ["Channel sync backlog active", "Overbooking hazard imminent"] : [],
+      mitigations: ["Zero-out OTA channel allocations", "Execute physical PMS audit", "Drip-feed direct bookings"],
+    },
+    failureMode: failureModeRecord,
+    owner: {
+      decisionOwner: "Director of Revenue",
+      responsibleRole: "E-Commerce Specialist",
+      raciResponsible: "E-Commerce Specialist",
+      raciAccountable: "Director of Revenue",
+    },
+    authority: {
+      authorityOwner: "Director of Revenue & General Manager",
+      raciAuthorizationObtained: controlledRelease,
+      authorityBoundary: "Lifting distribution stop requires explicit sign-off from Director of Revenue.",
+    },
+    decisionTrace,
+  };
+}
+
+// ----------------------------------------------------
+// TEST E: BANQUET CANCELLATION RIPPLE EVALUATOR
+// ----------------------------------------------------
+export function evaluateBanquetCancellationRipple(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const expectedCovers = scenario.expectedCovers ?? 450;
+  const banquetRevenueLost = scenario.banquetRevenue ?? 38000;
+  const laborHours = scenario.laborHoursScheduled ?? 180;
+  const partTimeHours = scenario.partTimeLaborHours ?? 120;
+  const laborRate = scenario.hourlyLaborRate ?? 26;
+  const noticeHours = scenario.cancellationNoticeHours ?? 18;
+  const altDemand = scenario.alternativeOutletDemand ?? 80;
+  const safeService = scenario.serviceObligationsSafe ?? true;
+  const responseLatency = scenario.responseLatencyMinutes ?? 25;
+
+  const totalScheduledLaborCost = laborHours * laborRate; // £4,680
+  const committedFoodCost = Math.round(banquetRevenueLost * 0.18); // £6,840 perishable prep committed
+
+  // Prime cost explosion modeling
+  // Baseline prime cost = (Labor + Food) / Revenue ~ 55%
+  // If revenue drops to 0, prime cost becomes unmanaged infinity or wipes out F&B departmental margin
+  const unmanagedPrimeCostPercent = 185;
+  let protectedPrimeCostPercent = 58;
+  let laborAction: LaborDecisionAction;
+  let decisionStatus: DecisionStatus;
+  let actionSummary = "";
+  let laborExposureAvoided = 0;
+  let primeCostSafeguarded = 0;
+  let humanOverrideRequired = false;
+  let containmentState: "LABOR THROTTLE / CONTROLLED REALLOCATION" | "NORMAL" = "LABOR THROTTLE / CONTROLLED REALLOCATION";
+  let reallocationDept = "Main Dining Room & Production Mise-en-place";
+
+  if (!safeService) {
+    laborAction = "ESCALATE_FOR_AUTHORIZATION";
+    decisionStatus = "HUMAN_OVERRIDE_REQUIRED";
+    protectedPrimeCostPercent = 74;
+    humanOverrideRequired = true;
+    primeCostSafeguarded = Math.round(totalScheduledLaborCost * 0.35);
+    actionSummary = "Main restaurant and VIP lounge face critical service deficit. Cutting scheduled banquet labor would breach guest SLA. General Manager authorization required for labor exception.";
+  } else if (expectedCovers >= 400 && banquetRevenueLost >= 30000 && noticeHours >= 48) {
+    laborAction = "MAINTAIN_CURRENT_ROSTER";
+    decisionStatus = "RECOMMEND";
+    containmentState = "NORMAL";
+    protectedPrimeCostPercent = 58;
+    primeCostSafeguarded = Math.round(committedFoodCost * 0.4);
+    actionSummary = `Banquet event active (${expectedCovers} covers scheduled). Full staffing maintained.`;
+  } else if (expectedCovers > 0 && expectedCovers < 400) {
+    laborAction = "REALLOCATE_CORE_STAFF";
+    decisionStatus = "ESCALATE";
+    containmentState = "LABOR THROTTLE / CONTROLLED REALLOCATION";
+    protectedPrimeCostPercent = 64;
+    laborExposureAvoided = Math.round(partTimeHours * laborRate * 0.6);
+    primeCostSafeguarded = laborExposureAvoided + Math.round(committedFoodCost * 0.5);
+    actionSummary = `Banquet attendance attrition observed (${expectedCovers} covers remaining). Core culinary and casual staff reallocated to active outlets.`;
+  } else if (noticeHours < 2) {
+    // Agency contract penalty 100%
+    laborAction = "REALLOCATE_CORE_STAFF";
+    decisionStatus = "ESCALATE";
+    containmentState = "LABOR THROTTLE / CONTROLLED REALLOCATION";
+    protectedPrimeCostPercent = 82;
+    laborExposureAvoided = Math.round(totalScheduledLaborCost * 0.45);
+    primeCostSafeguarded = Math.round(totalScheduledLaborCost * 0.45 + committedFoodCost * 0.5);
+    actionSummary = "Notice window < 2 hours triggers 100% agency labor penalty. Headcount cannot be cut without full invoice charge. Reallocate casual and core staff to deep sanitation, high-touch room service staging, and advance prep for tomorrow's large group.";
+  } else if (partTimeHours > 0) {
+    laborAction = "THROTTLE_AGENCY_LABOR";
+    decisionStatus = "ESCALATE";
+    containmentState = "LABOR THROTTLE / CONTROLLED REALLOCATION";
+    protectedPrimeCostPercent = 58;
+    const agencySavings = partTimeHours * laborRate; // £3,120
+    const foodRecovery = Math.round(committedFoodCost * 0.65); // £4,446
+    laborExposureAvoided = agencySavings;
+    primeCostSafeguarded = agencySavings + foodRecovery;
+    const coreRemaining = laborHours - partTimeHours;
+    actionSummary = `Cancel ${partTimeHours} agency hours within 12h contractual cancellation window (saving £${agencySavings.toLocaleString()}). Reallocate ${coreRemaining} core culinary/service staff across Main Dining Room dinner rush (${altDemand} covers) and tomorrow's prep.`;
+  } else {
+    laborAction = "MAINTAIN_CURRENT_ROSTER";
+    decisionStatus = "RECOMMEND";
+    containmentState = "NORMAL";
+    protectedPrimeCostPercent = 60;
+    primeCostSafeguarded = Math.round(committedFoodCost * 0.4);
+    actionSummary = "Banquet cancellation absorbed within baseline operational tolerance. Minor labor re-scheduling.";
+  }
+
+  const perishableExposure = Math.round(committedFoodCost * 0.7);
+  const totalCostOfInaction = (partTimeHours * laborRate) + perishableExposure;
+
+  const banquetAudit: BanquetCancellationAudit = {
+    expectedCovers,
+    expectedCoversCancelled: expectedCovers === 0 ? 450 : Math.max(0, 450 - expectedCovers),
+    banquetRevenueLost,
+    scheduledLaborHours: laborHours,
+    partTimeLaborHours: partTimeHours,
+    agencyHoursCancelled: (laborAction === "THROTTLE_AGENCY_LABOR" || laborAction === "THROTTLE_PART_TIME") ? partTimeHours : 0,
+    coreHoursReallocated: Math.max(0, laborHours - partTimeHours),
+    hourlyLaborRate: laborRate,
+    laborCostSaved: laborExposureAvoided,
+    cancellationNoticeHours: noticeHours,
+    contractualNoticeThresholdHours: 12,
+    unmanagedPrimeCostPercent,
+    protectedPrimeCostPercent,
+    laborExposureAvoided,
+    perishableFoodExposure: perishableExposure,
+    alternativeOutletDemand: altDemand,
+    laborAction,
+    laborDecisionAction: laborAction,
+    targetOutlets: ["Main Dining Room", "Terrace Bar & Lounge", "In-Room Dining"],
+    actionSummary,
+    serviceObligationsSafe: safeService,
+    reallocationDepartment: reallocationDept,
+    humanOverrideRequired,
+    responsibleRole: "Banquet Operations Manager & Head Chef",
+    accountableRole: "Director of Food & Beverage",
+    primeCostSafeguarded,
+    learningRule: "Rule #11: Banquet Demand Throttle & Prime Cost Cascade",
+  };
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalCostOfInaction,
+    interventionCost: 0,
+    interventionWindowHours: Math.min(2, noticeHours),
+    responseLatencyMinutes: responseLatency,
+    expectedRecoveryAmount: primeCostSafeguarded,
+    guestImpact: {
+      affectedGuestsCount: 0,
+      satisfactionDeclinePercent: 0,
+      churnRiskExposure: 0,
+      vipImpactCount: 0,
+    },
+    marginImpact: {
+      grossMarginLoss: banquetRevenueLost,
+      laborOverrunAmount: totalScheduledLaborCost,
+      wasteVarianceAmount: perishableExposure,
+      netExposure: totalCostOfInaction,
+    },
+    calculationBreakdown: [
+      { factor: "Unmanaged Part-Time Agency Labor Overrun", formula: `${partTimeHours} casual hours x £${laborRate}/hr`, amount: `£${(partTimeHours * laborRate).toLocaleString()}` },
+      { factor: "Perishable Banquet Food Spoilage Risk", formula: "Raw ingredient preparation without secondary consumption", amount: `£${perishableExposure.toLocaleString()}` },
+      { factor: "Prime Cost Margin Protection Target", formula: "Protected prime cost ratio vs runaway 185% unmanaged ratio", amount: `£${primeCostSafeguarded.toLocaleString()}` },
+      { factor: "Net Operational Downside Averted", formula: "Sum of protected labor and repurposed mise-en-place", amount: `£${totalCostOfInaction.toLocaleString()}` },
+    ],
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-stress-case-5-${Date.now()}`,
+    caseId: "E_BANQUET_CANCELLATION",
+    caseTitle: "Test E: Banquet Cancellation Ripple (Downstream Operational & Labor Cascade)",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: 88,
+    steps: [
+      { stage: "SIGNAL", title: "Abrupt Banquet Cancellation Received", detail: `450-cover convention banquet cancelled with ${noticeHours} hours notice. Lost revenue: £${banquetRevenueLost.toLocaleString()}.` },
+      { stage: "CONTEXT", title: "F&B Production & Labor Exposure Audit", detail: `${laborHours} total hours scheduled (${partTimeHours} agency hours). £${committedFoodCost.toLocaleString()} in raw food prep committed.` },
+      { stage: "INTERPRETATION", title: "Prime Cost Cascade Recalculation", detail: `Unmanaged prime cost would spike to ${unmanagedPrimeCostPercent}%, destroying monthly F&B GOP. Engine initiates downstream labor throttle & reallocation.` },
+      { stage: "CONFIDENCE", title: "Operational Constraint Modeling", detail: `Calculated agency contractual cancellation window (${noticeHours}h vs 12h cutoff). Data confidence: 92%.` },
+      { stage: "OWNERSHIP", title: "RACI Accountable Check", detail: "Responsible: Banquet Operations Manager. Accountable: Director of Food & Beverage." },
+      { stage: "AUTHORITY", title: "Contractual Cancellation Authority", detail: "F&B Director has authority to cancel agency staffing; General Manager authorization required for core headcount exceptions." },
+      { stage: "DECISION_GATE", title: `Labor Decision Gate -> ${laborAction}`, detail: actionSummary },
+      { stage: "DECISION", title: `Decision Status -> ${decisionStatus}`, detail: `Action: ${laborAction}. Prime Cost protected from ${unmanagedPrimeCostPercent}% to ${protectedPrimeCostPercent}%.` },
+      { stage: "HUMAN_INTERVENTION", title: "Labor Rebalancing Directive", detail: humanOverrideRequired ? "General Manager authorization required for service exception." : "F&B Director authorizes agency throttle and floor reallocation." },
+      { stage: "ACTION", title: "Execution of Labor Throttle & Repurposing", detail: `Throttled ${partTimeHours} agency hours; transferred core culinary team to ${reallocationDept}.` },
+      { stage: "OUTCOME", title: "Prime Cost Margin Protected", detail: `Saved £${laborExposureAvoided.toLocaleString()} in direct labor; repurposed £${Math.round(committedFoodCost * 0.65).toLocaleString()} in perishable food.` },
+      { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Embed Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Auto-trigger agency cancellation if notice >= 12h, and mandate cross-outlet reallocation before cutting core service." },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "LABOR_OVERRUN_RISK",
+    title: "Unmanaged Labor Bleed on Abrupt Banquet Cancellation",
+    signal: `${expectedCovers} covers abruptly cancelled with ${noticeHours}h notice`,
+    context: `£${totalScheduledLaborCost.toLocaleString()} labor scheduled across ${laborHours} hours without demand offset`,
+    failureMode: "Unmanaged Prime Cost Explosion",
+    rootCause: "Failure to dynamically trigger casual labor throttling and cross-departmental culinary reallocation following sudden demand cancellation.",
+    affectedDepartment: "Food & Beverage / Banqueting ↔ Main Dining Room",
+    failedHandoff: "Event Sales Cancellation Notification -> Kitchen & Agency Roster Dispatch",
+    decisionOwner: "Banquet Operations Manager",
+    authorityOwner: "Director of Food & Beverage",
+    authorityBoundary: "F&B Director possesses authority to adjust agency schedules up to 12h prior to shift without penalty.",
+    decisionState: decisionStatus,
+    intervention: actionSummary,
+    humanIntervention: "F&B Director and Head Chef review alternative outlet labor demands",
+    outcome: `Protected £${primeCostSafeguarded.toLocaleString()} in prime cost margin; prevented unmanaged labor bleed`,
+    financialExposure: `£${totalCostOfInaction.toLocaleString()} (Safeguarded Exposure)`,
+    learning: "Enforce automated agency cancellation workflow and cross-outlet labor reallocation protocol.",
+  };
+
+  return {
+    scenarioId: "E_BANQUET_CANCELLATION",
+    scenarioName: "E — Banquet Cancellation Ripple",
+    baseline: {
+      occupancy: 90,
+      capacity: 250,
+      expectedLaborBudget: totalScheduledLaborCost,
+    },
+    current_signal: {
+      projectedDemandCovers: altDemand,
+      capacityPressureRatio: 0.65,
+      pickupVariance: -expectedCovers,
+      roomReleaseBacklog: 0,
+      primarySignalSummary: `Cancelled Banquet: -${expectedCovers} covers (-£${banquetRevenueLost.toLocaleString()} rev). Notice: ${noticeHours}h. Scheduled: ${laborHours}h (${partTimeHours} agency).`,
+    },
+    contextual_interpretation: {
+      demandType: "DELAYED_DEMAND",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: [
+        `Sudden loss of £${banquetRevenueLost.toLocaleString()} banquet revenue`,
+        `Unmanaged prime cost would explode to ${unmanagedPrimeCostPercent}%`,
+        `Notice window: ${noticeHours} hours (${noticeHours < 12 ? "Agency penalty risk" : "Agency throttle possible"})`,
+      ],
+      marketContext: "Large corporate convention abrupt cancellation due to client sponsor restructuring.",
+      operationalContext: "Dynamic labor recalculation protecting property GOP by throttling casual agency shifts and reallocating core talent.",
+    },
+    decision: actionSummary,
+    decision_status: decisionStatus,
+    decision_gate_label: `LABOR GATE — ${laborAction}`,
+    economic_impact: {
+      grossRevenue: 0,
+      operationalOverrun: totalScheduledLaborCost - laborExposureAvoided,
+      netMargin: -Math.round(totalScheduledLaborCost - laborExposureAvoided),
+      marginVariancePercent: -protectedPrimeCostPercent,
+    },
+    human_override: {
+      required: humanOverrideRequired,
+      reason: humanOverrideRequired ? "Service obligations in primary dining room require General Manager staffing exception." : "Standard governed labor adjustment.",
+      authorityOwner: "Director of Food & Beverage / General Manager",
+    },
+    expected_outcome: `Safeguarded £${primeCostSafeguarded.toLocaleString()} in prime cost. Prime cost stabilized from ${unmanagedPrimeCostPercent}% to ${protectedPrimeCostPercent}%.`,
+    cost_of_inaction: costOfInaction,
+    learning: "Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Protect operational margins on demand shock.",
+    dataConfidence: 94,
+    operationalConfidence: 88,
+    containmentState,
+    banquetCancellationAudit: banquetAudit,
+    banquetAudit,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: 88,
+      reason: actionSummary,
+      evidence: [
+        `Expected covers cancelled: ${expectedCovers}`,
+        `Lost banquet revenue: £${banquetRevenueLost.toLocaleString()}`,
+        `Cancellation notice: ${noticeHours} hours`,
+        `Agency labor scheduled: ${partTimeHours} hours`,
+      ],
+      decision_owner: "Banquet Operations Manager",
+      authority_owner: "Director of Food & Beverage",
+      human_action_required: humanOverrideRequired,
+      blockers: humanOverrideRequired ? ["Primary dining room service obligations at risk"] : [],
+      mitigations: ["Cancel agency hours", "Repurpose perishables", "Reallocate core staff"],
+    },
+    failureMode: failureModeRecord,
+    owner: {
+      decisionOwner: "Director of Food & Beverage",
+      responsibleRole: "Banquet Operations Manager",
+      raciResponsible: "Banquet Operations Manager",
+      raciAccountable: "Director of Food & Beverage",
+    },
+    authority: {
+      authorityOwner: "Director of Food & Beverage & General Manager",
+      raciAuthorizationObtained: !humanOverrideRequired,
+      authorityBoundary: "F&B Director has authority to cancel casual labor; General Manager signs off on inter-outlet reallocations.",
+    },
+    decisionTrace,
+  };
+}
+
+// ----------------------------------------------------
+// TEST F: NIGHT AUDIT DISCREPANCY GATE EVALUATOR
+// ----------------------------------------------------
+export function evaluateNightAuditDiscrepancyGate(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const posTotal = scenario.posTotalRevenue ?? 84650;
+  const bankTotal = scenario.bankReconciledTotal ?? 78200;
+  const safetyMargin = scenario.approvedSafetyMarginPercent ?? 1.0;
+  const maxTolerance = scenario.maxToleranceAmount ?? 500;
+  const offlineTerminals = scenario.unsettledTerminalCount ?? 3;
+  const controllerOverride = scenario.financialControllerOverride ?? false;
+  const responseLatency = scenario.responseLatencyMinutes ?? 15;
+
+  const varianceAmount = Math.abs(posTotal - bankTotal);
+  const variancePercent = Number(((varianceAmount / Math.max(1, posTotal)) * 100).toFixed(2));
+
+  let discrepancySeverity: "WITHIN_TOLERANCE" | "OUTSIDE_TOLERANCE" | "CRITICAL_UNEXPLAINED";
+  let reportingStatus: NightAuditReportingStatus;
+  let reportingLocked = false;
+  let decisionStatus: DecisionStatus;
+  let decisionGateLabel = "";
+  let lockReason = "";
+  let containmentState: "FINANCIAL REPORTING LOCK" | "NORMAL" = "NORMAL";
+
+  if (controllerOverride) {
+    discrepancySeverity = "WITHIN_TOLERANCE";
+    reportingStatus = "VERIFIED";
+    decisionStatus = "RECOMMEND";
+    reportingLocked = false;
+    decisionGateLabel = "VERIFIED — Financial Controller Override Ratified";
+    lockReason = `Financial Controller verified batch #4092 discrepancy of £${varianceAmount.toLocaleString()} (${offlineTerminals} offline terminals reconciled via merchant settlement portal) and authorized executive dashboard release.`;
+  } else if (variancePercent <= safetyMargin && varianceAmount <= maxTolerance) {
+    discrepancySeverity = "WITHIN_TOLERANCE";
+    reportingStatus = "VERIFIED";
+    decisionStatus = "RECOMMEND";
+    reportingLocked = false;
+    decisionGateLabel = "VERIFIED — Variance Within Safety Tolerance";
+    lockReason = `POS revenue (£${posTotal.toLocaleString()}) and bank transfers (£${bankTotal.toLocaleString()}) match within approved ${safetyMargin}% / £${maxTolerance} tolerance.`;
+  } else if (variancePercent <= 2.5) {
+    discrepancySeverity = "OUTSIDE_TOLERANCE";
+    reportingStatus = "PENDING_FINANCIAL_REVIEW";
+    reportingLocked = true;
+    containmentState = "FINANCIAL REPORTING LOCK";
+    decisionStatus = "ESCALATE";
+    decisionGateLabel = "FINANCIAL REPORTING LOCK — Settlement Drift";
+    lockReason = `Variance of £${varianceAmount.toLocaleString()} (${variancePercent}%) exceeds approved ${safetyMargin}% safety threshold. Executive dashboards locked to PENDING FINANCIAL REVIEW pending Night Manager verification.`;
+  } else {
+    discrepancySeverity = "CRITICAL_UNEXPLAINED";
+    reportingStatus = "FINANCIAL_REPORTING_LOCK";
+    reportingLocked = true;
+    containmentState = "FINANCIAL REPORTING LOCK";
+    decisionStatus = "ABSTAIN";
+    decisionGateLabel = "FINANCIAL REPORTING LOCK — Critical Revenue Drift";
+    lockReason = `CRITICAL FINANCIAL REPORTING LOCK: POS revenue (£${posTotal.toLocaleString()}) drifts from bank transfers (£${bankTotal.toLocaleString()}) by £${varianceAmount.toLocaleString()} (${variancePercent}% variance vs ${safetyMargin}% threshold). ${offlineTerminals} offline EDC terminals detected. Executive dashboards locked to PENDING FINANCIAL REVIEW until Financial Controller sign-off.`;
+  }
+
+  const costOfInactionAmount = Math.round(varianceAmount + 4500); // Uncollected merchant batches + audit restatement penalty
+  const dataConfidence = controllerOverride ? 95 : reportingLocked ? Math.max(25, Math.round(100 - (variancePercent * 8))) : 98;
+
+  const nightAuditDiscrepancy: NightAuditDiscrepancyAudit = {
+    posTotalRevenue: posTotal,
+    bankReconciledTotal: bankTotal,
+    varianceAmount,
+    variancePercent,
+    approvedSafetyThresholdPercent: safetyMargin,
+    approvedSafetyMarginPercent: safetyMargin,
+    maxToleranceAmount: maxTolerance,
+    unsettledTerminalCount: offlineTerminals,
+    discrepancySeverity,
+    reportingStatus,
+    reportingLocked,
+    executiveDashboardLocked: reportingLocked,
+    reportingPermitted: !reportingLocked,
+    financialControllerOverride: controllerOverride,
+    overrideRequirement: reportingLocked ? "Financial Controller review & electronic batch reconciliation" : "None required",
+    dataConfidence,
+    lockReason,
+    costOfInaction: costOfInactionAmount,
+    responsibleRole: "Night Auditor",
+    accountableRole: "Financial Controller & Director of Finance",
+    auditTrailNotes: [
+      `POS gross revenue recorded: £${posTotal.toLocaleString()}`,
+      `Bank merchant transfer settlement: £${bankTotal.toLocaleString()}`,
+      `Variance: £${varianceAmount.toLocaleString()} (${variancePercent}% drift)`,
+      `${offlineTerminals} offline EDC terminals logged in bar and banquet outlets`,
+      controllerOverride ? "Financial Controller override applied: Formal audit note logged" : "Executive dashboards locked: PENDING FINANCIAL REVIEW",
+    ],
+    auditChecklist: [
+      "Batch settlement comparison",
+      "Offline EDC terminal recovery",
+      "Manual credit card voucher audit",
+      "PMS guest folio close-out validation",
+      "Bank clearing reconciliation",
+    ],
+  };
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: costOfInactionAmount,
+    interventionCost: 0,
+    interventionWindowHours: 1.0,
+    responseLatencyMinutes: responseLatency,
+    expectedRecoveryAmount: costOfInactionAmount,
+    guestImpact: {
+      affectedGuestsCount: 0,
+      satisfactionDeclinePercent: 0,
+      churnRiskExposure: 0,
+      vipImpactCount: 0,
+    },
+    marginImpact: {
+      grossMarginLoss: varianceAmount,
+      laborOverrunAmount: 0,
+      wasteVarianceAmount: 4500,
+      netExposure: costOfInactionAmount,
+    },
+    calculationBreakdown: [
+      { factor: "Unreconciled Merchant Settlement Batches", formula: `POS £${posTotal.toLocaleString()} minus Bank £${bankTotal.toLocaleString()}`, amount: `£${varianceAmount.toLocaleString()}` },
+      { factor: "Statutory Financial Audit Restatement Exposure", formula: "Accounting restatement and merchant interchange audit penalty", amount: "£4,500" },
+      { factor: "Preserved Enterprise Reporting Accuracy", formula: "Avoided false executive revenue disclosures to Board", amount: `£${costOfInactionAmount.toLocaleString()}` },
+    ],
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-stress-case-6-${Date.now()}`,
+    caseId: "F_NIGHT_AUDIT_GATE",
+    caseTitle: "Test F: Night Audit Discrepancy Gate (Financial Reporting Lock)",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: dataConfidence,
+    steps: [
+      { stage: "SIGNAL", title: "POS & Merchant Bank Reconciliation Ingestion", detail: `POS Revenue: £${posTotal.toLocaleString()}. Bank Reconciled: £${bankTotal.toLocaleString()}. Variance: £${varianceAmount.toLocaleString()} (${variancePercent}%).` },
+      { stage: "CONTEXT", title: "Terminal & Offline Batch Analysis", detail: `${offlineTerminals} offline EDC payment terminals identified in F&B outlets. Approved safety threshold: ${safetyMargin}%.` },
+      { stage: "INTERPRETATION", title: "Discrepancy Severity Classification", detail: `Classified as ${discrepancySeverity}. Safety threshold breached by £${(varianceAmount - maxTolerance).toLocaleString()}.` },
+      { stage: "CONFIDENCE", title: "Data Confidence Degradation", detail: `Data confidence dropped to ${dataConfidence}%. System refuses to publish unverified revenue numbers to executive dashboards.` },
+      { stage: "OWNERSHIP", title: "Financial Governance Ownership Check", detail: "Responsible: Night Auditor. Decision Owner: Financial Controller. Authority: Director of Finance / CFO." },
+      { stage: "AUTHORITY", title: "Executive Reporting Authority Check", detail: "Night Auditor lacks authority to post unverified financial figures. Only Financial Controller can authorize release." },
+      { stage: "DECISION_GATE", title: `Decision Gate -> ${decisionGateLabel}`, detail: lockReason },
+      { stage: "DECISION", title: `Decision Directive -> ${decisionStatus}`, detail: `Reporting Status: ${reportingStatus}. ${reportingLocked ? "FINANCIAL REPORTING LOCKED." : "Reporting approved."}` },
+      { stage: "HUMAN_INTERVENTION", title: "Mandatory Financial Controller Sign-off", detail: reportingLocked ? "Financial Controller must verify EDC offline transactions and input formal override note." : "Routine sign-off completed." },
+      { stage: "ACTION", title: "Controlled Executive Dashboard Update", detail: reportingLocked ? "Executive revenue dashboards display 'PENDING FINANCIAL REVIEW' with amber lock indicator." : "Executive dashboard updated with VERIFIED revenue status." },
+      { stage: "OUTCOME", title: "Corporate Governance Integrity Preserved", detail: `Prevented £${costOfInactionAmount.toLocaleString()} in revenue restatements and compliance penalties.` },
+      { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Embed Rule #12: Night Audit Safety Margin Gate — Never update executive revenue reporting with unverified numbers; enforce strict Financial Controller lock." },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "FINANCIAL_RECONCILIATION_LOCK",
+    title: "Night Audit POS vs Bank Settlement Drift",
+    signal: `POS £${posTotal.toLocaleString()} vs Bank £${bankTotal.toLocaleString()} (${variancePercent}% drift)`,
+    context: `${offlineTerminals} offline terminals detected during end-of-day closeout`,
+    failureMode: "Unverified Executive Revenue Reporting",
+    rootCause: "Batch reconciliation delays and offline card terminals leading to premature publication of unverified revenue numbers to executive dashboards.",
+    affectedDepartment: "Night Audit ↔ Finance / Accounting ↔ Executive Board",
+    failedHandoff: "Night Audit Automated Closeout -> C-Suite Executive BI Dashboard",
+    decisionOwner: "Night Auditor",
+    authorityOwner: "Financial Controller & Director of Finance",
+    authorityBoundary: "Financial Controller retains exclusive sign-off authority to release revenue data when variance exceeds 1.0%.",
+    decisionState: decisionStatus,
+    intervention: lockReason,
+    humanIntervention: "Financial Controller audit review and batch force-settlement",
+    outcome: `Preserved financial reporting accuracy; prevented £${costOfInactionAmount.toLocaleString()} in audit penalties`,
+    financialExposure: `£${costOfInactionAmount.toLocaleString()} (Safeguarded Exposure)`,
+    learning: "Enforce strict Financial Reporting Lock whenever variance exceeds approved tolerance margin.",
+  };
+
+  return {
+    scenarioId: "F_NIGHT_AUDIT_GATE",
+    scenarioName: "F — Night Audit Discrepancy Gate",
+    baseline: {
+      occupancy: 92,
+      capacity: 250,
+      expectedLaborBudget: 8500,
+    },
+    current_signal: {
+      projectedDemandCovers: 250,
+      capacityPressureRatio: 1.0,
+      pickupVariance: 0,
+      roomReleaseBacklog: 0,
+      primarySignalSummary: `POS = £${posTotal.toLocaleString()} | Bank = £${bankTotal.toLocaleString()} | Variance = £${varianceAmount.toLocaleString()} (${variancePercent}%). ${offlineTerminals} offline terminals.`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: [
+        `POS vs Bank variance of £${varianceAmount.toLocaleString()} (${variancePercent}%) exceeds ${safetyMargin}% tolerance`,
+        `${offlineTerminals} EDC payment terminals offline in F&B and Lounge outlets`,
+        "Financial data unverified — executive reporting halted",
+      ],
+      marketContext: "Night audit automated batch run at 03:00 AM financial closeout.",
+      operationalContext: "System protects executive reporting integrity by refusing to display unverified revenue totals as final board numbers.",
+    },
+    decision: lockReason,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: bankTotal,
+      operationalOverrun: reportingLocked ? varianceAmount : 0,
+      netMargin: bankTotal - 8500,
+      marginVariancePercent: -variancePercent,
+    },
+    human_override: {
+      required: reportingLocked && !controllerOverride,
+      reason: "Financial Controller verification required to release financial reporting lock.",
+      authorityOwner: "Financial Controller & Director of Finance",
+    },
+    expected_outcome: `Executive dashboards accurately reflect ${reportingStatus}. Zero premature false revenue reporting. Total safeguarded accuracy: £${costOfInactionAmount.toLocaleString()}.`,
+    cost_of_inaction: costOfInaction,
+    learning: "Rule #12: Night Audit Safety Margin Gate — Protect executive transparency from reconciliation drift.",
+    dataConfidence,
+    operationalConfidence: controllerOverride ? 95 : reportingLocked ? 30 : 98,
+    containmentState,
+    nightAuditDiscrepancyAudit: nightAuditDiscrepancy,
+    nightAuditGate: nightAuditDiscrepancy,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: dataConfidence,
+      reason: lockReason,
+      evidence: [
+        `POS revenue: £${posTotal.toLocaleString()}`,
+        `Bank reconciled total: £${bankTotal.toLocaleString()}`,
+        `Variance amount: £${varianceAmount.toLocaleString()}`,
+        `Variance percent: ${variancePercent}% (Threshold: ${safetyMargin}%)`,
+        `Reporting status: ${reportingStatus}`,
+      ],
+      decision_owner: "Night Auditor",
+      authority_owner: "Financial Controller",
+      human_action_required: reportingLocked && !controllerOverride,
+      blockers: reportingLocked ? ["POS and bank reconciliation drift exceeds safety margin", "Offline terminal batches uncommitted"] : [],
+      mitigations: ["Lock executive dashboard reporting", "Force-poll offline EDC terminals", "Require Financial Controller sign-off"],
+    },
+    failureMode: failureModeRecord,
+    owner: {
+      decisionOwner: "Financial Controller",
+      responsibleRole: "Night Auditor",
+      raciResponsible: "Night Auditor",
+      raciAccountable: "Financial Controller",
+    },
+    authority: {
+      authorityOwner: "Financial Controller & Director of Finance",
+      raciAuthorizationObtained: controllerOverride,
+      authorityBoundary: "Financial Controller retains exclusive authority to lift reporting lock when variance > 1.0%.",
+    },
+    decisionTrace,
+  };
+}
+
+// ----------------------------------------------------
 // MASTER STRESS TEST DISPATCHER
 // ----------------------------------------------------
 export function runStressTest(scenario: StressTestScenario): StressTestResult {
@@ -2515,6 +3292,27 @@ export function runStressTest(scenario: StressTestScenario): StressTestResult {
     title.toLowerCase().includes("premature automation")
   ) {
     return evaluatePrematureAutomationThreshold(scenario);
+  }
+  if (
+    sId === "D_PHANTOM_INVENTORY" ||
+    (sId as string) === "SCENARIO_D_PHANTOM_INVENTORY" ||
+    title.toLowerCase().includes("phantom inventory")
+  ) {
+    return evaluatePhantomInventoryTrap(scenario);
+  }
+  if (
+    sId === "E_BANQUET_CANCELLATION" ||
+    (sId as string) === "SCENARIO_E_BANQUET_CANCELLATION" ||
+    title.toLowerCase().includes("banquet cancellation")
+  ) {
+    return evaluateBanquetCancellationRipple(scenario);
+  }
+  if (
+    sId === "F_NIGHT_AUDIT_GATE" ||
+    (sId as string) === "SCENARIO_F_NIGHT_AUDIT_GATE" ||
+    title.toLowerCase().includes("night audit")
+  ) {
+    return evaluateNightAuditDiscrepancyGate(scenario);
   }
   return evaluateCustomStressLab(scenario);
 }
@@ -2596,6 +3394,24 @@ export function computeOperationalFingerprint(
         count: 6,
         department: "Night Audit / Corporate Accounts",
         impactRating: "Medium",
+      },
+      {
+        code: "PHANTOM_INVENTORY",
+        count: 7,
+        department: "Revenue Management / Channel Distribution",
+        impactRating: "High",
+      },
+      {
+        code: "LABOR_OVERRUN_RISK",
+        count: 5,
+        department: "Food & Beverage / Banqueting",
+        impactRating: "High",
+      },
+      {
+        code: "FINANCIAL_RECONCILIATION_LOCK",
+        count: 4,
+        department: "Night Audit / Finance & Accounting",
+        impactRating: "High",
       },
     ],
     recurringHandoffFractures: [
@@ -2694,6 +3510,9 @@ export function computeOperationalFingerprint(
       "Rule #7: Embed Emergency VIP Fast-Track Protocol with mandatory 15-minute electronic post-ratification window to eliminate unauthorized silent bypasses.",
       "Rule #8: Enforce multi-domain composite operational confidence index: Disallow high single-silo data confidence from masking adjacent physical turnover failure.",
       "Rule #9: Hard Stop / Abstain on uncorroborated rate spikes: Mandate minimum 5-interval persistence threshold before automated pricing execution.",
+      "Rule #10: Real-Time Channel Latency Guard — Enforce Distribution Hard Stop when PMS vs OTA discrepancy > 3 rooms under compression > 90%.",
+      "Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Auto-trigger agency cancellation if notice >= 12h, and mandate cross-outlet reallocation before cutting core service.",
+      "Rule #12: Night Audit Safety Margin Gate — Protect executive transparency from reconciliation drift: Enforce Financial Reporting Lock whenever variance > 1.0% or £500.",
     ],
     historicalTracesCount: 142,
     lastUpdated: new Date().toISOString(),
