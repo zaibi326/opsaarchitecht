@@ -525,7 +525,7 @@ function WorkflowMapping() {
                   )}
                 </div>
               ))}
-              {domainNodes.length === 0 && (
+              {visibleNodes.length === 0 && (
                 <div className="absolute inset-0 flex items-center justify-center text-center pointer-events-none">
                   <div>
                     <div className="text-sm font-semibold text-foreground">No {domain} workflow mapped yet</div>
