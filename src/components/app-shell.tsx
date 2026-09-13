@@ -103,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const currentPath = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [operatingContext, setOperatingContext] = useState<string>("enterprise");
   const [executiveRole, setExecutiveRole] = useState<RoleKey>("CEO");
@@ -174,10 +175,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Redirect to login if not authenticated
   useEffect(() => {
-    if (isFetchedAfterMount && !isFetching && !isError && dbState === null) {
+    if (!isSigningOut && isFetchedAfterMount && !isFetching && !isError && dbState === null) {
       navigate({ to: "/auth", replace: true });
     }
-  }, [dbState, isError, isFetchedAfterMount, isFetching, navigate]);
+  }, [dbState, isError, isFetchedAfterMount, isFetching, isSigningOut, navigate]);
 
   // Theme synchronization
   useEffect(() => {
@@ -394,18 +395,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="border-t border-border pt-2 flex items-center justify-between">
               <span className="label-eyebrow text-muted-foreground text-[9px]">Session</span>
               <button
+                disabled={isSigningOut}
                 onClick={async () => {
+                  if (isSigningOut) return;
+                  setIsSigningOut(true);
                   try {
+                    await queryClient.cancelQueries();
                     await logoutUser();
-                  } catch (e) {}
-                  try {
                     localStorage.removeItem("session_token");
-                    document.cookie = "session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-                  } catch (e) {}
-                  await queryClient.cancelQueries({ queryKey: ["dbState"] });
-                  queryClient.removeQueries({ queryKey: ["dbState"] });
-                  toast.success("Logged out successfully.");
-                  navigate({ to: "/auth" });
+                    document.cookie = "session_token=; path=/; max-age=0; SameSite=Lax";
+                    document.cookie = "session_token=; path=/; max-age=0; SameSite=None; Secure";
+                    await navigate({ to: "/", replace: true });
+                    queryClient.clear();
+                    toast.success("Logged out successfully.");
+                  } catch (error) {
+                    setIsSigningOut(false);
+                    toast.error("Logout failed. Please try again.");
+                  }
                 }}
                 className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
               >
