@@ -2,6 +2,8 @@ import type {
   HealthcareHandoffPoint,
   LOSPatientScenario,
   RevenueCycleDenialPreemption,
+  PatientToCashCase,
+  LeadingVsLaggingBridgeItem,
 } from "./types";
 
 export const HEALTHCARE_VALUE_CHAIN_HANDOFFS: HealthcareHandoffPoint[] = [
@@ -331,3 +333,495 @@ export const SAMPLE_REVENUE_CYCLE_PREEMPTIONS: RevenueCycleDenialPreemption[] = 
     },
   },
 ];
+
+// ============================================================================
+// Patient-to-Claim-to-Cash Revenue Cycle Intelligence Cases & Data
+// ============================================================================
+
+export const SAMPLE_PATIENT_TO_CASH_CASES: PatientToCashCase[] = [
+  {
+    id: "P2C-CAR-01",
+    patientIdentifier: "PT-7419 (Inpatient Cardiology - HF Exacerbation)",
+    serviceLine: "Cardiovascular Medicine",
+    stage: "Clinical Documentation",
+    riskCategory: "DOCUMENTATION_GAP",
+    urgency: "CRITICAL_IMMEDIATE",
+    operationalCondition:
+      "Clinical progress note documents 'Acute Congestive Heart Failure' without systolic vs diastolic distinction; concurrent serum creatinine rise of 1.4 mg/dL left unaddressed without AKI staging.",
+    workflowBreakdownLocation: "Inpatient Bedside Documentation → Concurrent CDI Clarification Queue",
+    decisionOwnerRole: "Inpatient CDI Specialist",
+    decisionAuthorityRole: "Attending Cardiologist / CDI Physician Advisor",
+    evidenceAvailable: [
+      "Echocardiogram: LVEF 30% documented on Day 2 (systolic dysfunction)",
+      "Serum Creatinine trend: Baseline 1.0 mg/dL → Day 3 spike to 2.4 mg/dL",
+      "BNP elevated at 1,480 pg/mL with IV furosemide titration",
+      "Unanswered CDI electronic clarification sitting in EHR inbox for 38 hours",
+    ],
+    recommendedIntervention:
+      "Issue immediate urgent CDI query to Attending Cardiologist prior to discharge to document 'Acute on Chronic Systolic Heart Failure' with 'Acute Kidney Injury Stage 2'.",
+    financialConsequenceDeveloping: {
+      estimatedGrossClaim: 24800,
+      developingLossExposure: 11200,
+      preventableLossAmount: 11200,
+      potentialDaysInArIncrease: 18,
+      description:
+        "DRG downcoding from MS-DRG 291 (Heart Failure with MCC, $19,400) to MS-DRG 293 (without CC/MCC, $8,200), plus 18-day retrospective query billing lag.",
+    },
+    downstreamImpact: {
+      patientImpact:
+        "Inaccurate clinical risk profiling affects care coordination post-discharge; patient portal summary lacks kidney injury monitoring instructions.",
+      operationalImpact:
+        "Post-discharge physician query response rate falls by 64%; chart diverted to retrospective coding rework pile.",
+    },
+    leadingSignals: [
+      {
+        signalId: "SIG-DOC-01",
+        signalName: "Unresolved Concurrent CDI Query at 24h Pre-Discharge",
+        operationalCondition: "High-reimbursement clinical CC/MCC unconfirmed before planned patient exit",
+        detectionTimestamp: "6 hours ago",
+        actionTimeframeRemainingHours: 18,
+        evidenceData: ["Physician EHR inbox query unread", "Planned discharge window: tomorrow 10:00 AM"],
+        isActionable: true,
+        metricCurrentValue: "38h query age",
+        metricSafetyThreshold: "<24h pre-discharge",
+      },
+      {
+        signalId: "SIG-DOC-02",
+        signalName: "Lab-to-Documentation Discrepancy Alert",
+        operationalCondition: "Automated NLP flagged serum creatinine delta >1.2 mg/dL without matching ICD-10 diagnosis",
+        detectionTimestamp: "12 hours ago",
+        actionTimeframeRemainingHours: 18,
+        evidenceData: ["Creatinine spike 2.4 mg/dL", "Missing N17.9 Acute Kidney Injury"],
+        isActionable: true,
+        metricCurrentValue: "Delta +1.4 mg/dL",
+        metricSafetyThreshold: "Delta >0.3 mg/dL requires documentation",
+      },
+    ],
+    laggingIndicatorsIfUnresolved: [
+      {
+        indicatorId: "LAG-DOC-01",
+        indicatorName: "Discharged Not Final Billed (DNFB) Aging Surge",
+        financialImpactAmount: 11200,
+        operationalConsequence: "Chart delayed in billing release queue awaiting physician signature; cash acceleration halted.",
+        downstreamPatientImpact: "Delayed explanation of benefits and medical record requests.",
+        daysInArImpact: 18,
+        denialCodeReference: "DRG-RECLASSIFICATION",
+      },
+      {
+        indicatorId: "LAG-DOC-02",
+        indicatorName: "Case Mix Index (CMI) Deflation",
+        financialImpactAmount: 3800,
+        operationalConsequence: "Hospital severity-adjusted performance metrics depressed; lower future base rates.",
+        downstreamPatientImpact: "None directly.",
+        daysInArImpact: 0,
+      },
+    ],
+    interventionOutcome: {
+      status: "PENDING_INTERVENTION",
+      netLossPrevented: 11200,
+      actualDaysInArSaved: 18,
+      outcomeSummary: "One-click CDI query clarification will secure MS-DRG 291 and prevent 18 days of DNFB billing hold.",
+    },
+  },
+  {
+    id: "P2C-SUR-02",
+    patientIdentifier: "PT-8832 (Spine Surgery - Multi-Level Lumbar Fusion)",
+    serviceLine: "Orthopedics & Spine Surgery",
+    stage: "Prior-Authorization",
+    riskCategory: "AUTHORIZATION_DELAY",
+    urgency: "CRITICAL_IMMEDIATE",
+    operationalCondition:
+      "Surgery rescheduled by 6 days due to surgeon emergency; prior authorization expired on original surgery date and authorization team was not notified of block reschedule.",
+    workflowBreakdownLocation: "OR Block Scheduling Reallocation → Financial Clearance & Utilization Review",
+    decisionOwnerRole: "Surgical Scheduling Coordinator",
+    decisionAuthorityRole: "Revenue Cycle Utilization Director / Physician Peer Lead",
+    evidenceAvailable: [
+      "Payer authorization auth# PA-99214 expired on Sept 10",
+      "New OR reservation date: Sept 16 (in 36 hours)",
+      "CPT 22612 (Arthrodesis, posterior) + 22842 (Instrumentation) - Gross Value $58,500",
+      "Payer portal requires 72h turnaround unless peer-to-peer escalation is invoked",
+    ],
+    recommendedIntervention:
+      "Trigger urgent administrative peer-to-peer auth date alignment call with payer medical director to extend authorization window to match new surgery date.",
+    financialConsequenceDeveloping: {
+      estimatedGrossClaim: 58500,
+      developingLossExposure: 58500,
+      preventableLossAmount: 58500,
+      potentialDaysInArIncrease: 45,
+      description:
+        "100% technical denial under CO-197 (Pre-certification/authorization absent/expired), plus $8,400 in OR idle crew cost if cancelled on morning of surgery.",
+    },
+    downstreamImpact: {
+      patientImpact:
+        "Patient risks day-of-surgery cancellation after completing 24-hour bowel prep and fasting, causing severe anxiety and loss of trust.",
+      operationalImpact:
+        "OR Suite 4 remains dark for a 4.5-hour surgical block; specialized spine robotics team idled.",
+    },
+    leadingSignals: [
+      {
+        signalId: "SIG-AUTH-01",
+        signalName: "OR Schedule vs Payer Auth Date Mismatch",
+        operationalCondition: "Procedure scheduled date exceeds payer authorization effective end-date",
+        detectionTimestamp: "4 hours ago",
+        actionTimeframeRemainingHours: 32,
+        evidenceData: ["Payer Auth End Date: 09/10", "Scheduled Procedure Date: 09/16"],
+        isActionable: true,
+        metricCurrentValue: "Auth expired 4 days ago",
+        metricSafetyThreshold: "Auth must be active on date of service",
+      },
+    ],
+    laggingIndicatorsIfUnresolved: [
+      {
+        indicatorId: "LAG-AUTH-01",
+        indicatorName: "Payer Hard Denial CO-197 (Authorization Absent)",
+        financialImpactAmount: 58500,
+        operationalConsequence:
+          "Claim uncollectible from payer; patient cannot be balance-billed under contract terms; write-off to contractual deduction.",
+        downstreamPatientImpact: "Potential dispute between hospital and patient over uncovered surgery costs.",
+        daysInArImpact: 60,
+        denialCodeReference: "CO-197",
+      },
+    ],
+    interventionOutcome: {
+      status: "PENDING_INTERVENTION",
+      netLossPrevented: 58500,
+      actualDaysInArSaved: 45,
+      outcomeSummary: "Direct payer clinical utilization outreach secures retroactive date amendment, preserving $58,500 claim.",
+    },
+  },
+  {
+    id: "P2C-ONC-03",
+    patientIdentifier: "PT-9051 (Outpatient Oncology - Monoclonal Infusion)",
+    serviceLine: "Oncology & Hematology",
+    stage: "Registration & Eligibility",
+    riskCategory: "ELIGIBILITY_REGISTRATION",
+    urgency: "HIGH_PRIORITY",
+    operationalCondition:
+      "Patient changed Medicare Advantage plans on the 1st of current month; clinic front desk verified coverage using cached registration data without running 270 real-time electronic transaction.",
+    workflowBreakdownLocation: "Patient Access Check-In Kiosk → Central Master Patient Index (EMPI)",
+    decisionOwnerRole: "Front Desk Patient Access Registrar",
+    decisionAuthorityRole: "Patient Access Supervisor / Financial Counselor",
+    evidenceAvailable: [
+      "EDI 271 real-time eligibility query returns 'Inactive Policy - Coverage terminated 08/31'",
+      "New payer identifier not captured in billing account",
+      "Drug scheduled: Pembrolizumab (Keytruda) 200mg - Acquisition cost $10,400 per dose",
+      "Patient sitting in Infusion Bay 3 with infusion starting in 2 hours",
+    ],
+    recommendedIntervention:
+      "Deploy clinic financial counselor to infusion suite to scan new insurance card, execute real-time 270 check, and update primary billing guarantor before medication reconstitution.",
+    financialConsequenceDeveloping: {
+      estimatedGrossClaim: 17200,
+      developingLossExposure: 17200,
+      preventableLossAmount: 17200,
+      potentialDaysInArIncrease: 35,
+      description:
+        "Claim rejected immediately by clearinghouse under CO-27 (Expenses incurred after coverage terminated); medication cannot be returned to pharmacy stock once reconstituted.",
+    },
+    downstreamImpact: {
+      patientImpact:
+        "Patient faces surprise bill for $17,200 during active cancer treatment or sudden treatment delay while sitting in chair.",
+      operationalImpact:
+        "Pharmacy compounding team forced to discard unused mixed biologic if patient walk-out occurs.",
+    },
+    leadingSignals: [
+      {
+        signalId: "SIG-ELIG-01",
+        signalName: "Real-Time 271 Inactive Policy Rejection",
+        operationalCondition: "Primary insurance policy inactive on day of clinical delivery",
+        detectionTimestamp: "1 hour ago",
+        actionTimeframeRemainingHours: 2,
+        evidenceData: ["EDI 271 code: Inactive", "Check-in timestamp: 08:15 AM"],
+        isActionable: true,
+        metricCurrentValue: "Policy Inactive",
+        metricSafetyThreshold: "Active policy required prior to drug mix",
+      },
+    ],
+    laggingIndicatorsIfUnresolved: [
+      {
+        indicatorId: "LAG-ELIG-01",
+        indicatorName: "CO-27 Claim Rejection & Bad Debt Conversion",
+        financialImpactAmount: 17200,
+        operationalConsequence: "Claim cycles through billing rework; requires manual patient outreach weeks later.",
+        downstreamPatientImpact: "Sent to patient financial counseling / debt collections.",
+        daysInArImpact: 45,
+        denialCodeReference: "CO-27",
+      },
+    ],
+    interventionOutcome: {
+      status: "PENDING_INTERVENTION",
+      netLossPrevented: 17200,
+      actualDaysInArSaved: 35,
+      outcomeSummary: "Front-desk counselor captured new card; updated 270 response valid; $17,200 clean claim sent.",
+    },
+  },
+  {
+    id: "P2C-ORT-04",
+    patientIdentifier: "PT-6290 (Orthopedic Joint Replacement - Total Knee Revision)",
+    serviceLine: "Orthopedics",
+    stage: "Billing & Clearinghouse",
+    riskCategory: "BILLING_DELAY",
+    urgency: "HIGH_PRIORITY",
+    operationalCondition:
+      "High-cost custom trabecular metal revision cone ($8,900) logged in OR implant sheet with handwritten serial number; EDI scrubber hold triggered due to missing manufacturer invoice PDF.",
+    workflowBreakdownLocation: "OR Materials Management → Central HIM / Electronic Claim Scrubber",
+    decisionOwnerRole: "OR Materials Inventory Coordinator",
+    decisionAuthorityRole: "Revenue Integrity Manager",
+    evidenceAvailable: [
+      "Clearinghouse Edit Scrubber Alert: Rule ANSI-837-Edit-419 (Mandatory implant invoice attachment missing)",
+      "Claim held in Discharged Not Final Billed (DNFB) for 14 days",
+      "Gross surgery claim total: $36,400",
+      "Payer timely filing deadline: 90 days from discharge",
+    ],
+    recommendedIntervention:
+      "Revenue Integrity Manager authorizes electronic retrieval of vendor PO invoice from supply chain ERP and embeds digital PDF into 837I claim bundle.",
+    financialConsequenceDeveloping: {
+      estimatedGrossClaim: 36400,
+      developingLossExposure: 8900,
+      preventableLossAmount: 8900,
+      potentialDaysInArIncrease: 28,
+      description:
+        "Whole claim delayed in DNFB; if uncorrected, implant line item will be carved out or rejected, causing $8,900 unrecovered device cost.",
+    },
+    downstreamImpact: {
+      patientImpact: "Delayed explanation of benefits; risk of insurance inquiries sent to patient.",
+      operationalImpact:
+        "Implant consignment count with medical device vendor cannot be closed; hospital incurs holding fees.",
+    },
+    leadingSignals: [
+      {
+        signalId: "SIG-BILL-01",
+        signalName: "Clearinghouse Claim Scrubber Hold >10 Days",
+        operationalCondition: "High-value claim stalled at pre-submission gateway due to missing documentation attachment",
+        detectionTimestamp: "2 days ago",
+        actionTimeframeRemainingHours: 72,
+        evidenceData: ["EDI 837I Hold Flag #419", "DNFB Age: 14 Days"],
+        isActionable: true,
+        metricCurrentValue: "14 Days DNFB",
+        metricSafetyThreshold: "<5 Days DNFB",
+      },
+    ],
+    laggingIndicatorsIfUnresolved: [
+      {
+        indicatorId: "LAG-BILL-01",
+        indicatorName: "Carve-out Non-Payment & Delayed Cash Inflow",
+        financialImpactAmount: 8900,
+        operationalConsequence: "Payer reimburses base DRG but denies implant carve-out under denial code CO-16.",
+        downstreamPatientImpact: "None directly.",
+        daysInArImpact: 28,
+        denialCodeReference: "CO-16",
+      },
+    ],
+    interventionOutcome: {
+      status: "PENDING_INTERVENTION",
+      netLossPrevented: 8900,
+      actualDaysInArSaved: 28,
+      outcomeSummary: "Invoice attached within 2 hours; scrubber cleared; 100% clean submission released to payer.",
+    },
+  },
+  {
+    id: "P2C-OBS-05",
+    patientIdentifier: "PT-5120 (Emergency Admitting - Syncope & Volume Depletion)",
+    serviceLine: "General Internal Medicine",
+    stage: "Denial & Appeals",
+    riskCategory: "CLAIM_DENIAL_RISK",
+    urgency: "CRITICAL_IMMEDIATE",
+    operationalCondition:
+      "79-year-old patient admitted through ED placed in 'Inpatient' status for syncope; chart fails InterQual inpatient criteria (vitals stable within 6h, no telemetry abnormalities); discharge planned at 30 hours.",
+    workflowBreakdownLocation: "Emergency Dept Admitting Physician → Inpatient Utilization Review (UR)",
+    decisionOwnerRole: "ED Admitting Physician",
+    decisionAuthorityRole: "Utilization Review Physician Advisor / CMO",
+    evidenceAvailable: [
+      "Patient stay: 30 hours total (does not meet Two-Midnight benchmark requirement)",
+      "InterQual acute severity criteria: Negative for acute myocardial infarction, CVA, or cardiac arrhythmia",
+      "Billed Inpatient DRG 312: $14,200 vs Observation billing: $5,100",
+      "Patient still in room 312; discharge pending in 3 hours",
+    ],
+    recommendedIntervention:
+      "Execute timely Condition Code 44 status conversion from Inpatient to Outpatient Observation prior to discharge, ensuring physician concurrence and delivering MOON notice to patient.",
+    financialConsequenceDeveloping: {
+      estimatedGrossClaim: 14200,
+      developingLossExposure: 14200,
+      preventableLossAmount: 9100,
+      potentialDaysInArIncrease: 55,
+      description:
+        "If billed as Inpatient, retrospective payer audit will issue total medical necessity clawback ($14,200). Timely Condition Code 44 preserves $5,100 observation reimbursement, preventing $9,100 net loss.",
+    },
+    downstreamImpact: {
+      patientImpact:
+        "Patient spared retrospective billing recalculations and Part A/B cost-sharing disputes; Medicare Outpatient Observation Notice (MOON) delivered transparently.",
+      operationalImpact: "Protects hospital from CMS RAC (Recovery Audit Contractor) compliance red flags.",
+    },
+    leadingSignals: [
+      {
+        signalId: "SIG-UR-01",
+        signalName: "Two-Midnight Rule Non-Compliance Pre-Discharge Flag",
+        operationalCondition:
+          "Inpatient admission order unsupported by clinical severity criteria with discharge expected <48h",
+        detectionTimestamp: "3 hours ago",
+        actionTimeframeRemainingHours: 3,
+        evidenceData: ["Stay duration: 27 hours", "InterQual: Observation appropriate", "Discharge order: pending"],
+        isActionable: true,
+        metricCurrentValue: "Discharge in 3h",
+        metricSafetyThreshold: "Conversion must happen prior to discharge",
+      },
+    ],
+    laggingIndicatorsIfUnresolved: [
+      {
+        indicatorId: "LAG-UR-01",
+        indicatorName: "Post-Payment RAC Audit Clawback & Takeback",
+        financialImpactAmount: 14200,
+        operationalConsequence:
+          "Payer issues demand letter 90-180 days post-discharge requiring 100% refund of inpatient payment.",
+        downstreamPatientImpact: "Potential retroactive liability recalculations.",
+        daysInArImpact: 90,
+        denialCodeReference: "CO-50",
+      },
+    ],
+    interventionOutcome: {
+      status: "PENDING_INTERVENTION",
+      netLossPrevented: 9100,
+      actualDaysInArSaved: 55,
+      outcomeSummary: "Condition Code 44 executed before departure; Observation claim billed cleanly; $9,100 net loss prevented.",
+    },
+  },
+];
+
+export const LEADING_VS_LAGGING_BRIDGE_DATA: LeadingVsLaggingBridgeItem[] = [
+  {
+    riskCategory: "DOCUMENTATION_GAP",
+    categoryLabel: "Documentation Gaps",
+    operationalCondition: "Physician chart entry lacks clinical specificity or omits acute comorbid complications (CC/MCC)",
+    leadingSignal: {
+      signal: "Unresolved Concurrent CDI Query at 24h Pre-Discharge",
+      actionWindow: "12-24 hours prior to patient departure",
+      actionableTrigger: "NLP scans diagnostic delta vs lab/imaging; triggers electronic bedside query",
+    },
+    laggingIndicator: {
+      metric: "Discharged Not Final Billed (DNFB) Latency & DRG Downcoding",
+      financialDamage: "Direct revenue loss of $4,000–$14,000 per admission; 18+ days cash delay",
+      postEventVisibility: "Discovered 30-45 days later when bill is finally released or audited",
+    },
+    decisionAuthority: "Attending Physician & Clinical Documentation Specialist (CDI)",
+    interventionAdvantage: "1-minute bedside clarification captures rightful severity and accelerates clean claim release.",
+  },
+  {
+    riskCategory: "AUTHORIZATION_DELAY",
+    categoryLabel: "Prior-Authorization Delays",
+    operationalCondition: "Scheduled procedure date shifts without prior-authorization effective window extension",
+    leadingSignal: {
+      signal: "Schedule vs Auth Expiration Date Delta Alert",
+      actionWindow: "48-72 hours prior to surgical block",
+      actionableTrigger: "Automated check flags surgery scheduled outside active payer authorization window",
+    },
+    laggingIndicator: {
+      metric: "Hard Payer Denial (CO-197) & OR Idled Capacity",
+      financialDamage: "100% loss of claim ($20k–$80k) with zero contractual patient billing rights",
+      postEventVisibility: "Surfaces 60 days post-service via 835 Electronic Remittance Advice denial",
+    },
+    decisionAuthority: "Revenue Cycle Utilization Director & Surgical Booking Lead",
+    interventionAdvantage: "Expedited peer-to-peer review protects surgery slot and guarantees claim adjudication.",
+  },
+  {
+    riskCategory: "ELIGIBILITY_REGISTRATION",
+    categoryLabel: "Registration & Eligibility Issues",
+    operationalCondition: "Patient changed coverage or secondary coordination of benefits unverified at intake",
+    leadingSignal: {
+      signal: "Real-Time 271 Eligibility Inactive Flag at Arrival",
+      actionWindow: "At patient check-in (1-2 hours before service)",
+      actionableTrigger: "Automated 270/271 check returns policy terminated or secondary mismatch",
+    },
+    laggingIndicator: {
+      metric: "CO-27/CO-22 Rejections & Uncollectible Patient Bad Debt",
+      financialDamage: "35+ extra Days in A/R; average write-off $12,000+ per high-cost drug or service",
+      postEventVisibility: "Revealed weeks later when clearinghouse rejects primary or crossover claim",
+    },
+    decisionAuthority: "Patient Access Supervisor & Financial Counselor",
+    interventionAdvantage: "Point-of-service verification captures new policy card before irreversible clinical costs occur.",
+  },
+  {
+    riskCategory: "CODING_PROBLEM",
+    categoryLabel: "Coding Specificity & Bundling",
+    operationalCondition: "Coder assigns unspecified ICD-10 or unbundled CPT codes triggering NCCI edits",
+    leadingSignal: {
+      signal: "Pre-Billing CAC (Computer-Assisted Coding) Specificity Warning",
+      actionWindow: "Within 48 hours of discharge",
+      actionableTrigger: "Coding scrubber flags missing 4th/5th digits or mutually exclusive procedure combinations",
+    },
+    laggingIndicator: {
+      metric: "External Payer Coding Audits & RAC Recoupments",
+      financialDamage: "Penalties, interest, and mandatory 100% chart audits across entire service line",
+      postEventVisibility: "Appears 90-180 days after payment in retrospective audit demand letter",
+    },
+    decisionAuthority: "HIM Director & Lead Coding Auditor",
+    interventionAdvantage: "Resolving coding queries before billing prevents compliance audit red flags and clawbacks.",
+  },
+  {
+    riskCategory: "BILLING_DELAY",
+    categoryLabel: "Billing Delays & Scrubber Holds",
+    operationalCondition: "High-value implants or specialty drugs billed without required digital invoice attachments",
+    leadingSignal: {
+      signal: "Clearinghouse Scrubber Hold Warning (>5 Days DNFB)",
+      actionWindow: "Within 3-5 days of chart completion",
+      actionableTrigger: "Automated clearinghouse pre-bill rules identify missing mandatory attachments",
+    },
+    laggingIndicator: {
+      metric: "Aging Days in A/R (>90 Days) & Timely Filing Forfeiture",
+      financialDamage: "Total write-off if claim reaches payer timely filing limit (often 90 days)",
+      postEventVisibility: "Discovered during month-end aging review when claim is irrecoverably expired",
+    },
+    decisionAuthority: "Revenue Integrity Manager & Supply Chain Lead",
+    interventionAdvantage: "One-click invoice attachment from ERP releases claim into first-pass submission stream.",
+  },
+  {
+    riskCategory: "CLAIM_DENIAL_RISK",
+    categoryLabel: "Medical Necessity & Status Denials",
+    operationalCondition: "Inpatient admission order placed for clinical presentation meeting only Observation criteria",
+    leadingSignal: {
+      signal: "Two-Midnight Rule Criteria Deficit Alert Prior to Discharge",
+      actionWindow: "During stay (must execute prior to patient discharge)",
+      actionableTrigger: "InterQual / MCG engine flags lack of acute inpatient intensity criteria",
+    },
+    laggingIndicator: {
+      metric: "Post-Payment RAC Denial (CO-50) & 100% Payment Recoupment",
+      financialDamage: "Clawback of $10,000–$25,000 inpatient reimbursement plus appeals legal expense",
+      postEventVisibility: "Surfaces 6-12 months later via post-payment audit clawback",
+    },
+    decisionAuthority: "Utilization Review Physician Advisor & Chief Medical Officer",
+    interventionAdvantage: "Timely Condition Code 44 conversion preserves observation revenue ($5k+) and eliminates clawback.",
+  },
+  {
+    riskCategory: "DELAYED_PAYMENT",
+    categoryLabel: "Delayed Payments & Underpayments",
+    operationalCondition: "Payer reimburses under contractual fee schedule or applies incorrect contractual discount",
+    leadingSignal: {
+      signal: "Zero-Balance Discrepancy & ERA Contract Variance Alert",
+      actionWindow: "Within 5 days of 835 Remittance Advice",
+      actionableTrigger: "Automated contract modeling flags net payment variance >3% against fee schedule",
+    },
+    laggingIndicator: {
+      metric: "Silent Contractual Revenue Leakage & Treasury Deficit",
+      financialDamage: "Accumulated unrecovered underpayments averaging 2-4% of annual net revenue",
+      postEventVisibility: "Only detected during annual retrospective contract audit",
+    },
+    decisionAuthority: "Managed Care Contracting Lead & Treasury Controller",
+    interventionAdvantage: "Automated bulk underpayment demand letters force contract compliance within 30 days.",
+  },
+  {
+    riskCategory: "INCREASING_AR",
+    categoryLabel: "Increasing Accounts Receivable (A/R)",
+    operationalCondition: "Claims lingering in unworked collector workbaskets with aging exceeding 60 days",
+    leadingSignal: {
+      signal: "Workqueue Dwell-Time Velocity & Aging Surge Alert",
+      actionWindow: "Day 30-45 post-submission",
+      actionableTrigger: "Predictive aging model flags claims with >70% probability of crossing 90 days",
+    },
+    laggingIndicator: {
+      metric: "Days in A/R Inflation & Bad Debt Reserve Escalation",
+      financialDamage: "Cost of capital, credit rating downgrade, and eventual uncollectible debt write-off",
+      postEventVisibility: "Quarterly board report showing Days in A/R spike from 42 to 58 days",
+    },
+    decisionAuthority: "VP of Revenue Cycle & Patient Financial Services Director",
+    interventionAdvantage: "Dynamic workqueue reprioritization routes high-dollar at-risk claims to senior specialists.",
+  },
+];
+

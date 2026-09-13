@@ -10,7 +10,15 @@ import {
   getHealthcareValueChainMetrics,
   getLOSScenarios,
   getRevenueCyclePreemptions,
+  getPatientToCashCases,
+  getRevenueCycleExposureSummary,
+  executeRevenueCycleIntervention,
+  getLeadingVsLaggingBridge,
 } from "@/lib/healthcare/engine";
+import type {
+  PatientToCashCase,
+  RevenueCycleRiskCategory,
+} from "@/lib/healthcare/types";
 import {
   HeartPulse,
   Activity,
@@ -28,6 +36,13 @@ import {
   Workflow,
   Sparkles,
   Search,
+  Receipt,
+  FileText,
+  ShieldCheck,
+  AlertCircle,
+  CalendarClock,
+  ArrowUpRight,
+  Filter,
 } from "lucide-react";
 
 const TITLE = "Healthcare Decision Intelligence — OpsArchitect AI";
@@ -47,13 +62,54 @@ export const Route = createFileRoute("/healthcare")({
 });
 
 function HealthcarePage() {
-  const [activeTab, setActiveTab] = useState<"value-chain" | "los-scenarios" | "revenue-cycle" | "decision-matrix">("value-chain");
+  const [activeTab, setActiveTab] = useState<
+    "value-chain" | "los-scenarios" | "revenue-cycle" | "decision-matrix" | "patient-to-cash"
+  >("value-chain");
   const [selectedHandoffId, setSelectedHandoffId] = useState<string>("hc-2"); // Default to Authorization
   const [selectedLOSPatientId, setSelectedLOSPatientId] = useState<string>("PT-8042");
+
+  // Patient-to-Claim-to-Cash Revenue Cycle Intelligence State
+  const [p2cCases, setP2cCases] = useState<PatientToCashCase[]>(() => getPatientToCashCases());
+  const [selectedP2CCaseId, setSelectedP2CCaseId] = useState<string>("P2C-CAR-01");
+  const [p2cSubView, setP2cSubView] = useState<"lifecycle-explorer" | "risk-exposure" | "leading-lagging-bridge">("lifecycle-explorer");
+  const [riskFilter, setRiskFilter] = useState<RevenueCycleRiskCategory | "ALL">("ALL");
+  const [customInterventionNotes, setCustomInterventionNotes] = useState<string>("");
+  const [feedbackBanner, setFeedbackBanner] = useState<{ message: string; type: "success" | "info" } | null>(null);
 
   const valueChain = getHealthcareValueChainMetrics();
   const losData = getLOSScenarios();
   const revCycle = getRevenueCyclePreemptions();
+
+  const p2cExposureSummary = getRevenueCycleExposureSummary(p2cCases);
+  const leadingVsLaggingItems = getLeadingVsLaggingBridge();
+
+  const filteredP2CCases = p2cCases.filter((c) => {
+    if (riskFilter !== "ALL" && c.riskCategory !== riskFilter) return false;
+    return true;
+  });
+
+  const selectedP2CCase =
+    p2cCases.find((c) => c.id === selectedP2CCaseId) || p2cCases[0];
+
+  const handleExecuteIntervention = (caseId: string) => {
+    const targetCase = p2cCases.find((c) => c.id === caseId);
+    if (!targetCase) return;
+    const result = executeRevenueCycleIntervention(
+      caseId,
+      targetCase.decisionAuthorityRole,
+      customInterventionNotes || undefined,
+      p2cCases
+    );
+    if (result.success) {
+      setP2cCases(result.updatedCases);
+      setFeedbackBanner({
+        message: `Operational intervention authorized by ${targetCase.decisionAuthorityRole}. $${result.netLossPrevented.toLocaleString()} in developing loss protected and ${targetCase.financialConsequenceDeveloping.potentialDaysInArIncrease} days in A/R saved!`,
+        type: "success",
+      });
+      setCustomInterventionNotes("");
+      setTimeout(() => setFeedbackBanner(null), 7000);
+    }
+  };
 
   const selectedHandoff =
     HEALTHCARE_VALUE_CHAIN_HANDOFFS.find((h) => h.id === selectedHandoffId) ||
@@ -198,6 +254,20 @@ function HealthcarePage() {
             }`}
           >
             4. Leading vs Lagging Signals Matrix
+          </button>
+          <button
+            onClick={() => setActiveTab("patient-to-cash")}
+            className={`px-4 py-2 text-xs font-semibold rounded cursor-pointer transition-all flex items-center gap-1.5 ${
+              activeTab === "patient-to-cash"
+                ? "bg-accent text-accent-foreground shadow-sm font-bold"
+                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+            }`}
+          >
+            <Receipt className="size-3.5" />
+            <span>5. Patient-to-Claim-to-Cash (Risk &amp; Exposure)</span>
+            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-signal-bad/20 text-signal-bad font-bold">
+              ${Math.round(p2cExposureSummary.totalDevelopingLossExposure / 1000)}k Risk
+            </span>
           </button>
         </div>
 
@@ -618,6 +688,646 @@ function HealthcarePage() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* TAB 5: Patient-to-Claim-to-Cash Revenue Cycle Intelligence */}
+        {activeTab === "patient-to-cash" && (
+          <div className="space-y-6">
+            {/* Feedback Alert Banner */}
+            {feedbackBanner && (
+              <div className="p-4 rounded-xl border border-signal-good/40 bg-signal-good/10 text-xs flex items-center justify-between gap-4 animate-in fade-in duration-300">
+                <div className="flex items-center gap-2.5 text-signal-good">
+                  <ShieldCheck className="size-5 shrink-0" />
+                  <span className="font-semibold">{feedbackBanner.message}</span>
+                </div>
+                <button
+                  onClick={() => setFeedbackBanner(null)}
+                  className="px-2 py-0.5 rounded text-[10px] text-muted-foreground hover:text-foreground border border-border cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* Top Revenue Cycle Exposure Metrics Banner */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="panel p-5 bg-card border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Gross Claims Monitored</span>
+                  <Receipt className="size-4 text-accent" />
+                </div>
+                <div className="text-2xl font-bold font-mono text-foreground">
+                  ${(p2cExposureSummary.totalGrossClaimExposure / 1000).toFixed(1)}k
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {p2cExposureSummary.totalInFlightCases} active patient-to-cash lifecycle cases.
+                </p>
+              </div>
+
+              <div className="panel p-5 bg-card border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Developing Loss Exposure</span>
+                  <AlertCircle className="size-4 text-signal-bad" />
+                </div>
+                <div className="text-2xl font-bold font-mono text-signal-bad">
+                  ${(p2cExposureSummary.totalDevelopingLossExposure / 1000).toFixed(1)}k
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {p2cExposureSummary.criticalCasesCount} critical cases facing immediate write-off risk.
+                </p>
+              </div>
+
+              <div className="panel p-5 bg-card border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Preventable via Early Action</span>
+                  <ShieldCheck className="size-4 text-signal-good" />
+                </div>
+                <div className="text-2xl font-bold font-mono text-signal-good">
+                  ${(p2cExposureSummary.totalPreventableLossAmount / 1000).toFixed(1)}k
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {Math.round(
+                    (p2cExposureSummary.totalPreventableLossAmount /
+                      (p2cExposureSummary.totalDevelopingLossExposure || 1)) *
+                      100
+                  )}
+                  % of total financial loss can be recovered before claim submission.
+                </p>
+              </div>
+
+              <div className="panel p-5 bg-card border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Avg Intervention Window</span>
+                  <CalendarClock className="size-4 text-signal-warn" />
+                </div>
+                <div className="text-2xl font-bold font-mono text-signal-warn">
+                  {p2cExposureSummary.averageInterventionLeadTimeHours}h Remaining
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Average time remaining to act before leading signals convert to hard denials.
+                </p>
+              </div>
+            </div>
+
+            {/* Sub-View Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setP2cSubView("lifecycle-explorer")}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer transition-all ${
+                    p2cSubView === "lifecycle-explorer"
+                      ? "bg-secondary text-foreground border border-border shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
+                  }`}
+                >
+                  1. Operational Breakdown &amp; Decision Authority Explorer
+                </button>
+                <button
+                  onClick={() => setP2cSubView("risk-exposure")}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer transition-all ${
+                    p2cSubView === "risk-exposure"
+                      ? "bg-secondary text-foreground border border-border shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
+                  }`}
+                >
+                  2. Revenue Cycle Risk &amp; Financial Exposure Matrix
+                </button>
+                <button
+                  onClick={() => setP2cSubView("leading-lagging-bridge")}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer transition-all ${
+                    p2cSubView === "leading-lagging-bridge"
+                      ? "bg-secondary text-foreground border border-border shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
+                  }`}
+                >
+                  3. Leading Signals vs. Lagging Indicators Bridge
+                </button>
+              </div>
+
+              <div className="text-xs text-muted-foreground font-mono">
+                Framework: <span className="text-foreground font-semibold">Pre-Service → Mid-Service → Post-Service Cash Acceleration</span>
+              </div>
+            </div>
+
+            {/* SUB-VIEW 1: LIFECYCLE EXPLORER */}
+            {p2cSubView === "lifecycle-explorer" && (
+              <div className="panel p-6 bg-card border border-border space-y-6">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
+                  <div>
+                    <h3 className="text-base font-bold text-foreground">
+                      Patient-to-Claim-to-Cash Operational Case Explorer
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Identify where clinical and administrative execution fractured, clarify who owns decision authority, and trigger early intervention before billing submission.
+                    </p>
+                  </div>
+
+                  {/* Filter by Risk Category */}
+                  <div className="flex items-center gap-2 text-xs">
+                    <Filter className="size-3.5 text-muted-foreground" />
+                    <span className="text-muted-foreground">Filter Risk:</span>
+                    <select
+                      value={riskFilter}
+                      onChange={(e) => setRiskFilter(e.target.value as any)}
+                      className="bg-background border border-border rounded px-2.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                    >
+                      <option value="ALL">All Risk Categories ({p2cCases.length})</option>
+                      <option value="DOCUMENTATION_GAP">Documentation Gap</option>
+                      <option value="AUTHORIZATION_DELAY">Authorization Delay</option>
+                      <option value="ELIGIBILITY_REGISTRATION">Eligibility &amp; Registration</option>
+                      <option value="BILLING_DELAY">Billing &amp; Scrubber Delay</option>
+                      <option value="CLAIM_DENIAL_RISK">Claim Denial / Medical Necessity</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Case Selector Pills */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-2 pt-1">
+                  {filteredP2CCases.map((c) => {
+                    const isSelected = c.id === selectedP2CCaseId;
+                    const isExecuted = c.interventionOutcome.status === "INTERVENTION_EXECUTED";
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => setSelectedP2CCaseId(c.id)}
+                        className={`shrink-0 px-3.5 py-2.5 rounded border text-xs font-medium transition-all flex flex-col items-start gap-1 cursor-pointer ${
+                          isSelected
+                            ? "border-accent bg-accent/15 text-accent font-bold shadow-md scale-105"
+                            : "border-border bg-background/60 text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 w-full justify-between">
+                          <span className="font-mono text-[10px] uppercase font-bold">{c.id}</span>
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase ${
+                              isExecuted
+                                ? "bg-signal-good/20 text-signal-good"
+                                : c.urgency === "CRITICAL_IMMEDIATE"
+                                ? "bg-signal-bad/20 text-signal-bad"
+                                : "bg-signal-warn/20 text-signal-warn"
+                            }`}
+                          >
+                            {isExecuted ? "RESOLVED" : c.urgency.replace("_", " ")}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-medium text-foreground truncate max-w-[210px]">
+                          {c.patientIdentifier.split(" - ")[0]}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground truncate max-w-[210px]">
+                          {c.stage} · ${c.financialConsequenceDeveloping.developingLossExposure.toLocaleString()} at risk
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Case Inspection Card */}
+                <div className="rounded-xl border border-border bg-background/50 p-6 space-y-6">
+                  {/* Case Header */}
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="px-2.5 py-0.5 rounded font-mono text-[10px] font-bold bg-accent/20 text-accent uppercase">
+                          {selectedP2CCase.stage}
+                        </span>
+                        <h4 className="text-lg font-bold text-foreground">
+                          {selectedP2CCase.patientIdentifier}
+                        </h4>
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                            selectedP2CCase.interventionOutcome.status === "INTERVENTION_EXECUTED"
+                              ? "bg-signal-good/20 text-signal-good"
+                              : "bg-signal-bad/20 text-signal-bad"
+                          }`}
+                        >
+                          {selectedP2CCase.interventionOutcome.status === "INTERVENTION_EXECUTED"
+                            ? "Intervention Executed"
+                            : "Actionable Operational Gap"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Service Line: <strong className="text-foreground">{selectedP2CCase.serviceLine}</strong> · Risk Category: <strong className="text-foreground">{selectedP2CCase.riskCategory.replace("_", " ")}</strong>
+                      </p>
+                    </div>
+
+                    <div className="text-right font-mono">
+                      <span className="text-[10px] text-muted-foreground uppercase block">
+                        Developing Loss Exposure
+                      </span>
+                      <span className="text-2xl font-bold text-signal-bad">
+                        ${selectedP2CCase.financialConsequenceDeveloping.developingLossExposure.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] text-signal-good block font-semibold">
+                        ${selectedP2CCase.financialConsequenceDeveloping.preventableLossAmount.toLocaleString()} Preventable with Early Action
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Developing Financial Consequence Alert */}
+                  <div className="p-4 rounded-lg bg-signal-warn/10 border border-signal-warn/30 text-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-signal-warn font-semibold">
+                        <DollarSign className="size-4" />
+                        <span>Developing Financial Consequence</span>
+                      </div>
+                      <span className="font-mono text-signal-warn font-bold">
+                        +{selectedP2CCase.financialConsequenceDeveloping.potentialDaysInArIncrease} Days in A/R Inflation
+                      </span>
+                    </div>
+                    <p className="text-foreground leading-relaxed">
+                      {selectedP2CCase.financialConsequenceDeveloping.description}
+                    </p>
+                  </div>
+
+                  {/* 9 Core Dimensions Grid */}
+                  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 text-xs">
+                    {/* Dimension 1: Operational Condition */}
+                    <div className="p-4 rounded bg-card border border-border space-y-2">
+                      <span className="label-eyebrow text-signal-bad flex items-center gap-1.5">
+                        <AlertTriangle className="size-3 text-signal-bad" />
+                        1. Operational Condition Creating Problem
+                      </span>
+                      <p className="text-muted-foreground leading-relaxed">
+                        {selectedP2CCase.operationalCondition}
+                      </p>
+                    </div>
+
+                    {/* Dimension 2: Workflow Breakdown */}
+                    <div className="p-4 rounded bg-card border border-border space-y-2">
+                      <span className="label-eyebrow text-accent flex items-center gap-1.5">
+                        <Workflow className="size-3 text-accent" />
+                        2. Where Workflow / Handoff Broke Down
+                      </span>
+                      <p className="text-foreground font-semibold leading-relaxed">
+                        {selectedP2CCase.workflowBreakdownLocation}
+                      </p>
+                      <span className="text-[11px] text-muted-foreground block pt-1">
+                        Upstream operational friction point before electronic claim generation.
+                      </span>
+                    </div>
+
+                    {/* Dimension 3 & 4: Decision Owner vs Authority to Act */}
+                    <div className="p-4 rounded bg-card border border-border space-y-3">
+                      <div>
+                        <span className="label-eyebrow text-muted-foreground flex items-center gap-1.5">
+                          <Users className="size-3 text-muted-foreground" />
+                          3. Who Owns the Decision?
+                        </span>
+                        <p className="font-medium text-foreground mt-0.5">{selectedP2CCase.decisionOwnerRole}</p>
+                      </div>
+                      <div className="pt-2 border-t border-border">
+                        <span className="label-eyebrow text-signal-good flex items-center gap-1.5">
+                          <ShieldAlert className="size-3 text-signal-good" />
+                          4. Who Has Authority to Act?
+                        </span>
+                        <p className="font-mono text-signal-good font-bold mt-0.5">
+                          {selectedP2CCase.decisionAuthorityRole}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Dimension 5: Available Evidence & Telemetry */}
+                    <div className="p-4 rounded bg-card border border-border space-y-2">
+                      <span className="label-eyebrow text-foreground flex items-center gap-1.5">
+                        <FileText className="size-3 text-foreground" />
+                        5. Evidence &amp; Information Available
+                      </span>
+                      <ul className="space-y-1 text-muted-foreground list-disc list-inside">
+                        {selectedP2CCase.evidenceAvailable.map((ev, idx) => (
+                          <li key={idx} className="leading-snug">{ev}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* Dimension 6: Recommended Intervention */}
+                    <div className="p-4 rounded bg-card border border-border space-y-2">
+                      <span className="label-eyebrow text-accent flex items-center gap-1.5">
+                        <Sparkles className="size-3 text-accent" />
+                        6. Recommended Pre-Emptive Action
+                      </span>
+                      <p className="text-foreground font-medium leading-relaxed">
+                        {selectedP2CCase.recommendedIntervention}
+                      </p>
+                    </div>
+
+                    {/* Dimension 7 & 8: Downstream Impact */}
+                    <div className="p-4 rounded bg-card border border-border space-y-2">
+                      <span className="label-eyebrow text-rose-400 flex items-center gap-1.5">
+                        <Activity className="size-3 text-rose-400" />
+                        7 &amp; 8. Downstream Patient &amp; Operational Impact
+                      </span>
+                      <div>
+                        <strong className="text-foreground text-[11px] block">Patient Impact:</strong>
+                        <p className="text-muted-foreground leading-snug">{selectedP2CCase.downstreamImpact.patientImpact}</p>
+                      </div>
+                      <div className="pt-1 border-t border-border/60">
+                        <strong className="text-foreground text-[11px] block">Operational Impact:</strong>
+                        <p className="text-muted-foreground leading-snug">{selectedP2CCase.downstreamImpact.operationalImpact}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Leading Signals vs Lagging Indicators for this Case */}
+                  <div className="grid gap-4 md:grid-cols-2 pt-2 border-t border-border text-xs">
+                    <div className="p-4 rounded-xl bg-accent/5 border border-accent/20 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="label-eyebrow text-accent font-bold flex items-center gap-1.5">
+                          <CheckCircle2 className="size-3.5 text-accent" />
+                          Leading Signals (Actionable Early Warning)
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-accent/20 text-accent font-bold">
+                          {selectedP2CCase.leadingSignals[0]?.actionTimeframeRemainingHours}h Left to Intervene
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {selectedP2CCase.leadingSignals.map((ls) => (
+                          <div key={ls.signalId} className="p-2.5 rounded bg-background border border-border space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-foreground">{ls.signalName}</span>
+                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold ${
+                                ls.isActionable ? "bg-signal-warn/20 text-signal-warn" : "bg-signal-good/20 text-signal-good"
+                              }`}>
+                                {ls.isActionable ? "ACTIONABLE NOW" : "RESOLVED"}
+                              </span>
+                            </div>
+                            <p className="text-muted-foreground text-[11px]">{ls.operationalCondition}</p>
+                            <div className="flex items-center gap-4 text-[10px] font-mono text-muted-foreground pt-1">
+                              <span>Value: <strong className="text-foreground">{ls.metricCurrentValue}</strong></span>
+                              <span>Threshold: <strong className="text-foreground">{ls.metricSafetyThreshold}</strong></span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-secondary/30 border border-border space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="label-eyebrow text-muted-foreground font-bold flex items-center gap-1.5">
+                          <Clock className="size-3.5 text-muted-foreground" />
+                          Lagging Indicators (If Left Unresolved)
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-signal-bad/10 text-signal-bad font-bold">
+                          Post-Billing Damage
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {selectedP2CCase.laggingIndicatorsIfUnresolved.map((li) => (
+                          <div key={li.indicatorId} className="p-2.5 rounded bg-background border border-border space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-foreground">{li.indicatorName}</span>
+                              <span className="font-mono text-signal-bad font-bold">
+                                -${li.financialImpactAmount.toLocaleString()}
+                              </span>
+                            </div>
+                            <p className="text-muted-foreground text-[11px]">{li.operationalConsequence}</p>
+                            <div className="flex items-center gap-4 text-[10px] font-mono text-muted-foreground pt-1">
+                              {li.denialCodeReference && (
+                                <span>Denial Code: <strong className="text-signal-bad">{li.denialCodeReference}</strong></span>
+                              )}
+                              <span>A/R Impact: <strong className="text-foreground">+{li.daysInArImpact} Days</strong></span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dimension 9: Measurable Outcome & Interactive Authority Intervention Console */}
+                  <div className="p-5 rounded-xl border border-border bg-card/80 space-y-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-3">
+                      <div>
+                        <span className="label-eyebrow text-signal-good font-bold flex items-center gap-1.5">
+                          <ShieldCheck className="size-4 text-signal-good" />
+                          9. Decision Authority Sign-Off &amp; Closed-Loop Outcome
+                        </span>
+                        <h5 className="font-bold text-sm text-foreground mt-0.5">
+                          Authorized Action Console: {selectedP2CCase.decisionAuthorityRole}
+                        </h5>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-1 rounded bg-background border border-border font-mono text-[10px]">
+                          Target Loss Prevention: <strong className="text-signal-good">${selectedP2CCase.financialConsequenceDeveloping.preventableLossAmount.toLocaleString()}</strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    {selectedP2CCase.interventionOutcome.status === "PENDING_INTERVENTION" ? (
+                      <div className="space-y-3">
+                        <div className="p-3 rounded bg-background/60 border border-border space-y-2">
+                          <label className="text-[11px] font-medium text-foreground block">
+                            Intervention Authorization Notes / Clinical Instructions (Optional):
+                          </label>
+                          <input
+                            type="text"
+                            value={customInterventionNotes}
+                            onChange={(e) => setCustomInterventionNotes(e.target.value)}
+                            placeholder={`e.g., Authorized by ${selectedP2CCase.decisionAuthorityRole}: execute immediate electronic query clarification...`}
+                            className="w-full bg-background border border-border rounded p-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[11px] text-muted-foreground">
+                            Early intervention prevents billing hold, secures accurate coding, and protects cash flow.
+                          </span>
+                          <button
+                            onClick={() => handleExecuteIntervention(selectedP2CCase.id)}
+                            className="px-4 py-2.5 rounded bg-accent text-accent-foreground font-bold text-xs hover:bg-accent/90 cursor-pointer shadow flex items-center gap-2"
+                          >
+                            <ShieldCheck className="size-4" />
+                            <span>Authorize &amp; Execute Pre-Emptive Operational Intervention</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-lg bg-signal-good/10 border border-signal-good/30 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-signal-good font-bold">
+                            <CheckCircle2 className="size-4" />
+                            <span>Operational Intervention Executed Under Authority</span>
+                          </div>
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            Executed At: {new Date(selectedP2CCase.interventionOutcome.executedAt || "").toLocaleTimeString()}
+                          </span>
+                        </div>
+
+                        <div className="grid gap-3 md:grid-cols-3 text-[11px] pt-1">
+                          <div>
+                            <span className="text-[10px] text-muted-foreground uppercase font-mono block">Authorized By</span>
+                            <span className="font-semibold text-foreground">{selectedP2CCase.interventionOutcome.authorizedBy}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-muted-foreground uppercase font-mono block">Action Executed</span>
+                            <span className="text-muted-foreground">{selectedP2CCase.interventionOutcome.actionTaken}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-muted-foreground uppercase font-mono block">Measurable Net Outcome</span>
+                            <span className="font-mono font-bold text-signal-good">
+                              +${selectedP2CCase.interventionOutcome.netLossPrevented?.toLocaleString()} Loss Prevented · {selectedP2CCase.interventionOutcome.actualDaysInArSaved} Days A/R Saved
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="text-[11px] text-foreground font-medium pt-1 border-t border-signal-good/20">
+                          {selectedP2CCase.interventionOutcome.outcomeSummary}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SUB-VIEW 2: REVENUE CYCLE RISK & EXPOSURE MATRIX */}
+            {p2cSubView === "risk-exposure" && (
+              <div className="panel p-6 bg-card border border-border space-y-6">
+                <div className="border-b border-border pb-4">
+                  <h3 className="text-base font-bold text-foreground">
+                    Revenue Cycle Operational Risk &amp; Financial Exposure Matrix
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Connecting upstream operational breakdown categories directly to developing financial exposure ($) and preventable savings.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {p2cExposureSummary.riskCategoryBreakdown.map((rb) => (
+                    <div
+                      key={rb.category}
+                      onClick={() => {
+                        setRiskFilter(rb.category);
+                        setP2cSubView("lifecycle-explorer");
+                      }}
+                      className="p-4 rounded-xl border border-border bg-background/50 space-y-3 text-xs hover:border-accent/40 cursor-pointer transition-all"
+                    >
+                      <div className="flex items-center justify-between border-b border-border pb-2">
+                        <span className="font-bold text-foreground truncate">{rb.category.replace("_", " ")}</span>
+                        <span className="px-1.5 py-0.2 rounded font-mono text-[9px] bg-secondary text-muted-foreground">
+                          {rb.caseCount} Case{rb.caseCount > 1 ? "s" : ""}
+                        </span>
+                      </div>
+                      <div className="space-y-1 font-mono">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Exposure:</span>
+                          <span className="font-bold text-signal-bad">${rb.financialExposure.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Preventable:</span>
+                          <span className="font-bold text-signal-good">${rb.preventableLoss.toLocaleString()}</span>
+                        </div>
+                      </div>
+                      <div className="text-[10px] text-accent flex items-center justify-between pt-1">
+                        <span>Inspect in Lifecycle</span>
+                        <ArrowUpRight className="size-3" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Stage Breakdown Waterfall */}
+                <div className="p-5 rounded-xl border border-border bg-background/40 space-y-3 text-xs">
+                  <div className="flex items-center justify-between border-b border-border pb-2">
+                    <span className="font-bold text-foreground">Financial Exposure Across 9 Patient-to-Cash Stages</span>
+                    <span className="text-[10px] font-mono text-muted-foreground">Value Stream Allocation</span>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {p2cExposureSummary.stageBreakdown.map((sb) => (
+                      <div key={sb.stage} className="p-3 rounded bg-card border border-border flex items-center justify-between">
+                        <div>
+                          <strong className="text-foreground block">{sb.stage}</strong>
+                          <span className="text-[10px] text-muted-foreground">{sb.caseCount} In-Flight Case</span>
+                        </div>
+                        <div className="font-mono text-right">
+                          <span className="text-signal-bad font-bold block">${sb.financialExposure.toLocaleString()}</span>
+                          <span className="text-[10px] text-muted-foreground">At Risk</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SUB-VIEW 3: LEADING SIGNALS VS LAGGING INDICATORS BRIDGE */}
+            {p2cSubView === "leading-lagging-bridge" && (
+              <div className="panel p-6 bg-card border border-border space-y-6">
+                <div className="border-b border-border pb-4">
+                  <h3 className="text-base font-bold text-foreground">
+                    Leading Signals vs. Lagging Indicators Architecture
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    OpsArchitect surfaces the early operational condition while there is still time to intervene, preventing it from hardening into a retrospective financial write-off.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {leadingVsLaggingItems.map((item) => (
+                    <div key={item.riskCategory} className="p-5 rounded-xl border border-border bg-background/50 space-y-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
+                        <div className="space-y-0.5">
+                          <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-accent/20 text-accent uppercase">
+                            {item.riskCategory.replace("_", " ")}
+                          </span>
+                          <h4 className="font-bold text-sm text-foreground mt-1">{item.categoryLabel}</h4>
+                          <p className="text-muted-foreground text-[11px]">
+                            Operational Condition: <strong className="text-foreground">{item.operationalCondition}</strong>
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] text-muted-foreground uppercase font-mono block">Decision Authority</span>
+                          <span className="font-mono text-accent font-semibold">{item.decisionAuthority}</span>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {/* Leading Signal Column */}
+                        <div className="p-3.5 rounded-lg bg-accent/5 border border-accent/20 space-y-2">
+                          <div className="flex items-center gap-2 text-accent font-bold">
+                            <Sparkles className="size-4" />
+                            <span>LEADING SIGNAL (Early Warning &amp; Actionable)</span>
+                          </div>
+                          <div>
+                            <strong className="text-foreground block text-[11px]">{item.leadingSignal.signal}</strong>
+                            <span className="text-muted-foreground block text-[10px] font-mono mt-0.5">
+                              Action Window: <strong className="text-accent">{item.leadingSignal.actionWindow}</strong>
+                            </span>
+                          </div>
+                          <p className="text-muted-foreground text-[11px] pt-1">
+                            {item.leadingSignal.actionableTrigger}
+                          </p>
+                        </div>
+
+                        {/* Lagging Indicator Column */}
+                        <div className="p-3.5 rounded-lg bg-secondary/30 border border-border space-y-2">
+                          <div className="flex items-center gap-2 text-muted-foreground font-bold">
+                            <Clock className="size-4" />
+                            <span>LAGGING INDICATOR (Historical Problem Post-Event)</span>
+                          </div>
+                          <div>
+                            <strong className="text-foreground block text-[11px]">{item.laggingIndicator.metric}</strong>
+                            <span className="text-muted-foreground block text-[10px] font-mono mt-0.5">
+                              Visibility: <strong className="text-foreground">{item.laggingIndicator.postEventVisibility}</strong>
+                            </span>
+                          </div>
+                          <p className="text-signal-bad text-[11px] pt-1 font-medium">
+                            Damage: {item.laggingIndicator.financialDamage}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded bg-signal-good/5 border border-signal-good/20 flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-signal-good">
+                          Why Early Intervention Matters:
+                        </span>
+                        <span className="text-foreground">{item.interventionAdvantage}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
