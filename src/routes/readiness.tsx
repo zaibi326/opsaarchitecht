@@ -7,6 +7,8 @@ import { EvidenceTraceabilityModal } from "@/components/evidence-traceability-mo
 import { getDbState } from "@/lib/api";
 import { computeMetrics, explainScoreTrace } from "@/lib/scoring";
 import { READINESS_THRESHOLD, blueprintItems } from "@/lib/ops-data";
+import { getCostOfFrictionSummary } from "@/lib/cost-of-friction/engine";
+import { evaluateAutomationGate } from "@/lib/governance/automation-gate";
 import {
   CheckCircle,
   AlertTriangle,
@@ -25,11 +27,15 @@ import {
   CheckCircle2,
   Workflow,
   Cpu,
+  Lock,
+  ShieldAlert,
+  FileText,
+  BarChart3,
 } from "lucide-react";
 
-const TITLE = "AI Readiness & What-If Simulator — Layer 2";
+const TITLE = "Operational Readiness & What-If Simulator — OpsArchitect AI";
 const DESC =
-  "Operational Readiness assessment and multi-scenario What-If Simulator testing operational changes, signal shifts, authority changes, and automation impacts.";
+  "Operational Readiness assessment results and multi-scenario What-If Simulator: identify what was found, why it matters, friction costs, and what NOT to automate yet.";
 
 export const Route = createFileRoute("/readiness")({
   head: () => ({
@@ -63,6 +69,7 @@ export interface ScenarioImpact {
   decisionAuthority: string;
   expectedOutcome: string;
   assumptions: string[];
+  nextAction: string;
   scoreDeltas: {
     structure?: number;
     ownership?: number;
@@ -88,6 +95,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "COO & Department Heads",
     expectedOutcome: "Ownership score increases to 100/100; eliminates recurring task stalls.",
     assumptions: ["All named role holders receive 2-hour RACI operational briefing."],
+    nextAction: "Publish executive RACI operational charter and align Department Heads on single accountability sign-offs.",
     scoreDeltas: { ownership: 45, structure: 15 },
   },
   {
@@ -102,6 +110,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Sales Operations Lead",
     expectedOutcome: "Immediate visibility into deal bottlenecks before customer bids expire.",
     assumptions: ["Sales reps log custom quote requirements directly in CRM."],
+    nextAction: "Instruct IT/SalesOps to enable CRM dwell time trigger webhook for deals exceeding 24 hours.",
     scoreDeltas: { stability: 20, workflow: 15 },
   },
   {
@@ -116,6 +125,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Commercial Finance Controller & CFO",
     expectedOutcome: "18% increase in Tier-1 deal win rate, £72,000/yr friction eliminated.",
     assumptions: ["Standard service margin costs are pre-calculated in ERP."],
+    nextAction: "Codify 32% gross margin floor guardrail in CRM quote approval rule set.",
     scoreDeltas: { decision: 30, workflow: 20 },
   },
   {
@@ -130,6 +140,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Plant Lead with post-event Finance Controller review",
     expectedOutcome: "Repair completed in under 1 hour; downtime penalty claims reduced to zero.",
     assumptions: ["Spare parts supplier maintains local courier delivery capability."],
+    nextAction: "Issue £2,500 capped emergency purchasing cards to Plant Supervisors with weekly Finance audit protocol.",
     scoreDeltas: { decision: 25, stability: 25 },
   },
   {
@@ -144,6 +155,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Operations Duty Manager",
     expectedOutcome: "Dining service pacing maintained; zero agency labor expense incurred.",
     assumptions: ["Guest arrival velocity remains predictable via PMS flight telemetry."],
+    nextAction: "Schedule cross-training certification for 6 front-of-house staff for surge dining pacing.",
     scoreDeltas: { adoption: 20, structure: 15 },
   },
   {
@@ -158,6 +170,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Head of IT & COO",
     expectedOutcome: "Order entry typo rate drops from 3.4% to <0.1%; order processing time <10 minutes.",
     assumptions: ["Product catalog SKUs are synchronized between CRM and ERP."],
+    nextAction: "Sign off IT schema mapping contract between Salesforce Opportunity and SAP Sales Order objects.",
     scoreDeltas: { workflow: 35, data: 35 },
   },
   {
@@ -172,6 +185,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Patient Financial Services Director",
     expectedOutcome: "Prior authorization delays caught 5 days ahead of procedure dates.",
     assumptions: ["Patient portal collects active subscriber policy numbers during online check-in."],
+    nextAction: "Connect clearinghouse 270/271 real-time eligibility API gateway to patient access portal.",
     scoreDeltas: { data: 30, workflow: 20 },
   },
   {
@@ -186,6 +200,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     decisionAuthority: "Hotel General Manager",
     expectedOutcome: "Zero unauthorized guest walks; VIP relationship capital protected.",
     assumptions: ["General Manager is accessible via hotel mobile radio during peak check-in."],
+    nextAction: "Implement GM PIN authorization requirement on PMS room inventory relocation module.",
     scoreDeltas: { decision: 20, stability: 20 },
   },
 ];
@@ -255,6 +270,18 @@ function Readiness() {
     );
   };
 
+  const frictionSummary = getCostOfFrictionSummary(undefined, dbState);
+  const gateData = evaluateAutomationGate(undefined, dbState);
+  const activeBottlenecks = (dbState?.custom_bottlenecks || []).filter((b: any) => !b.resolved);
+  const unownedCount = (dbState?.ownership || []).filter(
+    (r: any) =>
+      r.issue === "no-owner" ||
+      r.issue === "unclear-decision-rights" ||
+      r.issue === "responsibility-without-authority" ||
+      r.processOwner === "—" ||
+      r.decisionOwner === "—",
+  ).length;
+
   if (isLoading || !dbState) {
     return (
       <AppShell>
@@ -286,14 +313,16 @@ function Readiness() {
         <section className="panel p-6 bg-card border-l-4 border-l-accent space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="label-eyebrow text-accent">Interactive Scenario Lab</span>
+              <span className="label-eyebrow text-accent">Operational Assessment</span>
               <h2 className="text-lg font-bold text-foreground mt-0.5">
-                Test Structural Interventions Before Spending on AI
+                Organizational Readiness & Navigation Baseline
               </h2>
             </div>
-            <span className="text-xs font-mono text-muted-foreground">
-              {activeScenarioIds.length} of {SCENARIOS.length} Interventions Active
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-secondary text-muted-foreground border border-border">
+                {activeScenarioIds.length} of {SCENARIOS.length} Interventions Active
+              </span>
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4 text-xs font-mono pt-2">
@@ -332,159 +361,297 @@ function Readiness() {
               </span>
             </div>
           </div>
+
+          {/* Navigation Signal Callout */}
+          <div className="p-3.5 rounded bg-secondary/30 border border-border flex items-start gap-3 mt-3 text-xs">
+            <ShieldAlert className="size-4 text-accent shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-semibold text-foreground">Score as Navigation Signal — Not a Vanity Metric:</span>
+              <p className="text-muted-foreground leading-relaxed">
+                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} automations are blocked</strong> from rollout, <strong className="text-foreground">£{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> in quantifiable friction is occurring across rework and latency, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
+              </p>
+            </div>
+          </div>
         </section>
 
-        {/* Master Detail Simulator Layout */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Toggles List */}
-          <div className="lg:col-span-5 panel p-6 bg-card border border-border space-y-4">
+        {/* Executive Assessment Findings — The 6 Core Questions */}
+        <section className="panel p-6 bg-card border border-border space-y-4">
+          <div className="border-b border-border pb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="label-eyebrow text-accent">Select Interventions to Test</span>
-              <h3 className="text-base font-bold text-foreground mt-0.5">
-                Operating Model Interventions
-              </h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                Toggle scenario switches to model readiness score gains and policy impacts.
+              <span className="label-eyebrow text-accent">Executive Synthesis</span>
+              <h2 className="text-lg font-bold text-foreground mt-0.5">
+                Assessment Results: The 6 Core Executive Inquiries
+              </h2>
+            </div>
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-accent/15 text-accent border border-accent/30">
+              BOARD & LEADERSHIP DOSSIER
+            </span>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 pt-2 text-xs">
+            {/* 1. What Did We Find? */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="size-5 rounded-full bg-accent/20 text-accent font-bold font-mono flex items-center justify-center text-[10px]">1</span>
+                <span className="label-eyebrow text-foreground">WHAT DID WE FIND?</span>
+              </div>
+              <p className="text-foreground font-semibold text-sm">
+                Baseline Readiness Score: {readinessScore}/100
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                We identified {unownedCount} unowned handoffs, {activeBottlenecks.length} active process bottlenecks, and fragmented decision rights across core operating workflows. Frontline staff compensate with ad-hoc manual workarounds.
               </p>
             </div>
 
-            <div className="space-y-3 pt-2">
-              {SCENARIOS.map((sc) => {
-                const isActive = activeScenarioIds.includes(sc.id);
-                const isInspected = inspectedScenarioId === sc.id;
-                return (
-                  <div
-                    key={sc.id}
-                    className={`p-3.5 rounded-lg border transition-all text-xs space-y-2 ${
-                      isInspected ? "border-accent ring-1 ring-accent" : "border-border"
-                    } ${isActive ? "bg-accent/10" : "bg-card/40 hover:bg-secondary/30"}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-secondary text-muted-foreground">
-                        {sc.category}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleScenario(sc.id)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer ${
-                          isActive
-                            ? "bg-signal-good text-white"
-                            : "bg-muted text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {isActive ? "ACTIVE" : "INACTIVE"}
-                      </button>
-                    </div>
+            {/* 2. Why Does It Matter? */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="size-5 rounded-full bg-signal-warn/20 text-signal-warn font-bold font-mono flex items-center justify-center text-[10px]">2</span>
+                <span className="label-eyebrow text-signal-warn">WHY DOES IT MATTER?</span>
+              </div>
+              <p className="text-foreground font-semibold text-sm">
+                Automating Broken Workflows Accelerates Chaos
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                Injecting AI or automation into workflows with ambiguous ownership propagates data errors 10x faster, removes critical human sanity checks, and leads to costly customer or clinical escalations.
+              </p>
+            </div>
 
-                    <div
-                      onClick={() => setInspectedScenarioId(sc.id)}
-                      className="cursor-pointer"
-                    >
-                      <h4 className="font-semibold text-foreground text-sm leading-snug">
-                        {sc.name}
-                      </h4>
-                      <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
-                        {sc.expectedImpact}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+            {/* 3. What Is The Business Consequence? */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="size-5 rounded-full bg-signal-bad/20 text-signal-bad font-bold font-mono flex items-center justify-center text-[10px]">3</span>
+                <span className="label-eyebrow text-signal-bad">WHAT IS THE BUSINESS CONSEQUENCE?</span>
+              </div>
+              <p className="text-foreground font-semibold text-sm">
+                £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr in Friction Loss
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                Measurable annual loss concentrated in rework, manual duplicate data entry ({Math.round(frictionSummary.breakdown.find(b => b.category === "Manual Duplication")?.amount || 54600).toLocaleString()}/yr), pricing approval delay, and coordination drag across frontline teams.
+              </p>
+            </div>
+
+            {/* 4. Who Owns It? */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="size-5 rounded-full bg-accent/20 text-accent font-bold font-mono flex items-center justify-center text-[10px]">4</span>
+                <span className="label-eyebrow text-accent">WHO OWNS IT?</span>
+              </div>
+              <p className="text-foreground font-semibold text-sm">
+                Chief Operating Officer & Department Heads
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                Accountability is anchored to the COO, Operations Duty Managers, and Patient/Commercial Services Directors. Each workflow handoff requires a single named role with explicit override authority.
+              </p>
+            </div>
+
+            {/* 5. What Should We Do Next? */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="size-5 rounded-full bg-signal-good/20 text-signal-good font-bold font-mono flex items-center justify-center text-[10px]">5</span>
+                <span className="label-eyebrow text-signal-good">WHAT SHOULD WE DO NEXT?</span>
+              </div>
+              <p className="text-foreground font-semibold text-sm">
+                Execute 90-Day Structural Stabilization
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                Prioritize Day 1–30 ownership resolution and contract sign-off, Day 31–60 handoff and SLA standardization, and Day 61–90 pilot validation before deploying enterprise automation capital.
+              </p>
+            </div>
+
+            {/* 6. What Should We NOT Automate Yet? */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="size-5 rounded-full bg-signal-bad/20 text-signal-bad font-bold font-mono flex items-center justify-center text-[10px]">6</span>
+                <span className="label-eyebrow text-signal-bad">WHAT SHOULD WE NOT AUTOMATE YET?</span>
+              </div>
+              <p className="text-foreground font-semibold text-sm">
+                {gateData.blockedCount} Processes Blocked by Governance Gate
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                High-risk exceptions, prior authorization clinical disputes, and non-standard contract pricing must remain strictly manual until single-threaded human authority and baseline cycle times are proven.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Master Detail Simulator Layout */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 panel p-4 bg-card border border-border">
+            <div>
+              <span className="label-eyebrow text-accent">What-If Operational Simulator</span>
+              <h3 className="text-base font-bold text-foreground mt-0.5">
+                Model Operating Model Interventions Before Investing Capital
+              </h3>
+            </div>
+            <div className="px-3 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-500 text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              <span>SIMULATED / PROJECTED MODEL · NOT ACHIEVED OUTCOME</span>
             </div>
           </div>
 
-          {/* Scenario Walkthrough Inspector */}
-          <div className="lg:col-span-7 panel p-6 bg-card border border-border space-y-6">
-            <div className="flex items-start justify-between border-b border-border pb-4">
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Toggles List */}
+            <div className="lg:col-span-5 panel p-6 bg-card border border-border space-y-4">
               <div>
-                <span className="label-eyebrow text-accent">Scenario Chain Walkthrough</span>
-                <h3 className="text-xl font-bold text-foreground mt-1">
-                  {inspectedScenario.name}
+                <span className="label-eyebrow text-accent">Select Interventions to Test</span>
+                <h3 className="text-base font-bold text-foreground mt-0.5">
+                  Operating Model Interventions
                 </h3>
-                <span className="text-xs text-muted-foreground">
-                  Category: <strong className="text-foreground">{inspectedScenario.category}</strong>
-                </span>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Toggle scenario switches to model readiness score gains and policy impacts.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => toggleScenario(inspectedScenario.id)}
-                className={`px-3 py-1 rounded text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
-                  activeScenarioIds.includes(inspectedScenario.id)
-                    ? "bg-signal-good text-white"
-                    : "bg-secondary text-foreground hover:bg-secondary/70"
-                }`}
-              >
-                {activeScenarioIds.includes(inspectedScenario.id) ? "Simulated in Model" : "Click to Include"}
-              </button>
+
+              <div className="space-y-3 pt-2">
+                {SCENARIOS.map((sc) => {
+                  const isActive = activeScenarioIds.includes(sc.id);
+                  const isInspected = inspectedScenarioId === sc.id;
+                  return (
+                    <div
+                      key={sc.id}
+                      className={`p-3.5 rounded-lg border transition-all text-xs space-y-2 ${
+                        isInspected ? "border-accent ring-1 ring-accent" : "border-border"
+                      } ${isActive ? "bg-accent/10" : "bg-card/40 hover:bg-secondary/30"}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-secondary text-muted-foreground">
+                          {sc.category}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleScenario(sc.id)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer ${
+                            isActive
+                              ? "bg-signal-good text-white"
+                              : "bg-muted text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {isActive ? "ACTIVE" : "INACTIVE"}
+                        </button>
+                      </div>
+
+                      <div
+                        onClick={() => setInspectedScenarioId(sc.id)}
+                        className="cursor-pointer"
+                      >
+                        <h4 className="font-semibold text-foreground text-sm leading-snug">
+                          {sc.name}
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                          {sc.expectedImpact}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Structured 7-Stage Scenario Chain */}
-            <div className="space-y-4 text-xs">
-              {/* 1. Current State */}
-              <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
-                <span className="label-eyebrow text-signal-bad">1. CURRENT OPERATIONAL STATE</span>
-                <p className="text-muted-foreground leading-relaxed">{inspectedScenario.currentState}</p>
-              </div>
-
-              {/* 2. Proposed Intervention */}
-              <div className="p-3.5 rounded bg-accent/10 border border-accent/25 space-y-1">
-                <span className="label-eyebrow text-accent">2. PROPOSED INTERVENTION</span>
-                <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.proposedIntervention}</p>
-              </div>
-
-              {/* 3. Expected Impact */}
-              <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
-                <span className="label-eyebrow text-signal-good">3. EXPECTED IMPACT</span>
-                <p className="text-foreground leading-relaxed">{inspectedScenario.expectedImpact}</p>
-              </div>
-
-              {/* Risk & Dependency */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
-                  <span className="label-eyebrow text-signal-warn">4. OPERATIONAL RISK</span>
-                  <p className="text-muted-foreground leading-relaxed">{inspectedScenario.risk}</p>
+            {/* Scenario Walkthrough Inspector */}
+            <div className="lg:col-span-7 panel p-6 bg-card border border-border space-y-6">
+              <div className="flex items-start justify-between border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="label-eyebrow text-accent">Scenario Chain Walkthrough</span>
+                    <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      PROJECTED SIMULATION
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-bold text-foreground mt-1">
+                    {inspectedScenario.name}
+                  </h3>
+                  <span className="text-xs text-muted-foreground">
+                    Category: <strong className="text-foreground">{inspectedScenario.category}</strong>
+                  </span>
                 </div>
-
-                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
-                  <span className="label-eyebrow text-foreground">5. CRITICAL DEPENDENCY</span>
-                  <p className="text-muted-foreground leading-relaxed">{inspectedScenario.dependency}</p>
-                </div>
-              </div>
-
-              {/* Authority & Outcome */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
-                  <span className="label-eyebrow text-foreground">6. DECISION AUTHORITY</span>
-                  <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.decisionAuthority}</p>
-                </div>
-
-                <div className="p-3.5 rounded bg-signal-good/10 border border-signal-good/30 space-y-1">
-                  <span className="label-eyebrow text-signal-good">7. EXPECTED OUTCOME</span>
-                  <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.expectedOutcome}</p>
-                </div>
-              </div>
-
-              {/* Assumptions */}
-              <div className="p-3.5 rounded bg-background/40 border border-border space-y-1">
-                <span className="label-eyebrow text-muted-foreground">DOCUMENTED AUDIT ASSUMPTIONS</span>
-                <ul className="list-disc list-inside text-muted-foreground text-[11px] space-y-0.5">
-                  {inspectedScenario.assumptions.map((a, i) => (
-                    <li key={i}>{a}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="pt-2 flex justify-between items-center border-t border-border">
-                <span className="text-xs text-muted-foreground">
-                  Ready to formalize this intervention?
-                </span>
-                <Link
-                  to="/recommendations"
-                  className="text-xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => toggleScenario(inspectedScenario.id)}
+                  className={`px-3 py-1 rounded text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
+                    activeScenarioIds.includes(inspectedScenario.id)
+                      ? "bg-signal-good text-white"
+                      : "bg-secondary text-foreground hover:bg-secondary/70"
+                  }`}
                 >
-                  <span>Open 90-Day Remediation Plan</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
+                  {activeScenarioIds.includes(inspectedScenario.id) ? "Simulated in Model" : "Click to Include"}
+                </button>
+              </div>
+
+              {/* Structured 6-Stage Executive Sequence */}
+              <div className="space-y-4 text-xs">
+                {/* 1. Current State */}
+                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                  <span className="label-eyebrow text-signal-bad">1. CURRENT OPERATIONAL STATE</span>
+                  <p className="text-muted-foreground leading-relaxed">{inspectedScenario.currentState}</p>
+                </div>
+
+                {/* 2. What Changes (Proposed Intervention) */}
+                <div className="p-3.5 rounded bg-accent/10 border border-accent/25 space-y-1">
+                  <span className="label-eyebrow text-accent">2. WHAT CHANGES (PROPOSED INTERVENTION)</span>
+                  <p className="text-foreground font-medium leading-relaxed">{inspectedScenario.proposedIntervention}</p>
+                </div>
+
+                {/* 3. Expected Operational Effect */}
+                <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
+                  <span className="label-eyebrow text-signal-good">3. EXPECTED OPERATIONAL EFFECT</span>
+                  <p className="text-foreground leading-relaxed">{inspectedScenario.expectedOutcome}</p>
+                  <p className="text-muted-foreground text-[11px] pt-1">
+                    Direct handoff dependency: <strong className="text-foreground">{inspectedScenario.dependency}</strong>
+                  </p>
+                </div>
+
+                {/* 4. Potential Business Impact */}
+                <div className="p-3.5 rounded bg-signal-good/10 border border-signal-good/30 space-y-1">
+                  <span className="label-eyebrow text-signal-good">4. POTENTIAL BUSINESS IMPACT (PROJECTED)</span>
+                  <p className="text-foreground font-semibold leading-relaxed">{inspectedScenario.expectedImpact}</p>
+                  <div className="flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
+                    <span>Governance dimension lift:</span>
+                    {Object.entries(inspectedScenario.scoreDeltas).map(([k, v]) => (
+                      <span key={k} className="px-1.5 py-0.5 rounded bg-background/60 font-mono font-bold text-signal-good border border-border">
+                        +{v} {k}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 5. Operational Risk & Assumptions */}
+                <div className="p-3.5 rounded bg-background/50 border border-border space-y-2">
+                  <span className="label-eyebrow text-signal-warn">5. OPERATIONAL RISK & ASSUMPTIONS</span>
+                  <p className="text-muted-foreground leading-relaxed"><strong className="text-foreground">Risk:</strong> {inspectedScenario.risk}</p>
+                  <div className="pt-1 border-t border-border/50">
+                    <span className="text-[10px] font-mono uppercase text-muted-foreground block mb-1">Documented Assumptions:</span>
+                    <ul className="list-disc list-inside text-muted-foreground text-[11px] space-y-0.5">
+                      {inspectedScenario.assumptions.map((a, i) => (
+                        <li key={i}>{a}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                {/* 6. Next Action & Authority */}
+                <div className="p-3.5 rounded bg-primary/10 border border-primary/25 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="label-eyebrow text-primary">6. NEXT ACTION & DECISION AUTHORITY</span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Authority: <strong className="text-foreground">{inspectedScenario.decisionAuthority}</strong>
+                    </span>
+                  </div>
+                  <p className="text-foreground font-semibold leading-relaxed">{inspectedScenario.nextAction}</p>
+                </div>
+
+                <div className="pt-2 flex justify-between items-center border-t border-border">
+                  <span className="text-xs text-muted-foreground">
+                    Ready to formalize this intervention?
+                  </span>
+                  <Link
+                    to="/recommendations"
+                    className="text-xs font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Open 90-Day Remediation Plan</span>
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

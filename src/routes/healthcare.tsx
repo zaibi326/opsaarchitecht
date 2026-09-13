@@ -213,6 +213,159 @@ function HealthcarePage() {
           </div>
         </section>
 
+        {/* Tangible Staffing & Capacity Decision Flow */}
+        <section className="panel p-6 bg-card border-l-4 border-l-rose-500 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="label-eyebrow text-rose-500 font-mono uppercase">
+                  Staffing &amp; Inpatient Capacity Decision Intelligence
+                </span>
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                  DEMO / ILLUSTRATIVE
+                </span>
+              </div>
+              <h2 className="text-xl font-bold text-foreground mt-0.5">
+                Staffing &amp; Capacity Decision Flow: Demand Origin to Measurable Outcome
+              </h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Operational sequence mapping how frontline nursing and bed placement handoffs directly impact avoidable days and net financial exposure.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-mono">
+              <span className="px-2.5 py-1 rounded bg-secondary text-foreground border border-border">
+                Telemetry &amp; Inpatient Census
+              </span>
+            </div>
+          </div>
+
+          {/* 8-Stage Tangible Pipeline: Staffing Demand Origin → Decision Rights → Handoffs → Delays → Capacity → LOS → Cost → Outcome */}
+          <div className="space-y-3">
+            <span className="text-[10px] font-mono uppercase text-muted-foreground font-bold block">
+              Operational Decision Pipeline:
+            </span>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 text-xs font-mono">
+              {/* Step 1 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="text-[9px] text-accent uppercase font-bold block">1. DEMAND ORIGIN</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">ED &amp; Census Spikes</p>
+                <p className="text-[10px] text-muted-foreground font-sans">14 ED boarders awaiting telemetry beds; floor nurse call-off puts ratio at 1:5 vs 1:4 mandate.</p>
+              </div>
+
+              {/* Step 2 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-accent/40 space-y-1">
+                <span className="text-[9px] text-accent uppercase font-bold block">2. DECISION RIGHTS</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">Nurse Executive Authority</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Bed Board Duty Manager holds immediate agency nurse call-in authority up to £15k/shift without counter-sign.</p>
+              </div>
+
+              {/* Step 3 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-border space-y-1">
+                <span className="text-[9px] text-accent uppercase font-bold block">3. HANDOFFS</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">ED Charge &rarr; Staffing</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Acuity roster handoff from ED triage charge nurse to central inpatient staffing coordinator.</p>
+              </div>
+
+              {/* Step 4 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-signal-warn/40 space-y-1">
+                <span className="text-[9px] text-signal-warn uppercase font-bold block">4. DELAYS</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">140m Approval Latency</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Manual PO generation and multi-manager sign-off creates 2.3-hour lag before agency nurse dispatch.</p>
+              </div>
+
+              {/* Step 5 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-signal-bad/40 space-y-1">
+                <span className="text-[9px] text-signal-bad uppercase font-bold block">5. CAPACITY</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">12 Unstaffed Beds Blocked</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Physical rooms clean and ready, but blocked due to unstaffed nursing ratio; ED boarding backs up.</p>
+              </div>
+
+              {/* Step 6 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-signal-bad/40 space-y-1">
+                <span className="text-[9px] text-signal-bad uppercase font-bold block">6. LOS EXPANSION</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">+1.4 Avoidable Days</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Delayed morning discharge cascading into hallway boarding expands inpatient stay from 4.2d to 5.6d.</p>
+              </div>
+
+              {/* Step 7 */}
+              <div className="p-3 rounded-lg bg-background/60 border border-signal-bad/40 space-y-1">
+                <span className="text-[9px] text-signal-bad uppercase font-bold block">7. COST EXPOSURE</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">$2,100 / Day Avoidable Cost</p>
+                <p className="text-[10px] text-muted-foreground font-sans">$680,400 annualized loss across 324 excess patient days + $4,200 emergency shift overtime premiums.</p>
+              </div>
+
+              {/* Step 8 */}
+              <div className="p-3 rounded-lg bg-signal-good/10 border border-signal-good/30 space-y-1">
+                <span className="text-[9px] text-signal-good uppercase font-bold block">8. OUTCOME</span>
+                <p className="font-semibold text-foreground text-[11px] font-sans">$486,000 Recovered</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Delegated nurse override cut unstaffed bed hours by 74%, cut ED boarding to 1.8h, recovered 240 bed-days.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* 6 Executive Staffing & Capacity Inquiries */}
+          <div className="space-y-3 pt-2 border-t border-border">
+            <span className="text-[10px] font-mono uppercase text-muted-foreground font-bold block">
+              Executive Staffing &amp; Capacity Inquiries:
+            </span>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+              <div className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5">
+                <span className="font-mono text-[10px] text-accent uppercase font-bold block">
+                  Where is staffing demand originating?
+                </span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Demand originates at the confluence of acute ED volume surges (unpredictable ambulance arrivals) and floor nurse-to-patient ratio call-offs. Telemetry acuity spikes push nurse ratios past safe clinical thresholds.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5">
+                <span className="font-mono text-[10px] text-accent uppercase font-bold block">
+                  Who decides whether supplemental staffing is required?
+                </span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Historically dispersed across Unit Charge Nurse, Central HR, and On-Call Administrator. OpsArchitect establishes single-threaded decision rights for the Bed Board Duty Manager with pre-authorized surge budget.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5">
+                <span className="font-mono text-[10px] text-signal-warn uppercase font-bold block">
+                  What handoff delays create artificial bed block?
+                </span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  A 140-minute verification gap between environmental services discharge turnaround sign-off and central staffing nurse dispatch. Physically clean beds sit empty because staffing verification has not closed.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">
+                  How does delayed discharge expand length of stay?
+                </span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Late attending rounds and pending outpatient pharmacy approval delay departure past 11:00 AM. Admitted ED patients are held in triage bays until 7:00 PM, expanding inpatient hospital stay by +1.4 avoidable days.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/50 border border-border space-y-1.5">
+                <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">
+                  What is the daily and annualized cost of avoidable days?
+                </span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Direct avoidable inpatient cost averages <strong className="text-foreground">$2,100 per patient per day</strong>. Across 324 excess patient days annually, this produces <strong className="text-signal-bad">$680,400 in uncompensated care</strong> and capacity loss.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/50 border border-signal-good/40 space-y-1.5">
+                <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">
+                  What measurable outcome occurred after establishing authority?
+                </span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Vesting single-threaded override authority in the Bed Board Duty Manager compressed nurse dispatch from 140m to 18m, eliminated 74% of artificial bed blocks, and recovered <strong className="text-signal-good">$486,000/yr</strong> in avoidable stay costs.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Tab Switcher */}
         <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
           <button
@@ -277,9 +430,14 @@ function HealthcarePage() {
             <div className="panel p-6 bg-card border border-border space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
                 <div>
-                  <h3 className="font-bold text-base text-foreground">
-                    Healthcare Operational Value Chain Handoff Explorer
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-base text-foreground">
+                      Healthcare Operational Value Chain Handoff Explorer
+                    </h3>
+                    <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      DEMO / ILLUSTRATIVE
+                    </span>
+                  </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Select a handoff point to inspect decision rights, required clinical/billing info, and downstream risk consequences.
                   </p>
@@ -430,6 +588,9 @@ function HealthcarePage() {
                   <div className="inline-flex items-center gap-2 text-rose-500 font-mono text-xs font-semibold uppercase">
                     <Stethoscope className="size-4" />
                     <span>Sample Scenario — Length of Stay (LOS) Optimization</span>
+                    <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      DEMO / ILLUSTRATIVE
+                    </span>
                   </div>
                   <h3 className="text-xl font-bold text-foreground mt-1">
                     Patient Case: {selectedLOSScenario.patientId} — {selectedLOSScenario.unit}
@@ -519,12 +680,12 @@ function HealthcarePage() {
                     <p className="font-semibold text-foreground mt-1">{selectedLOSScenario.closedLoopReview.decisionMade}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">Decision Owner</span>
-                    <p className="font-mono text-accent mt-1">{selectedLOSScenario.closedLoopReview.decisionOwner}</p>
+                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">Discharge Outcome</span>
+                    <p className="font-semibold text-signal-good mt-1">{selectedLOSScenario.closedLoopReview.actualDischargeOutcome}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">Financial &amp; Clinical Impact</span>
-                    <p className="text-muted-foreground mt-1">{selectedLOSScenario.closedLoopReview.laggingLOSImpact}</p>
+                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">Policy Codified</span>
+                    <p className="text-muted-foreground mt-1 text-[11px]">{selectedLOSScenario.closedLoopReview.systemicImprovement}</p>
                   </div>
                 </div>
               </div>
@@ -541,6 +702,9 @@ function HealthcarePage() {
                   <div className="inline-flex items-center gap-2 text-signal-warn font-mono text-xs font-semibold uppercase">
                     <DollarSign className="size-4" />
                     <span>Denial Pre-Emption &amp; Patient Flow Early Warning</span>
+                    <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      DEMO / ILLUSTRATIVE
+                    </span>
                   </div>
                   <h3 className="text-xl font-bold text-foreground mt-1">
                     Active High-Risk Clinical Cases (Pre-Service Gate)
@@ -617,13 +781,20 @@ function HealthcarePage() {
         {activeTab === "decision-matrix" && (
           <div className="space-y-6">
             <div className="panel p-6 bg-card border border-border space-y-6">
-              <div className="border-b border-border pb-4">
-                <h3 className="text-lg font-bold text-foreground">
-                  Leading vs Lagging Healthcare Operational Indicators
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Leading operational signals improve before the lagging financial and length-of-stay KPIs move.
-                </p>
+              <div className="border-b border-border pb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-foreground">
+                      Leading vs Lagging Healthcare Operational Indicators
+                    </h3>
+                    <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      DEMO / ILLUSTRATIVE
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Leading operational signals improve before the lagging financial and length-of-stay KPIs move.
+                  </p>
+                </div>
               </div>
 
               <div className="grid gap-6 md:grid-cols-2 text-xs">
@@ -709,6 +880,16 @@ function HealthcarePage() {
                 </button>
               </div>
             )}
+
+            {/* Top Revenue Cycle Exposure Metrics Banner Header */}
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-muted-foreground uppercase font-bold">
+                Patient-to-Claim-to-Cash Portfolio Exposure
+              </span>
+              <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                DEMO / ILLUSTRATIVE CASES
+              </span>
+            </div>
 
             {/* Top Revenue Cycle Exposure Metrics Banner */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

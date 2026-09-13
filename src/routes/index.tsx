@@ -392,70 +392,158 @@ function Landing() {
       <section className="hairline-grid border-b border-border relative overflow-hidden">
         <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 size-[450px] bg-accent/5 rounded-full blur-[140px] pointer-events-none" />
 
-        <div className="mx-auto max-w-6xl px-6 py-20 md:py-28 relative z-10">
-          <div className="inline-flex items-center gap-2 border border-accent/20 bg-accent/5 px-3 py-1 rounded-full text-[10px] font-mono text-accent uppercase tracking-widest">
-            <Sparkles className="size-3" />
-            <span>OPERATIONAL READINESS &amp; DECISION INTELLIGENCE</span>
+        <div className="mx-auto max-w-6xl px-6 py-20 md:py-28 relative z-10 space-y-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-center gap-2 border border-accent/20 bg-accent/5 px-3 py-1 rounded-full text-[10px] font-mono text-accent uppercase tracking-widest">
+              <Sparkles className="size-3" />
+              <span>OPSARCHITECT AI 2.0 · EXECUTIVE OPERATING INTELLIGENCE</span>
+            </div>
+            <div className="inline-flex items-center gap-2 border border-signal-bad/30 bg-signal-bad/10 px-3 py-1 rounded-full text-[10px] font-mono text-signal-bad uppercase tracking-wider font-bold">
+              <ShieldAlert className="size-3" />
+              <span>CORE PRINCIPLE: DON&apos;T AUTOMATE CHAOS</span>
+            </div>
           </div>
 
-          <h1 className="mt-6 max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground font-sans">
-            Identify operational risk before it becomes expensive.
-          </h1>
-          <p className="mt-6 max-w-2xl text-base md:text-lg text-muted-foreground leading-relaxed">
-            OpsArchitect AI connects strategy, operational signals, ownership, decision rights, action, and measurable outcomes—before organizations automate.
-          </p>
-          <p className="mt-3 max-w-2xl text-sm text-muted-foreground/85 leading-relaxed">
-            AI can make a broken operating model move faster. OpsArchitect AI identifies structural, ownership, workflow, decision, and governance problems before automation. <strong className="text-foreground">Core philosophy: Don&apos;t Automate Chaos.</strong>
-          </p>
-
-          {/* First Time User Guidance Helper */}
-          <div className="mt-6 inline-flex items-center gap-2.5 bg-card/80 border border-accent/25 px-4 py-2 rounded-full text-xs text-foreground/90 backdrop-blur-sm shadow-sm">
-            <Info className="size-3.5 text-accent shrink-0" />
-            <span><strong className="text-foreground">ⓘ Takes approximately 3 minutes.</strong> No preparation required. Receive your Operational Readiness Score instantly.</span>
+          <div className="space-y-4">
+            <h1 className="max-w-4xl text-4xl leading-[1.08] font-bold md:text-6xl tracking-tight text-foreground font-sans">
+              Identify operational risk before it becomes expensive.
+            </h1>
+            <p className="max-w-3xl text-lg md:text-xl text-foreground/90 font-medium leading-relaxed">
+              Diagnose the operating model before investing in AI and automation.
+            </p>
+            <p className="max-w-3xl text-sm md:text-base text-muted-foreground leading-relaxed">
+              OpsArchitect connects operational reality to decisions, authority, action and measurable outcomes before automation is introduced. AI applied to an unexamined operating model simply makes broken processes, missing owners, and unowned handoffs move faster.
+            </p>
           </div>
 
-          {/* Primary & Secondary CTAs with clear executive titles */}
-          <div className="mt-10 flex flex-col sm:flex-row gap-4">
-            <button
-              onClick={() => {
-                setWizardStep(1);
-                setWizardOpen(true);
-              }}
-              className="bg-primary text-primary-foreground px-7 py-4 text-sm font-semibold rounded shadow-lg hover:opacity-90 transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
-            >
-              <span>Self-Guided Assessment</span>
-              <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
-            </button>
-
-            <Link
-              to="/strategy-session"
-              className="border border-border bg-card/60 backdrop-blur-sm px-6 py-4 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <ShieldCheck className="size-4 text-accent" />
-              <span>1-on-1 Executive Review</span>
-            </Link>
-          </div>
-
-          {/* Explanatory CTA comparison cards */}
-          <div className="mt-10 max-w-3xl grid gap-4 sm:grid-cols-2">
-            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5 hover:border-accent/30 transition-colors">
-              <div className="flex items-center gap-2 text-accent font-semibold">
-                <Sliders className="size-4" />
-                <span>Self-Guided Assessment</span>
-              </div>
-              <p className="text-muted-foreground leading-relaxed">
-                Self-directed 3-step interactive assessment wizard. Zero forms or text entry required. Calculates your operational health, cost of friction, and live What-If simulation instantly.
+          {/* 20-30 Second Executive Reality Sequence */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2">
+            <div className="p-4 rounded-xl bg-card/60 border border-border space-y-1.5 text-xs">
+              <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">1. The Problem</span>
+              <h3 className="font-bold text-foreground text-sm">Automating Chaos</h3>
+              <p className="text-muted-foreground leading-snug">
+                Organizations are automating processes they do not fully understand—locking in broken handoffs and friction.
               </p>
             </div>
 
-            <div className="panel p-4 bg-card/40 border border-border rounded text-xs space-y-1.5 hover:border-accent/30 transition-colors">
-              <div className="flex items-center gap-2 text-foreground font-semibold">
-                <Users className="size-4 text-accent" />
-                <span>1-on-1 Executive Review</span>
-              </div>
-              <p className="text-muted-foreground leading-relaxed">
-                60-minute 1-on-1 architecture review session with a senior operating-model architect to inspect custom SAP/ERP contracts and multi-department RACI ownership gaps.
+            <div className="p-4 rounded-xl bg-card/60 border border-border space-y-1.5 text-xs">
+              <span className="font-mono text-[10px] text-accent uppercase font-bold block">2. What OpsArchitect Does</span>
+              <h3 className="font-bold text-foreground text-sm">Operating Model Diagnosis</h3>
+              <p className="text-muted-foreground leading-snug">
+                Examines Structure → Ownership → Process → Signals → Decisions → Authority → Action → Outcomes → Learning.
               </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card/60 border border-border space-y-1.5 text-xs">
+              <span className="font-mono text-[10px] text-signal-warn uppercase font-bold block">3. Business Consequence</span>
+              <h3 className="font-bold text-foreground text-sm">Preventable Waste</h3>
+              <p className="text-muted-foreground leading-snug">
+                Surfaces hidden cost of friction, margin leakage, avoidable delays, and unowned steps before capital is committed.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card/60 border border-border space-y-1.5 text-xs">
+              <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">4. Recommended Action</span>
+              <h3 className="font-bold text-foreground text-sm">Fix First, Gate Automation</h3>
+              <p className="text-muted-foreground leading-snug">
+                Fix ownership, establish decision authority, and measure outcomes before deciding whether automation is appropriate.
+              </p>
+            </div>
+          </div>
+
+          {/* Measurable Executive Outcomes (What the Executive Gets) */}
+          <div className="p-5 rounded-xl border border-accent/25 bg-accent/5 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-accent/20 pb-2">
+              <span className="label-eyebrow text-accent font-bold">What Executive Leadership Receives Instantly</span>
+              <span className="font-mono text-[10px] text-muted-foreground">Concrete Decision Deliverables</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-[11px]">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>Operational Risks:</strong> Ranked top vulnerabilities across core workflows.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>Ownership Gaps:</strong> Unowned RACI steps causing cross-department drag.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>Decision Bottlenecks:</strong> Authority misalignments delaying commercial deals.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>Cost of Friction:</strong> Defensible £/yr run-rate quantifying delay and rework.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>AI &amp; Automation Readiness:</strong> Directional score &amp; prerequisite gates.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>Priority Interventions:</strong> Specific operational remediations for immediate execution.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>What to Fix First:</strong> High-impact structural fixes prioritized ahead of tech.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="size-4 text-signal-bad shrink-0 mt-0.5" />
+                <span className="text-foreground"><strong>What NOT to Automate Yet:</strong> High-risk blocked processes guarded by policy gates.</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Primary & Secondary CTAs with clear executive titles */}
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+              <button
+                onClick={() => {
+                  setWizardStep(1);
+                  setWizardOpen(true);
+                }}
+                className="bg-primary text-primary-foreground px-8 py-4 text-sm font-semibold rounded shadow-lg hover:opacity-90 transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
+              >
+                <span>Get your operational readiness assessment</span>
+                <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
+              </button>
+
+              <Link
+                to="/strategy-session"
+                className="border border-border bg-card/60 backdrop-blur-sm px-6 py-4 text-sm font-semibold rounded hover:bg-secondary transition-colors text-center flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ShieldCheck className="size-4 text-accent" />
+                <span>1-on-1 Executive Review</span>
+              </Link>
+            </div>
+
+            <p className="text-xs text-muted-foreground flex items-center gap-2">
+              <Info className="size-3.5 text-accent shrink-0" />
+              <span>Takes approximately 3 minutes · Zero text entry required · Instantly calculates operational health, friction cost, and What-If simulation.</span>
+            </p>
+          </div>
+
+          {/* 6-Stage Differentiation Sequence */}
+          <div className="p-4 rounded-xl border border-border bg-secondary/20 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="label-eyebrow text-muted-foreground uppercase font-mono">
+                Platform Differentiation: The Disciplined Path to Automation
+              </span>
+              <span className="text-[10px] font-mono text-accent font-bold">
+                OPERATING MODEL DIAGNOSIS + DECISION READINESS + CONTROLLED AUTOMATION READINESS
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-foreground font-medium pt-1">
+              <span className="px-2 py-1 rounded bg-background border border-border">1. Diagnose</span>
+              <ArrowRight className="size-3 text-muted-foreground" />
+              <span className="px-2 py-1 rounded bg-background border border-border">2. Fix Ownership</span>
+              <ArrowRight className="size-3 text-muted-foreground" />
+              <span className="px-2 py-1 rounded bg-background border border-border">3. Fix Workflow</span>
+              <ArrowRight className="size-3 text-muted-foreground" />
+              <span className="px-2 py-1 rounded bg-background border border-border">4. Establish Authority</span>
+              <ArrowRight className="size-3 text-muted-foreground" />
+              <span className="px-2 py-1 rounded bg-background border border-border">5. Measure Outcomes</span>
+              <ArrowRight className="size-3 text-muted-foreground" />
+              <span className="px-2 py-1 rounded bg-accent/20 text-accent border border-accent/40 font-bold">6. Gate Automation</span>
             </div>
           </div>
         </div>

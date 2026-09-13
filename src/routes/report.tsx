@@ -204,76 +204,91 @@ function Report() {
 
           {/* Section 19 — Board-Level Strategic Interpretation View */}
           <div className="pt-4 border-t border-border space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="label-eyebrow text-accent font-mono uppercase">
-                Section 19 · Board-Level Executive Interpretation
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="label-eyebrow text-accent font-mono uppercase">
+                  Section 19 · Board-Level Executive Interpretation
+                </span>
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-accent/15 text-accent border border-accent/30">
+                  BOARD DOSSIER
+                </span>
+              </div>
               <span className="font-mono text-[10px] text-muted-foreground">
-                9 Core Strategic Inquiries
+                10 Core Strategic Inquiries
               </span>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">1. What is Broken?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Unowned process handoffs, duplicate pricing sign-offs, and manual SAP re-keying.
+                  Unowned process handoffs, duplicate pricing sign-offs, and manual SAP re-keying across operational lines.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">2. Who Owns It?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Fragmented across {gov.unresolvedOwnershipCount} steps with conflicting or absent decision authority.
+                  Fragmented across {gov.unresolvedOwnershipCount} steps with conflicting or absent single-threaded decision authority.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">3. Why Is It Happening?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Informal shadow lanes (WhatsApp) and undocumented commercial concession precedents.
+                  Informal shadow lanes (WhatsApp), missing SLA thresholds, and undocumented commercial concession precedents.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-warn uppercase font-bold block">4. What Does It Cost?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Est. £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr across delay, rework, and labor duplication.
+                  Est. <strong className="text-foreground">£{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> across delay, rework, and labor duplication.
                 </p>
+                <span className="inline-block px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 font-mono text-[8px] font-bold uppercase border border-amber-500/20">
+                  ESTIMATED ANNUAL FRICTION
+                </span>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">5. What Is the Risk?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  {gov.criticalRisksCount} critical operational vulnerabilities; automating now accelerates margin leaks.
+                  {gov.criticalRisksCount} critical operational vulnerabilities; automating now accelerates margin leaks and compliance exposures.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
-                <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">6. What Should We Fix First?</span>
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
+                <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">6. What to Fix First?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Consolidate pricing approval under single authority and assign clear SAP ingestion ownership.
+                  Consolidate pricing approval under single authority, assign clear SAP ingestion ownership, and cancel empty sync meetings.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">7. What NOT to Automate?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  {gateData.blockedCount} high-risk workflows (commercial discounting &amp; prior auth) are hard-blocked.
+                  {gateData.blockedCount} high-risk workflows (commercial discounting &amp; prior auth clinical appeals) are hard-blocked by Governance Gate.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">8. What to Automate Safely?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  {gateData.greenCount} low-consequence processes (3-way PO invoice reconciliation) under human oversight.
+                  {gateData.greenCount} low-consequence, clean-contract processes (e.g. 3-way PO invoice reconciliation) under human oversight.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">9. Expected Outcome?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  £{(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k savings, {computed.measurableOutcomes.decisionTimeReductionDays}d faster turnaround, {computed.measurableOutcomes.riskReductionPercent}% risk reduction.
+                  £{(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k savings, {computed.measurableOutcomes.decisionTimeReductionDays}d turnaround compression, {computed.measurableOutcomes.riskReductionPercent}% risk reduction.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-background/60 border border-accent/40 space-y-1.5">
+                <span className="font-mono text-[10px] text-accent uppercase font-bold block">10. 90-Day Plan?</span>
+                <p className="text-muted-foreground text-xs leading-snug">
+                  Phased rollout: Days 0–30 Ownership &amp; Rights &rarr; Days 31–60 Handoffs &amp; SLAs &rarr; Days 61–90 Measure &amp; Gate Automation.
                 </p>
               </div>
             </div>
@@ -430,25 +445,20 @@ function Report() {
                     onClick={() => setExpandedFrictionIdx(isExpanded ? null : idx)}
                     className="w-full p-4 flex items-center justify-between hover:bg-secondary/40 transition-colors cursor-pointer text-left"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5">
                       <span className="font-bold text-foreground text-sm">{item.category}</span>
-                      <span className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase font-semibold ${
-                        item.measurementType === "Measured"
-                          ? "bg-signal-good/20 text-signal-good"
-                          : item.measurementType === "Estimated"
-                          ? "bg-accent/20 text-accent"
-                          : "bg-signal-warn/20 text-signal-warn"
+                      <span className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase font-bold border ${
+                        item.resolved
+                          ? "bg-signal-good/15 text-signal-good border-signal-good/30"
+                          : item.measurementType === "Measured"
+                          ? "bg-cyan-500/15 text-cyan-400 border-cyan-500/30"
+                          : "bg-amber-500/15 text-amber-400 border-amber-500/30"
                       }`}>
-                        {item.measurementType}
+                        {item.resolved ? "VALIDATED" : item.measurementType === "Measured" ? "OBSERVED" : "ESTIMATED"}
                       </span>
                       {item.dataTier && (
                         <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase bg-muted/30 text-muted-foreground border border-border">
                           {item.dataTier}
-                        </span>
-                      )}
-                      {item.resolved && (
-                        <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase bg-signal-good/20 text-signal-good border border-signal-good/30 font-bold">
-                          Remediated
                         </span>
                       )}
                     </div>
@@ -461,6 +471,15 @@ function Report() {
 
                   {isExpanded && (
                     <div className="p-4 border-t border-border bg-card/40 space-y-3 text-[11px]">
+                      {/* Explicit Audit Pipeline */}
+                      <div className="text-[10px] font-mono text-muted-foreground uppercase flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-2">
+                        <span className="text-accent font-bold">1. INPUT</span> &rarr;
+                        <span className="text-foreground font-bold">2. ASSUMPTION</span> &rarr;
+                        <span className="text-accent font-bold">3. FORMULA</span> &rarr;
+                        <span className="text-signal-good font-bold">4. CALCULATION</span> &rarr;
+                        <span className="text-signal-bad font-bold">5. ESTIMATED IMPACT</span>
+                      </div>
+
                       <div>
                         <strong className="text-muted-foreground text-[10px] uppercase block">Input:</strong>
                         <p className="text-foreground mt-0.5">{item.input}</p>
