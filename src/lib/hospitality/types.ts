@@ -358,6 +358,35 @@ export type DistributionGateState =
   | "DISTRIBUTION_HARD_STOP"
   | "CONTROLLED_RELEASE";
 
+export interface DistributionChannelStatus {
+  channelName: string;
+  channelType: "OTA" | "GDS" | "METASEARCH" | "BRAND_DIRECT";
+  status: "HARD_STOP_ZEROED" | "SELLING_SUSPENDED" | "RESTRICTED_DIRECT_ONLY" | "ACTIVE";
+  allocationBefore: number;
+  allocationAfter: number;
+  actionTimestamp: string;
+}
+
+export interface RefusedDecisionRecord {
+  decisionType: "GUEST_RELOCATION" | "ROOM_UPGRADE" | "GUEST_COMPENSATION" | "ALTERNATIVE_ACCOMMODATION";
+  title: string;
+  rationale: string;
+  routedToAuthority: string;
+  authorityBoundaryRule: string;
+}
+
+export interface DutyManagerResolutionAction {
+  routedToRole: string; // "Duty Manager & Front Office Director"
+  decisionStatus: "PENDING_DUTY_MANAGER_DECISION" | "OVERRIDE_RECORDED" | "NOT_REQUIRED";
+  dutyManagerActionSummary?: string;
+  displacedGuestResolutions?: Array<{
+    guestType: "VIP_TIER_1" | "CORPORATE_KEY" | "TRANSIENT";
+    assignedResolution: "COMPLIMENTARY_SUITE_UPGRADE" | "PARTNER_HOTEL_WALK_WITH_AMENITY" | "DIRECT_RESCHEDULE";
+    authorizedBy: string;
+    compensationNotes: string;
+  }>;
+}
+
 export interface PhantomInventoryAudit {
   pmsAvailableInventory: number;
   otaChannelInventory: number;
@@ -378,6 +407,18 @@ export interface PhantomInventoryAudit {
   responsibleRole: string;
   accountableRole: string;
   verificationSteps: string[];
+  safetyBoundary?: {
+    maxSyncAgeMinutes: number;
+    maxDiscrepancyRooms: number;
+    criticalCompressionPercent: number;
+    criticalVelocityPerHour: number;
+  };
+  safetyBoundaryBreached?: boolean;
+  breachTriggers?: string[];
+  affectedDistributionChannels?: DistributionChannelStatus[];
+  refusedDecisions?: RefusedDecisionRecord[];
+  humanAuthorityAction?: DutyManagerResolutionAction;
+  governancePrinciple?: string;
 }
 
 // TEST E: Banquet Cancellation Ripple Types
@@ -390,6 +431,32 @@ export type LaborDecisionAction =
   | "ESCALATE_AUTHORIZATION"
   | "ESCALATE_FOR_AUTHORIZATION"
   | "MAINTAIN_CURRENT_ROSTER";
+
+export interface PendingPurchaseOrder {
+  poNumber: string;
+  vendor: string;
+  category: "Prime Meats / Butcher" | "Fresh Seafood" | "Dairy & Patisserie" | "Specialty Produce" | "Dry Goods & Beverages";
+  amount: number;
+  status: "FROZEN_PENDING_REVIEW" | "CANCELLED_NO_PENALTY" | "DELIVERED_UNAVOIDABLE" | "RELEASED_BY_OVERRIDE";
+  deliveryWindowHours: number;
+}
+
+export interface KitchenPrepBatch {
+  batchId: string;
+  item: string;
+  station: "Butchery & Larder" | "Sauce & Hot Kitchen" | "Pastry & Bakery" | "Cold Plating & Banquet Mise";
+  plannedKg: number;
+  costCommitted: number;
+  action: "HALTED_UNSTARTED" | "DIVERTED_TO_BUFFET" | "FROZEN_FOR_BANQUET_RESERVE" | "COMPLETED_SALVAGE";
+}
+
+export interface BanquetDependencyStage {
+  stage: "CANCELLATION" | "DEMAND_REDUCTION" | "LABOR" | "PROCUREMENT" | "PREP" | "PRIME_COST";
+  title: string;
+  status: "TRIGGERED" | "CONTAINED" | "MITIGATED" | "PROTECTED";
+  metric: string;
+  detail: string;
+}
 
 export interface BanquetCancellationAudit {
   expectedCovers: number;
@@ -419,6 +486,22 @@ export interface BanquetCancellationAudit {
   accountableRole: string;
   primeCostSafeguarded: number;
   learningRule?: string;
+  isMaterialCancellation?: boolean;
+  materialityThresholdCovers?: number;
+  materialityThresholdRevenue?: number;
+  pendingPurchaseOrders?: PendingPurchaseOrder[];
+  pendingPurchaseOrdersFrozen?: number;
+  procurementExposurePrevented?: number;
+  procurementHoldStatus?: "PO_FREEZE_DISPATCHED" | "NORMAL_ORDERING" | "OVERRIDDEN";
+  prepScheduleStatus?: "PREP_HALTED_RECALIBRATED" | "ACTIVE_NORMAL" | "OVERRIDDEN_MANUAL";
+  kitchenPrepBatches?: KitchenPrepBatch[];
+  prepBatchesHaltedCount?: number;
+  perishablePrepWasteMitigated?: number;
+  dependencyChain?: BanquetDependencyStage[];
+  humanManagerReviewAvailable?: boolean;
+  managerOverrideExceptionApplied?: boolean;
+  managerOverrideReason?: string;
+  managerReviewerRole?: string;
 }
 
 // TEST F: Night Audit Discrepancy Gate Types
@@ -451,6 +534,24 @@ export interface NightAuditDiscrepancyAudit {
   accountableRole: string;
   auditTrailNotes: string[];
   auditChecklist?: string[];
+}
+
+export interface GovernanceFlowRecord {
+  signal: string;
+  context: string;
+  decisionGate: string;
+  authority: string;
+  action: string;
+  exposure: string;
+  outcome: string;
+  learning: string;
+}
+
+export interface ContainmentExplanation {
+  whatDetected: string;
+  whatContained: string;
+  whatRefusedToDecide: string;
+  decisionOwner: string;
 }
 
 export interface StressTestScenario {
@@ -492,6 +593,8 @@ export interface StressTestScenario {
   bookingVelocityPerHour?: number;
   compressionLevelPercent?: number;
   controlledReleaseExecuted?: boolean;
+  dutyManagerOverrideApplied?: boolean;
+  dutyManagerNotes?: string;
   // Case E (Banquet Cancellation Ripple) fields
   expectedCovers?: number;
   banquetRevenue?: number;
@@ -501,6 +604,10 @@ export interface StressTestScenario {
   cancellationNoticeHours?: number;
   alternativeOutletDemand?: number;
   serviceObligationsSafe?: boolean;
+  materialityThresholdCovers?: number;
+  materialityThresholdRevenue?: number;
+  managerOverrideExceptionApplied?: boolean;
+  managerOverrideReason?: string;
   // Case F (Night Audit Discrepancy Gate) fields
   posTotalRevenue?: number;
   bankReconciledTotal?: number;
@@ -608,6 +715,8 @@ export interface StressTestResult {
     | "NORMAL";
   gateResult?: HumanJudgmentGateResult;
   failureMode?: FailureModeRecord;
+  governanceFlow?: GovernanceFlowRecord;
+  containmentExplanation?: ContainmentExplanation;
 }
 
 // ==========================================

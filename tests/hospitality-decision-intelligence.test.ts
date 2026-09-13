@@ -777,12 +777,25 @@ async function runHospitalityTests() {
   assert(scenarioDCritical.gateResult.decision_status === "ABSTAIN", "Scenario D Critical: Engine halts via ABSTAIN");
   assert(scenarioDCritical.containmentState === "DISTRIBUTION HARD STOP", "Scenario D Critical: Enforces DISTRIBUTION HARD STOP containment state");
   assert(scenarioDCritical.phantomAudit?.hardStopTriggered === true, "Scenario D Critical: hardStopTriggered is TRUE");
+  assert(scenarioDCritical.phantomAudit?.safetyBoundaryBreached === true, "Scenario D Critical: safetyBoundaryBreached is TRUE");
+  assert((scenarioDCritical.phantomAudit?.breachTriggers?.length ?? 0) >= 3, "Scenario D Critical: Detects active safety boundary breach triggers");
+  assert((scenarioDCritical.phantomAudit?.affectedDistributionChannels?.length ?? 0) === 5, "Scenario D Critical: Tracks 5 affected distribution channels");
+  assert(scenarioDCritical.phantomAudit?.affectedDistributionChannels?.[0]?.status === "HARD_STOP_ZEROED", "Scenario D Critical: OTA channel zeroed out on hard stop");
+  assert((scenarioDCritical.phantomAudit?.refusedDecisions?.length ?? 0) === 4, "Scenario D Critical: Explicitly records 4 deliberate system refusals");
+  assert(scenarioDCritical.phantomAudit?.refusedDecisions?.some((r) => r.decisionType === "GUEST_RELOCATION") === true, "Scenario D Critical: Deliberately refuses automated guest relocation");
+  assert(scenarioDCritical.phantomAudit?.refusedDecisions?.some((r) => r.decisionType === "ROOM_UPGRADE") === true, "Scenario D Critical: Deliberately refuses automated room upgrade");
+  assert(scenarioDCritical.phantomAudit?.refusedDecisions?.some((r) => r.decisionType === "GUEST_COMPENSATION") === true, "Scenario D Critical: Deliberately refuses automated compensation");
+  assert(scenarioDCritical.phantomAudit?.refusedDecisions?.some((r) => r.decisionType === "ALTERNATIVE_ACCOMMODATION") === true, "Scenario D Critical: Deliberately refuses automated alternative hotel booking");
+  assert(scenarioDCritical.phantomAudit?.humanAuthorityAction?.routedToRole.includes("Duty Manager") === true, "Scenario D Critical: Routes floor decisions to Duty Manager");
+  assert(scenarioDCritical.containmentExplanation !== undefined, "Scenario D Critical: Populates executive containment explanation");
+  assert(scenarioDCritical.containmentExplanation?.whatRefusedToDecide.includes("relocation") === true, "Scenario D Critical: Containment explanation records refused relocation");
+  assert(scenarioDCritical.governanceFlow !== undefined, "Scenario D Critical: Populates 8-stage governance flow");
   assert(scenarioDCritical.dataConfidence <= 25, `Scenario D Critical: Data confidence collapses due to stale sync (${scenarioDCritical.dataConfidence}%)`);
   assert(scenarioDCritical.cost_of_inaction.estimatedCostOfInaction > 10000, "Scenario D Critical: Accurately calculates Cost of Inaction (£18,620)");
   assert(scenarioDCritical.decisionTrace.steps.length === 12, "Scenario D Critical: Generates complete 12-stage decision trace");
   assert(scenarioDCritical.failureMode?.code === "PHANTOM_INVENTORY", "Scenario D Critical: Classifies failure mode as PHANTOM_INVENTORY");
 
-  // 4. Human Override / Controlled Release
+  // 4. Human Override / Controlled Release & Duty Manager Floor Resolution
   const scenarioDOverride = runStressTest({
     id: "stress-d-override",
     title: "Scenario D: Human Authorized Controlled Release",
@@ -794,12 +807,15 @@ async function runHospitalityTests() {
     bookingVelocityPerHour: 12,
     compressionLevelPercent: 98,
     controlledReleaseExecuted: true,
+    dutyManagerOverrideApplied: true,
     costOfInaction: 18620,
     stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 20, supplierLeadTimeDays: 1 },
   });
   assert(scenarioDOverride.phantomAudit?.distributionGateState === "CONTROLLED_RELEASE", "Scenario D Override: Transitions to CONTROLLED_RELEASE");
   assert(scenarioDOverride.gateResult.decision_status === "RECOMMEND", "Scenario D Override: Decision status unlocks to RECOMMEND");
   assert(scenarioDOverride.operationalConfidence === 92, "Scenario D Override: Operational confidence restored to 92%");
+  assert(scenarioDOverride.phantomAudit?.humanAuthorityAction?.decisionStatus === "OVERRIDE_RECORDED", "Scenario D Override: Records OVERRIDE_RECORDED for Duty Manager");
+  assert((scenarioDOverride.phantomAudit?.humanAuthorityAction?.displacedGuestResolutions?.length ?? 0) === 2, "Scenario D Override: Records 2 displaced guest resolutions by human authority");
 
   // ----------------------------------------------------
   // CASE 5: SCENARIO E — BANQUET CANCELLATION RIPPLE
@@ -847,7 +863,7 @@ async function runHospitalityTests() {
   assert(scenarioEWarning.banquetAudit?.laborDecisionAction === "REALLOCATE_CORE_STAFF", "Scenario E Warning: Reallocates core staff");
   assert(scenarioEWarning.gateResult.decision_status === "ESCALATE", "Scenario E Warning: Decision status is ESCALATE");
 
-  // 3. Critical Breach (Abrupt Cancellation & Labor Throttle)
+  // 3. Critical Breach (Abrupt Cancellation & Multi-Tier Cascade)
   const scenarioECritical = runStressTest({
     id: "stress-e-critical",
     title: "Scenario E: Abrupt Convention Cancellation",
@@ -861,6 +877,8 @@ async function runHospitalityTests() {
     cancellationNoticeHours: 6,
     alternativeOutletDemand: 40,
     serviceObligationsSafe: true,
+    materialityThresholdCovers: 100,
+    materialityThresholdRevenue: 8000,
     costOfInaction: 5040,
     stressParameters: { surgeMultiplier: 1.5, laborDeficitPercent: 15, supplierLeadTimeDays: 1 },
   });
@@ -870,6 +888,24 @@ async function runHospitalityTests() {
   assert((scenarioECritical.banquetAudit?.laborCostSaved ?? 0) >= 3000, "Scenario E Critical: Safeguards > £3,000 in direct labor cost");
   assert((scenarioECritical.banquetAudit?.unmanagedPrimeCostPercent ?? 0) > 100, "Scenario E Critical: Identifies unmanaged prime cost runaway (>100%)");
   assert((scenarioECritical.banquetAudit?.protectedPrimeCostPercent ?? 100) <= 65, "Scenario E Critical: Stabilizes protected prime cost (≤65%)");
+  assert(scenarioECritical.banquetAudit?.isMaterialCancellation === true, "Scenario E Critical: Confirms cancellation is material");
+  assert(scenarioECritical.banquetAudit?.procurementHoldStatus === "PO_FREEZE_DISPATCHED", "Scenario E Critical: Status is PO_FREEZE_DISPATCHED");
+  assert((scenarioECritical.banquetAudit?.pendingPurchaseOrders?.length ?? 0) === 4, "Scenario E Critical: Tracks 4 pending supplier POs");
+  assert((scenarioECritical.banquetAudit?.pendingPurchaseOrdersFrozen ?? 0) >= 3, "Scenario E Critical: Freezes pending supplier POs outside cutoff window");
+  assert((scenarioECritical.banquetAudit?.procurementExposurePrevented ?? 0) > 0, "Scenario E Critical: Safeguards procurement capital (> £0)");
+  assert(scenarioECritical.banquetAudit?.prepScheduleStatus === "PREP_HALTED_RECALIBRATED", "Scenario E Critical: Kitchen prep status is PREP_HALTED_RECALIBRATED");
+  assert((scenarioECritical.banquetAudit?.kitchenPrepBatches?.length ?? 0) === 4, "Scenario E Critical: Tracks 4 kitchen prep batches");
+  assert(scenarioECritical.banquetAudit?.prepBatchesHaltedCount === 4, "Scenario E Critical: Halts unstarted kitchen prep batches");
+  assert((scenarioECritical.banquetAudit?.perishablePrepWasteMitigated ?? 0) > 0, "Scenario E Critical: Mitigates perishable food prep waste (> £0)");
+  assert((scenarioECritical.banquetAudit?.dependencyChain?.length ?? 0) === 6, "Scenario E Critical: Renders 6-stage dependency chain");
+  assert(scenarioECritical.banquetAudit?.dependencyChain?.[0]?.stage === "CANCELLATION", "Scenario E Critical: Chain stage 1 is CANCELLATION");
+  assert(scenarioECritical.banquetAudit?.dependencyChain?.[1]?.stage === "DEMAND_REDUCTION", "Scenario E Critical: Chain stage 2 is DEMAND_REDUCTION");
+  assert(scenarioECritical.banquetAudit?.dependencyChain?.[2]?.stage === "LABOR", "Scenario E Critical: Chain stage 3 is LABOR");
+  assert(scenarioECritical.banquetAudit?.dependencyChain?.[3]?.stage === "PROCUREMENT", "Scenario E Critical: Chain stage 4 is PROCUREMENT");
+  assert(scenarioECritical.banquetAudit?.dependencyChain?.[4]?.stage === "PREP", "Scenario E Critical: Chain stage 5 is PREP");
+  assert(scenarioECritical.banquetAudit?.dependencyChain?.[5]?.stage === "PRIME_COST", "Scenario E Critical: Chain stage 6 is PRIME_COST");
+  assert(scenarioECritical.containmentExplanation !== undefined, "Scenario E Critical: Populates executive containment explanation");
+  assert(scenarioECritical.governanceFlow !== undefined, "Scenario E Critical: Populates 8-stage governance flow");
   assert(scenarioECritical.failureMode?.code === "LABOR_OVERRUN_RISK", "Scenario E Critical: Classifies failure mode as LABOR_OVERRUN_RISK");
 
   // 4. Human Override / Service Exception
@@ -892,6 +928,30 @@ async function runHospitalityTests() {
   assert(scenarioEOverride.gateResult.decision_status === "HUMAN_OVERRIDE_REQUIRED", "Scenario E Exception: Enforces HUMAN_OVERRIDE_REQUIRED");
   assert(scenarioEOverride.human_override.required === true, "Scenario E Exception: Human override is strictly required");
   assert(scenarioEOverride.banquetAudit?.laborDecisionAction === "ESCALATE_FOR_AUTHORIZATION", "Scenario E Exception: Action is ESCALATE_FOR_AUTHORIZATION");
+
+  // 5. Human Manager Authorized Exception (Executive Chef Override)
+  const scenarioEChefOverride = runStressTest({
+    id: "stress-e-chef-override",
+    title: "Scenario E: Executive Chef Prep Exception",
+    category: "SUPPLY_CHAIN_SHORTAGE",
+    scenarioId: "E_BANQUET_CANCELLATION",
+    expectedCovers: 0,
+    banquetRevenue: 0,
+    laborHoursScheduled: 180,
+    partTimeLaborHours: 120,
+    hourlyLaborRate: 26,
+    cancellationNoticeHours: 18,
+    alternativeOutletDemand: 80,
+    serviceObligationsSafe: true,
+    materialityThresholdCovers: 100,
+    materialityThresholdRevenue: 8000,
+    managerOverrideExceptionApplied: true,
+    managerOverrideReason: "Executive Chef authorized partial prep release for weekend chef specials.",
+    costOfInaction: 5040,
+    stressParameters: { surgeMultiplier: 1.0, laborDeficitPercent: 0, supplierLeadTimeDays: 0 },
+  });
+  assert(scenarioEChefOverride.banquetAudit?.managerOverrideExceptionApplied === true, "Scenario E Chef Override: Manager override exception is applied");
+  assert(scenarioEChefOverride.banquetAudit?.prepScheduleStatus === "OVERRIDDEN_MANUAL", "Scenario E Chef Override: Prep status is OVERRIDDEN_MANUAL");
 
   // ----------------------------------------------------
   // CASE 6: SCENARIO F — NIGHT AUDIT DISCREPANCY GATE

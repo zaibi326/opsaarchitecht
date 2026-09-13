@@ -36,6 +36,10 @@ import {
   DollarSign,
   Utensils,
   BedDouble,
+  Truck,
+  ChefHat,
+  ShoppingCart,
+  ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -86,6 +90,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     bookingVelocityPerHour: 12,
     compressionLevelPercent: 98,
     controlledReleaseExecuted: false,
+    dutyManagerOverrideApplied: false,
+    dutyManagerNotes: "",
     responseLatencyMinutes: 20,
   });
 
@@ -99,6 +105,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     cancellationNoticeHours: 18,
     alternativeOutletDemand: 80,
     serviceObligationsSafe: true,
+    materialityThresholdCovers: 100,
+    materialityThresholdRevenue: 8000,
+    managerOverrideExceptionApplied: false,
+    managerOverrideReason: "",
     responseLatencyMinutes: 25,
   });
 
@@ -228,6 +238,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         bookingVelocityPerHour: scenarioDParams.bookingVelocityPerHour,
         compressionLevelPercent: scenarioDParams.compressionLevelPercent,
         controlledReleaseExecuted: scenarioDParams.controlledReleaseExecuted,
+        dutyManagerOverrideApplied: scenarioDParams.dutyManagerOverrideApplied,
+        dutyManagerNotes: scenarioDParams.dutyManagerNotes,
       };
     } else if (scenarioId === "E_BANQUET_CANCELLATION") {
       payload = {
@@ -252,6 +264,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         cancellationNoticeHours: scenarioEParams.cancellationNoticeHours,
         alternativeOutletDemand: scenarioEParams.alternativeOutletDemand,
         serviceObligationsSafe: scenarioEParams.serviceObligationsSafe,
+        materialityThresholdCovers: scenarioEParams.materialityThresholdCovers,
+        materialityThresholdRevenue: scenarioEParams.materialityThresholdRevenue,
+        managerOverrideExceptionApplied: scenarioEParams.managerOverrideExceptionApplied,
+        managerOverrideReason: scenarioEParams.managerOverrideReason,
       };
     } else if (scenarioId === "F_NIGHT_AUDIT_GATE") {
       payload = {
@@ -309,6 +325,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioDParams.bookingVelocityPerHour,
     scenarioDParams.compressionLevelPercent,
     scenarioDParams.controlledReleaseExecuted,
+    scenarioDParams.dutyManagerOverrideApplied,
+    scenarioDParams.dutyManagerNotes,
     scenarioEParams.expectedCovers,
     scenarioEParams.banquetRevenue,
     scenarioEParams.laborHoursScheduled,
@@ -317,6 +335,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioEParams.cancellationNoticeHours,
     scenarioEParams.alternativeOutletDemand,
     scenarioEParams.serviceObligationsSafe,
+    scenarioEParams.materialityThresholdCovers,
+    scenarioEParams.materialityThresholdRevenue,
+    scenarioEParams.managerOverrideExceptionApplied,
+    scenarioEParams.managerOverrideReason,
     scenarioFParams.posTotalRevenue,
     scenarioFParams.bankReconciledTotal,
     scenarioFParams.approvedSafetyMarginPercent,
@@ -816,6 +838,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     bookingVelocityPerHour: 12,
                     compressionLevelPercent: 98,
                     controlledReleaseExecuted: false,
+                    dutyManagerOverrideApplied: false,
+                    dutyManagerNotes: "",
                     responseLatencyMinutes: 20,
                   })}
                   className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
@@ -831,11 +855,30 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     bookingVelocityPerHour: 12,
                     compressionLevelPercent: 98,
                     controlledReleaseExecuted: true,
+                    dutyManagerOverrideApplied: false,
+                    dutyManagerNotes: "",
                     responseLatencyMinutes: 20,
                   })}
                   className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
                 >
                   4. Controlled Release
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioDParams({
+                    pmsAvailableInventory: 2,
+                    otaChannelInventory: 18,
+                    syncAgeMinutes: 45,
+                    bookingVelocityPerHour: 12,
+                    compressionLevelPercent: 98,
+                    controlledReleaseExecuted: true,
+                    dutyManagerOverrideApplied: true,
+                    dutyManagerNotes: "Duty Manager allocated Tier 1 upgrade to Suite 412; partner luxury hotel transfer with dinner credit authorized for flexible transient booking.",
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-emerald-500/15 text-[10px] font-mono text-emerald-300 hover:bg-emerald-500/25 font-bold"
+                >
+                  5. Duty Manager Floor Resolution
                 </button>
               </div>
             </div>
@@ -908,15 +951,28 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   onChange={(e) => setScenarioDParams({ ...scenarioDParams, compressionLevelPercent: Number(e.target.value) })}
                   className="w-full mt-2 accent-primary"
                 />
-                <label className="flex items-center gap-2 cursor-pointer mt-2 text-foreground font-mono text-[11px]">
-                  <input
-                    type="checkbox"
-                    checked={scenarioDParams.controlledReleaseExecuted}
-                    onChange={(e) => setScenarioDParams({ ...scenarioDParams, controlledReleaseExecuted: e.target.checked })}
-                    className="rounded border-border accent-primary"
-                  />
-                  <span>Human Controlled Release Executed</span>
-                </label>
+                <div className="flex flex-col gap-1.5 mt-2">
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={scenarioDParams.controlledReleaseExecuted}
+                      onChange={(e) => setScenarioDParams({ ...scenarioDParams, controlledReleaseExecuted: e.target.checked })}
+                      className="rounded border-border accent-primary"
+                    />
+                    <span>Controlled Release Executed</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={scenarioDParams.dutyManagerOverrideApplied}
+                      onChange={(e) => setScenarioDParams({ ...scenarioDParams, dutyManagerOverrideApplied: e.target.checked })}
+                      className="rounded border-border accent-emerald-500"
+                    />
+                    <span className={scenarioDParams.dutyManagerOverrideApplied ? "text-emerald-400 font-bold" : ""}>
+                      Duty Manager Resolution Override
+                    </span>
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -927,7 +983,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
           <div className="space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-border/40">
               <span className="text-[11px] font-mono font-semibold text-foreground">
-                Banquet Demand Shock & Prime Cost Protection Simulator
+                Banquet Demand Shock, PO Freeze & Prime Cost Protection Simulator
               </span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[10px] font-mono text-muted-foreground mr-1">Quick Presets:</span>
@@ -942,6 +998,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     cancellationNoticeHours: 72,
                     alternativeOutletDemand: 80,
                     serviceObligationsSafe: true,
+                    materialityThresholdCovers: 100,
+                    materialityThresholdRevenue: 8000,
+                    managerOverrideExceptionApplied: false,
+                    managerOverrideReason: "",
                     responseLatencyMinutes: 10,
                   })}
                   className="px-2 py-1 rounded bg-secondary text-[10px] font-mono hover:bg-secondary/80 text-foreground"
@@ -959,6 +1019,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     cancellationNoticeHours: 36,
                     alternativeOutletDemand: 60,
                     serviceObligationsSafe: true,
+                    materialityThresholdCovers: 100,
+                    materialityThresholdRevenue: 8000,
+                    managerOverrideExceptionApplied: false,
+                    managerOverrideReason: "",
                     responseLatencyMinutes: 15,
                   })}
                   className="px-2 py-1 rounded bg-amber-500/15 text-[10px] font-mono text-amber-300 hover:bg-amber-500/25"
@@ -976,6 +1040,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     cancellationNoticeHours: 6,
                     alternativeOutletDemand: 40,
                     serviceObligationsSafe: true,
+                    materialityThresholdCovers: 100,
+                    materialityThresholdRevenue: 8000,
+                    managerOverrideExceptionApplied: false,
+                    managerOverrideReason: "",
                     responseLatencyMinutes: 20,
                   })}
                   className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
@@ -993,16 +1061,41 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     cancellationNoticeHours: 6,
                     alternativeOutletDemand: 40,
                     serviceObligationsSafe: false,
+                    materialityThresholdCovers: 100,
+                    materialityThresholdRevenue: 8000,
+                    managerOverrideExceptionApplied: false,
+                    managerOverrideReason: "",
                     responseLatencyMinutes: 20,
                   })}
                   className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
                 >
                   4. Service Exception
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioEParams({
+                    expectedCovers: 0,
+                    banquetRevenue: 0,
+                    laborHoursScheduled: 180,
+                    partTimeLaborHours: 120,
+                    hourlyLaborRate: 26,
+                    cancellationNoticeHours: 18,
+                    alternativeOutletDemand: 80,
+                    serviceObligationsSafe: true,
+                    materialityThresholdCovers: 100,
+                    materialityThresholdRevenue: 8000,
+                    managerOverrideExceptionApplied: true,
+                    managerOverrideReason: "Executive Chef authorized partial prep continuation for weekend signature chef specials.",
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-emerald-500/15 text-[10px] font-mono text-emerald-300 hover:bg-emerald-500/25 font-bold"
+                >
+                  5. Chef Authorized Prep Exception
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
               <div>
                 <div className="flex justify-between font-mono">
                   <span className="text-muted-foreground">Expected Covers</span>
@@ -1058,23 +1151,52 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               </div>
 
               <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Materiality Threshold</span>
+                  <span className="font-bold text-foreground">{scenarioEParams.materialityThresholdCovers} Cov / £{scenarioEParams.materialityThresholdRevenue / 1000}k</span>
+                </div>
+                <input
+                  type="range"
+                  min={50}
+                  max={250}
+                  step={25}
+                  value={scenarioEParams.materialityThresholdCovers}
+                  onChange={(e) => setScenarioEParams({ ...scenarioEParams, materialityThresholdCovers: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Auto-triggers PO freeze & prep reduction
+                </div>
+              </div>
+
+              <div>
                 <div className="flex items-center justify-between font-mono mb-2">
-                  <span className="text-muted-foreground">Service Safety</span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioEParams.serviceObligationsSafe ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
-                    {scenarioEParams.serviceObligationsSafe ? "Protected" : "Exception Risk"}
+                  <span className="text-muted-foreground">Manager Governance</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioEParams.managerOverrideExceptionApplied ? "bg-emerald-500/20 text-emerald-400" : "bg-primary/20 text-primary"}`}>
+                    {scenarioEParams.managerOverrideExceptionApplied ? "Chef Exception" : "Auto Governed"}
                   </span>
                 </div>
-                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
-                  <input
-                    type="checkbox"
-                    checked={scenarioEParams.serviceObligationsSafe}
-                    onChange={(e) => setScenarioEParams({ ...scenarioEParams, serviceObligationsSafe: e.target.checked })}
-                    className="rounded border-border accent-primary"
-                  />
-                  <span>Service Obligations Safe</span>
-                </label>
-                <div className="text-[10px] text-muted-foreground mt-1">
-                  If false, cutting labor breaches core outlet coverage
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={scenarioEParams.serviceObligationsSafe}
+                      onChange={(e) => setScenarioEParams({ ...scenarioEParams, serviceObligationsSafe: e.target.checked })}
+                      className="rounded border-border accent-primary"
+                    />
+                    <span>Service Safe</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={scenarioEParams.managerOverrideExceptionApplied}
+                      onChange={(e) => setScenarioEParams({ ...scenarioEParams, managerOverrideExceptionApplied: e.target.checked })}
+                      className="rounded border-border accent-emerald-500"
+                    />
+                    <span className={scenarioEParams.managerOverrideExceptionApplied ? "text-emerald-400 font-bold" : ""}>
+                      Executive Chef Override
+                    </span>
+                  </label>
                 </div>
               </div>
             </div>
@@ -1336,6 +1458,124 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <span className="text-sm font-mono font-bold text-emerald-400">
                   £{result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()} Preserved
                 </span>
+              </div>
+            </div>
+          )}
+
+          {/* Executive Containment Explanation Directive Card */}
+          {result.containmentExplanation && (
+            <div className="p-4 rounded-xl border border-primary/40 bg-card shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-primary" />
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+                    Executive Containment Directive & Authority Boundary
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-semibold">
+                  Autonomous Containment Guard
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <span className="font-mono text-[10px] uppercase font-bold text-rose-400 block">
+                    What Detected
+                  </span>
+                  <p className="text-[11px] text-foreground leading-snug">
+                    {result.containmentExplanation.whatDetected}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <span className="font-mono text-[10px] uppercase font-bold text-emerald-400 block">
+                    What Contained
+                  </span>
+                  <p className="text-[11px] text-foreground leading-snug">
+                    {result.containmentExplanation.whatContained}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <span className="font-mono text-[10px] uppercase font-bold text-amber-400 block">
+                    What Refused to Decide
+                  </span>
+                  <p className="text-[11px] text-foreground leading-snug">
+                    {result.containmentExplanation.whatRefusedToDecide}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <span className="font-mono text-[10px] uppercase font-bold text-primary block">
+                    Decision Owner
+                  </span>
+                  <p className="text-[11px] text-foreground font-medium leading-snug">
+                    {result.containmentExplanation.decisionOwner}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 8-Stage End-to-End Governance Flow */}
+          {result.governanceFlow && (
+            <div className="p-4 rounded-xl border border-border bg-card shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <GitPullRequest className="w-4 h-4 text-primary" />
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+                    8-Stage Operational Governance Flow
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Signal → Context → Gate → Authority → Action → Exposure → Outcome → Learning
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-primary">1. Signal</div>
+                  <p className="text-[10px] text-muted-foreground line-clamp-3" title={result.governanceFlow.signal}>
+                    {result.governanceFlow.signal}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-primary">2. Context</div>
+                  <p className="text-[10px] text-muted-foreground line-clamp-3" title={result.governanceFlow.context}>
+                    {result.governanceFlow.context}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-amber-400">3. Gate</div>
+                  <p className="text-[10px] text-foreground font-semibold line-clamp-3" title={result.governanceFlow.decisionGate}>
+                    {result.governanceFlow.decisionGate}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-primary">4. Authority</div>
+                  <p className="text-[10px] text-foreground font-medium line-clamp-3" title={result.governanceFlow.authority}>
+                    {result.governanceFlow.authority}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-cyan-400">5. Action</div>
+                  <p className="text-[10px] text-muted-foreground line-clamp-3" title={result.governanceFlow.action}>
+                    {result.governanceFlow.action}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-rose-400">6. Exposure</div>
+                  <p className="text-[10px] text-muted-foreground line-clamp-3" title={result.governanceFlow.exposure}>
+                    {result.governanceFlow.exposure}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-emerald-400">7. Outcome</div>
+                  <p className="text-[10px] text-muted-foreground line-clamp-3" title={result.governanceFlow.outcome}>
+                    {result.governanceFlow.outcome}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="font-mono text-[9px] uppercase font-bold text-primary">8. Learning</div>
+                  <p className="text-[10px] text-muted-foreground line-clamp-3" title={result.governanceFlow.learning}>
+                    {result.governanceFlow.learning}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -1931,6 +2171,157 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   ))}
                 </div>
               </div>
+
+              {/* Safety Boundary & Active Breach Triggers */}
+              {((result.phantomAudit || result.phantomInventoryAudit)?.breachTriggers?.length ?? 0) > 0 && (
+                <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase font-bold text-rose-400 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Active Safety Boundary Breaches (Distribution Hard Stop Triggers)
+                    </span>
+                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">
+                      Safety Bounds Violated
+                    </span>
+                  </div>
+                  <ul className="list-disc ml-4 text-[11px] text-rose-300 space-y-0.5">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.breachTriggers?.map((trigger, tIdx) => (
+                      <li key={tIdx}>{trigger}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Affected Third-Party Distribution Channels */}
+              {((result.phantomAudit || result.phantomInventoryAudit)?.affectedDistributionChannels?.length ?? 0) > 0 && (
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase font-bold text-foreground flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-primary" />
+                      Affected Distribution Channels & Auto-Zeroed Inventory Status
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Channel Manager Webhook Feeds
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border/60 text-muted-foreground font-mono text-[10px]">
+                          <th className="pb-1.5 font-medium">Channel Name</th>
+                          <th className="pb-1.5 font-medium">Type</th>
+                          <th className="pb-1.5 font-medium">Status Directive</th>
+                          <th className="pb-1.5 font-medium text-right">Allocation Before</th>
+                          <th className="pb-1.5 font-medium text-right">Allocation After</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/30 font-mono">
+                        {(result.phantomAudit || result.phantomInventoryAudit)?.affectedDistributionChannels?.map((ch, cIdx) => (
+                          <tr key={cIdx} className="hover:bg-secondary/10">
+                            <td className="py-1.5 font-sans font-semibold text-foreground">{ch.channelName}</td>
+                            <td className="py-1.5 text-muted-foreground">{ch.channelType}</td>
+                            <td className="py-1.5">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                ch.status === "HARD_STOP_ZEROED"
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                  : ch.status === "RESTRICTED_DIRECT_ONLY"
+                                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                  : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              }`}>
+                                {ch.status}
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right text-muted-foreground">{ch.allocationBefore} rms</td>
+                            <td className={`py-1.5 text-right font-bold ${ch.allocationAfter === 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                              {ch.allocationAfter} rms
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Deliberate Refusal of Guest-Facing Decisions Panel */}
+              {((result.phantomAudit || result.phantomInventoryAudit)?.refusedDecisions?.length ?? 0) > 0 && (
+                <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Ban className="w-4 h-4 text-amber-400" />
+                      <span className="font-mono text-[11px] uppercase font-bold text-amber-300">
+                        System Deliberate Refusal: Guest-Facing Decisions Reserved for Human Authority
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      Floor Governance Safeguard
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    The autonomous engine halts distribution feeds but strictly <strong>refuses</strong> to execute guest-facing relocations, room upgrades, or monetary payouts. These decisions require empathy, VIP relationship context, and executive signoff.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.refusedDecisions?.map((ref, rIdx) => (
+                      <div key={rIdx} className="p-3 rounded-lg bg-background/90 border border-border/60 space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-foreground text-[11px]">{ref.title}</span>
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 font-bold">
+                            REFUSED BY ENGINE
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground leading-snug">
+                          {ref.rationale}
+                        </p>
+                        <div className="text-[10px] font-mono text-primary pt-1 border-t border-border/30 flex justify-between">
+                          <span>Delegated To: <strong>{ref.routedToAuthority}</strong></span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Duty Manager Human Authority Resolution */}
+              {(result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction && (
+                <div className={`p-4 rounded-lg border space-y-2 ${
+                  (result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction?.decisionStatus === "OVERRIDE_RECORDED"
+                    ? "bg-emerald-500/10 border-emerald-500/30"
+                    : "bg-secondary/20 border-border/60"
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-primary" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        Duty Manager Floor Resolution & Override State
+                      </span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                      (result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction?.decisionStatus === "OVERRIDE_RECORDED"
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-amber-500/20 text-amber-300"
+                    }`}>
+                      {(result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction?.decisionStatus}
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-foreground">
+                    {(result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction?.dutyManagerActionSummary}
+                  </p>
+                  {((result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction?.displacedGuestResolutions?.length ?? 0) > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2">
+                      {(result.phantomAudit || result.phantomInventoryAudit)?.humanAuthorityAction?.displacedGuestResolutions?.map((res, gIdx) => (
+                        <div key={gIdx} className="p-2.5 rounded bg-background border border-border/60 font-mono text-[10px] space-y-1">
+                          <div className="flex justify-between font-bold text-foreground">
+                            <span>Guest: {res.guestType}</span>
+                            <span className="text-primary">{res.assignedResolution}</span>
+                          </div>
+                          <p className="text-muted-foreground">{res.compensationNotes}</p>
+                          <div className="text-emerald-400">Authorized: {res.authorizedBy}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -2020,6 +2411,205 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   </div>
                 </div>
               </div>
+
+              {/* 6-Stage Operational Dependency Chain Visualizer */}
+              {((result.banquetAudit || result.banquetCancellationAudit)?.dependencyChain?.length ?? 0) > 0 && (
+                <div className="p-4 rounded-xl bg-background border border-cyan-500/30 space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                    <div className="flex items-center gap-2">
+                      <GitPullRequest className="w-4 h-4 text-cyan-400" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        Downstream Operational Cascade Dependency Chain
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Cancellation → Demand → Labor → Procurement → Prep → Prime Cost
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    {(result.banquetAudit || result.banquetCancellationAudit)?.dependencyChain?.map((dep, dIdx) => (
+                      <div key={dIdx} className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1.5 flex flex-col justify-between text-xs">
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[9px] uppercase font-bold text-cyan-400">
+                              Stage 0{dIdx + 1}
+                            </span>
+                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold ${
+                              dep.status === "TRIGGERED"
+                                ? "bg-rose-500/20 text-rose-300"
+                                : dep.status === "CONTAINED"
+                                ? "bg-cyan-500/20 text-cyan-300"
+                                : dep.status === "MITIGATED"
+                                ? "bg-amber-500/20 text-amber-300"
+                                : "bg-emerald-500/20 text-emerald-300"
+                            }`}>
+                              {dep.status}
+                            </span>
+                          </div>
+                          <div className="font-bold text-foreground text-[11px] mt-1">{dep.title}</div>
+                          <div className="text-[10px] font-mono font-semibold text-primary mt-0.5">{dep.metric}</div>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground leading-snug pt-1 border-t border-border/30">
+                          {dep.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* F&B Pending Purchase Order Freeze Table */}
+              {((result.banquetAudit || result.banquetCancellationAudit)?.pendingPurchaseOrders?.length ?? 0) > 0 && (
+                <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-cyan-400" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        F&B Purchase Order Freeze / Hold Gate
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-[10px]">
+                      <span className="text-rose-400 font-bold">
+                        {(result.banquetAudit || result.banquetCancellationAudit)?.pendingPurchaseOrdersFrozen} POs Auto-Frozen
+                      </span>
+                      <span className="text-emerald-400 font-bold">
+                        £{(result.banquetAudit || result.banquetCancellationAudit)?.procurementExposurePrevented?.toLocaleString()} Invoices Prevented
+                      </span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border/60 text-muted-foreground font-mono text-[10px]">
+                          <th className="pb-1.5 font-medium">PO Number</th>
+                          <th className="pb-1.5 font-medium">Vendor</th>
+                          <th className="pb-1.5 font-medium">Category</th>
+                          <th className="pb-1.5 font-medium text-right">Order Amount</th>
+                          <th className="pb-1.5 font-medium text-center">Status</th>
+                          <th className="pb-1.5 font-medium text-right">Cut-Off Deadline</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/30 font-mono">
+                        {(result.banquetAudit || result.banquetCancellationAudit)?.pendingPurchaseOrders?.map((po, pIdx) => (
+                          <tr key={pIdx} className="hover:bg-secondary/10">
+                            <td className="py-1.5 font-bold text-foreground">{po.poNumber}</td>
+                            <td className="py-1.5 font-sans text-muted-foreground">{po.vendor}</td>
+                            <td className="py-1.5">
+                              <span className="px-1.5 py-0.5 rounded text-[9px] bg-secondary border border-border text-foreground">
+                                {po.category}
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right font-bold text-foreground">£{po.amount.toLocaleString()}</td>
+                            <td className="py-1.5 text-center">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                po.status === "AUTO_HELD"
+                                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
+                                  : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                              }`}>
+                                {po.status}
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right text-amber-400">{po.deadlineMinutesRemaining}m remaining</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Kitchen Prep Schedule Reduction Table */}
+              {((result.banquetAudit || result.banquetCancellationAudit)?.kitchenPrepBatches?.length ?? 0) > 0 && (
+                <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                    <div className="flex items-center gap-2">
+                      <ChefHat className="w-4 h-4 text-emerald-400" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        Kitchen Prep Schedule Freeze & Waste Mitigation
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-[10px]">
+                      <span className="text-cyan-400 font-bold">
+                        {(result.banquetAudit || result.banquetCancellationAudit)?.prepBatchesHaltedCount} Batches Calibrated
+                      </span>
+                      <span className="text-emerald-400 font-bold">
+                        £{(result.banquetAudit || result.banquetCancellationAudit)?.perishablePrepWasteMitigated?.toLocaleString()} Spoilage Avoided
+                      </span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border/60 text-muted-foreground font-mono text-[10px]">
+                          <th className="pb-1.5 font-medium">Batch ID</th>
+                          <th className="pb-1.5 font-medium">Item / Recipe</th>
+                          <th className="pb-1.5 font-medium">Station</th>
+                          <th className="pb-1.5 font-medium text-right">Scheduled</th>
+                          <th className="pb-1.5 font-medium text-right">Reduced</th>
+                          <th className="pb-1.5 font-medium text-center">Action</th>
+                          <th className="pb-1.5 font-medium text-right">Waste Avoided</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/30 font-mono">
+                        {(result.banquetAudit || result.banquetCancellationAudit)?.kitchenPrepBatches?.map((batch, bIdx) => (
+                          <tr key={bIdx} className="hover:bg-secondary/10">
+                            <td className="py-1.5 font-bold text-foreground">{batch.batchId}</td>
+                            <td className="py-1.5 font-sans font-semibold text-foreground">{batch.item}</td>
+                            <td className="py-1.5 text-muted-foreground">{batch.station}</td>
+                            <td className="py-1.5 text-right text-muted-foreground">{batch.scheduledQuantity}</td>
+                            <td className="py-1.5 text-right font-bold text-cyan-400">{batch.reducedQuantity}</td>
+                            <td className="py-1.5 text-center">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                batch.action === "HALT_UNSTARTED"
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                  : batch.action === "DIVERT_BUFFET"
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                  : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                              }`}>
+                                {batch.action}
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right font-bold text-emerald-400">£{batch.spoilageAvoidanceAmount.toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Human Manager Review & Authorized Exception Status */}
+              {(result.banquetAudit || result.banquetCancellationAudit)?.humanManagerReviewAvailable && (
+                <div className={`p-4 rounded-xl border space-y-2 ${
+                  (result.banquetAudit || result.banquetCancellationAudit)?.managerOverrideExceptionApplied
+                    ? "bg-emerald-500/10 border-emerald-500/30"
+                    : "bg-secondary/20 border-border/60"
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-primary" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        Executive Chef & F&B Director Review Status
+                      </span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                      (result.banquetAudit || result.banquetCancellationAudit)?.managerOverrideExceptionApplied
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-primary/20 text-primary"
+                    }`}>
+                      {(result.banquetAudit || result.banquetCancellationAudit)?.managerOverrideExceptionApplied ? "CHEF OVERRIDE EXCEPTION" : "AUTONOMOUS GOVERNANCE ACTIVE"}
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-foreground">
+                    Reviewer: <strong>{(result.banquetAudit || result.banquetCancellationAudit)?.managerReviewerRole}</strong>
+                  </p>
+                  {(result.banquetAudit || result.banquetCancellationAudit)?.managerOverrideReason && (
+                    <p className="text-[11px] text-muted-foreground font-mono">
+                      Exception Notes: {(result.banquetAudit || result.banquetCancellationAudit)?.managerOverrideReason}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
