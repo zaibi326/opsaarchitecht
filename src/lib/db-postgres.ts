@@ -111,14 +111,6 @@ async function getAdmin() {
   const { createClient } = await import("@supabase/supabase-js");
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input: any, init: any) => {
-        const headers = new Headers(init?.headers);
-        headers.set("apikey", key);
-        if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
-        return fetch(input, { ...init, headers });
-      },
-    },
   });
 }
 
