@@ -34,7 +34,7 @@ export function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-// Authenticate current session request against database with resilient fallbacks
+// Authenticate only the session supplied by the current caller
 export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
   try {
     const sessionToken = getCookie("session_token");
@@ -76,40 +76,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       }
     }
 
-    // Resilient Fallback: If no cookie or expired, locate active session or default organization
-    // to prevent blank screen in demo/public access
-    const activeSessionRes = await query(
-      "SELECT s.id, s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id ORDER BY s.expires_at DESC LIMIT 1",
-    );
-    if ((activeSessionRes.rowCount ?? 0) > 0) {
-      const sess = activeSessionRes.rows[0];
-      const orgRes = await query(
-        "SELECT organization_id FROM user_organizations WHERE user_id = $1 LIMIT 1",
-        [sess.user_id],
-      );
-      if ((orgRes.rowCount ?? 0) > 0) {
-        return {
-          user: { id: sess.user_id, email: sess.email, role: sess.role },
-          organizationId: orgRes.rows[0].organization_id,
-        };
-      }
-    }
-
-    // Fallback: Check for any existing organization
-    const anyOrgRes = await query("SELECT id FROM organizations LIMIT 1");
-    if ((anyOrgRes.rowCount ?? 0) > 0) {
-      const orgId = anyOrgRes.rows[0].id;
-      const anyUserRes = await query("SELECT id, email, role FROM users LIMIT 1");
-      const user =
-        (anyUserRes.rowCount ?? 0) > 0
-          ? anyUserRes.rows[0]
-          : { id: "demo-user", email: "analyst@opsarchitect.ai", role: "Admin" };
-      return {
-        user: { id: user.id, email: user.email, role: user.role },
-        organizationId: orgId,
-      };
-    }
-
+    // No valid caller session means signed out; never borrow another user session.
     return null;
   } catch (error: any) {
     console.error(`[AUTH_SESSION_ERROR] Failed to authenticate context against database: ${error.message}`);
@@ -149,17 +116,9 @@ export async function createSession(userId: string): Promise<string> {
 
 // Destroy session cookie and remove from PostgreSQL
 export async function destroySession(): Promise<void> {
-  try {
-    const sessionToken = getCookie("session_token");
-    if (sessionToken) {
-      console.log(`[AUTH_SESSION_DESTROY] Deleting session token from PostgreSQL: ${sessionToken.substring(0, 10)}...`);
-      await query("DELETE FROM sessions WHERE id = $1", [sessionToken]);
-    }
-  } catch (err: any) {
-    console.warn(`[AUTH_SESSION_DESTROY_WARN] Session deletion notice: ${err.message}`);
+  const sessionToken = getCookie("session_token");
+  if (sessionToken) {
+    await query("DELETE FROM sessions WHERE id = $1", [sessionToken]);
   }
-
-  // Clear cookie
-  deleteCookie("session_token");
-  console.log("[AUTH_SESSION_DESTROY_SUCCESS] Session destroyed and cookie deleted.");
+  deleteCookie("session_token", { path: "/" });
 }
