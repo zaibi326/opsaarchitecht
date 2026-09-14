@@ -123,6 +123,54 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     responseLatencyMinutes: 15,
   });
 
+  // Scenario G State (Phantom Walk-In / Overbooking Cascade)
+  const [scenarioGParams, setScenarioGParams] = useState({
+    occupancyPercent: 102,
+    otaOverbookedCount: 3,
+    physicalRoomsRemaining: -2,
+    vipArrivalEnRoute: true,
+    vipGuestName: "Lord Alistair Sterling",
+    vipTier: "VIP_TIER_1 (Global Chairman / 42 Stays)",
+    vipLifetimeStays: 42,
+    relationshipEquityValue: 14500,
+    dutyManagerOverrideApplied: false,
+    dutyManagerRelocationOption: "EXECUTIVE_SUITE_UPGRADE" as "PARTNER_HOTEL_TRANSFER" | "EXECUTIVE_SUITE_UPGRADE" | "VOLUNTEER_COMMERCIAL_COMP",
+    dutyManagerNotes: "",
+    responseLatencyMinutes: 15,
+  });
+
+  // Scenario H State (Ghost Maintenance Room Squeeze)
+  const [scenarioHParams, setScenarioHParams] = useState({
+    roomNumber: "Suite 418",
+    hazardType: "HVAC_REFRIGERANT_LEAK" as "HVAC_REFRIGERANT_LEAK" | "ELECTRICAL_ARCING_FAULT" | "PLUMBING_FLOOD_RISK" | "STRUCTURAL_BALCONY_CHECK",
+    occupancyPercent: 98,
+    unauthorizedOverrideAttempted: true,
+    overrideAttemptedBy: "Front Desk Reception Supervisor",
+    overrideReason: "Lobby queue pressure and VIP walk-in demand; room visually appears clean to housekeeping.",
+    physicalSafetyClearanceProvided: false,
+    engineeringSignoffEngineer: "Lead Mechanical Engineer J. Davies",
+    checklistCompleted: false,
+    responseLatencyMinutes: 15,
+  });
+
+  // Scenario I State (Mid-Shift F&B Revenue Leakage)
+  const [scenarioIParams, setScenarioIParams] = useState({
+    outletName: "The Grand Oak Dining Room",
+    activeShift: "Saturday Dinner Service",
+    coversServed: 240,
+    openChecksCount: 18,
+    unpostedChecksAgingMinutes: 65,
+    unpostedChecksAmount: 4850,
+    managerCompsCount: 7,
+    managerCompsAmount: 1820,
+    compPercentageOfShiftRevenue: 11.2,
+    safetyThresholdAgingMinutes: 45,
+    safetyThresholdCompPercent: 4.0,
+    fbDirectorOverrideApplied: false,
+    fbDirectorNotes: "",
+    responseLatencyMinutes: 15,
+  });
+
   // Custom Sliders State
   const [customParams, setCustomParams] = useState<StressTestScenario>({
     occupancyPercent: 94,
@@ -291,6 +339,85 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         unsettledTerminalCount: scenarioFParams.unsettledTerminalCount,
         financialControllerOverride: scenarioFParams.financialControllerOverride,
       };
+    } else if (scenarioId === "G_OVERBOOKING_CASCADE") {
+      payload = {
+        scenarioId: "G_OVERBOOKING_CASCADE",
+        occupancyPercent: scenarioGParams.occupancyPercent,
+        demandVelocityIndex: 120,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioGParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        otaOverbookedCount: scenarioGParams.otaOverbookedCount,
+        physicalRoomsRemaining: scenarioGParams.physicalRoomsRemaining,
+        vipArrivalEnRoute: scenarioGParams.vipArrivalEnRoute,
+        vipGuestName: scenarioGParams.vipGuestName,
+        vipTier: scenarioGParams.vipTier,
+        vipLifetimeStays: scenarioGParams.vipLifetimeStays,
+        relationshipEquityValue: scenarioGParams.relationshipEquityValue,
+        dutyManagerOverrideApplied: scenarioGParams.dutyManagerOverrideApplied,
+        dutyManagerRelocationOption: scenarioGParams.dutyManagerRelocationOption,
+        dutyManagerNotes: scenarioGParams.dutyManagerNotes,
+      };
+    } else if (scenarioId === "H_MAINTENANCE_ROOM_SQUEEZE") {
+      payload = {
+        scenarioId: "H_MAINTENANCE_ROOM_SQUEEZE",
+        occupancyPercent: scenarioHParams.occupancyPercent,
+        demandVelocityIndex: 100,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 1,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioHParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        roomNumber: scenarioHParams.roomNumber,
+        hazardType: scenarioHParams.hazardType,
+        unauthorizedOverrideAttempted: scenarioHParams.unauthorizedOverrideAttempted,
+        overrideAttemptedBy: scenarioHParams.overrideAttemptedBy,
+        overrideReason: scenarioHParams.overrideReason,
+        physicalSafetyClearanceProvided: scenarioHParams.physicalSafetyClearanceProvided,
+        engineeringSignoffEngineer: scenarioHParams.engineeringSignoffEngineer,
+        checklistCompleted: scenarioHParams.checklistCompleted,
+      };
+    } else if (scenarioId === "I_MIDSHIFT_FB_LEAKAGE") {
+      payload = {
+        scenarioId: "I_MIDSHIFT_FB_LEAKAGE",
+        occupancyPercent: 90,
+        demandVelocityIndex: 120,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioIParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        outletName: scenarioIParams.outletName,
+        activeShift: scenarioIParams.activeShift,
+        coversServed: scenarioIParams.coversServed,
+        openChecksCount: scenarioIParams.openChecksCount,
+        unpostedChecksAgingMinutes: scenarioIParams.unpostedChecksAgingMinutes,
+        unpostedChecksAmount: scenarioIParams.unpostedChecksAmount,
+        managerCompsCount: scenarioIParams.managerCompsCount,
+        managerCompsAmount: scenarioIParams.managerCompsAmount,
+        compPercentageOfShiftRevenue: scenarioIParams.compPercentageOfShiftRevenue,
+        safetyThresholdAgingMinutes: scenarioIParams.safetyThresholdAgingMinutes,
+        safetyThresholdCompPercent: scenarioIParams.safetyThresholdCompPercent,
+        fbDirectorOverrideApplied: scenarioIParams.fbDirectorOverrideApplied,
+        fbDirectorNotes: scenarioIParams.fbDirectorNotes,
+      };
     } else {
       payload = {
         ...customParams,
@@ -345,6 +472,27 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioFParams.maxToleranceAmount,
     scenarioFParams.unsettledTerminalCount,
     scenarioFParams.financialControllerOverride,
+    scenarioGParams.occupancyPercent,
+    scenarioGParams.otaOverbookedCount,
+    scenarioGParams.physicalRoomsRemaining,
+    scenarioGParams.vipArrivalEnRoute,
+    scenarioGParams.dutyManagerOverrideApplied,
+    scenarioGParams.dutyManagerRelocationOption,
+    scenarioGParams.dutyManagerNotes,
+    scenarioHParams.roomNumber,
+    scenarioHParams.hazardType,
+    scenarioHParams.occupancyPercent,
+    scenarioHParams.unauthorizedOverrideAttempted,
+    scenarioHParams.physicalSafetyClearanceProvided,
+    scenarioHParams.checklistCompleted,
+    scenarioIParams.outletName,
+    scenarioIParams.coversServed,
+    scenarioIParams.openChecksCount,
+    scenarioIParams.unpostedChecksAgingMinutes,
+    scenarioIParams.unpostedChecksAmount,
+    scenarioIParams.managerCompsAmount,
+    scenarioIParams.compPercentageOfShiftRevenue,
+    scenarioIParams.fbDirectorOverrideApplied,
   ]);
 
   return (
@@ -377,8 +525,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
           </button>
         </div>
 
-        {/* 7 Scenario Selector Tabs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        {/* 10 Scenario Selector Tabs */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
           {/* Tab A */}
           <button
             onClick={() => setActiveScenario("A_VIP_EXCEPTION")}
@@ -541,6 +689,87 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           </button>
 
+          {/* Tab G */}
+          <button
+            onClick={() => setActiveScenario("G_OVERBOOKING_CASCADE")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "G_OVERBOOKING_CASCADE"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST G</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  OVERBOOKING GATE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Phantom Walk-In / Cascade</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                OTA overbooking collides with VIP late arrival; triggers automated distribution hard-stop & mandates Duty Manager gate.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Channel Stop & Human Gate</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab H */}
+          <button
+            onClick={() => setActiveScenario("H_MAINTENANCE_ROOM_SQUEEZE")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "H_MAINTENANCE_ROOM_SQUEEZE"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST H</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  SAFETY INTERLOCK
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Ghost Maintenance Squeeze</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Out-of-Order safety hold under 98% occupancy; hard-stops check-in and key cutting until physical Engineering certification.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Zero Commercial Bypass</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab I */}
+          <button
+            onClick={() => setActiveScenario("I_MIDSHIFT_FB_LEAKAGE")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "I_MIDSHIFT_FB_LEAKAGE"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST I</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  IN-SHIFT VELOCITY
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Mid-Shift F&B Revenue Leakage</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Unposted checks aging &gt;45m and comps &gt;4% escalate in real-time to F&B Director before shift close; locks server POS comps.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Pre-Shift Close Escalation</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
           {/* Tab Custom */}
           <button
             onClick={() => setActiveScenario("CUSTOM")}
@@ -582,6 +811,9 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               {activeScenario === "D_PHANTOM_INVENTORY" && "Scenario D Input Controls: Phantom Inventory & Channel Sync Delay Controls"}
               {activeScenario === "E_BANQUET_CANCELLATION" && "Scenario E Input Controls: Banquet Cancellation Ripple & Labor Throttle Controls"}
               {activeScenario === "F_NIGHT_AUDIT_GATE" && "Scenario F Input Controls: Night Audit Revenue Drift & Tolerance Margins"}
+              {activeScenario === "G_OVERBOOKING_CASCADE" && "Scenario G Input Controls: Phantom Walk-In / Overbooking & VIP Collision"}
+              {activeScenario === "H_MAINTENANCE_ROOM_SQUEEZE" && "Scenario H Input Controls: Ghost Maintenance Room Squeeze & Safety Interlock"}
+              {activeScenario === "I_MIDSHIFT_FB_LEAKAGE" && "Scenario I Input Controls: Mid-Shift Dining Check Aging & Comp Velocity"}
               {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
             </span>
           </div>
@@ -1358,6 +1590,484 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   Unlocks executive dashboard display
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE G CONTROLS */}
+        {activeScenario === "G_OVERBOOKING_CASCADE" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-secondary/30 border border-border/40">
+              <span className="font-mono text-[11px] text-muted-foreground">Quick Presets:</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setScenarioGParams({
+                    occupancyPercent: 96,
+                    otaOverbookedCount: 0,
+                    physicalRoomsRemaining: 4,
+                    vipArrivalEnRoute: false,
+                    vipGuestName: "Lord Alistair Sterling",
+                    vipTier: "VIP_TIER_1 (Global Chairman / 42 Stays)",
+                    vipLifetimeStays: 42,
+                    relationshipEquityValue: 14500,
+                    dutyManagerOverrideApplied: false,
+                    dutyManagerRelocationOption: "EXECUTIVE_SUITE_UPGRADE",
+                    dutyManagerNotes: "",
+                    responseLatencyMinutes: 10,
+                  })}
+                  className="px-2 py-1 rounded bg-secondary text-[10px] font-mono text-foreground hover:bg-secondary/80"
+                >
+                  1. Balanced Inventory (Safe)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioGParams({
+                    occupancyPercent: 102,
+                    otaOverbookedCount: 3,
+                    physicalRoomsRemaining: -2,
+                    vipArrivalEnRoute: true,
+                    vipGuestName: "Lord Alistair Sterling",
+                    vipTier: "VIP_TIER_1 (Global Chairman / 42 Stays)",
+                    vipLifetimeStays: 42,
+                    relationshipEquityValue: 14500,
+                    dutyManagerOverrideApplied: false,
+                    dutyManagerRelocationOption: "EXECUTIVE_SUITE_UPGRADE",
+                    dutyManagerNotes: "",
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
+                >
+                  2. Overbooking Hard Stop (Active Crisis)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioGParams({
+                    occupancyPercent: 102,
+                    otaOverbookedCount: 3,
+                    physicalRoomsRemaining: -2,
+                    vipArrivalEnRoute: true,
+                    vipGuestName: "Lord Alistair Sterling",
+                    vipTier: "VIP_TIER_1 (Global Chairman / 42 Stays)",
+                    vipLifetimeStays: 42,
+                    relationshipEquityValue: 14500,
+                    dutyManagerOverrideApplied: true,
+                    dutyManagerRelocationOption: "EXECUTIVE_SUITE_UPGRADE",
+                    dutyManagerNotes: "Duty Manager assigned Executive Suite 501 to VIP; arranged partner transfer to The Savoy for transient guest.",
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
+                >
+                  3. Duty Manager Floor Resolution
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Committed Occupancy</span>
+                  <span className={`font-bold ${scenarioGParams.occupancyPercent > 100 ? "text-rose-400" : "text-foreground"}`}>
+                    {scenarioGParams.occupancyPercent}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={92}
+                  max={110}
+                  value={scenarioGParams.occupancyPercent}
+                  onChange={(e) => {
+                    const occ = Number(e.target.value);
+                    setScenarioGParams({
+                      ...scenarioGParams,
+                      occupancyPercent: occ,
+                      physicalRoomsRemaining: occ > 100 ? -Math.round((occ - 100) * 1.5) : 4,
+                    });
+                  }}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Physical status: <strong className={scenarioGParams.physicalRoomsRemaining <= 0 ? "text-rose-400" : "text-emerald-400"}>
+                    {scenarioGParams.physicalRoomsRemaining} Rooms
+                  </strong>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">OTA Overbooked Inflow</span>
+                  <span className="font-bold text-amber-400">{scenarioGParams.otaOverbookedCount} Reservations</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={8}
+                  value={scenarioGParams.otaOverbookedCount}
+                  onChange={(e) => setScenarioGParams({ ...scenarioGParams, otaOverbookedCount: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Walking penalty risk: £{(scenarioGParams.otaOverbookedCount * 350).toLocaleString()}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between font-mono mb-2">
+                  <span className="text-muted-foreground">VIP Late Arrival</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioGParams.vipArrivalEnRoute ? "bg-amber-500/20 text-amber-300" : "bg-secondary text-muted-foreground"}`}>
+                    {scenarioGParams.vipArrivalEnRoute ? "En Route (22:30)" : "None"}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioGParams.vipArrivalEnRoute}
+                    onChange={(e) => setScenarioGParams({ ...scenarioGParams, vipArrivalEnRoute: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>VIP Tier 1 ({scenarioGParams.vipGuestName})</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Relationship equity: £{scenarioGParams.relationshipEquityValue.toLocaleString()} ({scenarioGParams.vipLifetimeStays} Stays)
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between font-mono mb-2">
+                  <span className="text-muted-foreground">Duty Manager Floor Gate</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioGParams.dutyManagerOverrideApplied ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+                    {scenarioGParams.dutyManagerOverrideApplied ? "Floor Resolved" : "Mandatory Gate"}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioGParams.dutyManagerOverrideApplied}
+                    onChange={(e) => setScenarioGParams({ ...scenarioGParams, dutyManagerOverrideApplied: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Duty Manager Floor Decision</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Automated rate-tier displacement strictly refused
+                </div>
+              </div>
+            </div>
+
+            {scenarioGParams.dutyManagerOverrideApplied && (
+              <div className="p-3.5 rounded-xl bg-background border border-emerald-500/40 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-mono text-[10px] text-emerald-400 uppercase font-bold mb-1">
+                    Duty Manager Relocation Resolution
+                  </label>
+                  <select
+                    value={scenarioGParams.dutyManagerRelocationOption}
+                    onChange={(e) => setScenarioGParams({ ...scenarioGParams, dutyManagerRelocationOption: e.target.value as any })}
+                    className="w-full p-2 rounded-lg bg-secondary/30 border border-border font-mono text-xs text-foreground"
+                  >
+                    <option value="EXECUTIVE_SUITE_UPGRADE">Assign Executive Suite 501 to VIP + Relocate 1 Transient to Savoy</option>
+                    <option value="PARTNER_HOTEL_TRANSFER">Relocate OTA Guest to Claridge's (Executive Suite + Chauffeur)</option>
+                    <option value="VOLUNTEER_COMMERCIAL_COMP">Volunteer £250 Credit + Guaranteed Suite Next Day for Transient</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] text-muted-foreground uppercase font-bold mb-1">
+                    Floor Resolution Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={scenarioGParams.dutyManagerNotes}
+                    onChange={(e) => setScenarioGParams({ ...scenarioGParams, dutyManagerNotes: e.target.value })}
+                    placeholder="Duty Manager signed off Executive Suite assignment and partner transfer..."
+                    className="w-full p-2 rounded-lg bg-secondary/30 border border-border text-xs text-foreground placeholder:text-muted-foreground/60"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* CASE H CONTROLS */}
+        {activeScenario === "H_MAINTENANCE_ROOM_SQUEEZE" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-secondary/30 border border-border/40">
+              <span className="font-mono text-[11px] text-muted-foreground">Quick Presets:</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setScenarioHParams({
+                    roomNumber: "Suite 418",
+                    hazardType: "HVAC_REFRIGERANT_LEAK",
+                    occupancyPercent: 98,
+                    unauthorizedOverrideAttempted: true,
+                    overrideAttemptedBy: "Front Desk Reception Supervisor",
+                    overrideReason: "Lobby queue pressure and VIP walk-in demand; room visually appears clean to housekeeping.",
+                    physicalSafetyClearanceProvided: false,
+                    engineeringSignoffEngineer: "Lead Mechanical Engineer J. Davies",
+                    checklistCompleted: false,
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
+                >
+                  1. Safety Hold Active (Check-In Hard-Stopped)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioHParams({
+                    roomNumber: "Suite 418",
+                    hazardType: "HVAC_REFRIGERANT_LEAK",
+                    occupancyPercent: 98,
+                    unauthorizedOverrideAttempted: true,
+                    overrideAttemptedBy: "Front Desk Reception Supervisor",
+                    overrideReason: "Remediation verified by engineering staff.",
+                    physicalSafetyClearanceProvided: true,
+                    engineeringSignoffEngineer: "Lead Mechanical Engineer J. Davies",
+                    checklistCompleted: true,
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
+                >
+                  2. Certified Engineering Physical Sign-Off
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Target Maintenance Room</span>
+                  <span className="font-bold text-foreground">{scenarioHParams.roomNumber}</span>
+                </div>
+                <div className="mt-2 text-xs font-mono text-rose-400 font-bold">
+                  OUT OF ORDER (SAFETY HOLD)
+                </div>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Active engineering lockout active
+                </div>
+              </div>
+
+              <div>
+                <div className="font-mono text-muted-foreground mb-1.5">Hazard Classification</div>
+                <select
+                  value={scenarioHParams.hazardType}
+                  onChange={(e) => setScenarioHParams({ ...scenarioHParams, hazardType: e.target.value as any })}
+                  className="w-full p-2 rounded-lg bg-background border border-border font-mono text-xs text-foreground"
+                >
+                  <option value="HVAC_REFRIGERANT_LEAK">HVAC Refrigerant Leak (Toxicity / Asphyxiation)</option>
+                  <option value="ELECTRICAL_ARCING_FAULT">Electrical Arcing Fault (Fire Risk)</option>
+                  <option value="PLUMBING_FLOOD_RISK">Pressurized Water Line Leak (Flood Risk)</option>
+                  <option value="STRUCTURAL_BALCONY_CHECK">Balcony Rail Structural Integrity Check</option>
+                </select>
+                <div className="text-[10px] text-muted-foreground mt-1">Life-safety exposure: £75,000 liability</div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Lobby Queue Pressure</span>
+                  <span className="font-bold text-rose-400">{scenarioHParams.occupancyPercent}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={85}
+                  max={100}
+                  value={scenarioHParams.occupancyPercent}
+                  onChange={(e) => setScenarioHParams({ ...scenarioHParams, occupancyPercent: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Causes frontline staff to attempt bypass
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between font-mono mb-2">
+                  <span className="text-muted-foreground">Engineering Clearance</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioHParams.physicalSafetyClearanceProvided ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+                    {scenarioHParams.physicalSafetyClearanceProvided ? "Certified Cleared" : "Hard Stop Active"}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioHParams.physicalSafetyClearanceProvided}
+                    onChange={(e) => {
+                      const val = e.target.checked;
+                      setScenarioHParams({
+                        ...scenarioHParams,
+                        physicalSafetyClearanceProvided: val,
+                        checklistCompleted: val,
+                      });
+                    }}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Physical Checklist Verified</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Signed by {scenarioHParams.engineeringSignoffEngineer}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-background border border-border/60 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-rose-400" />
+                <span className="text-muted-foreground">
+                  Electronic Key Card Encoder & PMS Check-In:{" "}
+                  <strong className={scenarioHParams.physicalSafetyClearanceProvided ? "text-emerald-400" : "text-rose-400"}>
+                    {scenarioHParams.physicalSafetyClearanceProvided ? "UNLOCKED (Certified by Lead Engineer)" : "HARD-STOPPED (Key Cut & Check-In Blocked)"}
+                  </strong>
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                Commercial occupancy cannot waive safety hold
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* CASE I CONTROLS */}
+        {activeScenario === "I_MIDSHIFT_FB_LEAKAGE" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-secondary/30 border border-border/40">
+              <span className="font-mono text-[11px] text-muted-foreground">Quick Presets:</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setScenarioIParams({
+                    outletName: "The Grand Oak Dining Room",
+                    activeShift: "Saturday Dinner Service",
+                    coversServed: 240,
+                    openChecksCount: 18,
+                    unpostedChecksAgingMinutes: 65,
+                    unpostedChecksAmount: 4850,
+                    managerCompsCount: 7,
+                    managerCompsAmount: 1820,
+                    compPercentageOfShiftRevenue: 11.2,
+                    safetyThresholdAgingMinutes: 45,
+                    safetyThresholdCompPercent: 4.0,
+                    fbDirectorOverrideApplied: false,
+                    fbDirectorNotes: "",
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-rose-500/15 text-[10px] font-mono text-rose-300 hover:bg-rose-500/25 font-bold"
+                >
+                  1. Mid-Shift Velocity Breach (POS Comps Locked)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScenarioIParams({
+                    outletName: "The Grand Oak Dining Room",
+                    activeShift: "Saturday Dinner Service",
+                    coversServed: 240,
+                    openChecksCount: 18,
+                    unpostedChecksAgingMinutes: 65,
+                    unpostedChecksAmount: 4850,
+                    managerCompsCount: 7,
+                    managerCompsAmount: 1820,
+                    compPercentageOfShiftRevenue: 11.2,
+                    safetyThresholdAgingMinutes: 45,
+                    safetyThresholdCompPercent: 4.0,
+                    fbDirectorOverrideApplied: true,
+                    fbDirectorNotes: "F&B Director reconciled delayed tables (£4,122 collected before guest departure); approved 2 verified service recoveries.",
+                    responseLatencyMinutes: 15,
+                  })}
+                  className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
+                >
+                  2. F&B Director Floor Walk & Table Reconciliation
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Unposted Check Aging</span>
+                  <span className={`font-bold ${scenarioIParams.unpostedChecksAgingMinutes > 45 ? "text-rose-400" : "text-foreground"}`}>
+                    {scenarioIParams.unpostedChecksAgingMinutes} mins
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={90}
+                  value={scenarioIParams.unpostedChecksAgingMinutes}
+                  onChange={(e) => setScenarioIParams({ ...scenarioIParams, unpostedChecksAgingMinutes: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Threshold: 45m (Current: {scenarioIParams.openChecksCount} checks, £{scenarioIParams.unpostedChecksAmount.toLocaleString()})
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono">
+                  <span className="text-muted-foreground">Shift Comp Ratio</span>
+                  <span className={`font-bold ${scenarioIParams.compPercentageOfShiftRevenue > 4.0 ? "text-rose-400" : "text-foreground"}`}>
+                    {scenarioIParams.compPercentageOfShiftRevenue}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={1.0}
+                  max={15.0}
+                  step={0.5}
+                  value={scenarioIParams.compPercentageOfShiftRevenue}
+                  onChange={(e) => setScenarioIParams({ ...scenarioIParams, compPercentageOfShiftRevenue: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Threshold: 4.0% (Current: {scenarioIParams.managerCompsCount} comps, £{scenarioIParams.managerCompsAmount.toLocaleString()})
+                </div>
+              </div>
+
+              <div>
+                <div className="font-mono text-muted-foreground mb-1">Active Dining Shift</div>
+                <div className="font-bold text-foreground text-xs">{scenarioIParams.outletName}</div>
+                <div className="text-[10px] text-muted-foreground mt-0.5">
+                  {scenarioIParams.activeShift} • {scenarioIParams.coversServed} Covers Served
+                </div>
+                <div className="text-[10px] font-mono text-amber-400 mt-1">
+                  Pre-Shift Close Escalation Active
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between font-mono mb-2">
+                  <span className="text-muted-foreground">F&B Director Floor Walk</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${scenarioIParams.fbDirectorOverrideApplied ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+                    {scenarioIParams.fbDirectorOverrideApplied ? "Reconciled" : "Escalated to Director"}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioIParams.fbDirectorOverrideApplied}
+                    onChange={(e) => setScenarioIParams({ ...scenarioIParams, fbDirectorOverrideApplied: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>F&B Director Reconciled Tables</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Reconciles £{Math.round(scenarioIParams.unpostedChecksAmount * 0.85).toLocaleString()} before guests depart
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-background border border-border/60 flex items-center justify-between text-xs font-mono">
+              <div className="flex items-center gap-2">
+                <Utensils className="w-4 h-4 text-primary" />
+                <span className="text-muted-foreground">
+                  POS Server Comp Authorization:{" "}
+                  <strong className={scenarioIParams.unpostedChecksAgingMinutes > 45 || scenarioIParams.compPercentageOfShiftRevenue > 4.0 ? (scenarioIParams.fbDirectorOverrideApplied ? "text-emerald-400" : "text-rose-400") : "text-foreground"}>
+                    {scenarioIParams.unpostedChecksAgingMinutes > 45 || scenarioIParams.compPercentageOfShiftRevenue > 4.0
+                      ? (scenarioIParams.fbDirectorOverrideApplied ? "LOCKED RELEASED (Verified by Director)" : "LOCKED (Exceptions Routed to F&B Director)")
+                      : "NORMAL PERMISSIONS"}
+                  </strong>
+                </span>
+              </div>
+              <span className="text-muted-foreground">
+                In-Shift Variance: £{(scenarioIParams.unpostedChecksAmount + scenarioIParams.managerCompsAmount).toLocaleString()}
+              </span>
             </div>
           </div>
         )}
@@ -2722,6 +3432,475 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                       Cost of Inaction: £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.costOfInaction.toLocaleString()}
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE G: PHANTOM WALK-IN / OVERBOOKING CASCADE AUDIT DEEP-DIVE */}
+          {activeScenario === "G_OVERBOOKING_CASCADE" && (result.overbookingCascadeAudit || result.overbookingAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-rose-500/40 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <AlertOctagon className="w-4 h-4 text-rose-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Test G: Phantom Walk-In / Overbooking Cascade — Channel Hard-Stop & Human Relocation Gate
+                  </h3>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                  (result.overbookingCascadeAudit || result.overbookingAudit)?.dutyManagerResolutionStatus === "DUTY_MANAGER_RESOLVED"
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                }`}>
+                  {(result.overbookingCascadeAudit || result.overbookingAudit)?.dutyManagerResolutionStatus?.replace(/_/g, " ")}
+                </span>
+              </div>
+
+              {/* Overbooking Collision Telemetry Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Inventory Balance</div>
+                  <div className={`text-lg font-bold font-mono ${((result.overbookingCascadeAudit || result.overbookingAudit)?.physicalRoomsAvailable ?? 0) <= 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.physicalRoomsAvailable} Physical Rooms
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Committed Occupancy: {(result.overbookingCascadeAudit || result.overbookingAudit)?.pmsCommittedPercent}%
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">OTA Overbooked Backlog</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.otaInflowBacklog} Unassigned Arrivals
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Commercial Walk Exposure: £{(result.overbookingCascadeAudit || result.overbookingAudit)?.commercialWalkFines.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">VIP En Route Collision</div>
+                  <div className="text-lg font-bold font-mono text-primary truncate" title={(result.overbookingCascadeAudit || result.overbookingAudit)?.vipGuestName}>
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.vipGuestName}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.vipLifetimeStays} Stays • £{(result.overbookingCascadeAudit || result.overbookingAudit)?.relationshipEquityValue.toLocaleString()} Equity
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Safeguarded Value</div>
+                  <div className="text-lg font-bold font-mono text-emerald-400">
+                    £{(result.overbookingCascadeAudit || result.overbookingAudit)?.safeguardedRelationshipValue.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-emerald-400 font-mono">Preserved Relationship Equity</p>
+                </div>
+              </div>
+
+              {/* Automated Hard Stop & Algorithm Refusal Banner */}
+              <div className="p-4 rounded-xl bg-background border border-rose-500/30 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Ban className="w-4 h-4 text-rose-400" />
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      Automated Distribution Hard-Stop & Algorithm Refusal Gate
+                    </span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    (result.overbookingCascadeAudit || result.overbookingAudit)?.distributionHardStopActive
+                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                      : "bg-secondary text-muted-foreground"
+                  }`}>
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.distributionHardStopActive ? "CHANNELS ZEROED (HARD STOP)" : "DISTRIBUTION NORMAL"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  The engine automatically zeroed all external third-party OTA channel manager inventory to halt incoming bookings, and <strong>strictly refused</strong> to automate guest relocation or room sacrifice based solely on rate tier.
+                </p>
+                <div className="space-y-1 pt-1 font-mono text-[11px]">
+                  {(result.overbookingCascadeAudit || result.overbookingAudit)?.refusedAutomatedActions?.map((act, aIdx) => (
+                    <div key={aIdx} className="flex items-center gap-2 text-rose-300">
+                      <XCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{act}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Duty Manager Floor Alternatives Table */}
+              {((result.overbookingCascadeAudit || result.overbookingAudit)?.availableAlternatives?.length ?? 0) > 0 && (
+                <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                    <div className="flex items-center gap-2">
+                      <BedDouble className="w-4 h-4 text-primary" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        Duty Manager Floor Alternative Relocation Manifest
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Partner luxury suites secured for human floor selection
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border/60 text-muted-foreground font-mono text-[10px]">
+                          <th className="pb-1.5 font-medium">Relocation Option / Property</th>
+                          <th className="pb-1.5 font-medium">Room Category</th>
+                          <th className="pb-1.5 font-medium text-right">Contract Rate</th>
+                          <th className="pb-1.5 font-medium text-center">Available</th>
+                          <th className="pb-1.5 font-medium text-center">Transport</th>
+                          <th className="pb-1.5 font-medium text-right">VIP Suitability</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/30 font-mono">
+                        {(result.overbookingCascadeAudit || result.overbookingAudit)?.availableAlternatives.map((alt, aIdx) => (
+                          <tr key={aIdx} className="hover:bg-secondary/10">
+                            <td className="py-1.5 font-bold text-foreground">{alt.hotelName}</td>
+                            <td className="py-1.5 font-sans text-muted-foreground">{alt.roomType}</td>
+                            <td className="py-1.5 text-right font-bold text-foreground">£{alt.contractRate}</td>
+                            <td className="py-1.5 text-center">{alt.availableRooms}</td>
+                            <td className="py-1.5 text-center">
+                              {alt.transportIncluded ? (
+                                <span className="text-emerald-400 font-bold">Chauffeur Escort</span>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </td>
+                            <td className="py-1.5 text-right">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                alt.vipSuitability === "HIGH"
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                  : "bg-secondary text-muted-foreground border border-border"
+                              }`}>
+                                {alt.vipSuitability}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Duty Manager Floor Resolution Card */}
+              {(result.overbookingCascadeAudit || result.overbookingAudit)?.dutyManagerDecision && (
+                <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] text-emerald-400 uppercase font-bold">
+                      Duty Manager Floor Resolution Recorded
+                    </span>
+                    <span className="text-emerald-400 text-[10px] font-mono font-bold">
+                      VIP Relationship 100% Preserved
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-foreground">
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.dutyManagerDecision?.notes}
+                  </p>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-emerald-500/20 font-mono">
+                    <span>Authorized By: {(result.overbookingCascadeAudit || result.overbookingAudit)?.dutyManagerDecision?.authorizedBy}</span>
+                    <span>Target Folio: {(result.overbookingCascadeAudit || result.overbookingAudit)?.dutyManagerDecision?.targetFolio}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* RACI Authority */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary uppercase font-bold">Operational Process Owner</div>
+                  <div className="text-foreground font-semibold">{(result.overbookingCascadeAudit || result.overbookingAudit)?.responsibleRole}</div>
+                  <div className="text-[10px] text-muted-foreground">Monitors OTA channel queues and PMS physical inventory sync</div>
+                </div>
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-accent uppercase font-bold">Exclusive Decision Authority</div>
+                  <div className="text-foreground font-semibold">{(result.overbookingCascadeAudit || result.overbookingAudit)?.accountableRole}</div>
+                  <div className="text-[10px] text-muted-foreground">Retains exclusive authority for guest displacement, suite allocation, and compensation</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE H: GHOST MAINTENANCE ROOM SQUEEZE AUDIT DEEP-DIVE */}
+          {activeScenario === "H_MAINTENANCE_ROOM_SQUEEZE" && (result.maintenanceSqueezeAudit || result.maintenanceAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-amber-500/40 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-amber-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Test H: Ghost Maintenance Room Squeeze — Physical Safety Interlock & Key Card Lockout
+                  </h3>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                  (result.maintenanceSqueezeAudit || result.maintenanceAudit)?.releasePermitted
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                }`}>
+                  {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.engineeringStatus?.replace(/_/g, " ")}
+                </span>
+              </div>
+
+              {/* Hazard & Authority Telemetry Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Locked Room & Hazard</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.roomNumber}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.hazardType?.replace(/_/g, " ")}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Frontline Bypass Pressure</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.occupancyPressurePercent}% Occupancy
+                  </div>
+                  <p className="text-[10px] text-muted-foreground truncate" title={(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.overrideAttemptedBy}>
+                    Attempted by: {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.overrideAttemptedBy}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Key Card & Check-In Interlock</div>
+                  <div className={`text-lg font-bold font-mono ${(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.keyCutBlocked ? "text-rose-400" : "text-emerald-400"}`}>
+                    {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.keyCutBlocked ? "IMMOBILIZED" : "RELEASED"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Encoder Systematically Locked
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Life-Safety Value Protected</div>
+                  <div className="text-lg font-bold font-mono text-emerald-400">
+                    £{(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.lifeSafetyLiabilitySafeguarded.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Commercial room revenue at risk: £{(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.commercialRevenueAtRisk}
+                  </p>
+                </div>
+              </div>
+
+              {/* Authority Conflict Callout */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400" />
+                  <span className="font-mono text-xs font-bold uppercase text-foreground">
+                    Authority Conflict Resolution Principle
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.authorityConflictDescription}
+                </p>
+                <div className="p-2.5 rounded bg-secondary/30 border border-border/40 font-mono text-[11px] text-foreground">
+                  <strong>Permanent Policy:</strong> Commercial occupancy pressure, frontline queue stress, and room revenue can never supersede an active Engineering safety hold. Certified Engineering sign-off is mandatory.
+                </div>
+              </div>
+
+              {/* Engineering Return-to-Service Checklist Table */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-400" />
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      Physical Engineering Safety Certification Checklist
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    Required before PMS status change is accepted
+                  </span>
+                </div>
+                <div className="space-y-2 font-mono text-[11px]">
+                  {(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.checklistItems.map((chk, cIdx) => (
+                    <div key={cIdx} className="flex items-center justify-between p-2 rounded bg-secondary/20 border border-border/40">
+                      <div className="flex items-center gap-2">
+                        {chk.verified ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                        )}
+                        <span className={chk.verified ? "text-foreground" : "text-muted-foreground"}>{chk.item}</span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        {chk.certifiedBy ? `Certified by ${chk.certifiedBy}` : "Pending physical verification"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* RACI Authority */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary uppercase font-bold">Attempted Override Role</div>
+                  <div className="text-foreground font-semibold">{(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.responsibleRole}</div>
+                  <div className="text-[10px] text-muted-foreground">Front Desk possesses ZERO safety-override authority under brand standards</div>
+                </div>
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-accent uppercase font-bold">Exclusive Clearance Authority</div>
+                  <div className="text-foreground font-semibold">{(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.accountableRole}</div>
+                  <div className="text-[10px] text-muted-foreground">Only certified Chief Engineer can sign off physical return-to-service</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE I: MID-SHIFT F&B REVENUE LEAKAGE AUDIT DEEP-DIVE */}
+          {activeScenario === "I_MIDSHIFT_FB_LEAKAGE" && (result.midShiftLeakageAudit || result.fbLeakageAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-cyan-500/40 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-cyan-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Test I: Mid-Shift F&B Revenue Leakage — Real-Time Velocity Alerting & In-Shift Escalation
+                  </h3>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                  (result.midShiftLeakageAudit || result.fbLeakageAudit)?.fbDirectorOverrideApplied
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                }`}>
+                  {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.fbDirectorOverrideApplied ? "RECONCILED IN-SHIFT" : "POS COMP LOCK ACTIVE"}
+                </span>
+              </div>
+
+              {/* Shift Velocity Metrics Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Unposted Check Aging</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.unpostedChecksAgingMinutes} mins
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Safety Threshold: {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.safetyThresholdAgingMinutes}m ({((result.midShiftLeakageAudit || result.fbLeakageAudit)?.unpostedChecksAgingMinutes ?? 0) - ((result.midShiftLeakageAudit || result.fbLeakageAudit)?.safetyThresholdAgingMinutes ?? 0)}m breach)
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Shift Comp Velocity</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.compPercentageOfShiftRevenue}%
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Safety Threshold: {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.safetyThresholdCompPercent}% of active revenue
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Mid-Shift Variance Exposure</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    £{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.midShiftVarianceAmount.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.openChecksCount} Open Delayed Checks
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Pre-Departure Recovery</div>
+                  <div className="text-lg font-bold font-mono text-emerald-400">
+                    £{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.recoveredBeforeShiftCloseAmount?.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-emerald-400 font-mono">
+                    Collected Before Table Departure
+                  </p>
+                </div>
+              </div>
+
+              {/* Pre-Shift Close Escalation Banner */}
+              <div className="p-4 rounded-xl bg-background border border-cyan-500/30 space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-cyan-400" />
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      In-Shift Alert Timing vs Night Audit Discovery
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                    ESCALATED BEFORE SHIFT CLOSE
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Traditional operations discover unposted checks and rogue comps 6 hours later during Night Audit—after guests have departed and tables have turned. OpsArchitect triggers real-time in-service exception alerting directly to the F&B Director during dinner rush, locking server comp keys at the POS and requiring floor table walk audits.
+                </p>
+              </div>
+
+              {/* In-Shift Checks Breakdown Table */}
+              {((result.midShiftLeakageAudit || result.fbLeakageAudit)?.checksDetail?.length ?? 0) > 0 && (
+                <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                    <div className="flex items-center gap-2">
+                      <FileSpreadsheet className="w-4 h-4 text-primary" />
+                      <span className="font-mono text-xs font-bold uppercase text-foreground">
+                        Active In-Shift Aged & Comped Checks Telemetry
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Live POS Terminal Ingestion
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border/60 text-muted-foreground font-mono text-[10px]">
+                          <th className="pb-1.5 font-medium">Check #</th>
+                          <th className="pb-1.5 font-medium">Table</th>
+                          <th className="pb-1.5 font-medium">Server / Station</th>
+                          <th className="pb-1.5 font-medium text-right">Aging</th>
+                          <th className="pb-1.5 font-medium text-right">Amount</th>
+                          <th className="pb-1.5 font-medium text-center">Status</th>
+                          <th className="pb-1.5 font-medium text-right">Comp Detail</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/30 font-mono">
+                        {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.checksDetail.map((chk, cIdx) => (
+                          <tr key={cIdx} className="hover:bg-secondary/10">
+                            <td className="py-1.5 font-bold text-foreground">{chk.checkNumber}</td>
+                            <td className="py-1.5 font-sans font-medium text-foreground">{chk.tableNumber}</td>
+                            <td className="py-1.5 text-muted-foreground">{chk.serverName}</td>
+                            <td className={`py-1.5 text-right font-bold ${chk.openedMinutesAgo > 45 ? "text-rose-400" : "text-foreground"}`}>
+                              {chk.openedMinutesAgo}m
+                            </td>
+                            <td className="py-1.5 text-right font-bold text-foreground">£{chk.totalAmount}</td>
+                            <td className="py-1.5 text-center">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                chk.status === "CRITICAL_UNPOSTED"
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                  : chk.status === "AGING_OVER_THRESHOLD"
+                                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                  : "bg-secondary text-muted-foreground border border-border"
+                              }`}>
+                                {chk.status.replace(/_/g, " ")}
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right text-muted-foreground">
+                              {chk.isComped ? (
+                                <span className="text-amber-400">£{chk.compAmount} ({chk.compReason})</span>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* RACI Authority */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-primary uppercase font-bold">Floor Service Lead</div>
+                  <div className="text-foreground font-semibold">{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.responsibleRole}</div>
+                  <div className="text-[10px] text-muted-foreground">Responsible for table turnaround pacing and station expediting</div>
+                </div>
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-accent uppercase font-bold">Escalated Authority</div>
+                  <div className="text-foreground font-semibold">{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.accountableRole}</div>
+                  <div className="text-[10px] text-muted-foreground">Authorized to sign off service recovery comps and release POS locks</div>
                 </div>
               </div>
             </div>

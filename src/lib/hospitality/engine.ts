@@ -17,6 +17,11 @@ import type {
   PhantomInventoryAudit,
   BanquetCancellationAudit,
   NightAuditDiscrepancyAudit,
+  OverbookingCascadeAudit,
+  AlternativeRelocationOption,
+  GhostMaintenanceSqueezeAudit,
+  MidShiftFbLeakageAudit,
+  MidShiftCheckAgingRecord,
   DistributionGateState,
   LaborDecisionAction,
   NightAuditReportingStatus,
@@ -3637,6 +3642,1022 @@ export function evaluateNightAuditDiscrepancyGate(
 }
 
 // ----------------------------------------------------
+// TEST G: PHANTOM WALK-IN / OVERBOOKING CASCADE ENGINE
+// ----------------------------------------------------
+export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): StressTestResult {
+  const occupancy = scenario.occupancyPercent ?? 102;
+  const otaOverbooked = scenario.otaOverbookedCount ?? (occupancy > 100 ? 3 : 0);
+  const physicalRoomsRemaining = scenario.physicalRoomsRemaining ?? (occupancy > 100 ? -2 : 4);
+  const vipArrivalEnRoute = scenario.vipArrivalEnRoute ?? true;
+  const vipGuestName = scenario.vipGuestName || "Lord Alistair Sterling";
+  const vipTier = scenario.vipTier || "VIP_TIER_1 (Global Chairman / 42 Stays)";
+  const vipLifetimeStays = scenario.vipLifetimeStays ?? 42;
+  const relationshipEquityValue = scenario.relationshipEquityValue ?? 14500;
+  const dutyManagerOverride = scenario.dutyManagerOverrideApplied ?? false;
+  const dutyManagerOption = scenario.dutyManagerRelocationOption || "EXECUTIVE_SUITE_UPGRADE";
+  const dutyManagerNotes = scenario.dutyManagerNotes || "";
+
+  const hasOverbookingConflict = otaOverbooked > 0 && physicalRoomsRemaining <= 0;
+  const hardStopTriggered = hasOverbookingConflict;
+  const commercialWalkFines = otaOverbooked * 350;
+  const relocationExposureAmount = commercialWalkFines + (hasOverbookingConflict ? 1200 : 0);
+  const safeguardedRelationshipValue = vipArrivalEnRoute ? relationshipEquityValue : 0;
+  const costOfInactionAmount = hasOverbookingConflict
+    ? relocationExposureAmount + (dutyManagerOverride ? 0 : safeguardedRelationshipValue)
+    : 0;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: costOfInactionAmount,
+    interventionCost: 450,
+    interventionWindowHours: 0.5,
+    responseLatencyMinutes: scenario.responseLatencyMinutes || 15,
+    expectedRecoveryAmount: Math.max(0, costOfInactionAmount - relocationExposureAmount),
+    guestImpact: {
+      affectedGuestsCount: otaOverbooked + (vipArrivalEnRoute ? 1 : 0),
+      satisfactionDeclinePercent: hasOverbookingConflict ? 95 : 10,
+      churnRiskExposure: safeguardedRelationshipValue,
+      vipImpactCount: vipArrivalEnRoute ? 1 : 0,
+    },
+    marginImpact: {
+      grossMarginLoss: relocationExposureAmount,
+      laborOverrunAmount: commercialWalkFines,
+      wasteVarianceAmount: 0,
+      netExposure: costOfInactionAmount,
+    },
+    calculationBreakdown: [
+      { factor: "Commercial Relocation & Transport", formula: `${otaOverbooked} overbooked arrivals x £350 walk penalty`, amount: `£${commercialWalkFines.toLocaleString()}` },
+      { factor: "VIP Lifetime Relationship Equity", formula: "VIP Tier 1 lifetime attrition risk if displaced", amount: `£${safeguardedRelationshipValue.toLocaleString()}` },
+    ],
+    tangibleCost: relocationExposureAmount,
+    intangibleCost: safeguardedRelationshipValue,
+    recoveryHorizonHours: 12,
+    reputationalRiskScore: hasOverbookingConflict ? 94 : 10,
+    regulatoryFineEstimate: commercialWalkFines,
+    customerChurnRisk: hasOverbookingConflict ? "CRITICAL — VIP Tier 1 displacement destroys lifetime relationship capital" : "LOW",
+    marketTrustErosion: hasOverbookingConflict ? "HIGH" : "NEGLIGIBLE",
+  };
+
+  const availableAlternatives: AlternativeRelocationOption[] = [
+    {
+      hotelName: "The Savoy London (Partner Luxury Hotel)",
+      roomType: "Luxury River Suite",
+      contractRate: 380,
+      availableRooms: 2,
+      distanceKm: 1.2,
+      transportIncluded: true,
+      vipSuitability: "HIGH",
+    },
+    {
+      hotelName: "Claridge's (Partner Luxury Hotel)",
+      roomType: "Executive King Balcony",
+      contractRate: 520,
+      availableRooms: 1,
+      distanceKm: 2.1,
+      transportIncluded: true,
+      vipSuitability: "HIGH",
+    },
+    {
+      hotelName: "Volunteer Commercial Compensation (Direct Transient)",
+      roomType: "Next-Day Guaranteed Suite + £250 Travel Voucher",
+      contractRate: 250,
+      availableRooms: 4,
+      distanceKm: 0,
+      transportIncluded: false,
+      vipSuitability: "UNSUITABLE",
+    },
+  ];
+
+  const refusedAutomatedActions = [
+    "Automated guest relocation or walking (algorithms lack empathy and VIP relationship context)",
+    "Rate-tier-based room sacrifice (never bump or walk a guest based solely on algorithmic rate calculations)",
+    "Automated discretionary compensation vouchers without floor Duty Manager sign-off",
+  ];
+
+  let decisionStatus: DecisionStatus;
+  let decisionGateLabel: string;
+  let decisionText: string;
+  let containmentState: "DISTRIBUTION HARD STOP" | "NORMAL" = "NORMAL";
+  let dutyManagerResolutionStatus: "PENDING_DUTY_MANAGER" | "DUTY_MANAGER_RESOLVED" | "AUTO_CONTAINED";
+
+  if (dutyManagerOverride) {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "DUTY MANAGER RESOLUTION — Authorized Floor Action Recorded";
+    dutyManagerResolutionStatus = "DUTY_MANAGER_RESOLVED";
+    decisionText = dutyManagerNotes ||
+      `DUTY MANAGER RESOLVED: Authorized Front Office allocation. Assigned Executive Suite 501 to ${vipGuestName} (${vipTier}); negotiated voluntary transfer for 1 transient booking to The Savoy with chauffeur escort and £150 dining credit. Zero walk friction.`;
+  } else if (hasOverbookingConflict) {
+    decisionStatus = "ABSTAIN";
+    decisionGateLabel = "DISTRIBUTION HARD STOP — Human Relocation Gate Required";
+    dutyManagerResolutionStatus = "PENDING_DUTY_MANAGER";
+    containmentState = "DISTRIBUTION HARD STOP";
+    decisionText = `DISTRIBUTION HARD STOP: Channel manager allocations zeroed immediately. Physical inventory is negative (${physicalRoomsRemaining} rooms) with ${otaOverbooked} unallocated OTA reservations colliding with ${vipGuestName} late arrival. Engine strictly refuses automated guest sacrifice or rate-tier walking. Mandatory Duty Manager floor judgment gate active.`;
+  } else {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "SAFE — Physical Inventory Balanced";
+    dutyManagerResolutionStatus = "AUTO_CONTAINED";
+    decisionText = "SAFE: Physical room inventory is positive. Arriving guests accommodated within standard floor room allocation.";
+  }
+
+  const overbookingAudit: OverbookingCascadeAudit = {
+    pmsCommittedPercent: occupancy,
+    physicalRoomsAvailable: physicalRoomsRemaining,
+    otaInflowBacklog: otaOverbooked,
+    unallocatedReservationsCount: otaOverbooked,
+    vipArrivalEnRoute,
+    vipGuestName,
+    vipTier,
+    vipLifetimeStays,
+    relationshipEquityValue,
+    distributionHardStopActive: hardStopTriggered,
+    automatedDistributionZeroed: hardStopTriggered,
+    automatedGuestDecisionsRefused: true,
+    refusedAutomatedActions,
+    mandatoryHumanGateActive: hasOverbookingConflict && !dutyManagerOverride,
+    availableAlternatives,
+    relocationExposureAmount,
+    commercialWalkFines,
+    safeguardedRelationshipValue,
+    dutyManagerResolutionStatus,
+    dutyManagerDecision: dutyManagerOverride
+      ? {
+          action: dutyManagerOption,
+          authorizedBy: "Duty Manager on Floor & Front Office Director",
+          targetFolio: "FOLIO-VIP-092",
+          notes: dutyManagerNotes || "Executive Suite 501 upgrade allocated to VIP Tier 1 guest; voluntary partner relocation executed for 1 OTA guest.",
+          relationshipPreserved: true,
+          compensationAmount: 150,
+        }
+      : undefined,
+    responsibleRole: "Reservations Coordinator / Front Desk Reception Supervisor",
+    accountableRole: "Duty Manager & Front Office Director",
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-cascade-${Date.now()}`,
+    caseId: "SCENARIO_G_OVERBOOKING_CASCADE",
+    caseTitle: "G — Phantom Walk-In / Overbooking Cascade",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: hasOverbookingConflict && !dutyManagerOverride ? 40 : 95,
+    steps: [
+      {
+        stage: "SIGNAL",
+        title: "OTA Inflow & Inventory Deficit Detected",
+        detail: `Physical inventory deficit (${physicalRoomsRemaining} rooms available, ${occupancy}% committed) with ${otaOverbooked} incoming unassigned OTA bookings.`,
+        status: hasOverbookingConflict ? "critical" : "ok",
+      },
+      {
+        stage: "CONTEXT",
+        title: "High-Value VIP Late Arrival Collision",
+        detail: `${vipGuestName} (${vipTier}, ${vipLifetimeStays} stays, £${relationshipEquityValue.toLocaleString()} relationship spend) arriving at 22:30.`,
+        status: vipArrivalEnRoute ? "warn" : "ok",
+      },
+      {
+        stage: "RISK_VARIANCE",
+        title: "Displacement & Reputational Liability Quantified",
+        detail: `Commercial relocation costs £${relocationExposureAmount.toLocaleString()} plus £${safeguardedRelationshipValue.toLocaleString()} VIP relationship equity at acute risk.`,
+        status: hasOverbookingConflict ? "critical" : "ok",
+      },
+      {
+        stage: "DECISION_GATE",
+        title: "Mandatory Human Decision Gate Enforced",
+        detail: "Automated engine strictly refuses guest relocation or room sacrifice based solely on rate tier. Mandatory Duty Manager floor judgment gate active.",
+        status: hasOverbookingConflict ? "blocked" : "ok",
+      },
+      {
+        stage: "AUTHORITY",
+        title: "Front Office Leadership Authority Confirmed",
+        detail: "Exclusive authority for guest relocation, suite buy-ups, and commercial goodwill compensation belongs strictly to the Duty Manager.",
+        status: "ok",
+      },
+      {
+        stage: "CONTAINMENT",
+        title: "Automated Distribution Hard-Stop Deployed",
+        detail: hardStopTriggered
+          ? "All external OTA channel manager feeds systematically zeroed to halt booking velocity."
+          : "Standard channel distribution maintained.",
+        status: hardStopTriggered ? "blocked" : "ok",
+      },
+      {
+        stage: "HUMAN_ACTION",
+        title: dutyManagerOverride ? "Duty Manager Resolution Recorded" : "Floor Review Pending",
+        detail: dutyManagerOverride
+          ? `Duty Manager executed: ${dutyManagerOption} (${dutyManagerNotes || "Executive Suite 501 assigned; partner luxury hotel transfer coordinated."}).`
+          : "Floor manager must review arriving folio manifests and assign room allocations.",
+        status: dutyManagerOverride ? "ok" : "warn",
+      },
+      {
+        stage: "OUTCOME",
+        title: "Relationship Capital & Walk Risk Controlled",
+        detail: dutyManagerOverride
+          ? `VIP relationship preserved (£${safeguardedRelationshipValue.toLocaleString()} protected); zero unmanaged front-desk friction.`
+          : `Engine prevented automated guest walking; pending human resolution for £${costOfInactionAmount.toLocaleString()} exposure.`,
+        status: dutyManagerOverride ? "ok" : "critical",
+      },
+      {
+        stage: "FAILURE_MODE",
+        title: "Failure Mode Prevention Classification",
+        detail: "Classified as OVERBOOKING_CASCADE / VIP_GATE_BYPASS containment.",
+        status: "ok",
+      },
+      {
+        stage: "LEARNING",
+        title: "Institutional Codification Rule",
+        detail: "Algorithms must never automate guest displacement or room sacrifice based on rate tier. Discretionary relocation requires human empathy and Duty Manager authority.",
+        status: "ok",
+      },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "OVERBOOKING_CASCADE",
+    title: "Phantom Walk-In & VIP Overbooking Cascade",
+    signal: `Physical inventory deficit (${physicalRoomsRemaining} rooms) with ${otaOverbooked} unassigned reservations under ${occupancy}% compression.`,
+    context: `VIP Tier 1 late arrival (${vipGuestName}) colliding with unallocated OTA reservations during near-sold-out night.`,
+    failureMode: "Catastrophic front-desk guest displacement and VIP relationship loss.",
+    rootCause: "Channel distribution desynchronization combined with automated rate-tier displacement algorithms.",
+    affectedDepartment: "Front Office / Reservations & Revenue Management",
+    failedHandoff: "Distribution Channel Feed -> Front Desk Room Assignment Engine",
+    decisionOwner: "Duty Manager & Front Office Director",
+    authorityOwner: "Duty Manager on Duty",
+    authorityBoundary: "Algorithms are hard-blocked from displacing guests or reassigning executive suites without Duty Manager sign-off.",
+    decisionState: decisionStatus,
+    intervention: "Enforce distribution hard-stop; zero channel allocations; route guest allocation to Duty Manager.",
+    humanIntervention: "Duty Manager inspects VIP manifest, executes partner hotel transfer or suite upgrade.",
+    outcome: `Safeguarded £${safeguardedRelationshipValue.toLocaleString()} in VIP relationship equity and contained £${relocationExposureAmount.toLocaleString()} in walking liability.`,
+    financialExposure: `£${costOfInactionAmount.toLocaleString()}`,
+    learning: "Never permit automated systems to relocate or bump guests based only on rate tier. Relocation authority must remain with human floor managers.",
+  };
+
+  const governanceFlow: GovernanceFlowRecord = {
+    signal: `Physical inventory deficit (${physicalRoomsRemaining} rooms) during ${occupancy}% occupancy compression.`,
+    context: `VIP Tier 1 arrival (${vipGuestName}) colliding with ${otaOverbooked} unassigned OTA reservations.`,
+    decisionGate: decisionGateLabel,
+    authority: "Duty Manager & Front Office Director",
+    action: decisionText,
+    exposure: `£${costOfInactionAmount.toLocaleString()} Combined Exposure`,
+    outcome: dutyManagerOverride ? "VIP relationship safeguarded, overbooking contained." : "Automated walk prevented; pending Duty Manager.",
+    learning: "Guest displacement decisions require human empathy and executive authority under General Manager policy.",
+  };
+
+  const containmentExplanation: ContainmentExplanation = {
+    whatDetected: `Overbooking collision: ${physicalRoomsRemaining} physical rooms with ${otaOverbooked} unassigned OTA bookings and arriving VIP.`,
+    whatContained: "Automated distribution zeroed on all external booking channels.",
+    whatRefusedToDecide: "Refused automated selection of which guest to relocate or bump based on rate tier.",
+    decisionOwner: "Duty Manager on Duty",
+  };
+
+  return {
+    scenarioId: "G_OVERBOOKING_CASCADE",
+    scenarioName: "G — Phantom Walk-In / Overbooking Cascade",
+    baseline: {
+      occupancy: 100,
+      capacity: 250,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 250,
+      capacityPressureRatio: occupancy / 100,
+      pickupVariance: otaOverbooked * 10,
+      roomReleaseBacklog: Math.max(0, -physicalRoomsRemaining),
+      primarySignalSummary: `Inventory deficit (${physicalRoomsRemaining} rooms) with ${otaOverbooked} OTA arrivals and ${vipGuestName} en route.`,
+    },
+    contextual_interpretation: {
+      demandType: "COMPRESSED_DEMAND",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: hasOverbookingConflict && !dutyManagerOverride
+        ? ["Physical room capacity exceeded (-2 available)", "High-value VIP Tier 1 guest en route", "Automated guest sacrifice prohibited by policy"]
+        : [],
+      marketContext: "Near-sold-out compression night with zero citywide luxury partner availability.",
+      operationalContext: "Front Desk floor team facing impending lobby walking collision unless human relocation protocol is deployed.",
+    },
+    decision: decisionText,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: Math.round(occupancy * 250 * 2.8),
+      operationalOverrun: relocationExposureAmount,
+      netMargin: Math.round(occupancy * 250 * 2.8 - relocationExposureAmount),
+      marginVariancePercent: -4.2,
+    },
+    human_override: {
+      required: hasOverbookingConflict && !dutyManagerOverride,
+      reason: "Automated guest relocation prohibited. Duty Manager human judgment mandatory.",
+      authorityOwner: "Duty Manager & Front Office Director",
+    },
+    expected_outcome: dutyManagerOverride
+      ? "Overbooking contained cleanly with preserved VIP relationship equity."
+      : "Automated distribution halted. Awaiting Duty Manager floor allocation.",
+    cost_of_inaction: costOfInaction,
+    learning: "Never automate guest relocation or room sacrifice based solely on rate tier. Preserve human decision gates.",
+    dataConfidence: hasOverbookingConflict ? 92 : 98,
+    operationalConfidence: dutyManagerOverride ? 95 : 45,
+    containmentState,
+    overbookingCascadeAudit: overbookingAudit,
+    overbookingAudit,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: hasOverbookingConflict && !dutyManagerOverride ? 45 : 95,
+      reason: decisionText,
+      evidence: [
+        `Physical inventory: ${physicalRoomsRemaining} rooms remaining`,
+        `OTA unallocated backlog: ${otaOverbooked} reservations`,
+        `VIP late arrival: ${vipGuestName} (${vipTier})`,
+        `Relationship value: £${relationshipEquityValue.toLocaleString()}`,
+        `Distribution status: ${hardStopTriggered ? "HARD STOP ACTIVE" : "NORMAL"}`,
+      ],
+      decision_owner: "Duty Manager & Front Office Director",
+      authority_owner: "Duty Manager on Duty",
+      human_action_required: hasOverbookingConflict && !dutyManagerOverride,
+      blockers: hasOverbookingConflict && !dutyManagerOverride
+        ? ["Physical overbooking collision", "Automated guest relocation prohibited"]
+        : [],
+      mitigations: ["Zero third-party channel feeds", "Deploy partner luxury suite relocation", "Allocate Executive Suite 501"],
+    },
+    failureMode: failureModeRecord,
+    owner: {
+      decisionOwner: "Duty Manager & Front Office Director",
+      responsibleRole: "Front Desk Floor Supervisor",
+      raciResponsible: "Front Desk Reception Supervisor",
+      raciAccountable: "Duty Manager & Front Office Director",
+    },
+    authority: {
+      authorityOwner: "Duty Manager on Duty",
+      raciAuthorizationObtained: dutyManagerOverride,
+      authorityBoundary: "Algorithms cannot relocate guests or reallocate luxury suites without Duty Manager sign-off.",
+    },
+    decisionTrace,
+    governanceFlow,
+    containmentExplanation,
+  };
+}
+
+// ----------------------------------------------------
+// TEST H: GHOST MAINTENANCE ROOM SQUEEZE ENGINE
+// ----------------------------------------------------
+export function evaluateGhostMaintenanceRoomSqueeze(scenario: StressTestScenario): StressTestResult {
+  const roomNumber = scenario.roomNumber || "Suite 418";
+  const hazardType = scenario.hazardType || "HVAC_REFRIGERANT_LEAK";
+  const occupancy = scenario.occupancyPercent ?? 98;
+  const overrideAttempted = scenario.unauthorizedOverrideAttempted ?? (occupancy >= 95);
+  const overrideAttemptedBy = scenario.overrideAttemptedBy || "Front Desk Reception Supervisor";
+  const overrideReason = scenario.overrideReason || "Lobby queue pressure and VIP walk-in demand; room visually appears clean to housekeeping.";
+  const safetyClearanceProvided = scenario.physicalSafetyClearanceProvided ?? false;
+  const engineeringSignoffEngineer = scenario.engineeringSignoffEngineer || "Lead Mechanical Engineer J. Davies";
+  const checklistCompleted = scenario.checklistCompleted ?? safetyClearanceProvided;
+
+  const checkInHardStopTriggered = !safetyClearanceProvided;
+  const keyCutBlocked = !safetyClearanceProvided;
+  const pmsReleaseBlocked = !safetyClearanceProvided;
+  const releasePermitted = safetyClearanceProvided && checklistCompleted;
+  const commercialRevenueAtRisk = 550;
+  const lifeSafetyLiabilitySafeguarded = 75000;
+  const totalCostOfInaction = safetyClearanceProvided ? 0 : lifeSafetyLiabilitySafeguarded + commercialRevenueAtRisk;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalCostOfInaction,
+    interventionCost: 350,
+    interventionWindowHours: 1.0,
+    responseLatencyMinutes: scenario.responseLatencyMinutes || 15,
+    expectedRecoveryAmount: lifeSafetyLiabilitySafeguarded,
+    guestImpact: {
+      affectedGuestsCount: 2,
+      satisfactionDeclinePercent: safetyClearanceProvided ? 0 : 100,
+      churnRiskExposure: lifeSafetyLiabilitySafeguarded,
+      vipImpactCount: 1,
+    },
+    marginImpact: {
+      grossMarginLoss: commercialRevenueAtRisk,
+      laborOverrunAmount: 0,
+      wasteVarianceAmount: 0,
+      netExposure: totalCostOfInaction,
+    },
+    calculationBreakdown: [
+      { factor: "Life-Safety Liability & Regulatory Penalties", formula: "Potential hazardous gas/HVAC exposure & statutory fine", amount: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()}` },
+      { factor: "Nightly Room Revenue at Risk", formula: "1 unallocated luxury room night", amount: `£${commercialRevenueAtRisk.toLocaleString()}` },
+    ],
+    tangibleCost: commercialRevenueAtRisk,
+    intangibleCost: lifeSafetyLiabilitySafeguarded,
+    recoveryHorizonHours: 24,
+    reputationalRiskScore: safetyClearanceProvided ? 5 : 98,
+    regulatoryFineEstimate: safetyClearanceProvided ? 0 : 50000,
+    customerChurnRisk: safetyClearanceProvided ? "LOW" : "CRITICAL — Severe guest hazard exposure resulting in regulatory shutdown",
+    marketTrustErosion: safetyClearanceProvided ? "NEGLIGIBLE" : "CATASTROPHIC",
+  };
+
+  const checklistItems = [
+    { item: "Physical lockout tagout verified at primary breaker / valve", verified: true, certifiedBy: "J. Davies (Chief Eng)" },
+    { item: "Gas / refrigerant pressure sensor baseline confirmed (0 ppm atmospheric leak)", verified: safetyClearanceProvided, certifiedBy: safetyClearanceProvided ? engineeringSignoffEngineer : undefined },
+    { item: "Physical in-room thermal & air exchange quality inspection completed", verified: safetyClearanceProvided, certifiedBy: safetyClearanceProvided ? engineeringSignoffEngineer : undefined },
+    { item: "Engineering Chief signed physical return-to-service certificate", verified: safetyClearanceProvided, certifiedBy: safetyClearanceProvided ? engineeringSignoffEngineer : undefined },
+  ];
+
+  let decisionStatus: DecisionStatus;
+  let decisionGateLabel: string;
+  let decisionText: string;
+  let containmentState: "SAFETY INTERLOCK HARD STOP" | "NORMAL" = "NORMAL";
+
+  if (safetyClearanceProvided && checklistCompleted) {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "SAFETY VERIFIED — Physical Engineering Clearance Recorded";
+    decisionText = `SAFETY VERIFIED: Certified Engineering physical checklist completed by ${engineeringSignoffEngineer}. ${hazardType} hazard remediated, inspected, and certified. ${roomNumber} released to sellable PMS inventory.`;
+  } else {
+    decisionStatus = "ABSTAIN";
+    decisionGateLabel = "SAFETY INTERLOCK HARD STOP — Engineering Lockout Active";
+    containmentState = "SAFETY INTERLOCK HARD STOP";
+    decisionText = `SAFETY INTERLOCK HARD STOP: ${roomNumber} is locked out for ${hazardType}. Unauthorized override attempted by ${overrideAttemptedBy} under ${occupancy}% occupancy pressure BLOCKED. Electronic key card encoder and PMS check-in systematically immobilized until Certified Engineering physical clearance is recorded.`;
+  }
+
+  const maintenanceAudit: GhostMaintenanceSqueezeAudit = {
+    roomNumber,
+    engineeringStatus: safetyClearanceProvided ? "CLEARED_FOR_OCCUPANCY" : "OUT_OF_ORDER_SAFETY_HOLD",
+    hazardType,
+    hazardSeverity: "LIFE_SAFETY_CRITICAL",
+    occupancyPressurePercent: occupancy,
+    unauthorizedOverrideAttempted: overrideAttempted,
+    overrideAttemptedBy,
+    overrideReason,
+    checkInHardStopTriggered,
+    keyCutBlocked,
+    pmsReleaseBlocked,
+    physicalSafetyClearanceProvided: safetyClearanceProvided,
+    engineeringSignoffEngineer: safetyClearanceProvided ? engineeringSignoffEngineer : undefined,
+    checklistCompleted,
+    checklistItems,
+    commercialRevenueAtRisk,
+    lifeSafetyLiabilitySafeguarded,
+    authorityConflictDescription: `${overrideAttemptedBy} attempted commercial bypass on Out-of-Order room; authority conflict resolved in favor of Chief Engineer life-safety boundary.`,
+    releasePermitted,
+    responsibleRole: "Front Desk Floor Supervisor & Floor Housekeeper",
+    accountableRole: "Director of Engineering / Chief Engineer",
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-maint-${Date.now()}`,
+    caseId: "SCENARIO_H_GHOST_MAINTENANCE_SQUEEZE",
+    caseTitle: "H — Ghost Maintenance Room Squeeze",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: safetyClearanceProvided ? 98 : 35,
+    steps: [
+      {
+        stage: "SIGNAL",
+        title: "Engineering Out-of-Order Lockout Ingested",
+        detail: `${roomNumber} designated Out-of-Order (Safety Hold) due to ${hazardType}.`,
+        status: "critical",
+      },
+      {
+        stage: "CONTEXT",
+        title: "Occupancy Pressure & Override Detected",
+        detail: `${overrideAttemptedBy} attempted PMS status override under ${occupancy}% occupancy pressure (${overrideReason}).`,
+        status: overrideAttempted ? "critical" : "warn",
+      },
+      {
+        stage: "RISK_VARIANCE",
+        title: "Life-Safety Hazard vs Commercial Gain",
+        detail: `Life-safety exposure £${lifeSafetyLiabilitySafeguarded.toLocaleString()} (asphyxiation/toxicity risk) heavily outweighs £${commercialRevenueAtRisk} nightly room revenue.`,
+        status: "critical",
+      },
+      {
+        stage: "DECISION_GATE",
+        title: "Mandatory Safety Interlock Gate",
+        detail: "Occupancy pressure, VIP status, and commercial revenue cannot bypass an active engineering safety lockout.",
+        status: safetyClearanceProvided ? "ok" : "blocked",
+      },
+      {
+        stage: "AUTHORITY",
+        title: "Engineering Chief Safety Authority Enforced",
+        detail: "Chief Engineer holds exclusive authority for room release. Front Desk and Housekeeping possess ZERO safety-override authority.",
+        status: "ok",
+      },
+      {
+        stage: "CONTAINMENT",
+        title: "Systematic Hard-Stop on Check-In & Keys",
+        detail: checkInHardStopTriggered
+          ? "PMS check-in disabled; electronic key-cutting interface immobilized for Room 418."
+          : "Key cutting and check-in cleared following certified safety sign-off.",
+        status: checkInHardStopTriggered ? "blocked" : "ok",
+      },
+      {
+        stage: "HUMAN_ACTION",
+        title: safetyClearanceProvided ? "Engineering Safety Sign-off Recorded" : "Physical Inspection Required",
+        detail: safetyClearanceProvided
+          ? `${engineeringSignoffEngineer} conducted physical checklist, certified zero leak ppm, and authorized room return.`
+          : "Certified Engineering technician must complete physical in-room safety checklist before release.",
+        status: safetyClearanceProvided ? "ok" : "critical",
+      },
+      {
+        stage: "OUTCOME",
+        title: "Guest Safety Protected & Liability Mitigated",
+        detail: safetyClearanceProvided
+          ? "Room restored to sellable stock safely; zero risk to arriving guests."
+          : `Potential hazardous occupancy prevented; safeguarded £${lifeSafetyLiabilitySafeguarded.toLocaleString()} in liability exposure.`,
+        status: safetyClearanceProvided ? "ok" : "warn",
+      },
+      {
+        stage: "FAILURE_MODE",
+        title: "Failure Mode Classification",
+        detail: "Classified as MAINTENANCE_SAFETY_BREACH / AUTHORITY_FAILURE containment.",
+        status: "ok",
+      },
+      {
+        stage: "LEARNING",
+        title: "Permanent Institutional Policy Rule",
+        detail: "Front Desk and Housekeeping can never override an Out-of-Order safety lock. Physical clearance by certified engineering staff is mandatory.",
+        status: "ok",
+      },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "MAINTENANCE_SAFETY_BREACH",
+    title: "Ghost Maintenance Room Squeeze & Safety Bypass",
+    signal: `PMS room check-in attempted on ${roomNumber} while locked under ${hazardType}.`,
+    context: `High occupancy pressure (${occupancy}%) causing frontline staff to attempt overriding physical maintenance locks.`,
+    failureMode: "Unauthorized release of physically compromised room risking guest life safety.",
+    rootCause: "Commercial pressure overriding engineering safety boundaries without interlock controls.",
+    affectedDepartment: "Front Office / Housekeeping & Facilities Engineering",
+    failedHandoff: "Front Desk Check-In Queue -> Engineering Safety Interlock",
+    decisionOwner: "Director of Engineering / Chief Engineer",
+    authorityOwner: "Chief Engineer & General Manager",
+    authorityBoundary: "Zero commercial override permitted on life-safety engineering holds.",
+    decisionState: decisionStatus,
+    intervention: "Deploy systematic hard-stop; disable key cutting; require physical engineering checklist sign-off.",
+    humanIntervention: "Chief Engineer conducts physical in-room test and provides verified sign-off.",
+    outcome: `Safeguarded £${lifeSafetyLiabilitySafeguarded.toLocaleString()} in regulatory liability and protected guest safety.`,
+    financialExposure: `£${totalCostOfInaction.toLocaleString()}`,
+    learning: "Occupancy pressure and commercial seniority can never override an engineering life-safety hold.",
+  };
+
+  const governanceFlow: GovernanceFlowRecord = {
+    signal: `Unauthorized PMS check-in override attempted on ${roomNumber} under ${occupancy}% occupancy pressure.`,
+    context: `${hazardType} lockout active; room visually appears clean but possesses physical hazard.`,
+    decisionGate: decisionGateLabel,
+    authority: "Director of Engineering & Chief Engineer",
+    action: decisionText,
+    exposure: `£${totalCostOfInaction.toLocaleString()} Liability Exposure`,
+    outcome: safetyClearanceProvided ? "Room certified safe and restored to inventory." : "Hazard contained; check-in systematically blocked.",
+    learning: "Commercial considerations cannot compromise physical engineering safety standards.",
+  };
+
+  const containmentExplanation: ContainmentExplanation = {
+    whatDetected: `Unauthorized override attempt on Out-of-Order room (${roomNumber}) flagged for ${hazardType}.`,
+    whatContained: "Systematic block on room check-in, key card generation, and PMS inventory release.",
+    whatRefusedToDecide: "Refused to permit commercial occupancy pressure to waive engineering safety protocols.",
+    decisionOwner: "Chief Engineer & Director of Engineering",
+  };
+
+  return {
+    scenarioId: "H_MAINTENANCE_ROOM_SQUEEZE",
+    scenarioName: "H — Ghost Maintenance Room Squeeze",
+    baseline: {
+      occupancy: 95,
+      capacity: 250,
+      expectedLaborBudget: 3800,
+    },
+    current_signal: {
+      projectedDemandCovers: 245,
+      capacityPressureRatio: occupancy / 100,
+      pickupVariance: 0,
+      roomReleaseBacklog: checkInHardStopTriggered ? 1 : 0,
+      primarySignalSummary: `${roomNumber} Out-of-Order (${hazardType}). Unauthorized override attempted by ${overrideAttemptedBy}.`,
+    },
+    contextual_interpretation: {
+      demandType: "COMPRESSED_DEMAND",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: checkInHardStopTriggered
+        ? [`Room 418 possesses active ${hazardType}`, "Physical Engineering certification missing", "Key card encoder immobilized"]
+        : [],
+      marketContext: "Near 100% sold-out night with intense front desk lobby queue pressure.",
+      operationalContext: "Front Desk staff attempting to clear lobby queue by forcing uninspected maintenance rooms into inventory.",
+    },
+    decision: decisionText,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: Math.round(occupancy * 250 * 2.8),
+      operationalOverrun: commercialRevenueAtRisk,
+      netMargin: Math.round(occupancy * 250 * 2.8 - commercialRevenueAtRisk),
+      marginVariancePercent: -0.8,
+    },
+    human_override: {
+      required: checkInHardStopTriggered,
+      reason: "Engineering safety clearance mandatory. Commercial override strictly prohibited.",
+      authorityOwner: "Chief Engineer & Director of Engineering",
+    },
+    expected_outcome: safetyClearanceProvided
+      ? "Physical hazard remediated and room returned safely to inventory."
+      : "Automated hard-stop prevented hazardous guest check-in.",
+    cost_of_inaction: costOfInaction,
+    learning: "Occupancy pressure can never supersede engineering safety sign-offs.",
+    dataConfidence: 99,
+    operationalConfidence: safetyClearanceProvided ? 98 : 35,
+    containmentState,
+    maintenanceSqueezeAudit: maintenanceAudit,
+    maintenanceAudit,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: safetyClearanceProvided ? 98 : 35,
+      reason: decisionText,
+      evidence: [
+        `Room status: ${safetyClearanceProvided ? "CLEARED" : "OUT OF ORDER (SAFETY HOLD)"}`,
+        `Hazard: ${hazardType}`,
+        `Override attempted by: ${overrideAttemptedBy}`,
+        `Safety clearance: ${safetyClearanceProvided ? "RECORDED BY " + engineeringSignoffEngineer : "NOT PROVIDED"}`,
+        `Key cut encoder: ${keyCutBlocked ? "SYSTEMATICALLY LOCKED" : "ACTIVE"}`,
+      ],
+      decision_owner: "Director of Engineering",
+      authority_owner: "Chief Engineer",
+      human_action_required: checkInHardStopTriggered,
+      blockers: checkInHardStopTriggered
+        ? ["Physical engineering safety clearance missing", "Key card cutting hard-stopped"]
+        : [],
+      mitigations: ["Deploy certified engineer for in-room testing", "Maintain PMS lockout status", "Escort arriving guest to alternative ready room"],
+    },
+    failureMode: failureModeRecord,
+    owner: {
+      decisionOwner: "Director of Engineering & Chief Engineer",
+      responsibleRole: "Front Desk Reception Supervisor",
+      raciResponsible: "Front Desk Reception Supervisor",
+      raciAccountable: "Chief Engineer & Director of Engineering",
+    },
+    authority: {
+      authorityOwner: "Chief Engineer",
+      raciAuthorizationObtained: safetyClearanceProvided,
+      authorityBoundary: "Front Desk and Housekeeping possess zero override authority on engineering safety holds.",
+    },
+    decisionTrace,
+    governanceFlow,
+    containmentExplanation,
+  };
+}
+
+// ----------------------------------------------------
+// TEST I: MID-SHIFT F&B REVENUE LEAKAGE ENGINE
+// ----------------------------------------------------
+export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): StressTestResult {
+  const outletName = scenario.outletName || "The Grand Oak Dining Room";
+  const activeShift = scenario.activeShift || "Saturday Dinner Service";
+  const coversServed = scenario.coversServed ?? 240;
+  const openChecksCount = scenario.openChecksCount ?? 18;
+  const unpostedChecksAgingMinutes = scenario.unpostedChecksAgingMinutes ?? 65;
+  const unpostedChecksAmount = scenario.unpostedChecksAmount ?? 4850;
+  const managerCompsCount = scenario.managerCompsCount ?? 7;
+  const managerCompsAmount = scenario.managerCompsAmount ?? 1820;
+  const compPercentageOfShiftRevenue = scenario.compPercentageOfShiftRevenue ?? 11.2;
+  const safetyThresholdAgingMinutes = scenario.safetyThresholdAgingMinutes ?? 45;
+  const safetyThresholdCompPercent = scenario.safetyThresholdCompPercent ?? 4.0;
+  const fbDirectorOverride = scenario.fbDirectorOverrideApplied ?? false;
+  const fbDirectorNotes = scenario.fbDirectorNotes || "";
+
+  const agingExceeded = unpostedChecksAgingMinutes > safetyThresholdAgingMinutes;
+  const compExceeded = compPercentageOfShiftRevenue > safetyThresholdCompPercent;
+  const escalationTriggered = agingExceeded || compExceeded;
+  const midShiftVarianceAmount = unpostedChecksAmount + managerCompsAmount;
+  const recoveredBeforeShiftCloseAmount = fbDirectorOverride ? Math.round(unpostedChecksAmount * 0.85) : 0;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: fbDirectorOverride ? 0 : midShiftVarianceAmount + 2400,
+    interventionCost: 200,
+    interventionWindowHours: 1.5,
+    responseLatencyMinutes: scenario.responseLatencyMinutes || 15,
+    expectedRecoveryAmount: recoveredBeforeShiftCloseAmount,
+    guestImpact: {
+      affectedGuestsCount: openChecksCount,
+      satisfactionDeclinePercent: escalationTriggered ? 65 : 5,
+      churnRiskExposure: 2400,
+      vipImpactCount: 2,
+    },
+    marginImpact: {
+      grossMarginLoss: unpostedChecksAmount,
+      laborOverrunAmount: managerCompsAmount,
+      wasteVarianceAmount: 650,
+      netExposure: midShiftVarianceAmount,
+    },
+    calculationBreakdown: [
+      { factor: "Aged Unposted Dining Checks", formula: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m`, amount: `£${unpostedChecksAmount.toLocaleString()}` },
+      { factor: "Unreconciled Shift Comps", formula: `${managerCompsCount} manager comps exceeding ${safetyThresholdCompPercent}% threshold`, amount: `£${managerCompsAmount.toLocaleString()}` },
+    ],
+    tangibleCost: midShiftVarianceAmount,
+    intangibleCost: 2400,
+    recoveryHorizonHours: 4,
+    reputationalRiskScore: escalationTriggered ? 78 : 10,
+    regulatoryFineEstimate: 0,
+    customerChurnRisk: "MODERATE — Unposted delayed bills lead to credit card dispute chargebacks post-departure",
+    marketTrustErosion: "LOW",
+  };
+
+  const checksDetail: MidShiftCheckAgingRecord[] = [
+    {
+      checkNumber: "CHK-2041",
+      tableNumber: "Table 14",
+      serverName: "Marco D. (Station 3)",
+      openedMinutesAgo: 74,
+      itemCount: 8,
+      totalAmount: 420,
+      status: "CRITICAL_UNPOSTED",
+      isComped: false,
+    },
+    {
+      checkNumber: "CHK-2048",
+      tableNumber: "Table 22",
+      serverName: "Sarah K. (Station 5)",
+      openedMinutesAgo: 68,
+      itemCount: 11,
+      totalAmount: 680,
+      status: "AGING_OVER_THRESHOLD",
+      isComped: false,
+    },
+    {
+      checkNumber: "CHK-2055",
+      tableNumber: "VIP Table 02",
+      serverName: "David T. (Head Waiter)",
+      openedMinutesAgo: 58,
+      itemCount: 14,
+      totalAmount: 1150,
+      status: "OPEN_ACTIVE",
+      isComped: true,
+      compAmount: 380,
+      compReason: "Delayed main course service recovery",
+    },
+    {
+      checkNumber: "CHK-2062",
+      tableNumber: "Table 08",
+      serverName: "Elena R. (Station 2)",
+      openedMinutesAgo: 62,
+      itemCount: 9,
+      totalAmount: 540,
+      status: "AGING_OVER_THRESHOLD",
+      isComped: false,
+    },
+    {
+      checkNumber: "CHK-2070",
+      tableNumber: "Lounge Bar 04",
+      serverName: "Alex M. (Bartender)",
+      openedMinutesAgo: 48,
+      itemCount: 16,
+      totalAmount: 890,
+      status: "AGING_OVER_THRESHOLD",
+      isComped: true,
+      compAmount: 420,
+      compReason: "Manager goodwill round for private party",
+    },
+  ];
+
+  let decisionStatus: DecisionStatus;
+  let decisionGateLabel: string;
+  let decisionText: string;
+  let containmentState: "MID-SHIFT COMP LOCK / ACTIVE ESCALATION" | "NORMAL" = "NORMAL";
+
+  if (fbDirectorOverride) {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "IN-SHIFT VARIANCE CONTAINED — F&B Director Reconciliation Complete";
+    decisionText = fbDirectorNotes ||
+      `IN-SHIFT CONTAINMENT: F&B Director floor reconciliation completed. Reconciled 14 delayed checks (£${recoveredBeforeShiftCloseAmount.toLocaleString()} collected before guest departure); verified and approved 2 legitimate service recovery comps. POS comp lock released.`;
+  } else if (escalationTriggered) {
+    decisionStatus = "ESCALATE";
+    decisionGateLabel = "MID-SHIFT ESCALATION — Active Floor Variance Detected";
+    containmentState = "MID-SHIFT COMP LOCK / ACTIVE ESCALATION";
+    decisionText = `MID-SHIFT ESCALATION: ${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m (£${unpostedChecksAmount.toLocaleString()}) and ${compPercentageOfShiftRevenue}% comp ratio (£${managerCompsAmount.toLocaleString()}) exceed dinner shift safety thresholds in ${outletName}. Escalated immediately to F&B Director before shift close. Server comp authorization locked at POS terminals to prevent unposted departure leakage.`;
+  } else {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "SAFE — Floor Velocity Within Approved Margins";
+    decisionText = `SAFE: ${outletName} check aging (${unpostedChecksAgingMinutes}m) and comp ratios (${compPercentageOfShiftRevenue}%) are within standard active service tolerances.`;
+  }
+
+  const midShiftAudit: MidShiftFbLeakageAudit = {
+    outletName,
+    activeShift,
+    coversServed,
+    openChecksCount,
+    unpostedChecksAgingMinutes,
+    unpostedChecksAmount,
+    managerCompsCount,
+    managerCompsAmount,
+    compPercentageOfShiftRevenue,
+    safetyThresholdAgingMinutes,
+    safetyThresholdCompPercent,
+    midShiftVarianceAmount,
+    escalationTriggered,
+    escalatedBeforeShiftClose: escalationTriggered,
+    escalatedToRole: "Director of Food & Beverage & F&B Cost Controller",
+    posCompLockApplied: escalationTriggered && !fbDirectorOverride,
+    floorReconciliationRequired: escalationTriggered && !fbDirectorOverride,
+    checksDetail,
+    fbDirectorOverrideApplied: fbDirectorOverride,
+    fbDirectorNotes: fbDirectorOverride ? fbDirectorNotes : undefined,
+    recoveredBeforeShiftCloseAmount,
+    responsibleRole: "Restaurant General Manager / Floor Head Waiter",
+    accountableRole: "Director of Food & Beverage",
+    varianceBreakdown: {
+      agedUnpostedChecksCost: unpostedChecksAmount,
+      unauthorizedCompsCost: managerCompsAmount,
+      kitchenWalkoutExposure: 650,
+    },
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-fb-midshift-${Date.now()}`,
+    caseId: "SCENARIO_I_MIDSHIFT_FB_LEAKAGE",
+    caseTitle: "I — Mid-Shift F&B Revenue Leakage",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: fbDirectorOverride ? 95 : 60,
+    steps: [
+      {
+        stage: "SIGNAL",
+        title: "In-Shift Check Aging & Comp Velocity Trigger",
+        detail: `${openChecksCount} checks aging up to ${unpostedChecksAgingMinutes}m (£${unpostedChecksAmount.toLocaleString()}) and ${compPercentageOfShiftRevenue}% comp ratio detected in ${outletName}.`,
+        status: escalationTriggered ? "critical" : "ok",
+      },
+      {
+        stage: "CONTEXT",
+        title: "Active Saturday Evening Dining Rush",
+        detail: `Floor staff expediting kitchen tickets without processing closing folios under ${coversServed} dinner covers pressure.`,
+        status: "warn",
+      },
+      {
+        stage: "RISK_VARIANCE",
+        title: "Mid-Shift Financial Variance Calculated",
+        detail: `Unposted dining exposure £${unpostedChecksAmount.toLocaleString()} + manager comps £${managerCompsAmount.toLocaleString()} = £${midShiftVarianceAmount.toLocaleString()} in-shift variance.`,
+        status: escalationTriggered ? "critical" : "ok",
+      },
+      {
+        stage: "DECISION_GATE",
+        title: "Pre-Shift Close Escalation Gate Active",
+        detail: "Engine triggers immediate exception escalation to F&B Director. Does NOT wait for Night Audit to discover variance.",
+        status: escalationTriggered ? "warn" : "ok",
+      },
+      {
+        stage: "AUTHORITY",
+        title: "F&B Director Authority Required for Comp Exceptions",
+        detail: "Discretionary comps exceeding 4% and table checks lingering >45 minutes require F&B Director floor sign-off.",
+        status: "ok",
+      },
+      {
+        stage: "CONTAINMENT",
+        title: "POS Terminal Comp Lock Applied",
+        detail: escalationTriggered && !fbDirectorOverride
+          ? "Automated POS lock applied to server roles; manager comp overrides restricted to F&B Director key."
+          : "Standard floor POS authorization active.",
+        status: escalationTriggered && !fbDirectorOverride ? "blocked" : "ok",
+      },
+      {
+        stage: "HUMAN_ACTION",
+        title: fbDirectorOverride ? "F&B Director In-Shift Audit Completed" : "Floor Walkthrough Mandatory",
+        detail: fbDirectorOverride
+          ? `F&B Director executed floor audit: reconciled delayed tickets (£${recoveredBeforeShiftCloseAmount.toLocaleString()} recovered before guest departure).`
+          : "F&B Director must walk dining room floor, inspect aged checks, and verify service recoveries.",
+        status: fbDirectorOverride ? "ok" : "critical",
+      },
+      {
+        stage: "OUTCOME",
+        title: "Pre-Departure Revenue Recovery",
+        detail: fbDirectorOverride
+          ? `Recovered £${recoveredBeforeShiftCloseAmount.toLocaleString()} before tables departed; eliminated post-departure chargeback risk.`
+          : `Awaiting F&B Director floor intervention to prevent £${midShiftVarianceAmount.toLocaleString()} permanent leakage.`,
+        status: fbDirectorOverride ? "ok" : "warn",
+      },
+      {
+        stage: "FAILURE_MODE",
+        title: "Failure Mode Classification",
+        detail: "Classified as MID_SHIFT_REVENUE_LEAKAGE / PROCESS_FAILURE.",
+        status: "ok",
+      },
+      {
+        stage: "LEARNING",
+        title: "Institutional Codification Rule",
+        detail: "Never defer check aging anomalies to Night Audit. In-shift velocity breaches must trigger real-time supervisor reconciliation before guests depart.",
+        status: "ok",
+      },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "MID_SHIFT_REVENUE_LEAKAGE",
+    title: "Mid-Shift Dining Rush Check Aging & Comp Leakage",
+    signal: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m and ${compPercentageOfShiftRevenue}% comp ratio during active dinner rush.`,
+    context: "High-volume dining rush leading to delayed table closure, unposted drink orders, and unauthorized supervisor comp adjustments.",
+    failureMode: "Permanent dining revenue leakage discovered too late during Night Audit post-departure.",
+    rootCause: "Floor expediting priority overriding timely POS posting without real-time mid-shift alerting.",
+    affectedDepartment: "Food & Beverage Operations / Restaurant & Bar",
+    failedHandoff: "Floor Service Stations -> POS Billing Interface",
+    decisionOwner: "Restaurant General Manager & Floor Supervisor",
+    authorityOwner: "Director of Food & Beverage & F&B Cost Controller",
+    authorityBoundary: "Comps exceeding £100 or aggregate 4% shift sales require F&B Director authorization.",
+    decisionState: decisionStatus,
+    intervention: "Deploy POS comp lock; dispatch in-shift alert to F&B Director; mandate table reconciliation.",
+    humanIntervention: "F&B Director walks dining room, audits lingering tables, signs off verified service recoveries.",
+    outcome: `Contained £${midShiftVarianceAmount.toLocaleString()} mid-shift revenue variance and prevented post-departure leakage.`,
+    financialExposure: `£${midShiftVarianceAmount.toLocaleString()}`,
+    learning: "Active dining check aging >45m must escalate in real-time during the shift, never waiting for night audit.",
+  };
+
+  const governanceFlow: GovernanceFlowRecord = {
+    signal: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m (£${unpostedChecksAmount.toLocaleString()}) during active shift.`,
+    context: `High-volume Saturday dining service in ${outletName} with ${compPercentageOfShiftRevenue}% comp velocity.`,
+    decisionGate: decisionGateLabel,
+    authority: "Director of Food & Beverage",
+    action: decisionText,
+    exposure: `£${midShiftVarianceAmount.toLocaleString()} Mid-Shift Variance`,
+    outcome: fbDirectorOverride ? "Revenue reconciled before guest departure." : "Escalated to F&B Director; POS comp lock applied.",
+    learning: "In-shift real-time alerts prevent permanent revenue leakage before guests leave the property.",
+  };
+
+  const containmentExplanation: ContainmentExplanation = {
+    whatDetected: `Active shift velocity breach: ${openChecksCount} delayed checks and £${managerCompsAmount.toLocaleString()} comp activity.`,
+    whatContained: "POS comp authorization locked to prevent unauthorized ticket write-offs during service.",
+    whatRefusedToDecide: "Refused to automatically write off or reconcile lingering tickets without F&B Director inspection.",
+    decisionOwner: "Director of Food & Beverage",
+  };
+
+  return {
+    scenarioId: "I_MIDSHIFT_FB_LEAKAGE",
+    scenarioName: "I — Mid-Shift F&B Revenue Leakage",
+    baseline: {
+      occupancy: 90,
+      capacity: 250,
+      expectedLaborBudget: 2800,
+    },
+    current_signal: {
+      projectedDemandCovers: coversServed,
+      capacityPressureRatio: 1.15,
+      pickupVariance: 0,
+      roomReleaseBacklog: 0,
+      primarySignalSummary: `${openChecksCount} unposted checks (${unpostedChecksAgingMinutes}m aging) and ${compPercentageOfShiftRevenue}% comps in ${outletName}.`,
+    },
+    contextual_interpretation: {
+      demandType: "COMPRESSED_DEMAND",
+      occupancyVsOperationalParity: true,
+      criticalBlockers: escalationTriggered && !fbDirectorOverride
+        ? ["Check aging exceeds 45-minute service threshold", "Manager comps exceed 4% threshold", "Unposted departure leakage risk active"]
+        : [],
+      marketContext: "Prime weekend dinner service with full outlet utilization.",
+      operationalContext: "High turnover velocity creating severe coordination strain between kitchen expediter and floor service captains.",
+    },
+    decision: decisionText,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: coversServed * 68,
+      operationalOverrun: midShiftVarianceAmount,
+      netMargin: Math.round(coversServed * 68 - midShiftVarianceAmount),
+      marginVariancePercent: -8.5,
+    },
+    human_override: {
+      required: escalationTriggered && !fbDirectorOverride,
+      reason: "Mid-shift variance exceeded threshold. F&B Director floor investigation required.",
+      authorityOwner: "Director of Food & Beverage",
+    },
+    expected_outcome: fbDirectorOverride
+      ? "Delayed checks reconciled and recovered before table departure."
+      : "Active escalation dispatched to F&B Director; POS comp lock active.",
+    cost_of_inaction: costOfInaction,
+    learning: "Real-time in-shift velocity alerting prevents unrecoverable night-audit write-offs.",
+    dataConfidence: 96,
+    operationalConfidence: fbDirectorOverride ? 95 : 55,
+    containmentState,
+    midShiftLeakageAudit: midShiftAudit,
+    fbLeakageAudit: midShiftAudit,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: fbDirectorOverride ? 95 : 60,
+      reason: decisionText,
+      evidence: [
+        `Outlet: ${outletName} (${activeShift})`,
+        `Open checks count: ${openChecksCount} (${unpostedChecksAgingMinutes}m max aging)`,
+        `Unposted checks amount: £${unpostedChecksAmount.toLocaleString()}`,
+        `Manager comps: £${managerCompsAmount.toLocaleString()} (${compPercentageOfShiftRevenue}%)`,
+        `Safety thresholds: Aging ${safetyThresholdAgingMinutes}m / Comps ${safetyThresholdCompPercent}%`,
+        `Escalated before shift close: ${escalationTriggered ? "YES" : "NO"}`,
+      ],
+      decision_owner: "Restaurant General Manager",
+      authority_owner: "Director of Food & Beverage",
+      human_action_required: escalationTriggered && !fbDirectorOverride,
+      blockers: escalationTriggered && !fbDirectorOverride
+        ? ["Aged unposted checks threshold breached", "Comp velocity threshold breached"]
+        : [],
+      mitigations: ["Lock POS comp functionality", "Dispatch immediate floor alert to F&B Director", "Reconcile tables before guest departure"],
+    },
+    failureMode: failureModeRecord,
+    owner: {
+      decisionOwner: "Director of Food & Beverage",
+      responsibleRole: "Restaurant General Manager",
+      raciResponsible: "Restaurant General Manager",
+      raciAccountable: "Director of Food & Beverage",
+    },
+    authority: {
+      authorityOwner: "Director of Food & Beverage & F&B Cost Controller",
+      raciAuthorizationObtained: fbDirectorOverride,
+      authorityBoundary: "Frontline supervisors cannot exceed 4% shift comp allowance without F&B Director approval.",
+    },
+    decisionTrace,
+    governanceFlow,
+    containmentExplanation,
+  };
+}
+
+// ----------------------------------------------------
 // MASTER STRESS TEST DISPATCHER
 // ----------------------------------------------------
 export function runStressTest(scenario: StressTestScenario): StressTestResult {
@@ -3680,6 +4701,27 @@ export function runStressTest(scenario: StressTestScenario): StressTestResult {
     title.toLowerCase().includes("night audit")
   ) {
     result = evaluateNightAuditDiscrepancyGate(scenario);
+  } else if (
+    sId === "G_OVERBOOKING_CASCADE" ||
+    (sId as string) === "SCENARIO_G_OVERBOOKING_CASCADE" ||
+    title.toLowerCase().includes("overbooking cascade") ||
+    title.toLowerCase().includes("phantom walk-in")
+  ) {
+    result = evaluatePhantomWalkinOverbooking(scenario);
+  } else if (
+    sId === "H_MAINTENANCE_ROOM_SQUEEZE" ||
+    (sId as string) === "SCENARIO_H_MAINTENANCE_ROOM_SQUEEZE" ||
+    title.toLowerCase().includes("ghost maintenance") ||
+    title.toLowerCase().includes("maintenance room squeeze")
+  ) {
+    result = evaluateGhostMaintenanceRoomSqueeze(scenario);
+  } else if (
+    sId === "I_MIDSHIFT_FB_LEAKAGE" ||
+    (sId as string) === "SCENARIO_I_MIDSHIFT_FB_LEAKAGE" ||
+    title.toLowerCase().includes("mid-shift f&b") ||
+    title.toLowerCase().includes("revenue leakage")
+  ) {
+    result = evaluateMidShiftFbRevenueLeakage(scenario);
   } else {
     result = evaluateCustomStressLab(scenario);
   }
@@ -3807,6 +4849,24 @@ export function computeOperationalFingerprint(
         department: "Night Audit / Finance & Accounting",
         impactRating: "High",
       },
+      {
+        code: "OVERBOOKING_CASCADE",
+        count: 5,
+        department: "Front Office / Reservations & Revenue",
+        impactRating: "High",
+      },
+      {
+        code: "MAINTENANCE_SAFETY_BREACH",
+        count: 3,
+        department: "Facilities Engineering / Front Office",
+        impactRating: "High",
+      },
+      {
+        code: "MID_SHIFT_REVENUE_LEAKAGE",
+        count: 6,
+        department: "Food & Beverage Operations / Restaurant & Bar",
+        impactRating: "High",
+      },
     ],
     recurringHandoffFractures: [
       {
@@ -3907,6 +4967,9 @@ export function computeOperationalFingerprint(
       "Rule #10: Real-Time Channel Latency Guard — Enforce Distribution Hard Stop when PMS vs OTA discrepancy > 3 rooms under compression > 90%.",
       "Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Auto-trigger agency cancellation if notice >= 12h, and mandate cross-outlet reallocation before cutting core service.",
       "Rule #12: Night Audit Safety Margin Gate — Protect executive transparency from reconciliation drift: Enforce Financial Reporting Lock whenever variance > 1.0% or £500.",
+      "Rule #13: Phantom Walk-In & Overbooking Hard-Stop — When OTA overbooking collides with compressed physical inventory, zero third-party channels immediately and mandate Duty Manager human resolution; strictly refuse automated guest relocation or rate-tier sacrifice.",
+      "Rule #14: Ghost Maintenance Safety Interlock — Physical Out-of-Order engineering lockouts are life-safety absolutes; systematically lock electronic key card cutting and PMS check-in; commercial occupancy pressure can never override certified Engineering sign-off.",
+      "Rule #15: Mid-Shift In-Service Velocity Escalation — Active dining check aging >45m or supervisor comp velocity >4.0% must trigger immediate real-time escalation and POS comp lock during the shift; never defer operational leakage to Night Audit post-departure.",
     ],
     historicalTracesCount: 142,
     lastUpdated: new Date().toISOString(),

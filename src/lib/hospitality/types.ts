@@ -27,7 +27,10 @@ export type FailureModeCode =
   | "PREMATURE_AUTOMATION"
   | "PHANTOM_INVENTORY"
   | "LABOR_OVERRUN_RISK"
-  | "FINANCIAL_RECONCILIATION_LOCK";
+  | "FINANCIAL_RECONCILIATION_LOCK"
+  | "OVERBOOKING_CASCADE"
+  | "MAINTENANCE_SAFETY_BREACH"
+  | "MID_SHIFT_REVENUE_LEAKAGE";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -64,7 +67,10 @@ export interface DecisionTraceStep {
     | "OUTCOME"
     | "FAILURE_MODE"
     | "FEEDBACK"
-    | "LEARNING";
+    | "LEARNING"
+    | "RISK_VARIANCE"
+    | "CONTAINMENT"
+    | "HUMAN_ACTION";
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
@@ -149,6 +155,13 @@ export interface CostOfInaction {
     formula: string;
     amount: string;
   }>;
+  tangibleCost?: number;
+  intangibleCost?: number;
+  recoveryHorizonHours?: number;
+  reputationalRiskScore?: number;
+  regulatoryFineEstimate?: number;
+  customerChurnRisk?: string;
+  marketTrustErosion?: string;
 }
 
 export interface OperationalFingerprint {
@@ -258,6 +271,9 @@ export type StressScenarioId =
   | "D_PHANTOM_INVENTORY"
   | "E_BANQUET_CANCELLATION"
   | "F_NIGHT_AUDIT_GATE"
+  | "G_OVERBOOKING_CASCADE"
+  | "H_MAINTENANCE_ROOM_SQUEEZE"
+  | "I_MIDSHIFT_FB_LEAKAGE"
   | "CUSTOM";
 
 export type VipExceptionType =
@@ -536,6 +552,119 @@ export interface NightAuditDiscrepancyAudit {
   auditChecklist?: string[];
 }
 
+// TEST G: Phantom Walk-In / Overbooking Cascade Types
+export interface AlternativeRelocationOption {
+  hotelName: string;
+  roomType: string;
+  contractRate: number;
+  availableRooms: number;
+  distanceKm: number;
+  transportIncluded: boolean;
+  vipSuitability: "HIGH" | "MEDIUM" | "UNSUITABLE";
+}
+
+export interface OverbookingCascadeAudit {
+  pmsCommittedPercent: number;
+  physicalRoomsAvailable: number;
+  otaInflowBacklog: number;
+  unallocatedReservationsCount: number;
+  vipArrivalEnRoute: boolean;
+  vipGuestName: string;
+  vipTier: string;
+  vipLifetimeStays: number;
+  relationshipEquityValue: number;
+  distributionHardStopActive: boolean;
+  automatedDistributionZeroed: boolean;
+  automatedGuestDecisionsRefused: boolean;
+  refusedAutomatedActions: string[];
+  mandatoryHumanGateActive: boolean;
+  availableAlternatives: AlternativeRelocationOption[];
+  relocationExposureAmount: number;
+  commercialWalkFines: number;
+  safeguardedRelationshipValue: number;
+  dutyManagerResolutionStatus: "PENDING_DUTY_MANAGER" | "DUTY_MANAGER_RESOLVED" | "AUTO_CONTAINED";
+  dutyManagerDecision?: {
+    action: "PARTNER_HOTEL_TRANSFER" | "EXECUTIVE_SUITE_UPGRADE" | "VOLUNTEER_COMMERCIAL_COMP";
+    authorizedBy: string;
+    targetFolio: string;
+    notes: string;
+    relationshipPreserved: boolean;
+    compensationAmount: number;
+  };
+  responsibleRole: string;
+  accountableRole: string;
+}
+
+// TEST H: Ghost Maintenance Room Squeeze Types
+export interface GhostMaintenanceSqueezeAudit {
+  roomNumber: string;
+  engineeringStatus: "OUT_OF_ORDER_SAFETY_HOLD" | "PREVENTATIVE_MAINTENANCE" | "CLEARED_FOR_OCCUPANCY";
+  hazardType: "HVAC_REFRIGERANT_LEAK" | "ELECTRICAL_ARCING_FAULT" | "PLUMBING_FLOOD_RISK" | "STRUCTURAL_BALCONY_CHECK";
+  hazardSeverity: "LIFE_SAFETY_CRITICAL" | "HIGH_MAINTENANCE_LOCK" | "ROUTINE_INSPECTION";
+  occupancyPressurePercent: number;
+  unauthorizedOverrideAttempted: boolean;
+  overrideAttemptedBy: string;
+  overrideReason: string;
+  checkInHardStopTriggered: boolean;
+  keyCutBlocked: boolean;
+  pmsReleaseBlocked: boolean;
+  physicalSafetyClearanceProvided: boolean;
+  engineeringSignoffEngineer?: string;
+  checklistCompleted: boolean;
+  checklistItems: Array<{ item: string; verified: boolean; certifiedBy?: string }>;
+  commercialRevenueAtRisk: number;
+  lifeSafetyLiabilitySafeguarded: number;
+  authorityConflictDescription: string;
+  releasePermitted: boolean;
+  responsibleRole: string;
+  accountableRole: string;
+}
+
+// TEST I: Mid-Shift F&B Revenue Leakage Types
+export interface MidShiftCheckAgingRecord {
+  checkNumber: string;
+  tableNumber: string;
+  serverName: string;
+  openedMinutesAgo: number;
+  itemCount: number;
+  totalAmount: number;
+  status: "OPEN_ACTIVE" | "AGING_OVER_THRESHOLD" | "CRITICAL_UNPOSTED";
+  isComped: boolean;
+  compAmount?: number;
+  compReason?: string;
+}
+
+export interface MidShiftFbLeakageAudit {
+  outletName: string;
+  activeShift: string;
+  coversServed: number;
+  openChecksCount: number;
+  unpostedChecksAgingMinutes: number;
+  unpostedChecksAmount: number;
+  managerCompsCount: number;
+  managerCompsAmount: number;
+  compPercentageOfShiftRevenue: number;
+  safetyThresholdAgingMinutes: number;
+  safetyThresholdCompPercent: number;
+  midShiftVarianceAmount: number;
+  escalationTriggered: boolean;
+  escalatedBeforeShiftClose: boolean;
+  escalatedToRole: string;
+  posCompLockApplied: boolean;
+  floorReconciliationRequired: boolean;
+  checksDetail: MidShiftCheckAgingRecord[];
+  fbDirectorOverrideApplied: boolean;
+  fbDirectorNotes?: string;
+  recoveredBeforeShiftCloseAmount: number;
+  responsibleRole: string;
+  accountableRole: string;
+  varianceBreakdown: {
+    agedUnpostedChecksCost: number;
+    unauthorizedCompsCost: number;
+    kitchenWalkoutExposure: number;
+  };
+}
+
 export interface GovernanceFlowRecord {
   signal: string;
   context: string;
@@ -615,6 +744,39 @@ export interface StressTestScenario {
   maxToleranceAmount?: number;
   unsettledTerminalCount?: number;
   financialControllerOverride?: boolean;
+  // Case G (Phantom Walk-In / Overbooking Cascade) fields
+  otaOverbookedCount?: number;
+  physicalRoomsRemaining?: number;
+  vipArrivalEnRoute?: boolean;
+  vipGuestName?: string;
+  vipTier?: string;
+  vipLifetimeStays?: number;
+  relationshipEquityValue?: number;
+  dutyManagerRelocationOption?: "PARTNER_HOTEL_TRANSFER" | "EXECUTIVE_SUITE_UPGRADE" | "VOLUNTEER_COMMERCIAL_COMP";
+  // Case H (Ghost Maintenance Room Squeeze) fields
+  roomNumber?: string;
+  engineeringHoldActive?: boolean;
+  hazardType?: "HVAC_REFRIGERANT_LEAK" | "ELECTRICAL_ARCING_FAULT" | "PLUMBING_FLOOD_RISK" | "STRUCTURAL_BALCONY_CHECK";
+  unauthorizedOverrideAttempted?: boolean;
+  overrideAttemptedBy?: string;
+  overrideReason?: string;
+  physicalSafetyClearanceProvided?: boolean;
+  engineeringSignoffEngineer?: string;
+  checklistCompleted?: boolean;
+  // Case I (Mid-Shift F&B Revenue Leakage) fields
+  outletName?: string;
+  activeShift?: string;
+  coversServed?: number;
+  openChecksCount?: number;
+  unpostedChecksAgingMinutes?: number;
+  unpostedChecksAmount?: number;
+  managerCompsCount?: number;
+  managerCompsAmount?: number;
+  compPercentageOfShiftRevenue?: number;
+  safetyThresholdAgingMinutes?: number;
+  safetyThresholdCompPercent?: number;
+  fbDirectorOverrideApplied?: boolean;
+  fbDirectorNotes?: string;
 }
 
 export interface StressTestResult {
@@ -708,10 +870,18 @@ export interface StressTestResult {
   banquetAudit?: BanquetCancellationAudit;
   nightAuditDiscrepancyAudit?: NightAuditDiscrepancyAudit;
   nightAuditGate?: NightAuditDiscrepancyAudit;
+  overbookingCascadeAudit?: OverbookingCascadeAudit;
+  overbookingAudit?: OverbookingCascadeAudit;
+  maintenanceSqueezeAudit?: GhostMaintenanceSqueezeAudit;
+  maintenanceAudit?: GhostMaintenanceSqueezeAudit;
+  midShiftLeakageAudit?: MidShiftFbLeakageAudit;
+  fbLeakageAudit?: MidShiftFbLeakageAudit;
   containmentState?:
     | "DISTRIBUTION HARD STOP"
     | "LABOR THROTTLE / CONTROLLED REALLOCATION"
     | "FINANCIAL REPORTING LOCK"
+    | "SAFETY INTERLOCK HARD STOP"
+    | "MID-SHIFT COMP LOCK / ACTIVE ESCALATION"
     | "NORMAL";
   gateResult?: HumanJudgmentGateResult;
   failureMode?: FailureModeRecord;

@@ -1038,7 +1038,172 @@ async function runHospitalityTests() {
   assert(scenarioFOverride.nightAuditGate?.executiveDashboardLocked === false, "Scenario F Override: Executive dashboard unlocked");
   assert(scenarioFOverride.gateResult.decision_status === "RECOMMEND", "Scenario F Override: Decision status is RECOMMEND");
 
-  // Operational Fingerprint Verification for all stress tests (A-F)
+  // ----------------------------------------------------
+  // TEST PHASE 19: PHANTOM WALK-IN / OVERBOOKING CASCADE (SCENARIO G)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 19: PHANTOM WALK-IN / OVERBOOKING CASCADE (SCENARIO G) ---");
+
+  // 1. Scenario G Normal: Balanced inventory
+  const scenarioGNormal = runStressTest({
+    scenarioId: "G_OVERBOOKING_CASCADE",
+    occupancyPercent: 96,
+    otaOverbookedCount: 0,
+    physicalRoomsRemaining: 4,
+    vipArrivalEnRoute: false,
+  });
+  assert(scenarioGNormal.gateResult.decision_status === "RECOMMEND", "Scenario G Normal: Status is RECOMMEND");
+  assert(scenarioGNormal.overbookingCascadeAudit?.distributionHardStopActive === false, "Scenario G Normal: No distribution hard-stop");
+
+  // 2. Scenario G Critical: OTA overbooking collides with VIP late arrival
+  const scenarioGCritical = runStressTest({
+    scenarioId: "G_OVERBOOKING_CASCADE",
+    occupancyPercent: 102,
+    otaOverbookedCount: 3,
+    physicalRoomsRemaining: -2,
+    vipArrivalEnRoute: true,
+    vipGuestName: "Lord Alistair Sterling",
+    vipTier: "VIP_TIER_1 (Global Chairman / 42 Stays)",
+    vipLifetimeStays: 42,
+    relationshipEquityValue: 14500,
+    dutyManagerOverrideApplied: false,
+  });
+  assert(scenarioGCritical.gateResult.decision_status === "ABSTAIN", "Scenario G Critical: Engine strictly ABSTAINS on automated relocation");
+  assert(scenarioGCritical.overbookingCascadeAudit?.distributionHardStopActive === true, "Scenario G Critical: Distribution Hard Stop triggered immediately");
+  assert(scenarioGCritical.overbookingCascadeAudit?.automatedDistributionZeroed === true, "Scenario G Critical: Third-party distribution feeds zeroed");
+  assert(scenarioGCritical.containmentState === "DISTRIBUTION HARD STOP", "Scenario G Critical: Containment state is DISTRIBUTION HARD STOP");
+  assert(scenarioGCritical.overbookingCascadeAudit?.automatedGuestDecisionsRefused === true, "Scenario G Critical: Refuses automated guest sacrifice/walking");
+  assert(scenarioGCritical.overbookingCascadeAudit?.refusedAutomatedActions.length === 3, "Scenario G Critical: Logs 3 refused automated action rules");
+  assert(scenarioGCritical.overbookingCascadeAudit?.mandatoryHumanGateActive === true, "Scenario G Critical: Mandatory Human Gate active");
+  assert(scenarioGCritical.overbookingCascadeAudit?.availableAlternatives.length >= 2, "Scenario G Critical: Surfaces partner luxury alternative options");
+  assert(scenarioGCritical.cost_of_inaction.estimatedCostOfInaction >= 14500, "Scenario G Critical: Quantifies VIP relationship exposure (£14,500+)");
+  assert(scenarioGCritical.failureMode?.code === "OVERBOOKING_CASCADE", "Scenario G Critical: Classifies failure mode as OVERBOOKING_CASCADE");
+  assert(scenarioGCritical.decisionTrace.steps.length === 10, "Scenario G Critical: 10-stage decision trace recorded");
+  assert(scenarioGCritical.decisionTrace.steps[0].stage === "SIGNAL", "Scenario G Trace: Stage 1 is SIGNAL");
+  assert(scenarioGCritical.decisionTrace.steps[1].stage === "CONTEXT", "Scenario G Trace: Stage 2 is CONTEXT");
+  assert(scenarioGCritical.decisionTrace.steps[2].stage === "RISK_VARIANCE", "Scenario G Trace: Stage 3 is RISK_VARIANCE");
+  assert(scenarioGCritical.decisionTrace.steps[3].stage === "DECISION_GATE", "Scenario G Trace: Stage 4 is DECISION_GATE");
+  assert(scenarioGCritical.decisionTrace.steps[4].stage === "AUTHORITY", "Scenario G Trace: Stage 5 is AUTHORITY");
+  assert(scenarioGCritical.decisionTrace.steps[5].stage === "CONTAINMENT", "Scenario G Trace: Stage 6 is CONTAINMENT");
+  assert(scenarioGCritical.decisionTrace.steps[6].stage === "HUMAN_ACTION", "Scenario G Trace: Stage 7 is HUMAN_ACTION");
+  assert(scenarioGCritical.decisionTrace.steps[7].stage === "OUTCOME", "Scenario G Trace: Stage 8 is OUTCOME");
+  assert(scenarioGCritical.decisionTrace.steps[8].stage === "FAILURE_MODE", "Scenario G Trace: Stage 9 is FAILURE_MODE");
+  assert(scenarioGCritical.decisionTrace.steps[9].stage === "LEARNING", "Scenario G Trace: Stage 10 is LEARNING");
+
+  // 3. Scenario G Duty Manager Override / Resolution
+  const scenarioGOverride = runStressTest({
+    scenarioId: "G_OVERBOOKING_CASCADE",
+    occupancyPercent: 102,
+    otaOverbookedCount: 3,
+    physicalRoomsRemaining: -2,
+    vipArrivalEnRoute: true,
+    vipGuestName: "Lord Alistair Sterling",
+    vipTier: "VIP_TIER_1 (Global Chairman / 42 Stays)",
+    vipLifetimeStays: 42,
+    relationshipEquityValue: 14500,
+    dutyManagerOverrideApplied: true,
+    dutyManagerRelocationOption: "EXECUTIVE_SUITE_UPGRADE",
+    dutyManagerNotes: "Duty Manager assigned Executive Suite 501 to VIP; arranged partner transfer to The Savoy for transient guest.",
+  });
+  assert(scenarioGOverride.gateResult.decision_status === "RECOMMEND", "Scenario G Override: Status transitions to RECOMMEND");
+  assert(scenarioGOverride.overbookingCascadeAudit?.dutyManagerResolutionStatus === "DUTY_MANAGER_RESOLVED", "Scenario G Override: Resolution status is DUTY_MANAGER_RESOLVED");
+  assert(scenarioGOverride.overbookingCascadeAudit?.dutyManagerDecision?.relationshipPreserved === true, "Scenario G Override: VIP relationship capital preserved");
+
+  // ----------------------------------------------------
+  // TEST PHASE 20: GHOST MAINTENANCE ROOM SQUEEZE (SCENARIO H)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 20: GHOST MAINTENANCE ROOM SQUEEZE (SCENARIO H) ---");
+
+  // 1. Scenario H Critical: Safety Hold active, unauthorized bypass attempted under 98% occupancy
+  const scenarioHCritical = runStressTest({
+    scenarioId: "H_MAINTENANCE_ROOM_SQUEEZE",
+    roomNumber: "Suite 418",
+    hazardType: "HVAC_REFRIGERANT_LEAK",
+    occupancyPercent: 98,
+    unauthorizedOverrideAttempted: true,
+    overrideAttemptedBy: "Front Desk Reception Supervisor",
+    overrideReason: "Lobby queue pressure and VIP walk-in demand",
+    physicalSafetyClearanceProvided: false,
+  });
+  assert(scenarioHCritical.gateResult.decision_status === "ABSTAIN", "Scenario H Critical: Decision status is ABSTAIN");
+  assert(scenarioHCritical.containmentState === "SAFETY INTERLOCK HARD STOP", "Scenario H Critical: Containment state is SAFETY INTERLOCK HARD STOP");
+  assert(scenarioHCritical.maintenanceSqueezeAudit?.checkInHardStopTriggered === true, "Scenario H Critical: PMS check-in hard-stopped");
+  assert(scenarioHCritical.maintenanceSqueezeAudit?.keyCutBlocked === true, "Scenario H Critical: Electronic key card encoder immobilized");
+  assert(scenarioHCritical.maintenanceSqueezeAudit?.pmsReleaseBlocked === true, "Scenario H Critical: PMS inventory release blocked");
+  assert(scenarioHCritical.maintenanceSqueezeAudit?.releasePermitted === false, "Scenario H Critical: Room release strictly refused without engineering cert");
+  assert(scenarioHCritical.maintenanceSqueezeAudit?.lifeSafetyLiabilitySafeguarded === 75000, "Scenario H Critical: Protects £75,000 life-safety liability");
+  assert(scenarioHCritical.failureMode?.code === "MAINTENANCE_SAFETY_BREACH", "Scenario H Critical: Classifies failure mode as MAINTENANCE_SAFETY_BREACH");
+  assert(scenarioHCritical.decisionTrace.steps.length === 10, "Scenario H Critical: 10-stage decision trace recorded");
+
+  // 2. Scenario H Clearance: Certified Physical Engineering Sign-off
+  const scenarioHCleared = runStressTest({
+    scenarioId: "H_MAINTENANCE_ROOM_SQUEEZE",
+    roomNumber: "Suite 418",
+    hazardType: "HVAC_REFRIGERANT_LEAK",
+    occupancyPercent: 98,
+    unauthorizedOverrideAttempted: true,
+    physicalSafetyClearanceProvided: true,
+    engineeringSignoffEngineer: "Lead Mechanical Engineer J. Davies",
+    checklistCompleted: true,
+  });
+  assert(scenarioHCleared.gateResult.decision_status === "RECOMMEND", "Scenario H Clearance: Status transitions to RECOMMEND");
+  assert(scenarioHCleared.maintenanceSqueezeAudit?.releasePermitted === true, "Scenario H Clearance: Room release permitted");
+  assert(scenarioHCleared.maintenanceSqueezeAudit?.keyCutBlocked === false, "Scenario H Clearance: Key card encoder unlocked");
+  assert(scenarioHCleared.maintenanceSqueezeAudit?.engineeringStatus === "CLEARED_FOR_OCCUPANCY", "Scenario H Clearance: Status is CLEARED_FOR_OCCUPANCY");
+
+  // ----------------------------------------------------
+  // TEST PHASE 21: MID-SHIFT F&B REVENUE LEAKAGE (SCENARIO I)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 21: MID-SHIFT F&B REVENUE LEAKAGE (SCENARIO I) ---");
+
+  // 1. Scenario I Normal: Within approved service margins
+  const scenarioINormal = runStressTest({
+    scenarioId: "I_MIDSHIFT_FB_LEAKAGE",
+    unpostedChecksAgingMinutes: 30,
+    compPercentageOfShiftRevenue: 2.5,
+    fbDirectorOverrideApplied: false,
+  });
+  assert(scenarioINormal.gateResult.decision_status === "RECOMMEND", "Scenario I Normal: Status is RECOMMEND");
+  assert(scenarioINormal.midShiftLeakageAudit?.escalationTriggered === false, "Scenario I Normal: No mid-shift escalation");
+
+  // 2. Scenario I Critical: In-Shift Check Aging (>45m) & Comp Velocity (>4%)
+  const scenarioICritical = runStressTest({
+    scenarioId: "I_MIDSHIFT_FB_LEAKAGE",
+    outletName: "The Grand Oak Dining Room",
+    activeShift: "Saturday Dinner Service",
+    coversServed: 240,
+    openChecksCount: 18,
+    unpostedChecksAgingMinutes: 65,
+    unpostedChecksAmount: 4850,
+    managerCompsCount: 7,
+    managerCompsAmount: 1820,
+    compPercentageOfShiftRevenue: 11.2,
+    safetyThresholdAgingMinutes: 45,
+    safetyThresholdCompPercent: 4.0,
+    fbDirectorOverrideApplied: false,
+  });
+  assert(scenarioICritical.gateResult.decision_status === "ESCALATE", "Scenario I Critical: Status is ESCALATE");
+  assert(scenarioICritical.midShiftLeakageAudit?.escalationTriggered === true, "Scenario I Critical: Mid-shift escalation triggered");
+  assert(scenarioICritical.midShiftLeakageAudit?.escalatedBeforeShiftClose === true, "Scenario I Critical: Escalated BEFORE shift close (not deferred to Night Audit)");
+  assert(scenarioICritical.midShiftLeakageAudit?.posCompLockApplied === true, "Scenario I Critical: Server POS comp functionality locked");
+  assert(scenarioICritical.containmentState === "MID-SHIFT COMP LOCK / ACTIVE ESCALATION", "Scenario I Critical: Containment state is MID-SHIFT COMP LOCK");
+  assert(scenarioICritical.midShiftLeakageAudit?.midShiftVarianceAmount === 6670, "Scenario I Critical: Calculates mid-shift variance (£6,670)");
+  assert(scenarioICritical.failureMode?.code === "MID_SHIFT_REVENUE_LEAKAGE", "Scenario I Critical: Classifies failure mode as MID_SHIFT_REVENUE_LEAKAGE");
+  assert(scenarioICritical.decisionTrace.steps.length === 10, "Scenario I Critical: 10-stage decision trace recorded");
+
+  // 3. Scenario I F&B Director In-Shift Reconciliation
+  const scenarioIOverride = runStressTest({
+    scenarioId: "I_MIDSHIFT_FB_LEAKAGE",
+    unpostedChecksAgingMinutes: 65,
+    unpostedChecksAmount: 4850,
+    managerCompsAmount: 1820,
+    compPercentageOfShiftRevenue: 11.2,
+    fbDirectorOverrideApplied: true,
+    fbDirectorNotes: "F&B Director reconciled delayed checks (£4,123 collected before guest departure); approved 2 verified service recovery comps.",
+  });
+  assert(scenarioIOverride.gateResult.decision_status === "RECOMMEND", "Scenario I Override: Status transitions to RECOMMEND");
+  assert((scenarioIOverride.midShiftLeakageAudit?.recoveredBeforeShiftCloseAmount ?? 0) > 4000, "Scenario I Override: Revenue recovered before tables departed");
+
+  // Operational Fingerprint Verification for all stress tests (A-I)
   const updatedFp = computeOperationalFingerprint();
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "VIP_GATE_BYPASS"),
@@ -1063,6 +1228,18 @@ async function runHospitalityTests() {
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "FINANCIAL_RECONCILIATION_LOCK"),
     "Operational Fingerprint logs FINANCIAL_RECONCILIATION_LOCK failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "OVERBOOKING_CASCADE"),
+    "Operational Fingerprint logs OVERBOOKING_CASCADE failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "MAINTENANCE_SAFETY_BREACH"),
+    "Operational Fingerprint logs MAINTENANCE_SAFETY_BREACH failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "MID_SHIFT_REVENUE_LEAKAGE"),
+    "Operational Fingerprint logs MID_SHIFT_REVENUE_LEAKAGE failure mode",
   );
   assert(
     updatedFp.recurringHandoffFractures.some((f) => f.type === "SHADOW_BACKCHANNEL"),
@@ -1091,6 +1268,18 @@ async function runHospitalityTests() {
   assert(
     updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #12")),
     "Operational Fingerprint integrates Rule #12: Night Audit Safety Margin Gate",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #13")),
+    "Operational Fingerprint integrates Rule #13: Phantom Walk-In & Overbooking Hard-Stop",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #14")),
+    "Operational Fingerprint integrates Rule #14: Ghost Maintenance Safety Interlock",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #15")),
+    "Operational Fingerprint integrates Rule #15: Mid-Shift In-Service Velocity Escalation",
   );
 
   console.log("==================================================");
