@@ -808,6 +808,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     bookingVelocityPerHour: 2,
                     compressionLevelPercent: 80,
                     controlledReleaseExecuted: false,
+                    dutyManagerOverrideApplied: false,
+                    dutyManagerNotes: "",
                     responseLatencyMinutes: 10,
                   })}
                   className="px-2 py-1 rounded bg-secondary text-[10px] font-mono hover:bg-secondary/80 text-foreground"
@@ -823,6 +825,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     bookingVelocityPerHour: 4,
                     compressionLevelPercent: 90,
                     controlledReleaseExecuted: false,
+                    dutyManagerOverrideApplied: false,
+                    dutyManagerNotes: "",
                     responseLatencyMinutes: 15,
                   })}
                   className="px-2 py-1 rounded bg-amber-500/15 text-[10px] font-mono text-amber-300 hover:bg-amber-500/25"
@@ -2502,14 +2506,16 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                             <td className="py-1.5 text-right font-bold text-foreground">£{po.amount.toLocaleString()}</td>
                             <td className="py-1.5 text-center">
                               <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                                po.status === "AUTO_HELD"
+                                po.status === "FROZEN_PENDING_REVIEW"
                                   ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
+                                  : po.status === "CANCELLED_NO_PENALTY"
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                   : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                               }`}>
-                                {po.status}
+                                {po.status.replace(/_/g, " ")}
                               </span>
                             </td>
-                            <td className="py-1.5 text-right text-amber-400">{po.deadlineMinutesRemaining}m remaining</td>
+                            <td className="py-1.5 text-right text-amber-400">{po.deliveryWindowHours}h window</td>
                           </tr>
                         ))}
                       </tbody>
@@ -2544,10 +2550,9 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                           <th className="pb-1.5 font-medium">Batch ID</th>
                           <th className="pb-1.5 font-medium">Item / Recipe</th>
                           <th className="pb-1.5 font-medium">Station</th>
-                          <th className="pb-1.5 font-medium text-right">Scheduled</th>
-                          <th className="pb-1.5 font-medium text-right">Reduced</th>
+                          <th className="pb-1.5 font-medium text-right">Planned Qty</th>
                           <th className="pb-1.5 font-medium text-center">Action</th>
-                          <th className="pb-1.5 font-medium text-right">Waste Avoided</th>
+                          <th className="pb-1.5 font-medium text-right">Cost Safeguarded</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/30 font-mono">
@@ -2556,20 +2561,19 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                             <td className="py-1.5 font-bold text-foreground">{batch.batchId}</td>
                             <td className="py-1.5 font-sans font-semibold text-foreground">{batch.item}</td>
                             <td className="py-1.5 text-muted-foreground">{batch.station}</td>
-                            <td className="py-1.5 text-right text-muted-foreground">{batch.scheduledQuantity}</td>
-                            <td className="py-1.5 text-right font-bold text-cyan-400">{batch.reducedQuantity}</td>
+                            <td className="py-1.5 text-right text-muted-foreground">{batch.plannedKg} kg</td>
                             <td className="py-1.5 text-center">
                               <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                                batch.action === "HALT_UNSTARTED"
+                                batch.action === "HALTED_UNSTARTED"
                                   ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                                  : batch.action === "DIVERT_BUFFET"
+                                  : batch.action === "DIVERTED_TO_BUFFET"
                                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                   : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                               }`}>
-                                {batch.action}
+                                {batch.action.replace(/_/g, " ")}
                               </span>
                             </td>
-                            <td className="py-1.5 text-right font-bold text-emerald-400">£{batch.spoilageAvoidanceAmount.toLocaleString()}</td>
+                            <td className="py-1.5 text-right font-bold text-emerald-400">£{batch.costCommitted.toLocaleString()}</td>
                           </tr>
                         ))}
                       </tbody>

@@ -681,11 +681,11 @@ function HealthcarePage() {
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase font-mono block">Discharge Outcome</span>
-                    <p className="font-semibold text-signal-good mt-1">{selectedLOSScenario.closedLoopReview.actualDischargeOutcome}</p>
+                    <p className="font-semibold text-signal-good mt-1">{selectedLOSScenario.closedLoopReview.actualDischargeOutcome || selectedLOSScenario.closedLoopReview.laggingLOSImpact}</p>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase font-mono block">Policy Codified</span>
-                    <p className="text-muted-foreground mt-1 text-[11px]">{selectedLOSScenario.closedLoopReview.systemicImprovement}</p>
+                    <p className="text-muted-foreground mt-1 text-[11px]">{selectedLOSScenario.closedLoopReview.systemicImprovement || (selectedLOSScenario.closedLoopReview.barrierRemoved ? "Barrier Remediated · SOP Escalation Protocol Codified" : "Action Pending Operational Review")}</p>
                   </div>
                 </div>
               </div>

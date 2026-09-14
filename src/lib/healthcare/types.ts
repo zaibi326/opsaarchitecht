@@ -73,6 +73,8 @@ export interface LOSPatientScenario {
     movedCloserToDischarge: boolean;
     leadingSignalImproved: boolean;
     laggingLOSImpact: string;
+    actualDischargeOutcome?: string;
+    systemicImprovement?: string;
   };
 }
 

@@ -427,7 +427,7 @@ function Readiness() {
                 £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr in Friction Loss
               </p>
               <p className="text-muted-foreground leading-relaxed">
-                Measurable annual loss concentrated in rework, manual duplicate data entry ({Math.round(frictionSummary.breakdown.find(b => b.category === "Manual Duplication")?.amount || 54600).toLocaleString()}/yr), pricing approval delay, and coordination drag across frontline teams.
+                Measurable annual loss concentrated in rework, manual duplicate data entry ({Math.round(frictionSummary.breakdown.find(b => b.category === "Labor Duplication")?.amount || 54600).toLocaleString()}/yr), pricing approval delay, and coordination drag across frontline teams.
               </p>
             </div>
 
