@@ -71,7 +71,6 @@ let memoryDb: any = null;
 // Durable cloud persistence: serverless isolates lose in-memory/file state,
 // which silently destroyed accounts + sessions between requests.
 const CLOUD_STATE_ID = "opsarchitect";
-let cloudUsable = true;
 let cache: { db: any; at: number } | null = null;
 // A dashboard read performs several sequential projections from the same
 // document. Keep that snapshot for the full request instead of downloading
@@ -112,19 +111,10 @@ async function getAdmin() {
   const { createClient } = await import("@supabase/supabase-js");
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input: any, init: any) => {
-        const headers = new Headers(init?.headers);
-        headers.set("apikey", key);
-        if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
-        return fetch(input, { ...init, headers });
-      },
-    },
   });
 }
 
 async function readCloudDb(): Promise<any | null> {
-  if (!cloudUsable) return null;
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.db;
   try {
     const admin = await getAdmin();
@@ -144,14 +134,16 @@ async function readCloudDb(): Promise<any | null> {
     cache = { db, at: Date.now() };
     return db;
   } catch (e: any) {
-    console.warn("DATABASE: cloud state unavailable (" + e?.message + "). Using local fallback.");
-    cloudUsable = false;
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.error("DATABASE: cloud state temporarily unavailable (" + e?.message + ").");
+      throw e;
+    }
+    console.warn("DATABASE: cloud environment unavailable. Using local fallback.");
     return null;
   }
 }
 
 async function writeCloudDb(db: any): Promise<boolean> {
-  if (!cloudUsable) return false;
   cache = { db, at: Date.now() };
   try {
     const admin = await getAdmin();
@@ -162,7 +154,7 @@ async function writeCloudDb(db: any): Promise<boolean> {
     return true;
   } catch (e: any) {
     console.warn("DATABASE: cloud state write failed (" + e?.message + ").");
-    cloudUsable = false;
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) throw e;
     return false;
   }
 }
@@ -202,7 +194,7 @@ function readJsonDb(): any {
 
 async function saveJsonDb(data: any) {
   memoryDb = data;
-  if (batchDepth > 0 && cloudUsable) {
+  if (batchDepth > 0 && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     cache = { db: data, at: Date.now() };
     pendingDb = data;
     batchDirty = true;
