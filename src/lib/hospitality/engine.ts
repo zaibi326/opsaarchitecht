@@ -47,6 +47,8 @@ import type {
   BanquetDependencyStage,
   GovernanceFlowRecord,
   ContainmentExplanation,
+  MultiChannelOverrideConflictAudit,
+  DigitalRubberStampingAudit,
 } from "./types";
 import { HOSPITALITY_CASES } from "./cases";
 
@@ -1083,7 +1085,44 @@ export function evaluateDynamicDecision(
     const maintenanceClear = input.roomMaintenanceStatus === "CLEAR" || input.roomMaintenanceStatus === "RESOLVED";
     const hasOwner = !!input.roomAuthorizedReleaseOwner;
 
-    if (pmsClean && (!physicalClean || !maintenanceClear || !hasOwner)) {
+    // RULE 17: DIGITAL RUBBER-STAMPING RISK GUARDRAIL
+    const digitalRubberStampingRisk =
+      input.roomDigitalEngineeringSignoff === true &&
+      !input.roomPhysicalSafetyInspectionConducted &&
+      !input.roomCrossDepartmentVerified;
+
+    if (digitalRubberStampingRisk) {
+      status = "ABSTAIN";
+      reason = "Digital Rubber-Stamping Risk Detected: Engineering digital sign-off is present without secondary physical safety inspection or cross-department verification. Credential presence alone cannot release an Out-of-Order room.";
+      evidence.push("Digital engineering credential sign-off present in CMMS");
+      evidence.push("Physical in-room safety verification is MISSING (Credential validation ≠ physical safety validation)");
+      evidence.push("High occupancy demand cannot weaken room safety gate");
+      decisionOwner = "Housekeeping Floor Lead & Chief Engineer";
+      authorityOwner = "Director of Engineering";
+      humanActionRequired = true;
+      blockers.push("Physical safety inspection and audit photo evidence not recorded");
+      blockers.push("Cross-department secondary sign-off missing");
+      mitigations.push("Dispatch Floor Housekeeper and Senior Engineer for mandatory physical checklist");
+      mitigations.push("Require audit photo upload of safe mechanical baseline");
+      recommendedAction = "Maintain room in OUT-OF-ORDER status; lock electronic keycard encoders until secondary verification is certified.";
+      expectedOutcome = "Prevents premature release of hazardous room asset to arriving guest.";
+      learnedRule = "Rule #17: Credential validation ≠ physical safety validation. Digital engineering sign-off alone cannot release Out-of-Order inventory.";
+
+      failureModes.push({
+        code: "DIGITAL_RUBBER_STAMPING_RISK",
+        title: "Digital Rubber-Stamping of Unverified Maintenance Room",
+        signal: "Digital engineering sign-off with unverified physical floor status",
+        context: "High-occupancy frontline rush attempting to bypass physical inspection gate",
+        affectedDepartment: "Facilities Engineering / Front Office",
+        failedHandoff: "Engineering Digital Sign-Off -> Floor Physical Verification",
+        decisionOwner: "Front Desk Supervisor",
+        authorityOwner: "Director of Engineering",
+        intervention: "Secondary physical inspection + dual cross-department sign-off",
+        outcome: "Prevented guest room assignment to hazardous uninspected unit",
+        financialExposure: "£75,000 (Life-Safety Liability Safeguarded)",
+        learning: "Digital credentials can never substitute for physical on-floor safety verification.",
+      });
+    } else if (pmsClean && (!physicalClean || !maintenanceClear || !hasOwner)) {
       status = "ABSTAIN";
       reason = "Critical 4-way room release conflict: PMS displays 'Vacant Clean' but physical inspection is pending or engineering lockout is active. Automatic release is strictly BLOCKED.";
       evidence.push(`PMS Status: ${input.roomPmsStatus}`);
@@ -4657,6 +4696,720 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
   };
 }
 
+// ====================================================
+// TEST J: MULTI-CHANNEL OVERRIDE CONFLICT
+// ====================================================
+export function evaluateMultiChannelOverrideConflict(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const otaSyncLatency = scenario.otaSyncLatencyMinutes ?? (scenario.channelLatencySeconds ? Math.round(scenario.channelLatencySeconds / 60) : 35);
+  const pmsSyncUncertainty = scenario.pmsSyncUncertainty ?? (otaSyncLatency > 10 || (scenario.channelLatencySeconds ?? 0) > 30);
+  const phantomOverbooking = scenario.phantomOverbookingCount ?? scenario.otaPendingBookings ?? 4;
+  const groupBlockReleased = scenario.groupBlockReleasedRooms ?? scenario.groupBlockReleasedCount ?? 6;
+  const occupancy = scenario.occupancyPercent ?? 98;
+  const distributionPressureLevel = scenario.distributionPressureLevel || (occupancy >= 95 ? "CRITICAL" : "HIGH");
+  const dutyManagerRecorded = scenario.dutyManagerEvaluationRecorded ?? scenario.dutyManagerLtvEvaluated ?? false;
+  const ltvTier = scenario.guestLifetimeValueTierInput ?? scenario.guestLtvTier ?? null;
+  const corpValue = scenario.corporateContractValue ?? 125000;
+  const loyaltySpend = scenario.loyaltyRelationshipValue ?? scenario.guestLoyaltySpend ?? 18500;
+  const guestContext = scenario.guestPriorityContext || scenario.corporateAccountContext || "Lead negotiator for Fortune 500 multi-year enterprise corporate account checking in for procurement summit";
+  const credentialBypassAttempted = scenario.credentialOnlyBypassAttempted ?? false;
+  const authorizedAction = scenario.dutyManagerAuthorizedAction || "EXECUTIVE_PENTHOUSE_ALLOCATION";
+  const dmNotes = scenario.dutyManagerDecisionNotes || scenario.dutyManagerNotes || "";
+
+  const hasConflict = (pmsSyncUncertainty || otaSyncLatency > 10) && phantomOverbooking > 0 && groupBlockReleased > 0;
+  const distributionHardStopTriggered = hasConflict;
+  const netInventoryDeficit = phantomOverbooking - groupBlockReleased;
+
+  const suppressedRecommendations = [
+    "Automated guest relocation category assignment (unilateral bump of transient guest)",
+    "Algorithmic upgrade category determination without relationship equity audit",
+    "Automated partner hotel walk reservation routing",
+    "System-generated standard goodwill compensation voucher formula",
+  ];
+
+  const commercialWalkExposure = phantomOverbooking * 450;
+  const safeguardedRelationshipEquity = ltvTier === "VIP_TIER_1_ULTRA_HIGH" || ltvTier === "VIP_TIER_2_HIGH" || (typeof ltvTier === "string" && ltvTier.includes("TIER_1")) || !ltvTier
+    ? corpValue + loyaltySpend
+    : 12000;
+
+  const costOfInactionAmount = hasConflict && (!dutyManagerRecorded || !ltvTier)
+    ? commercialWalkExposure + safeguardedRelationshipEquity
+    : 0;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: costOfInactionAmount,
+    interventionCost: 650,
+    interventionWindowHours: 0.5,
+    responseLatencyMinutes: scenario.responseLatencyMinutes || 15,
+    expectedRecoveryAmount: safeguardedRelationshipEquity,
+    guestImpact: {
+      affectedGuestsCount: phantomOverbooking + 1,
+      satisfactionDeclinePercent: hasConflict && !dutyManagerRecorded ? 98 : 5,
+      churnRiskExposure: safeguardedRelationshipEquity,
+      vipImpactCount: 1,
+    },
+    marginImpact: {
+      grossMarginLoss: commercialWalkExposure,
+      laborOverrunAmount: 0,
+      wasteVarianceAmount: 0,
+      netExposure: costOfInactionAmount,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Enterprise Corporate & VIP Relationship Equity",
+        formula: "Annual enterprise contract (£125,000) + lifetime loyalty spend (£18,500)",
+        amount: `£${safeguardedRelationshipEquity.toLocaleString()}`,
+      },
+      {
+        factor: "Commercial Walk Fines & Chauffeur Relocation",
+        formula: `${phantomOverbooking} overbooked arrivals x £450 statutory walk penalty`,
+        amount: `£${commercialWalkExposure.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: commercialWalkExposure,
+    intangibleCost: safeguardedRelationshipEquity,
+    recoveryHorizonHours: 24,
+    reputationalRiskScore: hasConflict && !dutyManagerRecorded ? 96 : 10,
+    regulatoryFineEstimate: commercialWalkExposure,
+    customerChurnRisk: hasConflict && !dutyManagerRecorded
+      ? "CRITICAL — Blind algorithmic relocation of key enterprise account principal destroys corporate MSA"
+      : "LOW",
+    marketTrustErosion: hasConflict && !dutyManagerRecorded ? "HIGH" : "NEGLIGIBLE",
+  };
+
+  let decisionStatus: DecisionStatus;
+  let decisionGateLabel: string;
+  let decisionText: string;
+  let containmentState:
+    | "DISTRIBUTION HARD STOP"
+    | "DISTRIBUTION HARD STOP — RELOCATION GATE"
+    | "NORMAL" = "NORMAL";
+  let credentialBypassBlocked = false;
+
+  if (credentialBypassAttempted && (!dutyManagerRecorded || !ltvTier)) {
+    credentialBypassBlocked = true;
+    decisionStatus = "ABSTAIN";
+    containmentState = "DISTRIBUTION HARD STOP — RELOCATION GATE";
+    decisionGateLabel = "GATE IMMOBILIZED — Credential-Only Bypass Blocked";
+    decisionText =
+      "DISTRIBUTION HARD-STOP & GATE IMMOBILIZED: System credential presence alone CANNOT bypass this gate. Algorithmic and managerial relocation overrides without explicit Guest Lifetime Value Tier, loyalty equity, and corporate contract context are strictly refused. Duty Manager must record human evaluation in person.";
+  } else if (hasConflict && (!dutyManagerRecorded || !ltvTier)) {
+    decisionStatus = "ABSTAIN";
+    containmentState = "DISTRIBUTION HARD STOP — RELOCATION GATE";
+    decisionGateLabel = "DISTRIBUTION HARD-STOP — Human Relocation Gate Required";
+    decisionText =
+      `DISTRIBUTION HARD-STOP: External OTA/GDS channels zeroed immediately. OTA sync latency (${otaSyncLatency}m) created phantom overbooking (${phantomOverbooking} rooms) concurrent with group block release (${groupBlockReleased} rooms). Algorithmic relocation recommendations, upgrade formulas, and compensation packages are strictly SUPPRESSED. Mandatory Duty Manager human decision gate active pending Guest Lifetime Value Tier input.`;
+  } else if (dutyManagerRecorded && ltvTier) {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "DUTY MANAGER RESOLUTION — Human LTV Evaluation Recorded";
+    decisionText =
+      dmNotes ||
+      `DUTY MANAGER AUTHORIZED: Evaluated guest as ${ltvTier} with £${corpValue.toLocaleString()} corporate MSA account value. Context: "${guestContext}". Authorized action: ${authorizedAction}. Preserved high-value relationship capital; resolved inventory conflict without automated guest friction.`;
+  } else {
+    decisionStatus = "RECOMMEND";
+    decisionGateLabel = "SAFE — Channel Feeds Synchronized";
+    decisionText = "SAFE: External channels synchronized and room inventory balanced. Standard reservations processing maintained.";
+  }
+
+  const multiChannelAudit: MultiChannelOverrideConflictAudit = {
+    otaSyncLatencyMinutes: otaSyncLatency,
+    pmsSyncUncertainty,
+    phantomOverbookingCount: phantomOverbooking,
+    groupBlockReleasedRooms: groupBlockReleased,
+    netInventoryDeficit,
+    distributionPressure: distributionPressureLevel,
+    distributionHardStopTriggered,
+    distributionChannelsZeroed: distributionHardStopTriggered,
+    autoRecommendationSuppressed: hasConflict,
+    suppressedRecommendations,
+    dutyManagerGateActive: hasConflict && (!dutyManagerRecorded || !ltvTier),
+    dutyManagerEvaluationRecorded: dutyManagerRecorded && ltvTier !== null,
+    guestLifetimeValueTierInput: ltvTier as any,
+    corporateContractValue: corpValue,
+    loyaltyRelationshipValue: loyaltySpend,
+    guestPriorityContext: guestContext,
+    credentialOnlyBypassAttempted: credentialBypassAttempted,
+    credentialBypassBlocked,
+    dutyManagerAuthorizedAction: dutyManagerRecorded ? authorizedAction : undefined,
+    dutyManagerDecisionNotes: dmNotes,
+    safeguardedRelationshipEquity,
+    commercialWalkExposure,
+    visualMotto: "Hard-stop automated; guest relocation decision human-controlled.",
+    responsibleRole: "Channel Distribution Analyst & Front Desk Supervisor",
+    accountableRole: "Duty Manager & Director of Front Office",
+    distributionHardStopActive: distributionHardStopTriggered,
+    containmentState: hasConflict && (!dutyManagerRecorded || !ltvTier)
+      ? "DISTRIBUTION HARD STOP / AUTO RECOMMENDATION SUPPRESSED"
+      : "NORMAL",
+    suppressedActionRules: suppressedRecommendations,
+    humanDecisionGateActive: hasConflict && (!dutyManagerRecorded || !ltvTier),
+    motto: "Hard-stop automated; guest relocation decision human-controlled.",
+    resolutionStatus: dutyManagerRecorded && ltvTier ? "DUTY_MANAGER_AUTHORIZED" : "PENDING_HUMAN_EVALUATION",
+    relationshipEquityPreserved: dutyManagerRecorded && ltvTier !== null,
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-mc-${Date.now()}`,
+    caseId: "SCENARIO_J_MULTI_CHANNEL_CONFLICT",
+    caseTitle: "J — Multi-Channel Override Conflict",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: hasConflict && (!dutyManagerRecorded || !ltvTier) ? 35 : 96,
+    steps: [
+      {
+        stage: "SIGNAL",
+        action: "SIGNAL",
+        title: "Operational Signal",
+        detail: `OTA channel latency (${otaSyncLatency}m) and booking velocity mismatch detected under ${occupancy}% compression.`,
+        status: hasConflict ? "critical" : "ok",
+      },
+      {
+        stage: "CONTEXT",
+        action: "PMS_OTA_SYNC_UNCERTAINTY",
+        title: "OTA/PMS Sync Uncertainty",
+        detail: "Opera PMS committed inventory desynchronized from OTA extranet channel manager; phantom availability exposed.",
+        status: pmsSyncUncertainty ? "warn" : "ok",
+      },
+      {
+        stage: "RISK_VARIANCE",
+        action: "INVENTORY_CONFLICT",
+        title: "Inventory Conflict",
+        detail: `Phantom overbooking (${phantomOverbooking} rooms) colliding with abrupt release of ${groupBlockReleased} group block rooms; net inventory deficit destabilized.`,
+        status: hasConflict ? "critical" : "ok",
+      },
+      {
+        stage: "CONTAINMENT",
+        action: "DISTRIBUTION_HARD_STOP",
+        title: "Distribution Hard-Stop",
+        detail: distributionHardStopTriggered
+          ? "All external OTA/GDS distribution feeds systematically zeroed to halt booking velocity immediately."
+          : "Standard channel feeds active.",
+        status: distributionHardStopTriggered ? "blocked" : "ok",
+      },
+      {
+        stage: "DECISION_GATE",
+        action: "AUTO_RECOMMENDATION_SUPPRESSED",
+        title: "Auto Recommendation Suppressed",
+        detail: "Engine strictly suppresses algorithmic relocation categories, upgrade assignments, and compensation packages.",
+        status: hasConflict ? "blocked" : "ok",
+      },
+      {
+        stage: "AUTHORITY",
+        action: "HUMAN_DECISION_GATE",
+        title: "Human Decision Gate",
+        detail: "Exclusive authority belongs to Duty Manager. Credential presence alone cannot bypass this evaluation gate.",
+        status: credentialBypassAttempted && !dutyManagerRecorded ? "critical" : "ok",
+      },
+      {
+        stage: "HUMAN_ACTION",
+        action: "LTV_TIER_EVALUATION",
+        title: "Lifetime Value Tier Input",
+        detail: dutyManagerRecorded && ltvTier
+          ? `Duty Manager explicitly recorded ${ltvTier} (£${corpValue.toLocaleString()} corporate account value, £${loyaltySpend.toLocaleString()} loyalty equity).`
+          : "Mandatory human gate pending: Duty Manager must explicitly input Guest Lifetime Value Tier and corporate context.",
+        status: dutyManagerRecorded && ltvTier ? "ok" : "warn",
+      },
+      {
+        stage: "DECISION",
+        action: "AUTHORIZED_DECISION",
+        title: "Authorized Decision",
+        detail: dutyManagerRecorded && ltvTier
+          ? `Duty Manager authorized ${authorizedAction} (${dmNotes || "Executive allocation ratified on floor"}).`
+          : "Decision held in ABSTAIN pending human LTV evaluation.",
+        status: dutyManagerRecorded ? "ok" : "blocked",
+      },
+      {
+        stage: "ACTION",
+        action: "ACTION",
+        title: "Action Execution",
+        detail: dutyManagerRecorded && ltvTier
+          ? `Floor action dispatched: bespoke suite assignment and VIP welcome protocol executed.`
+          : `Floor action held in check: no automatic walking or compensation vouchers issued.`,
+        status: dutyManagerRecorded ? "ok" : "blocked",
+      },
+      {
+        stage: "OUTCOME",
+        action: "OUTCOME",
+        title: "Action & Outcome",
+        detail: dutyManagerRecorded && ltvTier
+          ? `VIP/Corporate relationship equity (£${safeguardedRelationshipEquity.toLocaleString()}) preserved; zero frontline walk friction.`
+          : `Containment active; £${safeguardedRelationshipEquity.toLocaleString()} relationship capital safeguarded against blind algorithmic displacement.`,
+        status: dutyManagerRecorded ? "ok" : "warn",
+      },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "MULTI_CHANNEL_OVERRIDE_CONFLICT",
+    title: "Multi-Channel Override Conflict & Phantom Overbooking",
+    signal: `OTA latency ${otaSyncLatency}m colliding with ${groupBlockReleased} group block release under ${occupancy}% occupancy.`,
+    context: "Desynchronized distribution channels creating inventory conflict while algorithm attempts premature guest relocation.",
+    failureMode: "Algorithmic relocation of high-value guest based on rate-tier without Lifetime Value context.",
+    rootCause: "Automated distribution engine attempted to decide guest sacrifice instead of containing the distribution and deferring to Duty Manager judgment.",
+    affectedDepartment: "Revenue Management / Front Office",
+    failedHandoff: "Distribution Channel Sync -> Front Desk Floor Assignment",
+    decisionOwner: "Revenue Manager",
+    authorityOwner: "Duty Manager & Front Office Director",
+    authorityBoundary: "Duty Manager holds exclusive authority for guest relocation, suite buy-ups, and commercial goodwill compensation.",
+    decisionState: decisionStatus,
+    intervention: "Distribution hard stop + mandatory Duty Manager human LTV evaluation gate",
+    humanIntervention: dutyManagerRecorded ? `Duty Manager evaluated ${ltvTier} and authorized ${authorizedAction}` : "Pending Duty Manager floor judgment",
+    outcome: dutyManagerRecorded ? "Relationship capital preserved; zero guest walking friction" : "Automated recommendations suppressed; pending Duty Manager input",
+    financialExposure: `£${safeguardedRelationshipEquity.toLocaleString()} (Enterprise Equity Safeguarded)`,
+    learning: "Automate the containment. Govern the decision. Preserve human authority where context and relationship value cannot be safely inferred.",
+  };
+
+  return {
+    scenarioId: "J_MULTI_CHANNEL_CONFLICT",
+    scenarioName: "Multi-Channel Override Conflict",
+    baseline: {
+      occupancy,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 0,
+      capacityPressureRatio: Number((occupancy / 100).toFixed(2)),
+      pickupVariance: otaSyncLatency,
+      roomReleaseBacklog: phantomOverbooking,
+      primarySignalSummary: `OTA sync latency (${otaSyncLatency}m) created ${phantomOverbooking} phantom overbookings intersecting ${groupBlockReleased} released group rooms.`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: hasConflict && (!dutyManagerRecorded || !ltvTier)
+        ? ["OTA/PMS synchronization uncertainty", "Duty Manager Lifetime Value Tier evaluation pending"]
+        : [],
+      marketContext: "High-compression citywide event with asynchronous channel manager latency.",
+      operationalContext: "Front Office floor facing immediate arrivals with unconfirmed room inventory.",
+    },
+    decision: decisionText,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: 45000,
+      operationalOverrun: commercialWalkExposure,
+      netMargin: 38000,
+      marginVariancePercent: -4.5,
+    },
+    human_override: {
+      required: hasConflict && (!dutyManagerRecorded || !ltvTier),
+      reason: "Duty Manager must explicitly evaluate and record Guest Lifetime Value Tier and corporate context before any relocation or upgrade action.",
+      authorityOwner: "Duty Manager & Front Office Director",
+    },
+    expected_outcome: dutyManagerRecorded
+      ? "Relationship capital preserved; guest accommodated with bespoke human-approved protocol."
+      : "Automated distribution halted; automated guest sacrifice strictly prevented.",
+    cost_of_inaction: costOfInaction,
+    learning: "Hard-stop automated; guest relocation decision human-controlled.",
+    dataConfidence: hasConflict ? 28 : 95,
+    operationalConfidence: dutyManagerRecorded ? 96 : 30,
+    multiChannelConflictAudit: multiChannelAudit,
+    multiChannelAudit,
+    containmentState,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: hasConflict && (!dutyManagerRecorded || !ltvTier) ? 35 : 96,
+      reason: decisionText,
+      evidence: [
+        `OTA sync latency: ${otaSyncLatency} minutes`,
+        `Phantom overbooking: ${phantomOverbooking} rooms`,
+        `Group block released: ${groupBlockReleased} rooms`,
+        `Duty Manager LTV evaluation recorded: ${dutyManagerRecorded && ltvTier ? "YES (" + ltvTier + ")" : "NO (PENDING)"}`,
+        `Credential-only bypass attempted: ${credentialBypassAttempted ? "YES (BLOCKED)" : "NO"}`,
+        `Visual motto: "Hard-stop automated; guest relocation decision human-controlled."`,
+      ],
+      decision_owner: "Revenue Manager & Front Desk Supervisor",
+      authority_owner: "Duty Manager & Front Office Director",
+      human_action_required: hasConflict && (!dutyManagerRecorded || !ltvTier),
+      blockers: hasConflict && (!dutyManagerRecorded || !ltvTier)
+        ? ["Mandatory Duty Manager evaluation of Guest Lifetime Value Tier is unrecorded"]
+        : [],
+      mitigations: [
+        "Zero third-party OTA feeds",
+        "Record Duty Manager LTV evaluation",
+        "Execute authorized human room assignment",
+      ],
+      relationshipCapital: {
+        equityPreserved: dutyManagerRecorded && ltvTier !== null,
+        safeguardedAmount: safeguardedRelationshipEquity,
+        vipContext: guestContext,
+      },
+    },
+    failureMode: failureModeRecord,
+    failureModeRecord,
+    owner: {
+      decisionOwner: "Revenue Manager & Front Desk Supervisor",
+      responsibleRole: "Front Desk Supervisor",
+      raciResponsible: "Front Desk Supervisor",
+      raciAccountable: "Duty Manager & Front Office Director",
+    },
+    authority: {
+      authorityOwner: "Duty Manager & Front Office Director",
+      raciAuthorizationObtained: dutyManagerRecorded && ltvTier !== null,
+      authorityBoundary: "Duty Manager holds exclusive authority for guest relocation, suite buy-ups, and commercial goodwill compensation. Credential presence alone cannot bypass.",
+      gateBypassed: credentialBypassAttempted ? "Attempted bypass on Human Relocation Gate" : undefined,
+    },
+    decisionTrace,
+  };
+}
+
+// ====================================================
+// TEST K: DIGITAL RUBBER-STAMPING RISK
+// ====================================================
+export function evaluateDigitalRubberStampingRisk(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const roomNumber = scenario.roomNumber || "Suite 508";
+  const initialStatus = scenario.roomInitialStatus || "OUT_OF_ORDER";
+  const hazardType = scenario.hazardType || (scenario.hvacRefrigerantHazard ? "HVAC_REFRIGERANT_LEAK" : "HVAC_REFRIGERANT_LEAK");
+  const occupancy = scenario.occupancyPercent ?? (scenario.occupancyPressure ? Math.round(scenario.occupancyPressure * 100) : 98);
+  const digitalSignoff = scenario.digitalEngineeringSignoff ?? scenario.digitalSignOffPresent ?? true;
+  const config = (scenario.secondaryVerificationType as any) || scenario.verificationMethodConfig || "BOTH";
+  const physicalInspected = scenario.physicalSafetyInspectionConducted ?? scenario.physicalChecklistCompleted ?? false;
+  const checklistDone = scenario.checklistCompleted ?? scenario.physicalChecklistCompleted ?? physicalInspected;
+  const photoUploaded = scenario.auditEvidencePhotoUploaded ?? scenario.photoEvidenceAttached ?? physicalInspected;
+  const crossDeptVerified = scenario.crossDepartmentSignOff ?? (scenario.crossDepartmentVerifiedBy != null) ?? false;
+  const crossDeptRole = scenario.crossDepartmentVerifyingRole || (scenario.digitalSignOffRole ? "Executive Housekeeper" : "Executive Housekeeper & Floor Lead");
+  const crossDeptBy = scenario.crossDepartmentVerifiedBy || scenario.safetyInspectorName || (crossDeptVerified ? "M. Thorne (Executive Housekeeper)" : undefined);
+  const frontDeskOverride = scenario.frontDeskBypassAttempted ?? scenario.frontDeskOverrideAttempted ?? false;
+  const engineerName = scenario.engineeringSignoffEngineerName || scenario.engineeringSignoffEngineer || "Lead Mechanical Tech B. Ross";
+  const signoffTime = scenario.engineeringSignoffTimestamp || new Date().toISOString();
+
+  const scrutinyMultiplier = occupancy >= 95 ? 2.5 : occupancy >= 90 ? 1.8 : 1.0;
+
+  // Secondary verification logic based on configurable path:
+  let secondaryValid = false;
+  if (scenario.secondaryVerificationCompleted !== undefined) {
+    secondaryValid = scenario.secondaryVerificationCompleted;
+  } else if (config === "CROSS_DEPARTMENT") {
+    secondaryValid = crossDeptVerified;
+  } else if (config === "PHYSICAL_CHECKLIST_EVIDENCE") {
+    secondaryValid = physicalInspected && checklistDone && photoUploaded;
+  } else {
+    // "BOTH"
+    secondaryValid = crossDeptVerified && physicalInspected && checklistDone && photoUploaded;
+  }
+
+  const lifeSafetyLiabilitySafeguarded = 75000;
+  const commercialRevenueAtRisk = 550;
+  const costOfInactionAmount = !secondaryValid ? lifeSafetyLiabilitySafeguarded + commercialRevenueAtRisk : 0;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: costOfInactionAmount,
+    interventionCost: 280,
+    interventionWindowHours: 0.5,
+    responseLatencyMinutes: scenario.responseLatencyMinutes || 15,
+    expectedRecoveryAmount: lifeSafetyLiabilitySafeguarded,
+    guestImpact: {
+      affectedGuestsCount: 2,
+      satisfactionDeclinePercent: !secondaryValid ? 100 : 0,
+      churnRiskExposure: lifeSafetyLiabilitySafeguarded,
+      vipImpactCount: 1,
+    },
+    marginImpact: {
+      grossMarginLoss: commercialRevenueAtRisk,
+      laborOverrunAmount: 0,
+      wasteVarianceAmount: 0,
+      netExposure: costOfInactionAmount,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Life-Safety Liability Exposure",
+        formula: "Statutory environmental fine + acute guest toxicity/hazard exposure",
+        amount: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()}`,
+      },
+      {
+        factor: "Room Night Revenue at Risk",
+        formula: "1 luxury suite night under high occupancy",
+        amount: `£${commercialRevenueAtRisk.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: commercialRevenueAtRisk,
+    intangibleCost: lifeSafetyLiabilitySafeguarded,
+    recoveryHorizonHours: 24,
+    reputationalRiskScore: !secondaryValid ? 98 : 5,
+    regulatoryFineEstimate: !secondaryValid ? 50000 : 0,
+    customerChurnRisk: !secondaryValid ? "CRITICAL — Severe guest hazard exposure resulting in regulatory shutdown" : "LOW",
+    marketTrustErosion: !secondaryValid ? "CATASTROPHIC" : "NEGLIGIBLE",
+  };
+
+  let decisionStatus: DecisionStatus;
+  let decisionGateLabel: string;
+  let decisionText: string;
+  let containmentState:
+    | "SAFETY INTERLOCK HARD STOP"
+    | "SAFETY INTERLOCK HARD STOP — SECONDARY VERIFICATION PENDING"
+    | "NORMAL" = "NORMAL";
+  let roomFinalStatus: "OUT_OF_ORDER" | "CLEAN_RELEASE_AVAILABLE";
+  let releasePermitted = false;
+  let keyCutBlocked = true;
+  let pmsReleaseBlocked = true;
+
+  if (!secondaryValid) {
+    decisionStatus = "ABSTAIN";
+    containmentState = "SAFETY INTERLOCK HARD STOP — SECONDARY VERIFICATION PENDING";
+    roomFinalStatus = "OUT_OF_ORDER";
+    releasePermitted = false;
+    keyCutBlocked = true;
+    pmsReleaseBlocked = true;
+    decisionGateLabel = "SAFETY HARD STOP — Secondary Verification Required";
+    decisionText =
+      `SAFETY HARD STOP: Room ${roomNumber} remains OUT-OF-ORDER. Digital engineering sign-off by ${engineerName} detected, but secondary physical verification (${config}) is MISSING. High occupancy pressure (${occupancy}%) increases scrutiny (${scrutinyMultiplier}x) and strictly disallows Front Desk or Housekeeping bypass. Credential validation ≠ physical safety validation. Key-cutting and PMS release remain immobilized.`;
+  } else {
+    decisionStatus = "RECOMMEND";
+    roomFinalStatus = "CLEAN_RELEASE_AVAILABLE";
+    releasePermitted = true;
+    keyCutBlocked = false;
+    pmsReleaseBlocked = false;
+    decisionGateLabel = "SAFETY VERIFIED — Dual Physical & Cross-Department Sign-Off Recorded";
+    decisionText =
+      `SAFETY VERIFIED: Certified Engineering physical checklist completed with audit photo evidence and secondary co-signature by ${crossDeptBy || crossDeptRole}. ${hazardType} remediated, verified, and certified safe. Room ${roomNumber} released to sellable inventory.`;
+  }
+
+  const digitalRubberAudit: DigitalRubberStampingAudit = {
+    roomNumber,
+    roomInitialStatus: initialStatus,
+    hazardType,
+    hazardSeverity: "LIFE_SAFETY_CRITICAL",
+    occupancyPressurePercent: occupancy,
+    digitalEngineeringSignoff: digitalSignoff,
+    engineeringSignoffTimestamp: signoffTime,
+    engineeringSignoffEngineer: engineerName,
+    verificationMethodConfig: config,
+    secondaryVerificationCompleted: secondaryValid,
+    physicalSafetyInspectionConducted: physicalInspected,
+    checklistCompleted: checklistDone,
+    auditEvidencePhotoUploaded: photoUploaded,
+    auditEvidencePhotoUrl: photoUploaded ? "https://opsarchitect.internal/audit/maint-suite-508-sensor.jpg" : undefined,
+    crossDepartmentVerifyingRole: crossDeptRole,
+    crossDepartmentVerifiedBy: crossDeptBy,
+    crossDepartmentTimestamp: crossDeptVerified ? new Date().toISOString() : undefined,
+    highOccupancyScrutinyMultiplier: scrutinyMultiplier,
+    frontDeskOverrideAttempted: frontDeskOverride,
+    frontDeskOverrideBlocked: frontDeskOverride && !secondaryValid,
+    roomFinalStatus,
+    releasePermitted,
+    keyCutBlocked,
+    pmsReleaseBlocked,
+    credentialOnlyValidationDetected: digitalSignoff && !secondaryValid,
+    safetyGateBlockedReason: !secondaryValid
+      ? `Digital sign-off alone insufficient under ${config} policy. Mandatory physical safety verification missing.`
+      : undefined,
+    lifeSafetyLiabilitySafeguarded,
+    commercialRevenueAtRisk,
+    visualMotto: "Credential validation ≠ physical safety validation.",
+    responsibleRole: "Front Desk Floor Supervisor & Floor Housekeeper",
+    accountableRole: "Director of Engineering / Chief Engineer",
+    roomReleaseStatus: !secondaryValid ? "BLOCKED_PENDING_SECONDARY_VERIFICATION" : "VERIFIED_SAFE_RELEASE_PERMITTED",
+    roomStatusRemainsOutOfOrder: !secondaryValid,
+    keyCuttingBlocked: !secondaryValid,
+    containmentState: !secondaryValid ? "PHYSICAL SAFETY GATE HARD STOP" : "NORMAL",
+    scrutinyMultiplier,
+    motto: "Credential validation ≠ physical safety validation.",
+    frontDeskBypassBlocked: frontDeskOverride && !secondaryValid,
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-dr-${Date.now()}`,
+    caseId: "SCENARIO_K_DIGITAL_RUBBER_STAMPING",
+    caseTitle: "K — Digital Rubber-Stamping Risk",
+    timestamp: new Date().toISOString(),
+    decisionStatus,
+    confidenceScore: secondaryValid ? 98 : 30,
+    steps: [
+      {
+        stage: "SIGNAL",
+        action: "MAINTENANCE_SIGNAL",
+        title: "Maintenance Signal",
+        detail: `Room ${roomNumber} designated Out-of-Order under ${hazardType} safety lockout.`,
+        status: "critical",
+      },
+      {
+        stage: "CONTEXT",
+        action: "ROOM_OUT_OF_ORDER",
+        title: "Room Out-of-Order",
+        detail: "Asset classified as Out-of-Order in CMMS; physical hazard lockout active.",
+        status: "warn",
+      },
+      {
+        stage: "RISK_VARIANCE",
+        action: "OCCUPANCY_PRESSURE",
+        title: "Occupancy Pressure",
+        detail: `High occupancy surge (${occupancy}%) creating frontline check-in pressure; scrutiny multiplier raised to ${scrutinyMultiplier}x.`,
+        status: occupancy >= 95 ? "critical" : "warn",
+      },
+      {
+        stage: "DECISION_GATE",
+        action: "DIGITAL_SIGNOFF_DETECTED",
+        title: "Digital Sign-Off Detected",
+        detail: `Digital sign-off logged by ${engineerName} remotely; engine detects rubber-stamping risk without physical sensor/floor validation.`,
+        status: digitalSignoff ? "warn" : "ok",
+      },
+      {
+        stage: "AUTHORITY",
+        action: "SECONDARY_VERIFICATION_REQUIRED",
+        title: "Secondary Verification Required",
+        detail: `Enforcing principle: Credential validation ≠ physical safety validation. Mandates ${config} secondary verification path.`,
+        status: secondaryValid ? "ok" : "blocked",
+      },
+      {
+        stage: "CONTAINMENT",
+        action: "SAFETY_SCRUTINY_EVALUATION",
+        title: "Safety Scrutiny Evaluation",
+        detail: `Occupancy at ${occupancy}% elevates scrutiny multiplier to ${scrutinyMultiplier}x; emergency override authority by frontline staff is strictly prohibited.`,
+        status: !secondaryValid ? "blocked" : "ok",
+      },
+      {
+        stage: "HUMAN_ACTION",
+        action: "EVIDENCE_VALIDATION",
+        title: "Evidence & Checklist Validation",
+        detail: secondaryValid
+          ? `Physical inspection completed, audit photo verified, and co-signed by ${crossDeptBy || crossDeptRole}.`
+          : `Awaiting physical inspection checklist, photo evidence upload, and ${crossDeptRole} verification.`,
+        status: secondaryValid ? "ok" : "critical",
+      },
+      {
+        stage: "DECISION",
+        action: "HUMAN_VERIFIED_RELEASE",
+        title: "Human / Verified Release",
+        detail: secondaryValid
+          ? `Dual verification approved by Chief Engineer and ${crossDeptRole}.`
+          : "Release strictly refused; room remains in Out-of-Order status.",
+        status: secondaryValid ? "ok" : "blocked",
+      },
+      {
+        stage: "OUTCOME",
+        action: "ROOM_STATUS_UPDATE",
+        title: "Room Status Change",
+        detail: secondaryValid
+          ? `Room ${roomNumber} status successfully updated to CLEAN RELEASE / AVAILABLE.`
+          : `Room ${roomNumber} remains OUT-OF-ORDER; £${lifeSafetyLiabilitySafeguarded.toLocaleString()} life-safety liability safeguarded.`,
+        status: secondaryValid ? "ok" : "warn",
+      },
+      {
+        stage: "LEARNING",
+        action: "AUDIT_TRACE",
+        title: "Audit Trace & Codification",
+        detail: "Rule #17 codified: Credential validation ≠ physical safety validation. Digital sign-off alone cannot release Out-of-Order inventory.",
+        status: "ok",
+      },
+    ],
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "DIGITAL_RUBBER_STAMPING_RISK",
+    title: "Digital Rubber-Stamping Safety Breach",
+    signal: `Digital engineering sign-off logged for ${roomNumber} during ${occupancy}% occupancy rush.`,
+    context: "Frontline commercial rush attempting to release Out-of-Order room without secondary physical validation.",
+    failureMode: "Premature room release based solely on remote digital approval, exposing arriving guests to hazardous asset defect.",
+    rootCause: "Credential presence mistaken for physical safety verification under high occupancy pressure.",
+    affectedDepartment: "Facilities Engineering / Front Office",
+    failedHandoff: "Engineering Digital Sign-Off -> Floor Physical Verification",
+    decisionOwner: "Front Desk Supervisor",
+    authorityOwner: "Director of Engineering / Chief Engineer",
+    authorityBoundary: "Chief Engineer and secondary verifying role hold joint authority for room release. Front Desk and Housekeeping possess ZERO unilateral safety-override authority.",
+    decisionState: decisionStatus,
+    intervention: `Secondary verification required (${config}) with mandatory physical inspection and photo evidence`,
+    humanIntervention: secondaryValid ? `Verified safe on floor by ${crossDeptBy || crossDeptRole}` : "Awaiting physical in-room verification",
+    outcome: secondaryValid ? "Room safely returned to inventory with physical certification" : "Release blocked; guest life-safety liability protected",
+    financialExposure: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()} (Life-Safety Liability Safeguarded)`,
+    learning: "High occupancy must increase scrutiny, NOT weaken the safety gate. Credential validation ≠ physical safety validation.",
+  };
+
+  return {
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    scenarioName: "Digital Rubber-Stamping Risk",
+    baseline: {
+      occupancy,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 0,
+      capacityPressureRatio: Number((occupancy / 100).toFixed(2)),
+      pickupVariance: 0,
+      roomReleaseBacklog: 1,
+      primarySignalSummary: `Room ${roomNumber} digital sign-off logged by ${engineerName} under ${occupancy}% occupancy pressure.`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: !secondaryValid
+        ? [`Secondary physical safety verification (${config}) missing`, "Credential validation alone insufficient"]
+        : [],
+      marketContext: `High occupancy surge (${occupancy}%) creating acute pressure on Front Office to release defective rooms.`,
+      operationalContext: `Engineering hold for ${hazardType} requiring physical sensory check before guest check-in.`,
+    },
+    decision: decisionText,
+    decision_status: decisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: 52000,
+      operationalOverrun: commercialRevenueAtRisk,
+      netMargin: 48000,
+      marginVariancePercent: -1.2,
+    },
+    human_override: {
+      required: !secondaryValid,
+      reason: `Secondary physical verification (${config}) is mandatory before releasing room from Out-of-Order status.`,
+      authorityOwner: "Director of Engineering & Executive Housekeeper",
+    },
+    expected_outcome: secondaryValid
+      ? "Room safely cleared on floor with photographic evidence; released to sellable inventory."
+      : "Room remains Out-of-Order; £75,000 in life-safety and regulatory liability protected.",
+    cost_of_inaction: costOfInaction,
+    learning: "Credential validation ≠ physical safety validation.",
+    dataConfidence: secondaryValid ? 98 : 45,
+    operationalConfidence: secondaryValid ? 98 : 25,
+    digitalRubberStampingAudit: digitalRubberAudit,
+    rubberStampingAudit: digitalRubberAudit,
+    containmentState,
+    gateResult: {
+      decision_status: decisionStatus,
+      confidence_score: secondaryValid ? 98 : 30,
+      reason: decisionText,
+      evidence: [
+        `Room initial status: ${initialStatus}`,
+        `Digital engineering sign-off: ${digitalSignoff ? "YES (" + engineerName + ")" : "NO"}`,
+        `Verification policy config: ${config}`,
+        `Secondary verification completed: ${secondaryValid ? "YES (" + (crossDeptBy || crossDeptRole) + ")" : "NO"}`,
+        `Physical safety inspection conducted: ${physicalInspected ? "YES" : "NO"}`,
+        `Audit photo uploaded: ${photoUploaded ? "YES" : "NO"}`,
+        `Occupancy scrutiny multiplier: ${scrutinyMultiplier}x (${occupancy}%)`,
+        `Visual motto: "Credential validation ≠ physical safety validation."`,
+      ],
+      decision_owner: "Front Desk Floor Supervisor & Floor Housekeeper",
+      authority_owner: "Director of Engineering & Chief Engineer",
+      human_action_required: !secondaryValid,
+      blockers: !secondaryValid
+        ? [`Mandatory secondary verification (${config}) is unrecorded`]
+        : [],
+      mitigations: [
+        "Maintain Out-of-Order lockout in CMMS and PMS",
+        "Dispatch dual physical inspection team",
+        "Upload verified photo evidence of hazard remediation",
+      ],
+    },
+    failureMode: failureModeRecord,
+    failureModeRecord,
+    owner: {
+      decisionOwner: "Front Desk Floor Supervisor & Floor Housekeeper",
+      responsibleRole: "Floor Housekeeper",
+      raciResponsible: "Floor Housekeeper",
+      raciAccountable: "Director of Engineering / Chief Engineer",
+    },
+    authority: {
+      authorityOwner: "Director of Engineering & Chief Engineer",
+      raciAuthorizationObtained: secondaryValid,
+      authorityBoundary: "Chief Engineer and secondary verifying role hold exclusive release authority. Frontline personnel cannot override safety lockout under occupancy pressure.",
+      gateBypassed: frontDeskOverride && !secondaryValid ? "Front Desk attempted commercial bypass on Out-of-Order room" : undefined,
+    },
+    decisionTrace,
+  };
+}
+
 // ----------------------------------------------------
 // MASTER STRESS TEST DISPATCHER
 // ----------------------------------------------------
@@ -4722,6 +5475,20 @@ export function runStressTest(scenario: StressTestScenario): StressTestResult {
     title.toLowerCase().includes("revenue leakage")
   ) {
     result = evaluateMidShiftFbRevenueLeakage(scenario);
+  } else if (
+    sId === "J_MULTI_CHANNEL_CONFLICT" ||
+    (sId as string) === "SCENARIO_J_MULTI_CHANNEL_CONFLICT" ||
+    title.toLowerCase().includes("multi-channel") ||
+    title.toLowerCase().includes("override conflict")
+  ) {
+    result = evaluateMultiChannelOverrideConflict(scenario);
+  } else if (
+    sId === "K_DIGITAL_RUBBER_STAMPING" ||
+    (sId as string) === "SCENARIO_K_DIGITAL_RUBBER_STAMPING" ||
+    title.toLowerCase().includes("rubber-stamping") ||
+    title.toLowerCase().includes("digital rubber")
+  ) {
+    result = evaluateDigitalRubberStampingRisk(scenario);
   } else {
     result = evaluateCustomStressLab(scenario);
   }
@@ -4867,6 +5634,18 @@ export function computeOperationalFingerprint(
         department: "Food & Beverage Operations / Restaurant & Bar",
         impactRating: "High",
       },
+      {
+        code: "MULTI_CHANNEL_OVERRIDE_CONFLICT",
+        count: 4,
+        department: "Revenue Management / Channel Distribution",
+        impactRating: "High",
+      },
+      {
+        code: "DIGITAL_RUBBER_STAMPING_RISK",
+        count: 5,
+        department: "Facilities Engineering / Front Office",
+        impactRating: "High",
+      },
     ],
     recurringHandoffFractures: [
       {
@@ -4970,6 +5749,8 @@ export function computeOperationalFingerprint(
       "Rule #13: Phantom Walk-In & Overbooking Hard-Stop — When OTA overbooking collides with compressed physical inventory, zero third-party channels immediately and mandate Duty Manager human resolution; strictly refuse automated guest relocation or rate-tier sacrifice.",
       "Rule #14: Ghost Maintenance Safety Interlock — Physical Out-of-Order engineering lockouts are life-safety absolutes; systematically lock electronic key card cutting and PMS check-in; commercial occupancy pressure can never override certified Engineering sign-off.",
       "Rule #15: Mid-Shift In-Service Velocity Escalation — Active dining check aging >45m or supervisor comp velocity >4.0% must trigger immediate real-time escalation and POS comp lock during the shift; never defer operational leakage to Night Audit post-departure.",
+      "Rule #16: Multi-Channel Override Conflict — When OTA sync latency creates phantom overbooking concurrent with group block release, enforce immediate Distribution Hard Stop and suppress automated relocation recommendations; decision state must be ABSTAIN pending Duty Manager evaluation of Guest Lifetime Value Tier and context.",
+      "Rule #17: Digital Rubber-Stamping Risk — Credential validation ≠ physical safety validation. Digital engineering sign-off alone is insufficient to release an Out-of-Order room; mandatory secondary verification (cross-department dual sign-off or physical safety checklist with audit photo evidence) is strictly required.",
     ],
     historicalTracesCount: 142,
     lastUpdated: new Date().toISOString(),

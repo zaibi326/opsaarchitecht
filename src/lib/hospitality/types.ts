@@ -30,7 +30,9 @@ export type FailureModeCode =
   | "FINANCIAL_RECONCILIATION_LOCK"
   | "OVERBOOKING_CASCADE"
   | "MAINTENANCE_SAFETY_BREACH"
-  | "MID_SHIFT_REVENUE_LEAKAGE";
+  | "MID_SHIFT_REVENUE_LEAKAGE"
+  | "MULTI_CHANNEL_OVERRIDE_CONFLICT"
+  | "DIGITAL_RUBBER_STAMPING_RISK";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -74,6 +76,7 @@ export interface DecisionTraceStep {
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
+  action?: string;
   timestamp?: string;
   data?: Record<string, any>;
 }
@@ -98,6 +101,11 @@ export interface HumanJudgmentGateResult {
   human_action_required: boolean;
   blockers: string[];
   mitigations: string[];
+  relationshipCapital?: {
+    equityPreserved: boolean;
+    safeguardedAmount?: number;
+    vipContext?: string;
+  };
 }
 
 export interface DataQualityScore {
@@ -274,6 +282,8 @@ export type StressScenarioId =
   | "G_OVERBOOKING_CASCADE"
   | "H_MAINTENANCE_ROOM_SQUEEZE"
   | "I_MIDSHIFT_FB_LEAKAGE"
+  | "J_MULTI_CHANNEL_CONFLICT"
+  | "K_DIGITAL_RUBBER_STAMPING"
   | "CUSTOM";
 
 export type VipExceptionType =
@@ -665,6 +675,84 @@ export interface MidShiftFbLeakageAudit {
   };
 }
 
+// TEST J: Multi-Channel Override Conflict Types
+export interface MultiChannelOverrideConflictAudit {
+  otaSyncLatencyMinutes: number;
+  pmsSyncUncertainty: boolean;
+  phantomOverbookingCount: number;
+  groupBlockReleasedRooms: number;
+  netInventoryDeficit: number;
+  distributionPressure: "LOW" | "MODERATE" | "HIGH" | "CRITICAL";
+  distributionHardStopTriggered: boolean;
+  distributionChannelsZeroed: boolean;
+  autoRecommendationSuppressed: boolean;
+  suppressedRecommendations: string[];
+  dutyManagerGateActive: boolean;
+  dutyManagerEvaluationRecorded: boolean;
+  guestLifetimeValueTierInput?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD" | null;
+  corporateContractValue?: number;
+  loyaltyRelationshipValue?: number;
+  guestPriorityContext?: string;
+  credentialOnlyBypassAttempted?: boolean;
+  credentialBypassBlocked?: boolean;
+  dutyManagerAuthorizedAction?: "EXECUTIVE_PENTHOUSE_ALLOCATION" | "CHAUFFEUR_SAVOY_TRANSFER" | "VOLUNTARY_TRANSIENT_WALK_COMPENSATION" | "DIRECT_RESCHEDULE";
+  dutyManagerDecisionNotes?: string;
+  safeguardedRelationshipEquity: number;
+  commercialWalkExposure: number;
+  visualMotto: string; // "Hard-stop automated; guest relocation decision human-controlled."
+  responsibleRole: string;
+  accountableRole: string;
+  distributionHardStopActive?: boolean;
+  containmentState?: string;
+  suppressedActionRules?: string[];
+  humanDecisionGateActive?: boolean;
+  motto?: string;
+  resolutionStatus?: string;
+  relationshipEquityPreserved?: boolean;
+}
+
+// TEST K: Digital Rubber-Stamping Risk Types
+export interface DigitalRubberStampingAudit {
+  roomNumber: string;
+  roomInitialStatus: "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+  hazardType: string;
+  hazardSeverity: "LIFE_SAFETY_CRITICAL" | "HIGH_MAINTENANCE_LOCK" | "ROUTINE_INSPECTION";
+  occupancyPressurePercent: number;
+  digitalEngineeringSignoff: boolean;
+  engineeringSignoffTimestamp?: string;
+  engineeringSignoffEngineer?: string;
+  verificationMethodConfig: "CROSS_DEPARTMENT" | "PHYSICAL_CHECKLIST_EVIDENCE" | "BOTH";
+  secondaryVerificationCompleted: boolean;
+  physicalSafetyInspectionConducted: boolean;
+  checklistCompleted: boolean;
+  auditEvidencePhotoUploaded: boolean;
+  auditEvidencePhotoUrl?: string;
+  crossDepartmentVerifyingRole?: string;
+  crossDepartmentVerifiedBy?: string;
+  crossDepartmentTimestamp?: string;
+  highOccupancyScrutinyMultiplier: number;
+  frontDeskOverrideAttempted: boolean;
+  frontDeskOverrideBlocked: boolean;
+  roomFinalStatus: "OUT_OF_ORDER" | "CLEAN_RELEASE_AVAILABLE";
+  releasePermitted: boolean;
+  keyCutBlocked: boolean;
+  pmsReleaseBlocked: boolean;
+  credentialOnlyValidationDetected: boolean;
+  safetyGateBlockedReason?: string;
+  lifeSafetyLiabilitySafeguarded: number;
+  commercialRevenueAtRisk: number;
+  visualMotto: string; // "Credential validation ≠ physical safety validation."
+  responsibleRole: string;
+  accountableRole: string;
+  roomReleaseStatus?: "BLOCKED_PENDING_SECONDARY_VERIFICATION" | "VERIFIED_SAFE_RELEASE_PERMITTED";
+  roomStatusRemainsOutOfOrder?: boolean;
+  keyCuttingBlocked?: boolean;
+  containmentState?: string;
+  scrutinyMultiplier?: number;
+  motto?: string;
+  frontDeskBypassBlocked?: boolean;
+}
+
 export interface GovernanceFlowRecord {
   signal: string;
   context: string;
@@ -777,6 +865,62 @@ export interface StressTestScenario {
   safetyThresholdCompPercent?: number;
   fbDirectorOverrideApplied?: boolean;
   fbDirectorNotes?: string;
+  // Case J (Multi-Channel Override Conflict) fields
+  otaSyncLatencyMinutes?: number;
+  pmsSyncUncertainty?: boolean;
+  phantomOverbookingCount?: number;
+  groupBlockReleasedRooms?: number;
+  netInventoryDeficit?: number;
+  distributionPressureLevel?: "LOW" | "MODERATE" | "HIGH" | "CRITICAL";
+  dutyManagerGateActive?: boolean;
+  dutyManagerEvaluationRecorded?: boolean;
+  guestLifetimeValueTierInput?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD" | null;
+  corporateContractValue?: number;
+  loyaltyRelationshipValue?: number;
+  guestPriorityContext?: string;
+  credentialOnlyBypassAttempted?: boolean;
+  dutyManagerAuthorizedAction?: "EXECUTIVE_PENTHOUSE_ALLOCATION" | "CHAUFFEUR_SAVOY_TRANSFER" | "VOLUNTARY_TRANSIENT_WALK_COMPENSATION" | "DIRECT_RESCHEDULE";
+  dutyManagerDecisionNotes?: string;
+  // Case J Aliases
+  channelLatencySeconds?: number;
+  otaPendingBookings?: number;
+  pmsAvailableCount?: number;
+  groupBlockReleasedCount?: number;
+  groupBlockContractCode?: string;
+  dutyManagerLtvEvaluated?: boolean;
+  guestLtvTier?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD" | string | null;
+  guestLoyaltySpend?: number;
+  corporateAccountContext?: string;
+  dutyManagerNotes?: string;
+  // Case K (Digital Rubber-Stamping Risk) fields
+  roomInitialStatus?: "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+  digitalEngineeringSignoff?: boolean;
+  engineeringSignoffTimestamp?: string;
+  verificationMethodConfig?: "CROSS_DEPARTMENT" | "PHYSICAL_CHECKLIST_EVIDENCE" | "BOTH";
+  secondaryVerificationCompleted?: boolean;
+  physicalSafetyInspectionConducted?: boolean;
+  auditEvidencePhotoUploaded?: boolean;
+  auditEvidencePhotoUrl?: string;
+  crossDepartmentVerifyingRole?: string;
+  crossDepartmentVerifiedBy?: string;
+  crossDepartmentTimestamp?: string;
+  frontDeskOverrideAttempted?: boolean;
+  engineeringSignoffEngineerName?: string;
+  // Case K Aliases
+  roomNumber?: string;
+  workOrderNumber?: string;
+  hvacRefrigerantHazard?: boolean;
+  digitalSignOffPresent?: boolean;
+  digitalSignOffRole?: string;
+  occupancyPressure?: number;
+  vipWaitingArrival?: boolean;
+  frontDeskBypassAttempted?: boolean;
+  secondaryVerificationType?: "CROSS_DEPARTMENT" | "PHYSICAL_CHECKLIST_EVIDENCE" | "BOTH" | string;
+  physicalChecklistCompleted?: boolean;
+  photoEvidenceAttached?: boolean;
+  crossDepartmentSignOff?: boolean;
+  safetyInspectorName?: string;
+  verifiedNotes?: string;
 }
 
 export interface StressTestResult {
@@ -876,11 +1020,17 @@ export interface StressTestResult {
   maintenanceAudit?: GhostMaintenanceSqueezeAudit;
   midShiftLeakageAudit?: MidShiftFbLeakageAudit;
   fbLeakageAudit?: MidShiftFbLeakageAudit;
+  multiChannelConflictAudit?: MultiChannelOverrideConflictAudit;
+  multiChannelAudit?: MultiChannelOverrideConflictAudit;
+  digitalRubberStampingAudit?: DigitalRubberStampingAudit;
+  rubberStampingAudit?: DigitalRubberStampingAudit;
   containmentState?:
     | "DISTRIBUTION HARD STOP"
+    | "DISTRIBUTION HARD STOP — RELOCATION GATE"
     | "LABOR THROTTLE / CONTROLLED REALLOCATION"
     | "FINANCIAL REPORTING LOCK"
     | "SAFETY INTERLOCK HARD STOP"
+    | "SAFETY INTERLOCK HARD STOP — SECONDARY VERIFICATION PENDING"
     | "MID-SHIFT COMP LOCK / ACTIVE ESCALATION"
     | "NORMAL";
   gateResult?: HumanJudgmentGateResult;
@@ -1168,6 +1318,18 @@ export interface LiveDecisionInput {
   unauthorizedReleaseAttempt?: boolean;
   activeKeyPersonDependency?: boolean;
   customContextNotes?: string;
+  // Digital Rubber Stamping & Secondary Physical Verification Fields
+  roomDigitalEngineeringSignoff?: boolean;
+  roomPhysicalSafetyInspectionConducted?: boolean;
+  roomAuditEvidencePhotoUploaded?: boolean;
+  roomCrossDepartmentVerified?: boolean;
+  roomCrossDepartmentRole?: string;
+  roomVerificationMethodConfig?: "CROSS_DEPARTMENT" | "PHYSICAL_CHECKLIST_EVIDENCE" | "BOTH";
+  // Multi-Channel Conflict & LTV Gate Fields
+  otaSyncLatencyMinutes?: number;
+  groupBlockReleasedCount?: number;
+  dutyManagerEvaluationRecorded?: boolean;
+  guestLifetimeValueTier?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD";
   // Metadata
   isDemo?: boolean;
 }

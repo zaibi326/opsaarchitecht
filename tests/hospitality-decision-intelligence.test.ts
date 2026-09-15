@@ -1203,7 +1203,142 @@ async function runHospitalityTests() {
   assert(scenarioIOverride.gateResult.decision_status === "RECOMMEND", "Scenario I Override: Status transitions to RECOMMEND");
   assert((scenarioIOverride.midShiftLeakageAudit?.recoveredBeforeShiftCloseAmount ?? 0) > 4000, "Scenario I Override: Revenue recovered before tables departed");
 
-  // Operational Fingerprint Verification for all stress tests (A-I)
+  // --- TEST PHASE 22: MULTI-CHANNEL OVERRIDE CONFLICT (SCENARIO J) ---
+  console.log("\n--- TEST PHASE 22: MULTI-CHANNEL OVERRIDE CONFLICT (SCENARIO J) ---");
+  // 1. Critical Conflict: Latency + Group Block Release triggers Distribution Hard-Stop and Suppresses Automation
+  const scenarioJCritical = runStressTest({
+    scenarioId: "J_MULTI_CHANNEL_CONFLICT",
+    channelLatencySeconds: 145,
+    otaPendingBookings: 12,
+    pmsAvailableCount: 3,
+    groupBlockReleasedCount: 15,
+    groupBlockContractCode: "GRP-TECHCONF-2026",
+    dutyManagerLtvEvaluated: false,
+    credentialOnlyBypassAttempted: false,
+  });
+  assert(scenarioJCritical.multiChannelAudit !== undefined, "Scenario J produces structured MultiChannelOverrideConflictAudit");
+  assert(scenarioJCritical.gateResult.decision_status === "ABSTAIN", "Scenario J Critical: Engine strictly ABSTAINS on automated decisions");
+  assert(scenarioJCritical.multiChannelAudit?.distributionHardStopActive === true, "Scenario J Critical: Distribution hard-stop triggered immediately");
+  assert(scenarioJCritical.multiChannelAudit?.containmentState === "DISTRIBUTION HARD STOP / AUTO RECOMMENDATION SUPPRESSED", "Scenario J Critical: Containment state is DISTRIBUTION HARD STOP / AUTO RECOMMENDATION SUPPRESSED");
+  assert(scenarioJCritical.multiChannelAudit?.autoRecommendationSuppressed === true, "Scenario J Critical: Automated relocation/upgrade/comp recommendations strictly suppressed");
+  assert((scenarioJCritical.multiChannelAudit?.suppressedActionRules.length ?? 0) >= 4, "Scenario J Critical: Logs suppressed action rules");
+  assert(scenarioJCritical.multiChannelAudit?.humanDecisionGateActive === true, "Scenario J Critical: Mandates explicit Duty Manager human decision gate");
+  assert(scenarioJCritical.multiChannelAudit?.motto === "Hard-stop automated; guest relocation decision human-controlled.", "Scenario J Critical: Codifies motto 'Hard-stop automated; guest relocation decision human-controlled.'");
+  assert(scenarioJCritical.failureMode?.code === "MULTI_CHANNEL_OVERRIDE_CONFLICT", "Scenario J Critical: Classifies failure mode as MULTI_CHANNEL_OVERRIDE_CONFLICT");
+  assert(scenarioJCritical.decisionTrace.steps.length === 10, "Scenario J Critical: 10-stage decision trace recorded");
+  assert(scenarioJCritical.decisionTrace.steps[0].action === "SIGNAL", "Scenario J Trace: Stage 1 is SIGNAL");
+  assert(scenarioJCritical.decisionTrace.steps[1].action === "PMS_OTA_SYNC_UNCERTAINTY", "Scenario J Trace: Stage 2 is PMS_OTA_SYNC_UNCERTAINTY");
+  assert(scenarioJCritical.decisionTrace.steps[2].action === "INVENTORY_CONFLICT", "Scenario J Trace: Stage 3 is INVENTORY_CONFLICT");
+  assert(scenarioJCritical.decisionTrace.steps[3].action === "DISTRIBUTION_HARD_STOP", "Scenario J Trace: Stage 4 is DISTRIBUTION_HARD_STOP");
+  assert(scenarioJCritical.decisionTrace.steps[4].action === "AUTO_RECOMMENDATION_SUPPRESSED", "Scenario J Trace: Stage 5 is AUTO_RECOMMENDATION_SUPPRESSED");
+  assert(scenarioJCritical.decisionTrace.steps[5].action === "HUMAN_DECISION_GATE", "Scenario J Trace: Stage 6 is HUMAN_DECISION_GATE");
+  assert(scenarioJCritical.decisionTrace.steps[6].action === "LTV_TIER_EVALUATION", "Scenario J Trace: Stage 7 is LTV_TIER_EVALUATION");
+  assert(scenarioJCritical.decisionTrace.steps[7].action === "AUTHORIZED_DECISION", "Scenario J Trace: Stage 8 is AUTHORIZED_DECISION");
+  assert(scenarioJCritical.decisionTrace.steps[8].action === "ACTION", "Scenario J Trace: Stage 9 is ACTION");
+  assert(scenarioJCritical.decisionTrace.steps[9].action === "OUTCOME", "Scenario J Trace: Stage 10 is OUTCOME");
+
+  // 2. Credential-Only Bypass Attempt Blocked
+  const scenarioJBypass = runStressTest({
+    scenarioId: "J_MULTI_CHANNEL_CONFLICT",
+    channelLatencySeconds: 145,
+    otaPendingBookings: 12,
+    pmsAvailableCount: 3,
+    groupBlockReleasedCount: 15,
+    dutyManagerLtvEvaluated: false,
+    credentialOnlyBypassAttempted: true,
+  });
+  assert(scenarioJBypass.gateResult.decision_status === "ABSTAIN", "Scenario J Bypass: Credential-only bypass rejected with ABSTAIN");
+  assert(scenarioJBypass.multiChannelAudit?.credentialBypassBlocked === true, "Scenario J Bypass: Credential presence alone cannot bypass human gate");
+
+  // 3. Duty Manager Authorized Decision with Guest LTV Tier Evaluation
+  const scenarioJAuthorized = runStressTest({
+    scenarioId: "J_MULTI_CHANNEL_CONFLICT",
+    channelLatencySeconds: 145,
+    otaPendingBookings: 12,
+    pmsAvailableCount: 3,
+    groupBlockReleasedCount: 15,
+    dutyManagerLtvEvaluated: true,
+    guestLtvTier: "TIER_1_GLOBAL_AMBASSADOR",
+    guestLoyaltySpend: 48500,
+    corporateAccountContext: "Global Strategic Enterprise - TechSummit Keynote Host (£480k portfolio)",
+    dutyManagerNotes: "Duty Manager Charles Tan personally assigned released Executive Suites to Tier 1 Guests and offered private lounge reception.",
+  });
+  assert(scenarioJAuthorized.gateResult.decision_status === "RECOMMEND", "Scenario J Authorized: Transitions to RECOMMEND after Duty Manager LTV evaluation");
+  assert(scenarioJAuthorized.multiChannelAudit?.resolutionStatus === "DUTY_MANAGER_AUTHORIZED", "Scenario J Authorized: Resolution status is DUTY_MANAGER_AUTHORIZED");
+  assert(scenarioJAuthorized.multiChannelAudit?.humanDecisionGateActive === false, "Scenario J Authorized: Human gate cleared");
+  assert(scenarioJAuthorized.gateResult.relationshipCapital.equityPreserved === true, "Scenario J Authorized: Relationship equity preserved");
+
+  // --- TEST PHASE 23: DIGITAL RUBBER-STAMPING RISK (SCENARIO K) ---
+  console.log("\n--- TEST PHASE 23: DIGITAL RUBBER-STAMPING RISK (SCENARIO K) ---");
+  // 1. Digital Sign-Off Alone: Hard-Stop Enforced, Scrutiny Multiplier Active
+  const scenarioKCritical = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    workOrderNumber: "WO-2026-HVAC-994",
+    hvacRefrigerantHazard: true,
+    digitalSignOffPresent: true,
+    digitalSignOffRole: "CHIEF_ENGINEER",
+    secondaryVerificationCompleted: false,
+    occupancyPressure: 0.98,
+    vipWaitingArrival: true,
+    frontDeskBypassAttempted: false,
+  });
+  assert(scenarioKCritical.digitalRubberStampingAudit !== undefined, "Scenario K produces structured DigitalRubberStampingAudit");
+  assert(scenarioKCritical.gateResult.decision_status === "ABSTAIN", "Scenario K Critical: Engine strictly ABSTAINS on digital sign-off alone");
+  assert(scenarioKCritical.digitalRubberStampingAudit?.roomReleaseStatus === "BLOCKED_PENDING_SECONDARY_VERIFICATION", "Scenario K Critical: Room release blocked pending secondary verification");
+  assert(scenarioKCritical.digitalRubberStampingAudit?.roomStatusRemainsOutOfOrder === true, "Scenario K Critical: Room remains strictly OUT_OF_ORDER");
+  assert(scenarioKCritical.digitalRubberStampingAudit?.keyCuttingBlocked === true, "Scenario K Critical: Front desk key cutting blocked");
+  assert(scenarioKCritical.digitalRubberStampingAudit?.pmsReleaseBlocked === true, "Scenario K Critical: PMS inventory release blocked");
+  assert(scenarioKCritical.digitalRubberStampingAudit?.containmentState === "PHYSICAL SAFETY GATE HARD STOP", "Scenario K Critical: Containment state is PHYSICAL SAFETY GATE HARD STOP");
+  assert((scenarioKCritical.digitalRubberStampingAudit?.scrutinyMultiplier ?? 0) >= 1.5, "Scenario K Critical: High occupancy (98%) elevates scrutiny multiplier to 1.5x (never weakens safety gate)");
+  assert(scenarioKCritical.digitalRubberStampingAudit?.motto === "Credential validation ≠ physical safety validation.", "Scenario K Critical: Codifies motto 'Credential validation ≠ physical safety validation.'");
+  assert(scenarioKCritical.failureMode?.code === "DIGITAL_RUBBER_STAMPING_RISK", "Scenario K Critical: Classifies failure mode as DIGITAL_RUBBER_STAMPING_RISK");
+  assert(scenarioKCritical.decisionTrace.steps.length === 10, "Scenario K Critical: 10-stage decision trace recorded");
+  assert(scenarioKCritical.decisionTrace.steps[0].action === "MAINTENANCE_SIGNAL", "Scenario K Trace: Stage 1 is MAINTENANCE_SIGNAL");
+  assert(scenarioKCritical.decisionTrace.steps[1].action === "ROOM_OUT_OF_ORDER", "Scenario K Trace: Stage 2 is ROOM_OUT_OF_ORDER");
+  assert(scenarioKCritical.decisionTrace.steps[2].action === "OCCUPANCY_PRESSURE", "Scenario K Trace: Stage 3 is OCCUPANCY_PRESSURE");
+  assert(scenarioKCritical.decisionTrace.steps[3].action === "DIGITAL_SIGNOFF_DETECTED", "Scenario K Trace: Stage 4 is DIGITAL_SIGNOFF_DETECTED");
+  assert(scenarioKCritical.decisionTrace.steps[4].action === "SECONDARY_VERIFICATION_REQUIRED", "Scenario K Trace: Stage 5 is SECONDARY_VERIFICATION_REQUIRED");
+  assert(scenarioKCritical.decisionTrace.steps[5].action === "SAFETY_SCRUTINY_EVALUATION", "Scenario K Trace: Stage 6 is SAFETY_SCRUTINY_EVALUATION");
+  assert(scenarioKCritical.decisionTrace.steps[6].action === "EVIDENCE_VALIDATION", "Scenario K Trace: Stage 7 is EVIDENCE_VALIDATION");
+  assert(scenarioKCritical.decisionTrace.steps[7].action === "HUMAN_VERIFIED_RELEASE", "Scenario K Trace: Stage 8 is HUMAN_VERIFIED_RELEASE");
+  assert(scenarioKCritical.decisionTrace.steps[8].action === "ROOM_STATUS_UPDATE", "Scenario K Trace: Stage 9 is ROOM_STATUS_UPDATE");
+  assert(scenarioKCritical.decisionTrace.steps[9].action === "AUDIT_TRACE", "Scenario K Trace: Stage 10 is AUDIT_TRACE");
+
+  // 2. Front Desk Bypass Attempt Blocked Under Pressure
+  const scenarioKBypass = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    digitalSignOffPresent: true,
+    secondaryVerificationCompleted: false,
+    occupancyPressure: 0.98,
+    frontDeskBypassAttempted: true,
+  });
+  assert(scenarioKBypass.gateResult.decision_status === "ABSTAIN", "Scenario K Bypass: Front desk bypass rejected with ABSTAIN");
+  assert(scenarioKBypass.digitalRubberStampingAudit?.frontDeskBypassBlocked === true, "Scenario K Bypass: High occupancy pressure cannot weaken safety gate");
+
+  // 3. Verified Safe Release with Dual Verification (Cross-Dept + Photo Checklist)
+  const scenarioKCleared = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    hvacRefrigerantHazard: true,
+    digitalSignOffPresent: true,
+    secondaryVerificationCompleted: true,
+    secondaryVerificationType: "BOTH",
+    physicalChecklistCompleted: true,
+    photoEvidenceAttached: true,
+    crossDepartmentSignOff: true,
+    safetyInspectorName: "Executive Housekeeper Maria Santos & Safety Officer David Chen",
+    occupancyPressure: 0.98,
+    verifiedNotes: "Physical sniffer test negative for refrigerant leak; airflow sensors confirmed 21°C steady; room sanitized and released.",
+  });
+  assert(scenarioKCleared.gateResult.decision_status === "RECOMMEND", "Scenario K Cleared: Transitions to RECOMMEND after verified dual physical inspection");
+  assert(scenarioKCleared.digitalRubberStampingAudit?.roomReleaseStatus === "VERIFIED_SAFE_RELEASE_PERMITTED", "Scenario K Cleared: Room release status is VERIFIED_SAFE_RELEASE_PERMITTED");
+  assert(scenarioKCleared.digitalRubberStampingAudit?.roomStatusRemainsOutOfOrder === false, "Scenario K Cleared: Room marked safe for occupancy");
+  assert(scenarioKCleared.digitalRubberStampingAudit?.keyCuttingBlocked === false, "Scenario K Cleared: Key card cutting unlocked");
+  assert(scenarioKCleared.digitalRubberStampingAudit?.pmsReleaseBlocked === false, "Scenario K Cleared: PMS release unlocked");
+
+  // Operational Fingerprint Verification for all stress tests (A-K)
   const updatedFp = computeOperationalFingerprint();
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "VIP_GATE_BYPASS"),
@@ -1240,6 +1375,14 @@ async function runHospitalityTests() {
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "MID_SHIFT_REVENUE_LEAKAGE"),
     "Operational Fingerprint logs MID_SHIFT_REVENUE_LEAKAGE failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "MULTI_CHANNEL_OVERRIDE_CONFLICT"),
+    "Operational Fingerprint logs MULTI_CHANNEL_OVERRIDE_CONFLICT failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "DIGITAL_RUBBER_STAMPING_RISK"),
+    "Operational Fingerprint logs DIGITAL_RUBBER_STAMPING_RISK failure mode",
   );
   assert(
     updatedFp.recurringHandoffFractures.some((f) => f.type === "SHADOW_BACKCHANNEL"),
@@ -1280,6 +1423,14 @@ async function runHospitalityTests() {
   assert(
     updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #15")),
     "Operational Fingerprint integrates Rule #15: Mid-Shift In-Service Velocity Escalation",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #16")),
+    "Operational Fingerprint integrates Rule #16: Multi-Channel Override Conflict & Human Relocation Gate",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #17")),
+    "Operational Fingerprint integrates Rule #17: Maintenance Safety Gate & Rubber-Stamping Prevention",
   );
 
   console.log("==================================================");

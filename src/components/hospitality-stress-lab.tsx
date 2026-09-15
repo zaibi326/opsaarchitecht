@@ -40,6 +40,8 @@ import {
   ChefHat,
   ShoppingCart,
   ShieldAlert,
+  Camera,
+  FileCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -168,6 +170,43 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     safetyThresholdCompPercent: 4.0,
     fbDirectorOverrideApplied: false,
     fbDirectorNotes: "",
+    responseLatencyMinutes: 15,
+  });
+
+  // Scenario J State (Multi-Channel Override Conflict)
+  const [scenarioJParams, setScenarioJParams] = useState({
+    occupancyPercent: 98,
+    otaSyncLatencyMinutes: 35,
+    pmsSyncUncertainty: true,
+    phantomOverbookingCount: 4,
+    groupBlockReleasedRooms: 6,
+    distributionPressureLevel: "CRITICAL" as "LOW" | "MODERATE" | "HIGH" | "CRITICAL",
+    dutyManagerEvaluationRecorded: false,
+    guestLifetimeValueTierInput: "VIP_TIER_1_ULTRA_HIGH" as "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD" | null,
+    corporateContractValue: 125000,
+    loyaltyRelationshipValue: 18500,
+    guestPriorityContext: "Lead negotiator for Fortune 500 multi-year enterprise corporate account checking in for procurement summit",
+    credentialOnlyBypassAttempted: false,
+    dutyManagerAuthorizedAction: "EXECUTIVE_PENTHOUSE_ALLOCATION" as "EXECUTIVE_PENTHOUSE_ALLOCATION" | "CHAUFFEUR_SAVOY_TRANSFER" | "VOLUNTARY_TRANSIENT_WALK_COMPENSATION" | "DIRECT_RESCHEDULE",
+    dutyManagerDecisionNotes: "",
+    responseLatencyMinutes: 15,
+  });
+
+  // Scenario K State (Digital Rubber-Stamping Risk)
+  const [scenarioKParams, setScenarioKParams] = useState({
+    roomNumber: "Suite 508",
+    hazardType: "HVAC_REFRIGERANT_LEAK" as "HVAC_REFRIGERANT_LEAK" | "ELECTRICAL_ARCING_FAULT" | "PLUMBING_FLOOD_RISK" | "STRUCTURAL_BALCONY_CHECK",
+    occupancyPercent: 98,
+    digitalEngineeringSignoff: true,
+    engineeringSignoffEngineer: "Lead Mechanical Tech B. Ross",
+    verificationMethodConfig: "BOTH" as "CROSS_DEPARTMENT" | "PHYSICAL_CHECKLIST_EVIDENCE" | "BOTH",
+    secondaryVerificationCompleted: false,
+    physicalSafetyInspectionConducted: false,
+    checklistCompleted: false,
+    auditEvidencePhotoUploaded: false,
+    crossDepartmentVerifyingRole: "Executive Housekeeper & Floor Lead",
+    crossDepartmentVerifiedBy: "M. Thorne (Executive Housekeeper)",
+    frontDeskOverrideAttempted: true,
     responseLatencyMinutes: 15,
   });
 
@@ -418,6 +457,64 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         fbDirectorOverrideApplied: scenarioIParams.fbDirectorOverrideApplied,
         fbDirectorNotes: scenarioIParams.fbDirectorNotes,
       };
+    } else if (scenarioId === "J_MULTI_CHANNEL_CONFLICT") {
+      payload = {
+        scenarioId: "J_MULTI_CHANNEL_CONFLICT",
+        occupancyPercent: scenarioJParams.occupancyPercent,
+        demandVelocityIndex: 120,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 0,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 12,
+        responseLatencyMinutes: scenarioJParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        otaSyncLatencyMinutes: scenarioJParams.otaSyncLatencyMinutes,
+        pmsSyncUncertainty: scenarioJParams.pmsSyncUncertainty,
+        phantomOverbookingCount: scenarioJParams.phantomOverbookingCount,
+        groupBlockReleasedRooms: scenarioJParams.groupBlockReleasedRooms,
+        distributionPressureLevel: scenarioJParams.distributionPressureLevel,
+        dutyManagerGateActive: true,
+        dutyManagerEvaluationRecorded: scenarioJParams.dutyManagerEvaluationRecorded,
+        guestLifetimeValueTierInput: scenarioJParams.guestLifetimeValueTierInput,
+        corporateContractValue: scenarioJParams.corporateContractValue,
+        loyaltyRelationshipValue: scenarioJParams.loyaltyRelationshipValue,
+        guestPriorityContext: scenarioJParams.guestPriorityContext,
+        credentialOnlyBypassAttempted: scenarioJParams.credentialOnlyBypassAttempted,
+        dutyManagerAuthorizedAction: scenarioJParams.dutyManagerAuthorizedAction,
+        dutyManagerDecisionNotes: scenarioJParams.dutyManagerDecisionNotes,
+      };
+    } else if (scenarioId === "K_DIGITAL_RUBBER_STAMPING") {
+      payload = {
+        scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+        occupancyPercent: scenarioKParams.occupancyPercent,
+        demandVelocityIndex: 100,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 1,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 10,
+        responseLatencyMinutes: scenarioKParams.responseLatencyMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        roomNumber: scenarioKParams.roomNumber,
+        hazardType: scenarioKParams.hazardType,
+        digitalEngineeringSignoff: scenarioKParams.digitalEngineeringSignoff,
+        engineeringSignoffEngineer: scenarioKParams.engineeringSignoffEngineer,
+        verificationMethodConfig: scenarioKParams.verificationMethodConfig,
+        secondaryVerificationCompleted: scenarioKParams.secondaryVerificationCompleted,
+        physicalSafetyInspectionConducted: scenarioKParams.physicalSafetyInspectionConducted,
+        checklistCompleted: scenarioKParams.checklistCompleted,
+        auditEvidencePhotoUploaded: scenarioKParams.auditEvidencePhotoUploaded,
+        crossDepartmentVerifyingRole: scenarioKParams.crossDepartmentVerifyingRole,
+        crossDepartmentVerifiedBy: scenarioKParams.crossDepartmentVerifiedBy,
+        frontDeskOverrideAttempted: scenarioKParams.frontDeskOverrideAttempted,
+      };
     } else {
       payload = {
         ...customParams,
@@ -493,6 +590,19 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioIParams.managerCompsAmount,
     scenarioIParams.compPercentageOfShiftRevenue,
     scenarioIParams.fbDirectorOverrideApplied,
+    scenarioJParams.otaSyncLatencyMinutes,
+    scenarioJParams.phantomOverbookingCount,
+    scenarioJParams.groupBlockReleasedRooms,
+    scenarioJParams.dutyManagerEvaluationRecorded,
+    scenarioJParams.guestLifetimeValueTierInput,
+    scenarioJParams.credentialOnlyBypassAttempted,
+    scenarioKParams.occupancyPercent,
+    scenarioKParams.digitalEngineeringSignoff,
+    scenarioKParams.verificationMethodConfig,
+    scenarioKParams.secondaryVerificationCompleted,
+    scenarioKParams.physicalSafetyInspectionConducted,
+    scenarioKParams.auditEvidencePhotoUploaded,
+    scenarioKParams.frontDeskOverrideAttempted,
   ]);
 
   return (
@@ -770,6 +880,60 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           </button>
 
+          {/* Tab J (Multi-Channel Override Conflict) */}
+          <button
+            onClick={() => setActiveScenario("J_MULTI_CHANNEL_CONFLICT")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "J_MULTI_CHANNEL_CONFLICT"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST J</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  DISTRIBUTION STOP
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Multi-Channel Conflict</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                OTA sync latency creates phantom overbooking concurrent with group block release; hard-stop automated, relocation human-controlled.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>LTV Duty Manager Gate</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab K (Digital Rubber-Stamping Risk) */}
+          <button
+            onClick={() => setActiveScenario("K_DIGITAL_RUBBER_STAMPING")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "K_DIGITAL_RUBBER_STAMPING"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST K</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  PHYSICAL AUDIT
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Digital Rubber-Stamping</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Digital engineering sign-off without physical secondary verification; credential presence alone cannot release Out-of-Order room.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Credential ≠ Safety</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
           {/* Tab Custom */}
           <button
             onClick={() => setActiveScenario("CUSTOM")}
@@ -814,6 +978,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               {activeScenario === "G_OVERBOOKING_CASCADE" && "Scenario G Input Controls: Phantom Walk-In / Overbooking & VIP Collision"}
               {activeScenario === "H_MAINTENANCE_ROOM_SQUEEZE" && "Scenario H Input Controls: Ghost Maintenance Room Squeeze & Safety Interlock"}
               {activeScenario === "I_MIDSHIFT_FB_LEAKAGE" && "Scenario I Input Controls: Mid-Shift Dining Check Aging & Comp Velocity"}
+              {activeScenario === "J_MULTI_CHANNEL_CONFLICT" && "Scenario J Input Controls: Multi-Channel Sync Latency & Duty Manager LTV Gate"}
+              {activeScenario === "K_DIGITAL_RUBBER_STAMPING" && "Scenario K Input Controls: Digital Rubber-Stamping Risk & Secondary Verification"}
               {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
             </span>
           </div>
@@ -2068,6 +2234,409 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <span className="text-muted-foreground">
                 In-Shift Variance: £{(scenarioIParams.unpostedChecksAmount + scenarioIParams.managerCompsAmount).toLocaleString()}
               </span>
+            </div>
+          </div>
+        )}
+
+        {/* CASE J CONTROLS: MULTI-CHANNEL OVERRIDE CONFLICT */}
+        {activeScenario === "J_MULTI_CHANNEL_CONFLICT" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-rose-300">
+                <Ban className="w-4 h-4 text-rose-400" />
+                <span className="font-semibold">
+                  Rule #16: Distribution Hard-Stop Automated; Guest Relocation Decision Human-Controlled
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-rose-400 uppercase font-bold">
+                Automated Relocation Suppressed
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* OTA Sync Latency */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">OTA Sync Latency</span>
+                  <span className={`font-bold ${scenarioJParams.otaSyncLatencyMinutes > 10 ? "text-rose-400" : "text-foreground"}`}>
+                    {scenarioJParams.otaSyncLatencyMinutes} mins
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="90"
+                  step="5"
+                  value={scenarioJParams.otaSyncLatencyMinutes}
+                  onChange={(e) => setScenarioJParams({ ...scenarioJParams, otaSyncLatencyMinutes: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  Threshold: &gt;10m triggers channel uncertainty
+                </div>
+              </div>
+
+              {/* Group Block Release */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Group Block Release</span>
+                  <span className="font-bold text-accent">{scenarioJParams.groupBlockReleasedRooms} rooms</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="20"
+                  step="1"
+                  value={scenarioJParams.groupBlockReleasedRooms}
+                  onChange={(e) => setScenarioJParams({ ...scenarioJParams, groupBlockReleasedRooms: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  Simultaneous inventory shift
+                </div>
+              </div>
+
+              {/* Phantom Overbooking Count */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Phantom Overbooking</span>
+                  <span className="font-bold text-rose-400">{scenarioJParams.phantomOverbookingCount} rooms</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="12"
+                  step="1"
+                  value={scenarioJParams.phantomOverbookingCount}
+                  onChange={(e) => setScenarioJParams({ ...scenarioJParams, phantomOverbookingCount: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  OTA reservations without physical keys
+                </div>
+              </div>
+
+              {/* Occupancy Compression */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Occupancy Level</span>
+                  <span className="font-bold text-primary">{scenarioJParams.occupancyPercent}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="80"
+                  max="105"
+                  step="1"
+                  value={scenarioJParams.occupancyPercent}
+                  onChange={(e) => setScenarioJParams({ ...scenarioJParams, occupancyPercent: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  Distribution pressure: {scenarioJParams.distributionPressureLevel}
+                </div>
+              </div>
+            </div>
+
+            {/* Duty Manager Decision Gate Inputs */}
+            <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+              <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-primary" />
+                  <span className="font-bold text-xs uppercase text-foreground">
+                    Duty Manager Human Judgment Gate (Mandatory)
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Credential presence alone cannot bypass
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* LTV Tier Selection */}
+                <div>
+                  <label className="text-[10px] font-mono text-muted-foreground block mb-1">
+                    Guest Lifetime Value Tier
+                  </label>
+                  <select
+                    value={scenarioJParams.guestLifetimeValueTierInput || ""}
+                    onChange={(e) =>
+                      setScenarioJParams({
+                        ...scenarioJParams,
+                        guestLifetimeValueTierInput: (e.target.value as any) || null,
+                      })
+                    }
+                    className="w-full p-1.5 rounded-lg bg-secondary/30 border border-border text-xs text-foreground font-mono"
+                  >
+                    <option value="">-- PENDING EVALUATION --</option>
+                    <option value="VIP_TIER_1_ULTRA_HIGH">VIP Tier 1: Ultra-High Value</option>
+                    <option value="VIP_TIER_2_HIGH">VIP Tier 2: High Loyalty Spend</option>
+                    <option value="CORPORATE_KEY_PREFERRED">Tier 3: Corporate MSA Principal</option>
+                    <option value="TRANSIENT_STANDARD">Tier 4: Standard Transient</option>
+                  </select>
+                </div>
+
+                {/* Corporate Account Annual Value */}
+                <div>
+                  <label className="text-[10px] font-mono text-muted-foreground block mb-1">
+                    Corporate Account Annual Value (£)
+                  </label>
+                  <input
+                    type="number"
+                    value={scenarioJParams.corporateContractValue}
+                    onChange={(e) => setScenarioJParams({ ...scenarioJParams, corporateContractValue: Number(e.target.value) })}
+                    className="w-full p-1.5 rounded-lg bg-secondary/30 border border-border text-xs text-foreground font-mono"
+                  />
+                </div>
+
+                {/* Duty Manager Authorized Action */}
+                <div>
+                  <label className="text-[10px] font-mono text-muted-foreground block mb-1">
+                    Duty Manager Authorized Action
+                  </label>
+                  <select
+                    value={scenarioJParams.dutyManagerAuthorizedAction}
+                    onChange={(e) =>
+                      setScenarioJParams({
+                        ...scenarioJParams,
+                        dutyManagerAuthorizedAction: e.target.value as any,
+                      })
+                    }
+                    className="w-full p-1.5 rounded-lg bg-secondary/30 border border-border text-xs text-foreground font-mono"
+                  >
+                    <option value="EXECUTIVE_PENTHOUSE_ALLOCATION">Allocate Executive Penthouse 501</option>
+                    <option value="CHAUFFEUR_SAVOY_TRANSFER">Chauffeur Transfer to Partner Luxury Hotel</option>
+                    <option value="VOLUNTARY_TRANSIENT_WALK_COMPENSATION">Negotiate Voluntary Transient Walk (£300 Comp)</option>
+                    <option value="DIRECT_RESCHEDULE">VIP Concierge Reschedule</option>
+                  </select>
+                </div>
+
+                {/* Human Evaluation Recorded Toggle */}
+                <div className="flex flex-col justify-end">
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px] p-2 rounded-lg bg-secondary/20 border border-border/40">
+                    <input
+                      type="checkbox"
+                      checked={scenarioJParams.dutyManagerEvaluationRecorded}
+                      onChange={(e) =>
+                        setScenarioJParams({
+                          ...scenarioJParams,
+                          dutyManagerEvaluationRecorded: e.target.checked,
+                        })
+                      }
+                      className="rounded border-border accent-primary"
+                    />
+                    <span>Duty Manager Evaluated LTV</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Bypass Attempt Toggle */}
+              <div className="flex items-center justify-between pt-2 border-t border-border/40 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioJParams.credentialOnlyBypassAttempted}
+                    onChange={(e) =>
+                      setScenarioJParams({
+                        ...scenarioJParams,
+                        credentialOnlyBypassAttempted: e.target.checked,
+                      })
+                    }
+                    className="rounded border-border accent-rose-500"
+                  />
+                  <span className="text-rose-400">Simulate Credential-Only Bypass Attempt (GM / Front Desk)</span>
+                </label>
+                <span className="text-[10px] text-muted-foreground font-mono">
+                  Tests credential presence blocking
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE K CONTROLS: DIGITAL RUBBER-STAMPING RISK */}
+        {activeScenario === "K_DIGITAL_RUBBER_STAMPING" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-amber-300">
+                <ShieldAlert className="w-4 h-4 text-amber-400" />
+                <span className="font-semibold">
+                  Rule #17: Credential Validation ≠ Physical Safety Validation
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-amber-400 uppercase font-bold">
+                Secondary Verification Layer
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Room Number & Status */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="text-[11px] font-mono text-muted-foreground">Target Asset & Hazard</div>
+                <div className="font-bold text-foreground">{scenarioKParams.roomNumber} (OUT-OF-ORDER)</div>
+                <div className="text-[10px] font-mono text-rose-400">{scenarioKParams.hazardType}</div>
+              </div>
+
+              {/* Occupancy Pressure */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Occupancy Pressure</span>
+                  <span className="font-bold text-primary">{scenarioKParams.occupancyPercent}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="85"
+                  max="100"
+                  step="1"
+                  value={scenarioKParams.occupancyPercent}
+                  onChange={(e) => setScenarioKParams({ ...scenarioKParams, occupancyPercent: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  Scrutiny multiplier: {scenarioKParams.occupancyPercent >= 95 ? "2.5x (High)" : "1.8x"}
+                </div>
+              </div>
+
+              {/* Digital Sign-off Toggle */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="text-[11px] font-mono text-muted-foreground">Engineering Digital Sign-off</div>
+                <label className="flex items-center gap-2 cursor-pointer mt-1 text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioKParams.digitalEngineeringSignoff}
+                    onChange={(e) => setScenarioKParams({ ...scenarioKParams, digitalEngineeringSignoff: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Digital Sign-Off Present</span>
+                </label>
+                <div className="text-[10px] text-muted-foreground mt-0.5">
+                  Signer: {scenarioKParams.engineeringSignoffEngineer}
+                </div>
+              </div>
+
+              {/* Verification Config Policy */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <label className="text-[10px] font-mono text-muted-foreground block mb-1">
+                  Org Verification Policy
+                </label>
+                <select
+                  value={scenarioKParams.verificationMethodConfig}
+                  onChange={(e) =>
+                    setScenarioKParams({
+                      ...scenarioKParams,
+                      verificationMethodConfig: e.target.value as any,
+                    })
+                  }
+                  className="w-full p-1.5 rounded-lg bg-secondary/30 border border-border text-xs text-foreground font-mono"
+                >
+                  <option value="BOTH">Option 1 + 2: Both Required (&gt;95% Demand)</option>
+                  <option value="CROSS_DEPARTMENT">Option 1: Cross-Department Co-Sign</option>
+                  <option value="PHYSICAL_CHECKLIST_EVIDENCE">Option 2: Physical Checklist + Photo</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Secondary Verification Layer Checklist */}
+            <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+              <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                <div className="flex items-center gap-2">
+                  <FileCheck className="w-4 h-4 text-primary" />
+                  <span className="font-bold text-xs uppercase text-foreground">
+                    Secondary Physical Verification Requirements
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Physical evidence verification
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {/* Physical Inspection Conducted */}
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/40 space-y-1">
+                  <label className="flex items-center gap-2 cursor-pointer font-mono text-[11px] text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={scenarioKParams.physicalSafetyInspectionConducted}
+                      onChange={(e) =>
+                        setScenarioKParams({
+                          ...scenarioKParams,
+                          physicalSafetyInspectionConducted: e.target.checked,
+                          checklistCompleted: e.target.checked,
+                        })
+                      }
+                      className="rounded border-border accent-primary"
+                    />
+                    <span className="font-bold">Physical Safety Inspection</span>
+                  </label>
+                  <p className="text-[10px] text-muted-foreground">
+                    In-room pressure sensor baseline (0 ppm leak verified)
+                  </p>
+                </div>
+
+                {/* Audit Evidence Photo Uploaded */}
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/40 space-y-1">
+                  <label className="flex items-center gap-2 cursor-pointer font-mono text-[11px] text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={scenarioKParams.auditEvidencePhotoUploaded}
+                      onChange={(e) =>
+                        setScenarioKParams({
+                          ...scenarioKParams,
+                          auditEvidencePhotoUploaded: e.target.checked,
+                        })
+                      }
+                      className="rounded border-border accent-primary"
+                    />
+                    <span className="font-bold flex items-center gap-1">
+                      <Camera className="w-3.5 h-3.5 text-primary" /> Audit Photo Uploaded
+                    </span>
+                  </label>
+                  <p className="text-[10px] text-muted-foreground">
+                    Photographic proof of physical valve & thermal seal
+                  </p>
+                </div>
+
+                {/* Cross-Department Verification */}
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/40 space-y-1">
+                  <label className="flex items-center gap-2 cursor-pointer font-mono text-[11px] text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={scenarioKParams.secondaryVerificationCompleted}
+                      onChange={(e) =>
+                        setScenarioKParams({
+                          ...scenarioKParams,
+                          secondaryVerificationCompleted: e.target.checked,
+                        })
+                      }
+                      className="rounded border-border accent-primary"
+                    />
+                    <span className="font-bold">Cross-Dept Co-Sign</span>
+                  </label>
+                  <p className="text-[10px] text-muted-foreground">
+                    Co-signed by {scenarioKParams.crossDepartmentVerifyingRole}
+                  </p>
+                </div>
+              </div>
+
+              {/* Front Desk Bypass Attempt */}
+              <div className="flex items-center justify-between pt-2 border-t border-border/40 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={scenarioKParams.frontDeskOverrideAttempted}
+                    onChange={(e) =>
+                      setScenarioKParams({
+                        ...scenarioKParams,
+                        frontDeskOverrideAttempted: e.target.checked,
+                      })
+                    }
+                    className="rounded border-border accent-rose-500"
+                  />
+                  <span className="text-rose-400">Simulate Front Desk Rush Bypass Attempt (High Lobby Pressure)</span>
+                </label>
+                <span className="text-[10px] text-muted-foreground font-mono">
+                  Demand surge increases scrutiny
+                </span>
+              </div>
             </div>
           </div>
         )}
@@ -3901,6 +4470,233 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <div className="font-mono text-[10px] text-accent uppercase font-bold">Escalated Authority</div>
                   <div className="text-foreground font-semibold">{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.accountableRole}</div>
                   <div className="text-[10px] text-muted-foreground">Authorized to sign off service recovery comps and release POS locks</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE J: MULTI-CHANNEL OVERRIDE CONFLICT DEEP DIVE */}
+          {activeScenario === "J_MULTI_CHANNEL_CONFLICT" && (result.multiChannelConflictAudit || result.multiChannelAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-primary/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Multi-Channel Override Conflict — Distribution Hard-Stop & Human Relocation Gate
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                  "Hard-stop automated; guest relocation decision human-controlled."
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">OTA Sync Latency</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    {(result.multiChannelConflictAudit || result.multiChannelAudit)?.otaSyncLatencyMinutes}m
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    {(result.multiChannelConflictAudit || result.multiChannelAudit)?.pmsSyncUncertainty ? "Sync Uncertainty Active" : "Feeds Synchronized"}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Phantom Overbooking</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    {(result.multiChannelConflictAudit || result.multiChannelAudit)?.phantomOverbookingCount} Rooms
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    Vs {(result.multiChannelConflictAudit || result.multiChannelAudit)?.groupBlockReleasedRooms} Group Released Rooms
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Distribution Channels</div>
+                  <div className="text-lg font-bold font-mono text-rose-400">
+                    {(result.multiChannelConflictAudit || result.multiChannelAudit)?.distributionHardStopTriggered ? "ALL FEEDS ZEROED" : "ACTIVE"}
+                  </div>
+                  <p className="text-[10px] text-rose-400 font-mono">
+                    Distribution Hard-Stop Active
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Enterprise Equity Protected</div>
+                  <div className="text-lg font-bold font-mono text-emerald-400">
+                    £{(result.multiChannelConflictAudit || result.multiChannelAudit)?.safeguardedRelationshipEquity.toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-emerald-400 font-mono">
+                    LTV Attrition Prevented
+                  </p>
+                </div>
+              </div>
+
+              {/* Suppressed Recommendations Warning */}
+              <div className="p-4 rounded-xl bg-background border border-rose-500/30 space-y-3">
+                <div className="flex items-center gap-2 text-rose-300 font-mono text-xs font-bold uppercase">
+                  <Ban className="w-4 h-4 text-rose-400" />
+                  <span>Automated Recommendations Deliberately Suppressed by Engine</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {(result.multiChannelConflictAudit || result.multiChannelAudit)?.suppressedRecommendations.map((item, idx) => (
+                    <div key={idx} className="p-2.5 rounded-lg bg-secondary/20 border border-border/40 flex items-start gap-2">
+                      <Ban className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                      <span className="text-muted-foreground text-[11px]">{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Duty Manager Human Gate Status */}
+              <div className={`p-4 rounded-xl border space-y-2.5 ${
+                (result.multiChannelConflictAudit || result.multiChannelAudit)?.dutyManagerEvaluationRecorded
+                  ? "bg-emerald-500/10 border-emerald-500/40"
+                  : "bg-amber-500/10 border-amber-500/40"
+              }`}>
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <UserCheck className={`w-4 h-4 ${(result.multiChannelConflictAudit || result.multiChannelAudit)?.dutyManagerEvaluationRecorded ? "text-emerald-400" : "text-amber-400"}`} />
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      Duty Manager Human Evaluation & Decision Status
+                    </span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    (result.multiChannelConflictAudit || result.multiChannelAudit)?.dutyManagerEvaluationRecorded
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-amber-500/20 text-amber-300"
+                  }`}>
+                    {(result.multiChannelConflictAudit || result.multiChannelAudit)?.dutyManagerEvaluationRecorded
+                      ? "EVALUATION RECORDED — RECOMMENDED ACTION UNLOCKED"
+                      : "ABSTAIN — HUMAN INPUT REQUIRED BEFORE AUTOMATION"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                  <div>
+                    <span className="text-muted-foreground">Recorded LTV Tier:</span>{" "}
+                    <strong className="text-foreground">{(result.multiChannelConflictAudit || result.multiChannelAudit)?.guestLifetimeValueTierInput || "PENDING"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Corporate MSA Value:</span>{" "}
+                    <strong className="text-foreground">£{(result.multiChannelConflictAudit || result.multiChannelAudit)?.corporateContractValue?.toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Credential Bypass Status:</span>{" "}
+                    <strong className={(result.multiChannelConflictAudit || result.multiChannelAudit)?.credentialBypassBlocked ? "text-rose-400" : "text-emerald-400"}>
+                      {(result.multiChannelConflictAudit || result.multiChannelAudit)?.credentialBypassBlocked ? "BLOCKED (Credential Alone Insufficient)" : "SAFE"}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE K: DIGITAL RUBBER-STAMPING RISK DEEP DIVE */}
+          {activeScenario === "K_DIGITAL_RUBBER_STAMPING" && (result.digitalRubberStampingAudit || result.rubberStampingAudit) && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-primary/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    Digital Rubber-Stamping Risk — Secondary Verification & Physical Safety Gate
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                  "Credential validation ≠ physical safety validation."
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Room Final Status</div>
+                  <div className={`text-lg font-bold font-mono ${
+                    (result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomFinalStatus === "CLEAN_RELEASE_AVAILABLE"
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                  }`}>
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomFinalStatus.replace(/_/g, " ")}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    Asset: {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomNumber}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Digital Sign-off</div>
+                  <div className="text-lg font-bold font-mono text-primary">
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.digitalEngineeringSignoff ? "PRESENT" : "ABSENT"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    Signer: {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.engineeringSignoffEngineer}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Secondary Verification</div>
+                  <div className={`text-lg font-bold font-mono ${
+                    (result.digitalRubberStampingAudit || result.rubberStampingAudit)?.secondaryVerificationCompleted
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                  }`}>
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.secondaryVerificationCompleted ? "VALIDATED" : "MISSING"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    Policy: {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.verificationMethodConfig}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Demand Scrutiny Multiplier</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.highOccupancyScrutinyMultiplier}x
+                  </div>
+                  <p className="text-[10px] text-amber-400 font-mono">
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.occupancyPressurePercent}% Occupancy Surge
+                  </p>
+                </div>
+              </div>
+
+              {/* High Occupancy Scrutiny Rule Banner */}
+              <div className="p-4 rounded-xl bg-background border border-amber-500/30 space-y-2">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2 text-amber-300">
+                    <Shield className="w-4 h-4 text-amber-400" />
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      Scrutiny Elevation: Demand Surges Increase Gate Strictness
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300">
+                    Zero Bypass Allowed
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  During peak occupancy surges, frontline operations experience intense commercial pressure to release Out-of-Order rooms prematurely. OpsArchitect automatically elevates safety scrutiny: remote digital engineering sign-offs are strictly blocked from changing room status until independent secondary verification (physical checklist + audit photo upload + cross-department co-signature) is verified.
+                </p>
+              </div>
+
+              {/* Interlock & Gate Status Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Physical Safety Inspection</div>
+                  <div className={`font-bold ${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.physicalSafetyInspectionConducted ? "text-emerald-400" : "text-rose-400"}`}>
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.physicalSafetyInspectionConducted ? "✓ CONDUCTED (0 PPM SENSOR LEAK)" : "✗ NOT CONDUCTED"}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Audit Photo Evidence</div>
+                  <div className={`font-bold ${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.auditEvidencePhotoUploaded ? "text-emerald-400" : "text-rose-400"}`}>
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.auditEvidencePhotoUploaded ? "✓ UPLOADED & CERTIFIED" : "✗ MISSING PHOTOGRAPHIC PROOF"}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Electronic Key-Card Encoder</div>
+                  <div className={`font-bold ${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.keyCutBlocked ? "text-rose-400" : "text-emerald-400"}`}>
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.keyCutBlocked ? "IMMOBILIZED (KEY CUTTING BLOCKED)" : "UNLOCKED (KEYS PERMITTED)"}
+                  </div>
                 </div>
               </div>
             </div>
