@@ -192,7 +192,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     responseLatencyMinutes: 15,
   });
 
-  // Scenario K State (Digital Rubber-Stamping Risk)
+  // Scenario K State (Digital Rubber-Stamping Risk & Physical Evidence Integrity)
   const [scenarioKParams, setScenarioKParams] = useState({
     roomNumber: "Suite 508",
     hazardType: "HVAC_REFRIGERANT_LEAK" as "HVAC_REFRIGERANT_LEAK" | "ELECTRICAL_ARCING_FAULT" | "PLUMBING_FLOOD_RISK" | "STRUCTURAL_BALCONY_CHECK",
@@ -208,6 +208,27 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     crossDepartmentVerifiedBy: "M. Thorne (Executive Housekeeper)",
     frontDeskOverrideAttempted: true,
     responseLatencyMinutes: 15,
+    // Physical Evidence Integrity fields
+    maintenanceTicketId: "WO-2026-HVAC-994",
+    maintenanceTicketCreationTimestamp: "2026-09-15T09:00:00.000Z",
+    evidenceCreationTimestamp: "2026-09-15T09:45:00.000Z",
+    evidenceUploadTimestamp: "2026-09-15T09:48:00.000Z",
+    evidenceRoomId: "Suite 508",
+    simulatePredatedEvidence: false,
+    simulateRecycledEvidence: false,
+    simulateRoomIdMismatch: false,
+    simulateUnlinkedMaintenance: false,
+  });
+
+  // Scenario L State (High-Volume Human Gate & Time-Bound Escalation)
+  const [scenarioLParams, setScenarioLParams] = useState({
+    volume: 10 as 10 | 20 | 50,
+    arrivalVelocity: 10,
+    dutyManagerAvailable: false,
+    dutyManagerCapacityPerMinute: 2.5,
+    responseWindowMinutes: 10,
+    elapsedMinutes: 12,
+    escalationRole: "Operations Manager" as "Operations Manager" | "General Manager" | "Director of Rooms",
   });
 
   // Custom Sliders State
@@ -514,6 +535,39 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         crossDepartmentVerifyingRole: scenarioKParams.crossDepartmentVerifyingRole,
         crossDepartmentVerifiedBy: scenarioKParams.crossDepartmentVerifiedBy,
         frontDeskOverrideAttempted: scenarioKParams.frontDeskOverrideAttempted,
+        // Evidence integrity fields
+        maintenanceTicketId: scenarioKParams.maintenanceTicketId,
+        maintenanceTicketCreationTimestamp: scenarioKParams.maintenanceTicketCreationTimestamp,
+        evidenceCreationTimestamp: scenarioKParams.evidenceCreationTimestamp,
+        evidenceUploadTimestamp: scenarioKParams.evidenceUploadTimestamp,
+        evidenceRoomId: scenarioKParams.evidenceRoomId,
+        simulatePredatedEvidence: scenarioKParams.simulatePredatedEvidence,
+        simulateRecycledEvidence: scenarioKParams.simulateRecycledEvidence,
+        simulateRoomIdMismatch: scenarioKParams.simulateRoomIdMismatch,
+        simulateUnlinkedMaintenance: scenarioKParams.simulateUnlinkedMaintenance,
+      };
+    } else if (scenarioId === ("L_HIGH_VOLUME_HUMAN_GATE" as any)) {
+      payload = {
+        scenarioId: "L_HIGH_VOLUME_HUMAN_GATE" as any,
+        occupancyPercent: 96,
+        demandVelocityIndex: 140,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 85,
+        roomReadinessSpeedMinutes: 25,
+        maintenanceBacklogCount: 2,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 15,
+        responseLatencyMinutes: scenarioLParams.elapsedMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        volume: scenarioLParams.volume,
+        arrivalVelocity: scenarioLParams.arrivalVelocity,
+        dutyManagerAvailable: scenarioLParams.dutyManagerAvailable,
+        dutyManagerCapacityPerMinute: scenarioLParams.dutyManagerCapacityPerMinute,
+        responseWindowMinutes: scenarioLParams.responseWindowMinutes,
+        elapsedMinutes: scenarioLParams.elapsedMinutes,
+        escalationRole: scenarioLParams.escalationRole,
       };
     } else {
       payload = {
@@ -577,14 +631,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioGParams.dutyManagerRelocationOption,
     scenarioGParams.dutyManagerNotes,
     scenarioHParams.roomNumber,
-    scenarioHParams.hazardType,
     scenarioHParams.occupancyPercent,
-    scenarioHParams.unauthorizedOverrideAttempted,
-    scenarioHParams.physicalSafetyClearanceProvided,
-    scenarioHParams.checklistCompleted,
-    scenarioIParams.outletName,
-    scenarioIParams.coversServed,
-    scenarioIParams.openChecksCount,
     scenarioIParams.unpostedChecksAgingMinutes,
     scenarioIParams.unpostedChecksAmount,
     scenarioIParams.managerCompsAmount,
@@ -934,6 +981,33 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           </button>
 
+          {/* Tab L (High-Volume Human Gate & Time-Bound Escalation) */}
+          <button
+            onClick={() => setActiveScenario("L_HIGH_VOLUME_HUMAN_GATE" as any)}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === ("L_HIGH_VOLUME_HUMAN_GATE" as any)
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST L</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  TIME-BOUND GATE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">High-Volume Human Gate</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                10/20/50 simultaneous exceptions during peak check-in; dynamic multi-dimensional prioritization and SLA timeout escalation.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Timeout → Escalate</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
           {/* Tab Custom */}
           <button
             onClick={() => setActiveScenario("CUSTOM")}
@@ -980,6 +1054,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               {activeScenario === "I_MIDSHIFT_FB_LEAKAGE" && "Scenario I Input Controls: Mid-Shift Dining Check Aging & Comp Velocity"}
               {activeScenario === "J_MULTI_CHANNEL_CONFLICT" && "Scenario J Input Controls: Multi-Channel Sync Latency & Duty Manager LTV Gate"}
               {activeScenario === "K_DIGITAL_RUBBER_STAMPING" && "Scenario K Input Controls: Digital Rubber-Stamping Risk & Secondary Verification"}
+              {activeScenario === ("L_HIGH_VOLUME_HUMAN_GATE" as any) && "Scenario L Input Controls: High-Volume Human Gate & Time-Bound Escalation"}
               {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
             </span>
           </div>
@@ -2617,6 +2692,125 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 </div>
               </div>
 
+              {/* Physical Evidence Metadata & Room Release Integrity Controls */}
+              <div className="p-3.5 rounded-lg bg-secondary/30 border border-border/50 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Camera className="w-3.5 h-3.5 text-primary" />
+                    <span className="font-bold text-[11px] uppercase font-mono text-foreground">
+                      Physical Evidence Metadata & Anti-Recycling Gate
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    Required Chain: Room → Ticket → Checklist → Photo → Co-Sign
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  {/* Maintenance Ticket ID */}
+                  <div className="p-2.5 rounded bg-background border border-border/60 space-y-1">
+                    <label className="text-[10px] font-mono text-muted-foreground block">CMMS Maintenance Ticket</label>
+                    <input
+                      type="text"
+                      value={scenarioKParams.maintenanceTicketId}
+                      onChange={(e) => setScenarioKParams({ ...scenarioKParams, maintenanceTicketId: e.target.value })}
+                      className="w-full p-1 rounded bg-secondary/20 border border-border text-xs font-mono text-foreground"
+                    />
+                  </div>
+
+                  {/* Evidence Room ID */}
+                  <div className="p-2.5 rounded bg-background border border-border/60 space-y-1">
+                    <label className="text-[10px] font-mono text-muted-foreground block">Evidence Photo Room ID</label>
+                    <input
+                      type="text"
+                      value={scenarioKParams.evidenceRoomId}
+                      onChange={(e) => setScenarioKParams({ ...scenarioKParams, evidenceRoomId: e.target.value })}
+                      className="w-full p-1 rounded bg-secondary/20 border border-border text-xs font-mono text-foreground"
+                    />
+                  </div>
+
+                  {/* Evidence Creation Time */}
+                  <div className="p-2.5 rounded bg-background border border-border/60 space-y-1">
+                    <label className="text-[10px] font-mono text-muted-foreground block">Photo Capture Timestamp</label>
+                    <div className="text-[11px] font-mono text-foreground truncate">
+                      {new Date(scenarioKParams.evidenceCreationTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (Post-Ticket)
+                    </div>
+                  </div>
+
+                  {/* Room Release Gate Status Indicator */}
+                  <div className="p-2.5 rounded bg-background border border-border/60 space-y-1 flex flex-col justify-between">
+                    <div className="text-[10px] font-mono text-muted-foreground">Room Release Gate</div>
+                    <div className="flex items-center gap-1.5">
+                      {(!scenarioKParams.simulatePredatedEvidence && !scenarioKParams.simulateRecycledEvidence && !scenarioKParams.simulateRoomIdMismatch && !scenarioKParams.simulateUnlinkedMaintenance && scenarioKParams.secondaryVerificationCompleted) ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300 font-bold flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" /> CLEAN RELEASE
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-300 font-bold flex items-center gap-1">
+                          <Lock className="w-3 h-3 text-rose-400" /> RELEASE BLOCKED
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Suspicious Conditions Simulation Toggles */}
+                <div className="pt-2 border-t border-border/40 space-y-2">
+                  <div className="text-[10px] font-mono font-bold uppercase text-amber-400">
+                    Simulate Suspicious Floor Evidence Anomalies:
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-mono">
+                    <label className="flex items-center gap-2 p-2 rounded bg-background border border-border/40 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={scenarioKParams.simulatePredatedEvidence}
+                        onChange={(e) => setScenarioKParams({ ...scenarioKParams, simulatePredatedEvidence: e.target.checked })}
+                        className="rounded border-border accent-rose-500"
+                      />
+                      <span className={scenarioKParams.simulatePredatedEvidence ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                        Pre-Dated Photo
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 p-2 rounded bg-background border border-border/40 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={scenarioKParams.simulateRecycledEvidence}
+                        onChange={(e) => setScenarioKParams({ ...scenarioKParams, simulateRecycledEvidence: e.target.checked })}
+                        className="rounded border-border accent-rose-500"
+                      />
+                      <span className={scenarioKParams.simulateRecycledEvidence ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                        Recycled Photo Hash
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 p-2 rounded bg-background border border-border/40 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={scenarioKParams.simulateRoomIdMismatch}
+                        onChange={(e) => setScenarioKParams({ ...scenarioKParams, simulateRoomIdMismatch: e.target.checked })}
+                        className="rounded border-border accent-rose-500"
+                      />
+                      <span className={scenarioKParams.simulateRoomIdMismatch ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                        Room ID Mismatch
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 p-2 rounded bg-background border border-border/40 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={scenarioKParams.simulateUnlinkedMaintenance}
+                        onChange={(e) => setScenarioKParams({ ...scenarioKParams, simulateUnlinkedMaintenance: e.target.checked })}
+                        className="rounded border-border accent-rose-500"
+                      />
+                      <span className={scenarioKParams.simulateUnlinkedMaintenance ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                        Unlinked Work Order
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               {/* Front Desk Bypass Attempt */}
               <div className="flex items-center justify-between pt-2 border-t border-border/40 text-xs">
                 <label className="flex items-center gap-2 cursor-pointer text-foreground font-mono text-[11px]">
@@ -2636,6 +2830,170 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <span className="text-[10px] text-muted-foreground font-mono">
                   Demand surge increases scrutiny
                 </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE L CONTROLS: HIGH-VOLUME HUMAN GATE & TIME-BOUND ESCALATION */}
+        {activeScenario === ("L_HIGH_VOLUME_HUMAN_GATE" as any) && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-purple-300">
+                <Clock className="w-4 h-4 text-purple-400" />
+                <span className="font-semibold">
+                  Rule #18: TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-purple-400 uppercase font-bold">
+                Motto: "Prevent human judgment from becoming an unmanaged queue."
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Simultaneous Exceptions Volume (10, 20, 50) */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-2">
+                <div className="text-[11px] font-mono text-muted-foreground">Exception Volume (Simultaneous)</div>
+                <div className="flex gap-2">
+                  {([10, 20, 50] as const).map((vol) => (
+                    <button
+                      key={vol}
+                      onClick={() => setScenarioLParams({ ...scenarioLParams, volume: vol })}
+                      className={`flex-1 py-1.5 rounded font-mono text-xs font-bold transition ${
+                        scenarioLParams.volume === vol
+                          ? "bg-primary text-primary-foreground shadow"
+                          : "bg-secondary/40 text-muted-foreground hover:bg-secondary/60"
+                      }`}
+                    >
+                      {vol} Batch
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground font-mono">
+                  Peak check-in surge: {scenarioLParams.volume} exceptions hitting Human Gate
+                </p>
+              </div>
+
+              {/* Arrival Velocity Slider */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Arrival Velocity</span>
+                  <span className="font-bold text-primary">{scenarioLParams.arrivalVelocity} / min</span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="30"
+                  step="5"
+                  value={scenarioLParams.arrivalVelocity}
+                  onChange={(e) => setScenarioLParams({ ...scenarioLParams, arrivalVelocity: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  Simulates rapid check-in desk exception velocity
+                </div>
+              </div>
+
+              {/* Duty Manager Response SLA Window */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Response SLA Window</span>
+                  <span className="font-bold text-primary">{scenarioLParams.responseWindowMinutes} min</span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="20"
+                  step="1"
+                  value={scenarioLParams.responseWindowMinutes}
+                  onChange={(e) => setScenarioLParams({ ...scenarioLParams, responseWindowMinutes: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  Configurable response countdown timer
+                </div>
+              </div>
+
+              {/* Elapsed Time Slider */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-muted-foreground">Elapsed Wait Time</span>
+                  <span className={`font-bold ${scenarioLParams.elapsedMinutes > scenarioLParams.responseWindowMinutes ? "text-rose-400 font-bold" : "text-emerald-400"}`}>
+                    {scenarioLParams.elapsedMinutes} min {scenarioLParams.elapsedMinutes > scenarioLParams.responseWindowMinutes ? "(OVERDUE)" : "(WITHIN SLA)"}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="2"
+                  max="25"
+                  step="1"
+                  value={scenarioLParams.elapsedMinutes}
+                  onChange={(e) => setScenarioLParams({ ...scenarioLParams, elapsedMinutes: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">
+                  {scenarioLParams.elapsedMinutes > scenarioLParams.responseWindowMinutes
+                    ? "Exceeded window triggers auto-escalation"
+                    : "Duty Manager active within window"}
+                </div>
+              </div>
+            </div>
+
+            {/* Duty Manager Availability & Escalation Authority Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
+              {/* DM Availability Toggle */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-2">
+                <div className="text-[11px] text-muted-foreground">Duty Manager Floor Status</div>
+                <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={scenarioLParams.dutyManagerAvailable}
+                    onChange={(e) => setScenarioLParams({ ...scenarioLParams, dutyManagerAvailable: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span className={scenarioLParams.dutyManagerAvailable ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                    {scenarioLParams.dutyManagerAvailable ? "Duty Manager Available & Responding" : "Duty Manager Overwhelmed / Unavailable"}
+                  </span>
+                </label>
+                <p className="text-[10px] text-muted-foreground">
+                  Processing capacity: {scenarioLParams.dutyManagerCapacityPerMinute} decisions/min
+                </p>
+              </div>
+
+              {/* Escalation Authority Target */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <label className="text-[10px] text-muted-foreground block mb-1">
+                  Escalation Authority (Next RACI Tier)
+                </label>
+                <select
+                  value={scenarioLParams.escalationRole}
+                  onChange={(e) => setScenarioLParams({ ...scenarioLParams, escalationRole: e.target.value as any })}
+                  className="w-full p-1.5 rounded-lg bg-secondary/30 border border-border text-xs text-foreground font-mono"
+                >
+                  <option value="Operations Manager">Operations Manager (Default Tier 2)</option>
+                  <option value="Director of Rooms">Director of Rooms (Senior Floor Authority)</option>
+                  <option value="General Manager">General Manager (Executive Intervention)</option>
+                </select>
+                <p className="text-[10px] text-muted-foreground">
+                  Authority escalates to higher human; never auto-approves
+                </p>
+              </div>
+
+              {/* Priority Sorting Rule Card */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="text-[10px] text-muted-foreground uppercase font-bold">Dynamic Queue Ranking</div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+                  <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px]">CRITICAL</span>
+                  <span>→</span>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px]">HIGH</span>
+                  <span>→</span>
+                  <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[9px]">MED</span>
+                  <span>→</span>
+                  <span className="px-1.5 py-0.5 rounded bg-secondary text-muted-foreground text-[9px]">LOW</span>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Ordered by financial exposure, guest VIP tier, and intervention window
+                </p>
               </div>
             </div>
           </div>
@@ -4697,6 +5055,287 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <div className={`font-bold ${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.keyCutBlocked ? "text-rose-400" : "text-emerald-400"}`}>
                     {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.keyCutBlocked ? "IMMOBILIZED (KEY CUTTING BLOCKED)" : "UNLOCKED (KEYS PERMITTED)"}
                   </div>
+                </div>
+              </div>
+
+              {/* Physical Evidence Integrity & Room Release Gate Row */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Camera className="w-4 h-4 text-primary" />
+                    <span className="font-bold text-xs uppercase font-mono text-foreground">
+                      Physical Evidence Integrity Audit & Room Release Gate
+                    </span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    (result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomReleaseGatePassed
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                      : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                  }`}>
+                    {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomReleaseGatePassed
+                      ? "ROOM RELEASE GATE: CLEARED (PMS + KEYS UNLOCKED)"
+                      : "ROOM RELEASE GATE: BLOCKED (OUT-OF-ORDER LOCKED)"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+                  <div className="p-2.5 rounded bg-secondary/20 border border-border/40 space-y-0.5">
+                    <div className="text-[10px] text-muted-foreground uppercase">CMMS Work Order</div>
+                    <div className="font-bold text-foreground">
+                      {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.maintenanceTicketId || "WO-2026-HVAC-994"}
+                    </div>
+                    <div className="text-[10px] text-emerald-400">Linked to Active Asset</div>
+                  </div>
+
+                  <div className="p-2.5 rounded bg-secondary/20 border border-border/40 space-y-0.5">
+                    <div className="text-[10px] text-muted-foreground uppercase">Evidence Room ID Match</div>
+                    <div className={`font-bold ${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidenceRoomIdMatch !== false ? "text-emerald-400" : "text-rose-400"}`}>
+                      {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidenceRoomIdMatch !== false
+                        ? `✓ ROOM ${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomNumber} MATCH`
+                        : `✗ ROOM MISMATCH (${(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidenceRoomId})`}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">Asset Tag Verification</div>
+                  </div>
+
+                  <div className="p-2.5 rounded bg-secondary/20 border border-border/40 space-y-0.5">
+                    <div className="text-[10px] text-muted-foreground uppercase">Timestamp Sequence</div>
+                    <div className={`font-bold ${!(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidencePredatesMaintenanceEvent && !(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidenceTimestampInconsistent ? "text-emerald-400" : "text-rose-400"}`}>
+                      {!(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidencePredatesMaintenanceEvent && !(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.evidenceTimestampInconsistent
+                        ? "✓ SEQUENTIAL & VERIFIED"
+                        : "✗ TIMESTAMP ANOMALY"}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">Post-Ticket Work Validation</div>
+                  </div>
+
+                  <div className="p-2.5 rounded bg-secondary/20 border border-border/40 space-y-0.5">
+                    <div className="text-[10px] text-muted-foreground uppercase">Anti-Recycling Hash</div>
+                    <div className={`font-bold ${!(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.recycledEvidenceDetected ? "text-emerald-400" : "text-rose-400"}`}>
+                      {!(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.recycledEvidenceDetected
+                        ? "✓ UNIQUE CRYPTO HASH"
+                        : "✗ RECYCLED PHOTO DETECTED"}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">Cross-Ticket Duplication Check</div>
+                  </div>
+                </div>
+
+                {/* Explicit Gate Block Reason Banner */}
+                {!(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomReleaseGatePassed && (
+                  <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-300">
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold uppercase font-mono">Room Release Strictly Blocked: </span>
+                      <span>
+                        {(result.digitalRubberStampingAudit || result.rubberStampingAudit)?.roomReleaseGateBlockReason ||
+                          (result.digitalRubberStampingAudit || result.rubberStampingAudit)?.safetyGateBlockedReason ||
+                          "Physical secondary verification and photographic evidence validation required before key-cutting and PMS release."}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* CASE L: HIGH-VOLUME HUMAN GATE DEEP DIVE */}
+          {activeScenario === ("L_HIGH_VOLUME_HUMAN_GATE" as any) && result.highVolumeHumanGateAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-purple-500/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-purple-400" />
+                  <h3 className="font-bold text-foreground text-sm">
+                    High-Volume Human Gate — Time-Bound Escalation & Prioritized Decision Queue
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                  "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue."
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Exception Batch Volume</div>
+                  <div className="text-lg font-bold font-mono text-purple-400">
+                    {result.highVolumeHumanGateAudit.volume} Exceptions
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    Velocity: {result.highVolumeHumanGateAudit.arrivalVelocity}/min peak check-in
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Operational Governance State</div>
+                  <div className={`text-lg font-bold font-mono ${
+                    result.highVolumeHumanGateAudit.operationalState === "AUTHORIZED_RELEASE"
+                      ? "text-emerald-400"
+                      : result.highVolumeHumanGateAudit.operationalState === "ESCALATION_OVERDUE"
+                      ? "text-rose-400"
+                      : "text-amber-400"
+                  }`}>
+                    {result.highVolumeHumanGateAudit.operationalState.replace(/_/g, " ")}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    {result.highVolumeHumanGateAudit.timeoutTriggered
+                      ? "SLA Timeout: Authority Escalated"
+                      : "Handled within SLA window"}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Authority Escalation Tier</div>
+                  <div className="text-lg font-bold font-mono text-foreground">
+                    {result.highVolumeHumanGateAudit.timeoutTriggered
+                      ? result.highVolumeHumanGateAudit.escalationRole
+                      : "Duty Manager"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    {result.highVolumeHumanGateAudit.timeoutTriggered
+                      ? "Higher Human Gate (Zero Auto-Approval)"
+                      : "Primary Floor Authorization"}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="font-mono text-[10px] text-muted-foreground uppercase">Queued Financial Exposure</div>
+                  <div className="text-lg font-bold font-mono text-amber-400">
+                    £{result.highVolumeHumanGateAudit.queue.reduce((acc, it) => acc + it.financialExposure, 0).toLocaleString()}
+                  </div>
+                  <p className="text-[10px] text-amber-400 font-mono">
+                    VIP Allocations, Walks, Comps
+                  </p>
+                </div>
+              </div>
+
+              {/* Core Governance Rule Banner */}
+              <div className={`p-4 rounded-xl border space-y-2 ${
+                result.highVolumeHumanGateAudit.timeoutTriggered
+                  ? "bg-rose-500/10 border-rose-500/40"
+                  : "bg-purple-500/10 border-purple-500/30"
+              }`}>
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className={`w-4 h-4 ${result.highVolumeHumanGateAudit.timeoutTriggered ? "text-rose-400" : "text-purple-400"}`} />
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      Rule #18: TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED
+                    </span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    result.highVolumeHumanGateAudit.timeoutTriggered
+                      ? "bg-rose-500/20 text-rose-300"
+                      : "bg-emerald-500/20 text-emerald-300"
+                  }`}>
+                    {result.highVolumeHumanGateAudit.timeoutTriggered
+                      ? "AUTOMATED APPROVAL STRICTLY REFUSED — ESCALATED"
+                      : "QUEUE MONITORED WITHIN SLA"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  During peak check-in compression, exceptions cannot queue indefinitely, nor can timeouts ever trigger silent automated business approvals. If the Duty Manager SLA expires ({result.highVolumeHumanGateAudit.responseWindowMinutes}m window), authority automatically transfers to the next RACI level ({result.highVolumeHumanGateAudit.escalationRole}) while preserving human accountability and prioritized queue ranking.
+                </p>
+              </div>
+
+              {/* Prioritized Decision Queue Table */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-purple-400" />
+                    <span className="font-bold text-xs uppercase text-foreground font-mono">
+                      Prioritized Multi-Dimensional Decision Queue ({result.highVolumeHumanGateAudit.queue.length} Exceptions)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-mono">
+                    <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
+                      {result.highVolumeHumanGateAudit.queuePrioritySummary.critical} CRITICAL
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                      {result.highVolumeHumanGateAudit.queuePrioritySummary.high} HIGH
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">
+                      {result.highVolumeHumanGateAudit.queuePrioritySummary.medium} MEDIUM
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-secondary text-muted-foreground font-bold">
+                      {result.highVolumeHumanGateAudit.queuePrioritySummary.low} LOW
+                    </span>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px] font-mono">
+                    <thead>
+                      <tr className="border-b border-border/40 text-muted-foreground text-left text-[10px]">
+                        <th className="pb-2 w-8">#</th>
+                        <th className="pb-2">Priority</th>
+                        <th className="pb-2">Exception & Category</th>
+                        <th className="pb-2">Guest & Tier</th>
+                        <th className="pb-2 text-right">Exposure</th>
+                        <th className="pb-2 text-center">Arrival SLA</th>
+                        <th className="pb-2 text-center">Timer Status</th>
+                        <th className="pb-2">Assigned Authority</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/30">
+                      {result.highVolumeHumanGateAudit.queue.slice(0, 15).map((item) => (
+                        <tr key={item.id} className="hover:bg-secondary/20 transition">
+                          <td className="py-2 text-muted-foreground font-bold">#{item.queuePosition}</td>
+                          <td className="py-2">
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              item.priority === "CRITICAL"
+                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                : item.priority === "HIGH"
+                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                : item.priority === "MEDIUM"
+                                ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                                : "bg-secondary text-muted-foreground border border-border"
+                            }`}>
+                              {item.priority}
+                            </span>
+                          </td>
+                          <td className="py-2">
+                            <div className="font-bold text-foreground">{item.description}</div>
+                            <div className="text-[10px] text-muted-foreground">{item.category} • {item.id}</div>
+                          </td>
+                          <td className="py-2">
+                            <div className="text-foreground font-medium">{item.guestName}</div>
+                            <div className="text-[10px] text-muted-foreground">{item.guestTier}</div>
+                          </td>
+                          <td className="py-2 text-right font-bold text-amber-400">
+                            £{item.financialExposure}
+                          </td>
+                          <td className="py-2 text-center">
+                            <span className="text-muted-foreground">{item.interventionWindowMinutes}m window</span>
+                          </td>
+                          <td className="py-2 text-center">
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              item.operationalState === "ESCALATION_OVERDUE"
+                                ? "bg-rose-500/20 text-rose-300"
+                                : item.operationalState === "AUTHORIZED_RELEASE"
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-purple-500/20 text-purple-300"
+                            }`}>
+                              {item.operationalState === "ESCALATION_OVERDUE"
+                                ? "OVERDUE (TIMEOUT)"
+                                : item.operationalState === "AUTHORIZED_RELEASE"
+                                ? "RESOLVED IN SLA"
+                                : "ACTIVE TIMER"}
+                            </span>
+                          </td>
+                          <td className="py-2">
+                            <div className="font-bold text-foreground">
+                              {item.escalatedToRole ? item.escalatedToRole : item.assignedRole}
+                            </div>
+                            <div className="text-[9px] text-muted-foreground truncate max-w-[200px]">
+                              {item.resolution || "In prioritized queue"}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {result.highVolumeHumanGateAudit.queue.length > 15 && (
+                    <div className="text-center py-2 text-[10px] font-mono text-muted-foreground border-t border-border/30">
+                      Showing top 15 of {result.highVolumeHumanGateAudit.queue.length} prioritized exceptions in queue
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

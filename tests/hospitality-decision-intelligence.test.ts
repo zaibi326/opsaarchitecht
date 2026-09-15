@@ -1338,7 +1338,165 @@ async function runHospitalityTests() {
   assert(scenarioKCleared.digitalRubberStampingAudit?.keyCuttingBlocked === false, "Scenario K Cleared: Key card cutting unlocked");
   assert(scenarioKCleared.digitalRubberStampingAudit?.pmsReleaseBlocked === false, "Scenario K Cleared: PMS release unlocked");
 
-  // Operational Fingerprint Verification for all stress tests (A-K)
+  // --- TEST PHASE 24: TIME-BOUND HUMAN ESCALATION & HIGH-VOLUME QUEUE (SCENARIO L) ---
+  console.log("\n--- TEST PHASE 24: TIME-BOUND HUMAN ESCALATION & HIGH-VOLUME QUEUE (SCENARIO L) ---");
+
+  // 1. Peak check-in surge: 10 exceptions with DM timeout -> ESCALATE, never auto-approve
+  const scenarioLTimeout10 = runStressTest({
+    scenarioId: "L_HIGH_VOLUME_HUMAN_GATE",
+    volume: 10,
+    arrivalVelocity: 10,
+    dutyManagerAvailable: false,
+    responseWindowMinutes: 10,
+    elapsedMinutes: 12,
+    escalationRole: "Operations Manager",
+  });
+  assert(scenarioLTimeout10.highVolumeHumanGateAudit !== undefined, "Scenario L: Produces structured HighVolumeHumanGateAudit");
+  assert(scenarioLTimeout10.gateResult.decision_status === "ESCALATE", "Scenario L Timeout: Decision status strictly ESCALATE (never RECOMMEND/auto-approve)");
+  assert(scenarioLTimeout10.highVolumeHumanGateAudit?.operationalState === "ESCALATION_OVERDUE", "Scenario L Timeout: Operational state is ESCALATION_OVERDUE");
+  assert(scenarioLTimeout10.highVolumeHumanGateAudit?.timeoutTriggered === true, "Scenario L Timeout: Timeout triggered on SLA expiry");
+  assert(scenarioLTimeout10.highVolumeHumanGateAudit?.escalationRole === "Operations Manager", "Scenario L Timeout: Escalates authority to Operations Manager");
+  assert(scenarioLTimeout10.highVolumeHumanGateAudit?.ruleCodified === "TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED", "Scenario L Timeout: Enforces rule TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED");
+  assert(scenarioLTimeout10.failureMode?.code === "HIGH_VOLUME_GATE_BOTTLENECK", "Scenario L: Classifies failure mode as HIGH_VOLUME_GATE_BOTTLENECK");
+  assert(scenarioLTimeout10.decisionTrace.steps.length === 11, "Scenario L: 11-stage decision trace recorded");
+  assert(scenarioLTimeout10.decisionTrace.steps[0].action === "EXCEPTION_ARRIVAL_INGESTION", "Scenario L Trace: Stage 1 is EXCEPTION_ARRIVAL_INGESTION");
+  assert(scenarioLTimeout10.decisionTrace.steps[4].action === "RESPONSE_WINDOW_COUNTDOWN", "Scenario L Trace: Stage 5 is RESPONSE_WINDOW_COUNTDOWN");
+  assert(scenarioLTimeout10.decisionTrace.steps[5].action === "RESPONSE_WINDOW_EXPIRY_CHECK", "Scenario L Trace: Stage 6 is RESPONSE_WINDOW_EXPIRY_CHECK");
+  assert(scenarioLTimeout10.decisionTrace.steps[6].action === "AUTHORITY_ESCALATION", "Scenario L Trace: Stage 7 is AUTHORITY_ESCALATION");
+  assert(scenarioLTimeout10.decisionTrace.steps[10].action === "QUEUE_BOTTLENECK_CODIFICATION", "Scenario L Trace: Stage 11 is QUEUE_BOTTLENECK_CODIFICATION");
+
+  // 2. Multi-tier Priority Queue Ordering (CRITICAL before HIGH, HIGH before MEDIUM, etc.)
+  const queue = scenarioLTimeout10.highVolumeHumanGateAudit?.queue || [];
+  assert(queue.length === 10, "Scenario L: Queue contains 10 items");
+  assert(queue[0].priority === "CRITICAL", "Scenario L Priority: First item in prioritized queue is CRITICAL");
+  const criticalItems = queue.filter(q => q.priority === "CRITICAL");
+  const lowItems = queue.filter(q => q.priority === "LOW");
+  assert(criticalItems.length > 0 && lowItems.length > 0, "Scenario L Priority: Queue contains diverse priority tiers");
+  assert(criticalItems[0].queuePosition < lowItems[0].queuePosition, "Scenario L Priority: CRITICAL items rank ahead of LOW items");
+
+  // 3. Peak check-in surge: 20 and 50 simultaneous exceptions simulation
+  const scenarioL20 = runStressTest({
+    scenarioId: "L_HIGH_VOLUME_HUMAN_GATE",
+    volume: 20,
+    arrivalVelocity: 15,
+    dutyManagerAvailable: false,
+    responseWindowMinutes: 8,
+    elapsedMinutes: 10,
+  });
+  assert(scenarioL20.highVolumeHumanGateAudit?.volume === 20, "Scenario L 20: Successfully handles 20 concurrent exceptions");
+  assert(scenarioL20.highVolumeHumanGateAudit?.bottleneckDetected === true, "Scenario L 20: Bottleneck detected under load");
+
+  const scenarioL50 = runStressTest({
+    scenarioId: "L_HIGH_VOLUME_HUMAN_GATE",
+    volume: 50,
+    arrivalVelocity: 25,
+    dutyManagerAvailable: false,
+    responseWindowMinutes: 5,
+    elapsedMinutes: 8,
+  });
+  assert(scenarioL50.highVolumeHumanGateAudit?.volume === 50, "Scenario L 50: Successfully handles 50 concurrent exceptions");
+  assert(scenarioL50.highVolumeHumanGateAudit?.queue.length === 50, "Scenario L 50: Ingests all 50 items into prioritized queue");
+
+  // 4. Duty Manager active response within window -> RECOMMEND clearance
+  const scenarioLCleared = runStressTest({
+    scenarioId: "L_HIGH_VOLUME_HUMAN_GATE",
+    volume: 10,
+    dutyManagerAvailable: true,
+    dutyManagerCapacityPerMinute: 4,
+    responseWindowMinutes: 15,
+    elapsedMinutes: 3,
+  });
+  assert(scenarioLCleared.gateResult.decision_status === "RECOMMEND", "Scenario L Cleared: Status is RECOMMEND when DM resolves within SLA");
+  assert(scenarioLCleared.highVolumeHumanGateAudit?.operationalState === "AUTHORIZED_RELEASE", "Scenario L Cleared: Operational state is AUTHORIZED_RELEASE");
+  assert(scenarioLCleared.highVolumeHumanGateAudit?.timeoutTriggered === false, "Scenario L Cleared: No timeout triggered when handled in SLA");
+
+  // --- TEST PHASE 25: PHYSICAL EVIDENCE TIMESTAMP INTEGRITY & ROOM RELEASE GATE (SCENARIO K HARDENING) ---
+  console.log("\n--- TEST PHASE 25: PHYSICAL EVIDENCE TIMESTAMP INTEGRITY & ROOM RELEASE GATE (SCENARIO K HARDENING) ---");
+
+  // 1. Clean release with valid timestamp chain & checklist & dual co-sign
+  const scenarioKValidEvidence = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    workOrderNumber: "WO-2026-HVAC-994",
+    maintenanceTicketId: "WO-2026-HVAC-994",
+    maintenanceTicketCreationTimestamp: "2026-09-15T09:00:00.000Z",
+    evidenceCreationTimestamp: "2026-09-15T09:45:00.000Z",
+    evidenceUploadTimestamp: "2026-09-15T09:48:00.000Z",
+    evidenceRoomId: "512",
+    digitalEngineeringSignoff: true,
+    secondaryVerificationCompleted: true,
+    physicalChecklistCompleted: true,
+    auditEvidencePhotoUploaded: true,
+    crossDepartmentSignOff: true,
+    crossDepartmentVerifiedBy: "Executive Housekeeper M. Santos",
+  });
+  assert(scenarioKValidEvidence.gateResult.decision_status === "RECOMMEND", "Scenario K Clean: Status is RECOMMEND for valid evidence chain");
+  assert(scenarioKValidEvidence.digitalRubberStampingAudit?.roomReleaseGatePassed === true, "Scenario K Clean: Room release gate passed");
+  assert(scenarioKValidEvidence.digitalRubberStampingAudit?.operationalState === "AUTHORIZED_RELEASE", "Scenario K Clean: Operational state is AUTHORIZED_RELEASE");
+  assert(scenarioKValidEvidence.digitalRubberStampingAudit?.evidenceIntegrityStatus === "VERIFIED", "Scenario K Clean: Evidence integrity status is VERIFIED");
+  assert(scenarioKValidEvidence.digitalRubberStampingAudit?.keyCuttingBlocked === false, "Scenario K Clean: Key cutting unlocked");
+  assert(scenarioKValidEvidence.digitalRubberStampingAudit?.pmsReleaseBlocked === false, "Scenario K Clean: PMS inventory release unlocked");
+  assert(scenarioKValidEvidence.decisionTrace.steps.length === 11, "Scenario K Clean: 11-stage decision trace recorded for evidence verification");
+
+  // 2. Pre-dated evidence photo: blocked at Room Release Gate
+  const scenarioKPredated = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    maintenanceTicketId: "WO-2026-HVAC-994",
+    maintenanceTicketCreationTimestamp: "2026-09-15T09:00:00.000Z",
+    evidenceCreationTimestamp: "2026-09-14T18:30:00.000Z", // Created 14.5 hours before ticket!
+    evidenceUploadTimestamp: "2026-09-15T09:48:00.000Z",
+    evidenceRoomId: "512",
+    digitalEngineeringSignoff: true,
+    secondaryVerificationCompleted: true,
+  });
+  assert(scenarioKPredated.gateResult.decision_status === "ABSTAIN", "Scenario K Predated: Engine ABSTAINS on pre-dated evidence");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.roomReleaseGatePassed === false, "Scenario K Predated: Room release gate blocked");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.evidenceIntegrityStatus === "PREDATED", "Scenario K Predated: Flagged as PREDATED");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.operationalState === "EVIDENCE_INVALID", "Scenario K Predated: Operational state is EVIDENCE_INVALID");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.roomStatusRemainsOutOfOrder === true, "Scenario K Predated: Room remains OUT_OF_ORDER");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.keyCuttingBlocked === true, "Scenario K Predated: Key cutting remains locked");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.pmsReleaseBlocked === true, "Scenario K Predated: PMS release remains locked");
+  assert(scenarioKPredated.digitalRubberStampingAudit?.roomReleaseGateBlockReason?.includes("predates"), "Scenario K Predated: Provides explicit block reason regarding pre-dating");
+
+  // 3. Recycled photo evidence across work orders: blocked at Room Release Gate
+  const scenarioKRecycled = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    maintenanceTicketId: "WO-2026-HVAC-994",
+    recycledEvidenceDetected: true,
+    digitalEngineeringSignoff: true,
+    secondaryVerificationCompleted: true,
+  });
+  assert(scenarioKRecycled.gateResult.decision_status === "ABSTAIN", "Scenario K Recycled: Engine ABSTAINS on recycled evidence");
+  assert(scenarioKRecycled.digitalRubberStampingAudit?.roomReleaseGatePassed === false, "Scenario K Recycled: Room release gate blocked");
+  assert(scenarioKRecycled.digitalRubberStampingAudit?.evidenceIntegrityStatus === "RECYCLED_HASH", "Scenario K Recycled: Flagged as RECYCLED_HASH");
+  assert(scenarioKRecycled.digitalRubberStampingAudit?.roomReleaseGateBlockReason?.includes("Recycled physical evidence"), "Scenario K Recycled: Explicit recycled evidence block reason");
+
+  // 4. Mismatched room identifier: blocked at Room Release Gate
+  const scenarioKRoomMismatch = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    evidenceRoomId: "408", // Photo from Suite 408 presented for Room 512
+    digitalEngineeringSignoff: true,
+    secondaryVerificationCompleted: true,
+  });
+  assert(scenarioKRoomMismatch.gateResult.decision_status === "ABSTAIN", "Scenario K Room Mismatch: Engine ABSTAINS on room ID mismatch");
+  assert(scenarioKRoomMismatch.digitalRubberStampingAudit?.roomReleaseGatePassed === false, "Scenario K Room Mismatch: Room release gate blocked");
+  assert(scenarioKRoomMismatch.digitalRubberStampingAudit?.evidenceIntegrityStatus === "ROOM_MISMATCH", "Scenario K Room Mismatch: Flagged as ROOM_MISMATCH");
+
+  // 5. Unlinked maintenance ticket: blocked
+  const scenarioKUnlinked = runStressTest({
+    scenarioId: "K_DIGITAL_RUBBER_STAMPING",
+    roomNumber: "512",
+    evidenceMaintenanceTicketMatch: false,
+    digitalEngineeringSignoff: true,
+    secondaryVerificationCompleted: true,
+  });
+  assert(scenarioKUnlinked.gateResult.decision_status === "ABSTAIN", "Scenario K Unlinked: Engine ABSTAINS on unlinked maintenance record");
+  assert(scenarioKUnlinked.digitalRubberStampingAudit?.roomReleaseGatePassed === false, "Scenario K Unlinked: Room release gate blocked");
+
+  // Operational Fingerprint Verification for all stress tests (A-L)
   const updatedFp = computeOperationalFingerprint();
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "VIP_GATE_BYPASS"),
@@ -1383,6 +1541,10 @@ async function runHospitalityTests() {
   assert(
     updatedFp.recurringFailureModes.some((w) => w.code === "DIGITAL_RUBBER_STAMPING_RISK"),
     "Operational Fingerprint logs DIGITAL_RUBBER_STAMPING_RISK failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((w) => w.code === "HIGH_VOLUME_GATE_BOTTLENECK"),
+    "Operational Fingerprint logs HIGH_VOLUME_GATE_BOTTLENECK failure mode",
   );
   assert(
     updatedFp.recurringHandoffFractures.some((f) => f.type === "SHADOW_BACKCHANNEL"),
@@ -1431,6 +1593,14 @@ async function runHospitalityTests() {
   assert(
     updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #17")),
     "Operational Fingerprint integrates Rule #17: Maintenance Safety Gate & Rubber-Stamping Prevention",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #18")),
+    "Operational Fingerprint integrates Rule #18: Time-Bound Human Escalation & Prioritized Decision Queue",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #19")),
+    "Operational Fingerprint integrates Rule #19: Physical Evidence Timestamp Integrity & Room Release Gate",
   );
 
   console.log("==================================================");

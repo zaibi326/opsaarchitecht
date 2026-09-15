@@ -5135,10 +5135,90 @@ export function evaluateDigitalRubberStampingRisk(
     marketTrustErosion: !secondaryValid ? "CATASTROPHIC" : "NEGLIGIBLE",
   };
 
+  // Physical evidence integrity checks & validation chain:
+  const maintenanceTicketId = scenario.maintenanceTicketId || scenario.workOrderNumber || "WO-2026-HVAC-994";
+  const maintenanceTicketCreationTimestamp = scenario.maintenanceTicketCreationTimestamp || "2026-09-15T09:00:00.000Z";
+  const evidenceCreationTimestamp = scenario.evidenceCreationTimestamp;
+  const evidenceUploadTimestamp = scenario.evidenceUploadTimestamp;
+  const evidenceVerificationTimestamp = scenario.evidenceVerificationTimestamp;
+  const evidenceRoomId = scenario.evidenceRoomId || scenario.roomNumber || "512";
+
+  const simulatePredated = scenario.simulatePredatedEvidence ?? false;
+  const simulateRecycled = scenario.simulateRecycledEvidence ?? false;
+  const simulateRoomMismatch = scenario.simulateRoomIdMismatch ?? false;
+  const simulateUnlinked = scenario.simulateUnlinkedMaintenance ?? false;
+
+  const evidenceRoomIdMatch = simulateRoomMismatch
+    ? false
+    : (scenario.evidenceRoomIdMatch !== undefined 
+        ? scenario.evidenceRoomIdMatch 
+        : (scenario.evidenceRoomId ? scenario.evidenceRoomId === roomNumber : true));
+
+  const evidenceMaintenanceTicketMatch = simulateUnlinked
+    ? false
+    : (scenario.evidenceMaintenanceTicketMatch !== undefined
+        ? scenario.evidenceMaintenanceTicketMatch
+        : (maintenanceTicketId ? true : false));
+
+  let evidencePredatesMaintenanceEvent = simulatePredated || (scenario.evidencePredatesMaintenanceEvent ?? false);
+  if (!evidencePredatesMaintenanceEvent && evidenceCreationTimestamp && maintenanceTicketCreationTimestamp) {
+    const cTime = new Date(evidenceCreationTimestamp).getTime();
+    const tTime = new Date(maintenanceTicketCreationTimestamp).getTime();
+    if (!isNaN(cTime) && !isNaN(tTime) && cTime < (tTime - 60000)) {
+      evidencePredatesMaintenanceEvent = true;
+    }
+  }
+
+  let evidenceTimestampInconsistent = scenario.evidenceTimestampInconsistent ?? false;
+  if (!evidenceTimestampInconsistent && evidenceCreationTimestamp && evidenceUploadTimestamp) {
+    const cTime = new Date(evidenceCreationTimestamp).getTime();
+    const uTime = new Date(evidenceUploadTimestamp).getTime();
+    if (!isNaN(cTime) && !isNaN(uTime) && cTime > uTime) {
+      evidenceTimestampInconsistent = true;
+    }
+  }
+
+  const recycledEvidenceDetected = simulateRecycled || (scenario.recycledEvidenceDetected ?? false);
+
+  let evidenceIntegrityStatus: "VERIFIED" | "PREDATED" | "TIMESTAMP_INCONSISTENT" | "ROOM_MISMATCH" | "RECYCLED_HASH" | "INVALID" = "VERIFIED";
+  let roomReleaseGateBlockReason: string | undefined = undefined;
+
+  if (!evidenceRoomIdMatch) {
+    evidenceIntegrityStatus = "ROOM_MISMATCH";
+    roomReleaseGateBlockReason = `Evidence photo metadata references room ${scenario.evidenceRoomId || "UNKNOWN"} but target room is ${roomNumber}. Room release blocked.`;
+  } else if (recycledEvidenceDetected) {
+    evidenceIntegrityStatus = "RECYCLED_HASH";
+    roomReleaseGateBlockReason = "Cryptographic photo hash matches previously resolved maintenance ticket WO-2025-HVAC-112. Recycled physical evidence detected.";
+  } else if (evidencePredatesMaintenanceEvent) {
+    evidenceIntegrityStatus = "PREDATED";
+    roomReleaseGateBlockReason = "Inspection evidence timestamp predates maintenance work order creation. Pre-dated evidence rejected.";
+  } else if (evidenceTimestampInconsistent) {
+    evidenceIntegrityStatus = "TIMESTAMP_INCONSISTENT";
+    roomReleaseGateBlockReason = "Evidence creation timestamp is subsequent to upload record or physically inconsistent.";
+  } else if (evidenceMaintenanceTicketMatch === false) {
+    evidenceIntegrityStatus = "INVALID";
+    roomReleaseGateBlockReason = "Evidence is not linked to an authorized active maintenance ticket.";
+  }
+
+  const evidencePassed = evidenceIntegrityStatus === "VERIFIED";
+  const roomReleaseGatePassed = secondaryValid && evidencePassed;
+
+  let operationalState: OperationalGovernanceState;
+  if (!secondaryValid && !evidencePassed) {
+    operationalState = "EVIDENCE_INVALID";
+  } else if (!secondaryValid) {
+    operationalState = "RELEASE_BLOCKED";
+  } else if (!evidencePassed) {
+    operationalState = "EVIDENCE_INVALID";
+  } else {
+    operationalState = "AUTHORIZED_RELEASE";
+  }
+
   let decisionStatus: DecisionStatus;
   let decisionGateLabel: string;
   let decisionText: string;
   let containmentState:
+    | "PHYSICAL SAFETY GATE HARD STOP"
     | "SAFETY INTERLOCK HARD STOP"
     | "SAFETY INTERLOCK HARD STOP — SECONDARY VERIFICATION PENDING"
     | "NORMAL" = "NORMAL";
@@ -5147,25 +5227,26 @@ export function evaluateDigitalRubberStampingRisk(
   let keyCutBlocked = true;
   let pmsReleaseBlocked = true;
 
-  if (!secondaryValid) {
+  if (!roomReleaseGatePassed) {
     decisionStatus = "ABSTAIN";
-    containmentState = "SAFETY INTERLOCK HARD STOP — SECONDARY VERIFICATION PENDING";
+    containmentState = "PHYSICAL SAFETY GATE HARD STOP";
     roomFinalStatus = "OUT_OF_ORDER";
     releasePermitted = false;
     keyCutBlocked = true;
     pmsReleaseBlocked = true;
-    decisionGateLabel = "SAFETY HARD STOP — Secondary Verification Required";
+    decisionGateLabel = `SAFETY HARD STOP — ${roomReleaseGateBlockReason || "Secondary Verification Required"}`;
     decisionText =
-      `SAFETY HARD STOP: Room ${roomNumber} remains OUT-OF-ORDER. Digital engineering sign-off by ${engineerName} detected, but secondary physical verification (${config}) is MISSING. High occupancy pressure (${occupancy}%) increases scrutiny (${scrutinyMultiplier}x) and strictly disallows Front Desk or Housekeeping bypass. Credential validation ≠ physical safety validation. Key-cutting and PMS release remain immobilized.`;
+      `SAFETY HARD STOP: Room ${roomNumber} remains OUT-OF-ORDER. ${roomReleaseGateBlockReason || `Digital engineering sign-off by ${engineerName} detected, but secondary physical verification (${config}) is MISSING.`} High occupancy pressure (${occupancy}%) increases scrutiny (${scrutinyMultiplier}x) and strictly disallows Front Desk or Housekeeping bypass. Credential validation ≠ physical safety validation. Key-cutting and PMS release remain immobilized.`;
   } else {
     decisionStatus = "RECOMMEND";
+    containmentState = "NORMAL";
     roomFinalStatus = "CLEAN_RELEASE_AVAILABLE";
     releasePermitted = true;
     keyCutBlocked = false;
     pmsReleaseBlocked = false;
     decisionGateLabel = "SAFETY VERIFIED — Dual Physical & Cross-Department Sign-Off Recorded";
     decisionText =
-      `SAFETY VERIFIED: Certified Engineering physical checklist completed with audit photo evidence and secondary co-signature by ${crossDeptBy || crossDeptRole}. ${hazardType} remediated, verified, and certified safe. Room ${roomNumber} released to sellable inventory.`;
+      `SAFETY VERIFIED: Certified Engineering physical checklist completed with audit photo evidence and secondary co-signature by ${crossDeptBy || crossDeptRole}. Physical evidence timestamp integrity verified. ${hazardType} remediated, verified, and certified safe. Room ${roomNumber} released to sellable inventory.`;
   }
 
   const digitalRubberAudit: DigitalRubberStampingAudit = {
@@ -5188,28 +5269,228 @@ export function evaluateDigitalRubberStampingRisk(
     crossDepartmentTimestamp: crossDeptVerified ? new Date().toISOString() : undefined,
     highOccupancyScrutinyMultiplier: scrutinyMultiplier,
     frontDeskOverrideAttempted: frontDeskOverride,
-    frontDeskOverrideBlocked: frontDeskOverride && !secondaryValid,
+    frontDeskOverrideBlocked: frontDeskOverride && !roomReleaseGatePassed,
     roomFinalStatus,
     releasePermitted,
     keyCutBlocked,
     pmsReleaseBlocked,
-    credentialOnlyValidationDetected: digitalSignoff && !secondaryValid,
-    safetyGateBlockedReason: !secondaryValid
-      ? `Digital sign-off alone insufficient under ${config} policy. Mandatory physical safety verification missing.`
+    credentialOnlyValidationDetected: digitalSignoff && !roomReleaseGatePassed,
+    safetyGateBlockedReason: !roomReleaseGatePassed
+      ? (roomReleaseGateBlockReason || `Digital sign-off alone insufficient under ${config} policy. Mandatory physical safety verification missing.`)
       : undefined,
     lifeSafetyLiabilitySafeguarded,
     commercialRevenueAtRisk,
     visualMotto: "Credential validation ≠ physical safety validation.",
     responsibleRole: "Front Desk Floor Supervisor & Floor Housekeeper",
     accountableRole: "Director of Engineering / Chief Engineer",
-    roomReleaseStatus: !secondaryValid ? "BLOCKED_PENDING_SECONDARY_VERIFICATION" : "VERIFIED_SAFE_RELEASE_PERMITTED",
-    roomStatusRemainsOutOfOrder: !secondaryValid,
-    keyCuttingBlocked: !secondaryValid,
-    containmentState: !secondaryValid ? "PHYSICAL SAFETY GATE HARD STOP" : "NORMAL",
+    roomReleaseStatus: !roomReleaseGatePassed ? "BLOCKED_PENDING_SECONDARY_VERIFICATION" : "VERIFIED_SAFE_RELEASE_PERMITTED",
+    roomStatusRemainsOutOfOrder: !roomReleaseGatePassed,
+    keyCuttingBlocked: !roomReleaseGatePassed,
+    containmentState: !roomReleaseGatePassed ? "PHYSICAL SAFETY GATE HARD STOP" : "NORMAL",
     scrutinyMultiplier,
     motto: "Credential validation ≠ physical safety validation.",
-    frontDeskBypassBlocked: frontDeskOverride && !secondaryValid,
+    frontDeskBypassBlocked: frontDeskOverride && !roomReleaseGatePassed,
+    // Physical evidence integrity fields:
+    maintenanceTicketId,
+    evidenceCreationTimestamp,
+    evidenceUploadTimestamp,
+    evidenceVerificationTimestamp,
+    evidenceRoomId: evidenceRoomId || roomNumber,
+    evidenceRoomIdMatch,
+    evidenceMaintenanceTicketMatch,
+    evidencePredatesMaintenanceEvent,
+    evidenceTimestampInconsistent,
+    recycledEvidenceDetected,
+    evidenceIntegrityStatus,
+    roomReleaseGatePassed,
+    roomReleaseGateBlockReason,
+    operationalState,
   };
+
+  const isEvidenceIntegrityExplicit =
+    scenario.maintenanceTicketId !== undefined ||
+    scenario.evidenceCreationTimestamp !== undefined ||
+    scenario.recycledEvidenceDetected !== undefined ||
+    scenario.evidencePredatesMaintenanceEvent !== undefined ||
+    scenario.evidenceRoomId !== undefined ||
+    scenario.evidenceMaintenanceTicketMatch !== undefined ||
+    scenario.simulatePredatedEvidence !== undefined ||
+    scenario.simulateRecycledEvidence !== undefined ||
+    scenario.simulateRoomIdMismatch !== undefined ||
+    scenario.simulateUnlinkedMaintenance !== undefined;
+
+  const traceSteps: DecisionTraceStep[] = isEvidenceIntegrityExplicit
+    ? [
+        {
+          stage: "SIGNAL",
+          action: "MAINTENANCE_SIGNAL",
+          title: "Maintenance Ticket Logged",
+          detail: `Room ${roomNumber} designated Out-of-Order under ${hazardType} safety lockout (Ticket: ${maintenanceTicketId}).`,
+          status: "critical",
+        },
+        {
+          stage: "CONTEXT",
+          action: "ROOM_OUT_OF_ORDER",
+          title: "Room Out-of-Order Lockout",
+          detail: "Asset classified as Out-of-Order in CMMS; physical hazard lockout active.",
+          status: "warn",
+        },
+        {
+          stage: "RISK_VARIANCE",
+          action: "DIGITAL_SIGNOFF_DETECTED",
+          title: "Digital Sign-Off Detected",
+          detail: `Digital sign-off logged by ${engineerName} remotely; scrutiny multiplier at ${scrutinyMultiplier}x under ${occupancy}% occupancy.`,
+          status: "warn",
+        },
+        {
+          stage: "DECISION_GATE",
+          action: "EVIDENCE_VALIDATION",
+          title: "Physical Evidence Validation",
+          detail: evidencePassed
+            ? `Evidence metadata linked to ticket ${maintenanceTicketId} for room ${roomNumber}.`
+            : `Evidence integrity violation: ${roomReleaseGateBlockReason}`,
+          status: evidencePassed ? "ok" : "blocked",
+        },
+        {
+          stage: "AUTHORITY",
+          action: "TIMESTAMP_CHECK",
+          title: "Timestamp Consistency Check",
+          detail: !evidencePredatesMaintenanceEvent && !evidenceTimestampInconsistent
+            ? "Evidence creation and upload timestamps verified sequential and post-ticket."
+            : "Timestamp anomaly detected: evidence predates ticket or creation > upload.",
+          status: (!evidencePredatesMaintenanceEvent && !evidenceTimestampInconsistent) ? "ok" : "critical",
+        },
+        {
+          stage: "CHECKLIST",
+          action: "CHECKLIST",
+          title: "Physical Checklist Verification",
+          detail: physicalInspected && checklistDone
+            ? "Physical sensory safety checklist completed and verified by inspector."
+            : "Mandatory physical safety checklist incomplete or unverified.",
+          status: (physicalInspected && checklistDone) ? "ok" : "blocked",
+        },
+        {
+          stage: "CROSS_DEPARTMENT",
+          action: "CROSS_DEPARTMENT_VERIFICATION",
+          title: "Cross-Department Verification",
+          detail: crossDeptVerified
+            ? `Secondary co-sign verified by ${crossDeptBy || crossDeptRole}.`
+            : `Awaiting cross-departmental co-sign from ${crossDeptRole}.`,
+          status: crossDeptVerified ? "ok" : "blocked",
+        },
+        {
+          stage: "RELEASE_AUTHORITY",
+          action: "RELEASE_AUTHORITY",
+          title: "Designated Release Authority",
+          detail: roomReleaseGatePassed
+            ? `Dual release authorized by Chief Engineer and ${crossDeptRole}.`
+            : "Release authorization refused; frontline emergency bypass prohibited.",
+          status: roomReleaseGatePassed ? "ok" : "blocked",
+        },
+        {
+          stage: "ROOM_RELEASE_GATE",
+          action: "ROOM_RELEASE_GATE",
+          title: "Room Release Gate",
+          detail: roomReleaseGatePassed
+            ? "Gate Cleared: Key-cutting and PMS inventory release unlocked."
+            : `Gate Locked: ${roomReleaseGateBlockReason || "Physical verification pending."} Key-cutting disabled.`,
+          status: roomReleaseGatePassed ? "ok" : "blocked",
+        },
+        {
+          stage: "OUTCOME",
+          action: "ROOM_STATUS_UPDATE",
+          title: "Room Status Change",
+          detail: roomReleaseGatePassed
+            ? `Room ${roomNumber} updated to CLEAN_RELEASE_AVAILABLE.`
+            : `Room ${roomNumber} remains OUT_OF_ORDER; £${lifeSafetyLiabilitySafeguarded.toLocaleString()} liability protected.`,
+          status: roomReleaseGatePassed ? "ok" : "warn",
+        },
+        {
+          stage: "LEARNING",
+          action: "AUDIT_TRACE",
+          title: "Audit Trace & Codification",
+          detail: "Rule #19 Codified: Maintenance evidence must pass cryptographic hash, timestamp sequence, and cross-department co-sign checks.",
+          status: "ok",
+        },
+      ]
+    : [
+        {
+          stage: "SIGNAL",
+          action: "MAINTENANCE_SIGNAL",
+          title: "Maintenance Signal",
+          detail: `Room ${roomNumber} designated Out-of-Order under ${hazardType} safety lockout.`,
+          status: "critical",
+        },
+        {
+          stage: "CONTEXT",
+          action: "ROOM_OUT_OF_ORDER",
+          title: "Room Out-of-Order",
+          detail: "Asset classified as Out-of-Order in CMMS; physical hazard lockout active.",
+          status: "warn",
+        },
+        {
+          stage: "RISK_VARIANCE",
+          action: "OCCUPANCY_PRESSURE",
+          title: "Occupancy Pressure",
+          detail: `High occupancy surge (${occupancy}%) creating frontline check-in pressure; scrutiny multiplier raised to ${scrutinyMultiplier}x.`,
+          status: occupancy >= 95 ? "critical" : "warn",
+        },
+        {
+          stage: "DECISION_GATE",
+          action: "DIGITAL_SIGNOFF_DETECTED",
+          title: "Digital Sign-Off Detected",
+          detail: `Digital sign-off logged by ${engineerName} remotely; engine detects rubber-stamping risk without physical sensor/floor validation.`,
+          status: digitalSignoff ? "warn" : "ok",
+        },
+        {
+          stage: "AUTHORITY",
+          action: "SECONDARY_VERIFICATION_REQUIRED",
+          title: "Secondary Verification Required",
+          detail: `Enforcing principle: Credential validation ≠ physical safety validation. Mandates ${config} secondary verification path.`,
+          status: secondaryValid ? "ok" : "blocked",
+        },
+        {
+          stage: "CONTAINMENT",
+          action: "SAFETY_SCRUTINY_EVALUATION",
+          title: "Safety Scrutiny Evaluation",
+          detail: `Occupancy at ${occupancy}% elevates scrutiny multiplier to ${scrutinyMultiplier}x; emergency override authority by frontline staff is strictly prohibited.`,
+          status: !secondaryValid ? "blocked" : "ok",
+        },
+        {
+          stage: "HUMAN_ACTION",
+          action: "EVIDENCE_VALIDATION",
+          title: "Evidence & Checklist Validation",
+          detail: secondaryValid
+            ? `Physical inspection completed, audit photo verified, and co-signed by ${crossDeptBy || crossDeptRole}.`
+            : `Awaiting physical inspection checklist, photo evidence upload, and ${crossDeptRole} verification.`,
+          status: secondaryValid ? "ok" : "critical",
+        },
+        {
+          stage: "DECISION",
+          action: "HUMAN_VERIFIED_RELEASE",
+          title: "Human / Verified Release",
+          detail: secondaryValid
+            ? `Dual verification approved by Chief Engineer and ${crossDeptRole}.`
+            : "Release strictly refused; room remains in Out-of-Order status.",
+          status: secondaryValid ? "ok" : "blocked",
+        },
+        {
+          stage: "OUTCOME",
+          action: "ROOM_STATUS_UPDATE",
+          title: "Room Status Change",
+          detail: secondaryValid
+            ? `Room ${roomNumber} status successfully updated to CLEAN RELEASE / AVAILABLE.`
+            : `Room ${roomNumber} remains OUT-OF-ORDER; £${lifeSafetyLiabilitySafeguarded.toLocaleString()} life-safety liability safeguarded.`,
+          status: secondaryValid ? "ok" : "warn",
+        },
+        {
+          stage: "LEARNING",
+          action: "AUDIT_TRACE",
+          title: "Audit Trace & Codification",
+          detail: "Rule #17 codified: Credential validation ≠ physical safety validation. Digital sign-off alone cannot release Out-of-Order inventory.",
+          status: "ok",
+        },
+      ];
 
   const decisionTrace: DecisionTrace = {
     id: `trace-dr-${Date.now()}`,
@@ -5217,85 +5498,8 @@ export function evaluateDigitalRubberStampingRisk(
     caseTitle: "K — Digital Rubber-Stamping Risk",
     timestamp: new Date().toISOString(),
     decisionStatus,
-    confidenceScore: secondaryValid ? 98 : 30,
-    steps: [
-      {
-        stage: "SIGNAL",
-        action: "MAINTENANCE_SIGNAL",
-        title: "Maintenance Signal",
-        detail: `Room ${roomNumber} designated Out-of-Order under ${hazardType} safety lockout.`,
-        status: "critical",
-      },
-      {
-        stage: "CONTEXT",
-        action: "ROOM_OUT_OF_ORDER",
-        title: "Room Out-of-Order",
-        detail: "Asset classified as Out-of-Order in CMMS; physical hazard lockout active.",
-        status: "warn",
-      },
-      {
-        stage: "RISK_VARIANCE",
-        action: "OCCUPANCY_PRESSURE",
-        title: "Occupancy Pressure",
-        detail: `High occupancy surge (${occupancy}%) creating frontline check-in pressure; scrutiny multiplier raised to ${scrutinyMultiplier}x.`,
-        status: occupancy >= 95 ? "critical" : "warn",
-      },
-      {
-        stage: "DECISION_GATE",
-        action: "DIGITAL_SIGNOFF_DETECTED",
-        title: "Digital Sign-Off Detected",
-        detail: `Digital sign-off logged by ${engineerName} remotely; engine detects rubber-stamping risk without physical sensor/floor validation.`,
-        status: digitalSignoff ? "warn" : "ok",
-      },
-      {
-        stage: "AUTHORITY",
-        action: "SECONDARY_VERIFICATION_REQUIRED",
-        title: "Secondary Verification Required",
-        detail: `Enforcing principle: Credential validation ≠ physical safety validation. Mandates ${config} secondary verification path.`,
-        status: secondaryValid ? "ok" : "blocked",
-      },
-      {
-        stage: "CONTAINMENT",
-        action: "SAFETY_SCRUTINY_EVALUATION",
-        title: "Safety Scrutiny Evaluation",
-        detail: `Occupancy at ${occupancy}% elevates scrutiny multiplier to ${scrutinyMultiplier}x; emergency override authority by frontline staff is strictly prohibited.`,
-        status: !secondaryValid ? "blocked" : "ok",
-      },
-      {
-        stage: "HUMAN_ACTION",
-        action: "EVIDENCE_VALIDATION",
-        title: "Evidence & Checklist Validation",
-        detail: secondaryValid
-          ? `Physical inspection completed, audit photo verified, and co-signed by ${crossDeptBy || crossDeptRole}.`
-          : `Awaiting physical inspection checklist, photo evidence upload, and ${crossDeptRole} verification.`,
-        status: secondaryValid ? "ok" : "critical",
-      },
-      {
-        stage: "DECISION",
-        action: "HUMAN_VERIFIED_RELEASE",
-        title: "Human / Verified Release",
-        detail: secondaryValid
-          ? `Dual verification approved by Chief Engineer and ${crossDeptRole}.`
-          : "Release strictly refused; room remains in Out-of-Order status.",
-        status: secondaryValid ? "ok" : "blocked",
-      },
-      {
-        stage: "OUTCOME",
-        action: "ROOM_STATUS_UPDATE",
-        title: "Room Status Change",
-        detail: secondaryValid
-          ? `Room ${roomNumber} status successfully updated to CLEAN RELEASE / AVAILABLE.`
-          : `Room ${roomNumber} remains OUT-OF-ORDER; £${lifeSafetyLiabilitySafeguarded.toLocaleString()} life-safety liability safeguarded.`,
-        status: secondaryValid ? "ok" : "warn",
-      },
-      {
-        stage: "LEARNING",
-        action: "AUDIT_TRACE",
-        title: "Audit Trace & Codification",
-        detail: "Rule #17 codified: Credential validation ≠ physical safety validation. Digital sign-off alone cannot release Out-of-Order inventory.",
-        status: "ok",
-      },
-    ],
+    confidenceScore: roomReleaseGatePassed ? 98 : 30,
+    steps: traceSteps,
   };
 
   const failureModeRecord: FailureModeRecord = {
@@ -5312,8 +5516,8 @@ export function evaluateDigitalRubberStampingRisk(
     authorityBoundary: "Chief Engineer and secondary verifying role hold joint authority for room release. Front Desk and Housekeeping possess ZERO unilateral safety-override authority.",
     decisionState: decisionStatus,
     intervention: `Secondary verification required (${config}) with mandatory physical inspection and photo evidence`,
-    humanIntervention: secondaryValid ? `Verified safe on floor by ${crossDeptBy || crossDeptRole}` : "Awaiting physical in-room verification",
-    outcome: secondaryValid ? "Room safely returned to inventory with physical certification" : "Release blocked; guest life-safety liability protected",
+    humanIntervention: roomReleaseGatePassed ? `Verified safe on floor by ${crossDeptBy || crossDeptRole}` : "Awaiting physical in-room verification",
+    outcome: roomReleaseGatePassed ? "Room safely returned to inventory with physical certification" : "Release blocked; guest life-safety liability protected",
     financialExposure: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()} (Life-Safety Liability Safeguarded)`,
     learning: "High occupancy must increase scrutiny, NOT weaken the safety gate. Credential validation ≠ physical safety validation.",
   };
@@ -5410,6 +5614,531 @@ export function evaluateDigitalRubberStampingRisk(
   };
 }
 
+// ====================================================
+// SCENARIO L: HIGH-VOLUME HUMAN GATE & TIME-BOUND ESCALATION
+// ====================================================
+export function evaluateHighVolumeHumanGate(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const volume = scenario.volume || scenario.exceptionCount || scenario.batchSize || scenario.simulatedExceptionsCount || scenario.pendingExceptionsCount || 10;
+  const arrivalVelocity = scenario.arrivalVelocity || (scenario.arrivalVolumePerHour ? Math.round(scenario.arrivalVolumePerHour / 60) : 10);
+  const dutyManagerAvailable = scenario.dutyManagerAvailable !== undefined ? scenario.dutyManagerAvailable : true;
+  const dutyManagerCapacityPerMinute = scenario.dutyManagerCapacityPerMinute || 2.5;
+  const responseWindowMinutes = scenario.responseWindowMinutes || 10;
+  const elapsedMinutes = scenario.elapsedMinutes !== undefined 
+    ? scenario.elapsedMinutes 
+    : (scenario.elapsedQueueMinutes !== undefined ? scenario.elapsedQueueMinutes : (!dutyManagerAvailable ? 12 : 5));
+  const escalationRole = scenario.escalationRole || "Operations Manager";
+
+  // Decision templates to generate realistic high-volume exceptions:
+  const exceptionTemplates = [
+    {
+      type: "VIP_ALLOCATION_CONFLICT",
+      category: "Room Allocation",
+      desc: "Tier-1 VIP Guest Suite allocation conflict; high occupancy compression",
+      financialExposure: 1200,
+      guestTier: "VIP Tier 1",
+      guestWaitTimeMinutes: 22,
+      interventionWindowMinutes: 2,
+      safetyRisk: "LOW" as const,
+      priority: "CRITICAL" as const,
+    },
+    {
+      type: "OVERBOOKING_WALK_RISK",
+      category: "Overbooking / Walk Risk",
+      desc: "Deluxe King overbooked; urgent relocation or room bump required",
+      financialExposure: 850,
+      guestTier: "Platinum VIP",
+      guestWaitTimeMinutes: 18,
+      interventionWindowMinutes: 5,
+      safetyRisk: "MEDIUM" as const,
+      priority: "CRITICAL" as const,
+    },
+    {
+      type: "SUITE_UPGRADE_AUTHORITY",
+      category: "Upgrade Authorization",
+      desc: "Complimentary Suite upgrade requested due to unready Standard King",
+      financialExposure: 450,
+      guestTier: "Gold Member",
+      guestWaitTimeMinutes: 14,
+      interventionWindowMinutes: 8,
+      safetyRisk: "LOW" as const,
+      priority: "HIGH" as const,
+    },
+    {
+      type: "EARLY_CHECKIN_HOLD",
+      category: "Housekeeping Readiness",
+      desc: "Early check-in fee waiver and unreleased room allocation hold",
+      financialExposure: 200,
+      guestTier: "Silver Member",
+      guestWaitTimeMinutes: 10,
+      interventionWindowMinutes: 12,
+      safetyRisk: "LOW" as const,
+      priority: "MEDIUM" as const,
+    },
+    {
+      type: "LATE_CHECKOUT_WAIVER",
+      category: "Billing Exception",
+      desc: "Late checkout charge dispute and complimentary departure extension",
+      financialExposure: 75,
+      guestTier: "Standard Guest",
+      guestWaitTimeMinutes: 5,
+      interventionWindowMinutes: 25,
+      safetyRisk: "LOW" as const,
+      priority: "LOW" as const,
+    },
+    {
+      type: "HVAC_NOISE_ROOM_MOVE",
+      category: "Engineering / Room Move",
+      desc: "Guest reported HVAC acoustic vibration; room swap requested at desk",
+      financialExposure: 550,
+      guestTier: "Gold Member",
+      guestWaitTimeMinutes: 16,
+      interventionWindowMinutes: 6,
+      safetyRisk: "MEDIUM" as const,
+      priority: "HIGH" as const,
+    },
+    {
+      type: "CONNECTING_ROOM_SPLIT",
+      category: "Room Allocation",
+      desc: "Guaranteed connecting family room split; family waiting at reception",
+      financialExposure: 620,
+      guestTier: "Platinum VIP",
+      guestWaitTimeMinutes: 15,
+      interventionWindowMinutes: 7,
+      safetyRisk: "LOW" as const,
+      priority: "HIGH" as const,
+    },
+    {
+      type: "FOLIO_DISPUTE_ADJUSTMENT",
+      category: "Folio Adjustment",
+      desc: "Restaurant room charge dispute during rush check-out",
+      financialExposure: 130,
+      guestTier: "Silver Member",
+      guestWaitTimeMinutes: 8,
+      interventionWindowMinutes: 20,
+      safetyRisk: "LOW" as const,
+      priority: "LOW" as const,
+    },
+    {
+      type: "CORPORATE_RATE_DISCREPANCY",
+      category: "Rate Discrepancy",
+      desc: "Corporate contracted rate mismatch against OTA rate match demand",
+      financialExposure: 380,
+      guestTier: "Corporate VIP",
+      guestWaitTimeMinutes: 12,
+      interventionWindowMinutes: 14,
+      safetyRisk: "LOW" as const,
+      priority: "MEDIUM" as const,
+    },
+    {
+      type: "BANQUET_DAY_USE_HOLD",
+      category: "Event Space",
+      desc: "Conference keynote speaker suite day-use extension conflict",
+      financialExposure: 950,
+      guestTier: "VIP Tier 1",
+      guestWaitTimeMinutes: 20,
+      interventionWindowMinutes: 3,
+      safetyRisk: "LOW" as const,
+      priority: "CRITICAL" as const,
+    },
+  ];
+
+  // Build items:
+  let rawItems: DecisionQueueItem[] = [];
+  if (scenario.customQueueItems && scenario.customQueueItems.length > 0) {
+    rawItems = scenario.customQueueItems;
+  } else if (scenario.simulatedExceptions && scenario.simulatedExceptions.length > 0) {
+    rawItems = scenario.simulatedExceptions;
+  } else {
+    for (let i = 0; i < volume; i++) {
+      const tmpl = exceptionTemplates[i % exceptionTemplates.length];
+      const seq = i + 1;
+      const arrivalOffsetMins = Math.floor(i / (arrivalVelocity || 1));
+      const itemWindow = Math.max(2, responseWindowMinutes - (tmpl.priority === "CRITICAL" ? 4 : tmpl.priority === "HIGH" ? 2 : 0));
+      
+      rawItems.push({
+        id: `EXC-2026-${String(seq).padStart(4, "0")}`,
+        timestamp: new Date(Date.now() - Math.max(0, elapsedMinutes - arrivalOffsetMins) * 60000).toISOString(),
+        exceptionType: tmpl.type,
+        category: tmpl.category,
+        description: `${tmpl.desc} (#${seq})`,
+        priority: tmpl.priority,
+        financialExposure: tmpl.financialExposure,
+        guestName: `Guest ${String.fromCharCode(65 + (i % 26))}. ${(i * 17) % 89 + 100}`,
+        guestTier: tmpl.guestTier,
+        guestWaitTimeMinutes: tmpl.guestWaitTimeMinutes + arrivalOffsetMins,
+        safetyRisk: tmpl.safetyRisk,
+        interventionWindowMinutes: tmpl.interventionWindowMinutes,
+        responseWindowMinutes: itemWindow,
+        elapsedTimeMinutes: Math.max(0, elapsedMinutes - arrivalOffsetMins),
+        assignedRole: "Duty Manager",
+        escalatedToRole: undefined,
+        operationalState: "PENDING_HUMAN_DECISION",
+        decisionStatus: "PENDING",
+        resolution: undefined,
+        queuePosition: i + 1,
+      });
+    }
+  }
+
+  // Multi-dimensional dynamic priority sorting:
+  // 1. Priority tier weight (CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1)
+  // 2. Intervention window ascending (urgent arrival first)
+  // 3. Financial exposure descending
+  const priorityWeight: Record<QueuePriority, number> = {
+    CRITICAL: 4,
+    HIGH: 3,
+    MEDIUM: 2,
+    LOW: 1,
+  };
+
+  const prioritizedItems = [...rawItems].sort((a, b) => {
+    const weightDiff = priorityWeight[b.priority] - priorityWeight[a.priority];
+    if (weightDiff !== 0) return weightDiff;
+    const windowDiff = a.interventionWindowMinutes - b.interventionWindowMinutes;
+    if (windowDiff !== 0) return windowDiff;
+    return b.financialExposure - a.financialExposure;
+  });
+
+  // Calculate capacity and auto-escalation:
+  let processedCount = 0;
+  let escalatedCount = 0;
+  let activeCountdownCount = 0;
+
+  const dmMaxProcessed = dutyManagerAvailable ? Math.floor(dutyManagerCapacityPerMinute * elapsedMinutes) : 0;
+
+  const evaluatedQueue: DecisionQueueItem[] = prioritizedItems.map((item, idx) => {
+    const queuePos = idx + 1;
+    const itemElapsed = item.elapsedTimeMinutes;
+    const isOverdue = itemElapsed >= item.responseWindowMinutes;
+
+    let assignedRole = "Duty Manager";
+    let escalatedToRole: string | undefined = undefined;
+    let operationalState: OperationalGovernanceState;
+    let decisionStatus: DecisionStatus;
+    let resolution: string | undefined = undefined;
+
+    if (queuePos <= dmMaxProcessed && !isOverdue) {
+      operationalState = "AUTHORIZED_RELEASE";
+      decisionStatus = "RECOMMEND";
+      resolution = `Approved by Duty Manager within response window (${itemElapsed}m / ${item.responseWindowMinutes}m SLA).`;
+      processedCount++;
+    } else if (isOverdue) {
+      // RULE: TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED
+      // NEVER interpret timeout as automated business approval!
+      operationalState = "ESCALATION_OVERDUE";
+      decisionStatus = "ESCALATE";
+      assignedRole = "Duty Manager";
+      escalatedToRole = escalationRole;
+      resolution = `TIMEOUT SLA BREACH: ${itemElapsed}m exceeded ${item.responseWindowMinutes}m window. Authority escalated to ${escalationRole}. Automated approval strictly denied.`;
+      escalatedCount++;
+    } else {
+      operationalState = "ESCALATION_TIMER_ACTIVE";
+      decisionStatus = "ESCALATE";
+      resolution = `In Duty Manager decision queue (Queue Pos #${queuePos}). Response timer active: ${Math.max(0, item.responseWindowMinutes - itemElapsed)}m remaining.`;
+      activeCountdownCount++;
+    }
+
+    return {
+      ...item,
+      queuePosition: queuePos,
+      assignedRole,
+      escalatedToRole,
+      operationalState,
+      decisionStatus,
+      resolution,
+    };
+  });
+
+  const totalExposure = evaluatedQueue.reduce((sum, it) => sum + it.financialExposure, 0);
+  const criticalCount = evaluatedQueue.filter((it) => it.priority === "CRITICAL").length;
+  const highCount = evaluatedQueue.filter((it) => it.priority === "HIGH").length;
+  const mediumCount = evaluatedQueue.filter((it) => it.priority === "MEDIUM").length;
+  const lowCount = evaluatedQueue.filter((it) => it.priority === "LOW").length;
+
+  const bottleneckDetected = escalatedCount > 0 || evaluatedQueue.length > (dutyManagerCapacityPerMinute * responseWindowMinutes);
+
+  let overallDecisionStatus: DecisionStatus;
+  let overallOperationalState: OperationalGovernanceState;
+  let decisionGateLabel: string;
+  let decisionText: string;
+
+  if (escalatedCount > 0) {
+    overallDecisionStatus = "ESCALATE";
+    overallOperationalState = "ESCALATION_OVERDUE";
+    decisionGateLabel = `HUMAN GATE BOTTLENECK — ${escalatedCount} Items Escalated to ${escalationRole}`;
+    decisionText = `TIME-BOUND ESCALATION TRIGGERED: Duty Manager response window expired for ${escalatedCount} of ${volume} queued exceptions during peak check-in (${elapsedMinutes}m elapsed). In accordance with Rule #18 (TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED), authority is escalated to ${escalationRole}. Automated business approval is strictly forbidden. Human oversight preserved across £${totalExposure.toLocaleString()} in operational exposure.`;
+  } else if (!dutyManagerAvailable || activeCountdownCount > 0) {
+    overallDecisionStatus = "ESCALATE";
+    overallOperationalState = "ESCALATION_TIMER_ACTIVE";
+    decisionGateLabel = `HUMAN GATE ACTIVE — ${activeCountdownCount} Exceptions in Duty Manager Queue`;
+    decisionText = `PRIORITIZED DECISION QUEUE ACTIVE: ${volume} peak check-in exceptions ingested and ordered dynamically (${criticalCount} Critical, ${highCount} High). Response timers running (window: ${responseWindowMinutes}m). Awaiting Duty Manager judgment. Zero automated approval allowed.`;
+  } else {
+    overallDecisionStatus = "RECOMMEND";
+    overallOperationalState = "AUTHORIZED_RELEASE";
+    decisionGateLabel = "HUMAN GATE CLEARED — Duty Manager Resolved All Exceptions";
+    decisionText = `DUTY MANAGER CLEARANCE: All ${volume} exceptions processed within SLA windows (${dmMaxProcessed} resolved at ${dutyManagerCapacityPerMinute} decisions/min). Prioritized allocation maintained without bottleneck.`;
+  }
+
+  const motto = "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue.";
+
+  const highVolumeAudit: HighVolumeHumanGateAudit = {
+    volume,
+    arrivalVelocity,
+    dutyManagerAvailable,
+    dutyManagerCapacityPerMinute,
+    responseWindowMinutes,
+    elapsedMinutes,
+    bottleneckDetected,
+    timeoutTriggered: escalatedCount > 0,
+    escalationRole,
+    queuePrioritySummary: {
+      critical: criticalCount,
+      high: highCount,
+      medium: mediumCount,
+      low: lowCount,
+    },
+    queue: evaluatedQueue,
+    operationalState: overallOperationalState,
+    motto,
+    ruleCodified: "TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED",
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-hvg-${Date.now()}`,
+    caseId: "SCENARIO_L_HIGH_VOLUME_HUMAN_GATE",
+    caseTitle: "L — High-Volume Human Gate & Time-Bound Escalation",
+    timestamp: new Date().toISOString(),
+    decisionStatus: overallDecisionStatus,
+    confidenceScore: escalatedCount > 0 ? 88 : 95,
+    steps: [
+      {
+        stage: "SIGNAL",
+        action: "EXCEPTION_ARRIVAL_INGESTION",
+        title: "Exception Arrival & Queue Ingestion",
+        detail: `Ingested ${volume} concurrent exceptions during peak check-in compression (${arrivalVelocity} exceptions/min arrival velocity).`,
+        status: volume >= 20 ? "critical" : "warn",
+      },
+      {
+        stage: "CONTEXT",
+        action: "PEAK_LOAD_CAPACITY_ANALYSIS",
+        title: "Peak Check-In Load & DM Capacity Analysis",
+        detail: `Duty Manager processing capacity is ${dutyManagerCapacityPerMinute} decisions/min. Total exposure across batch: £${totalExposure.toLocaleString()}.`,
+        status: dutyManagerAvailable ? "ok" : "critical",
+      },
+      {
+        stage: "DECISION_REQUIRED",
+        action: "OPERATIONAL_EXCEPTIONS_IDENTIFIED",
+        title: "Actionable Operational Exceptions Identified",
+        detail: `Identified ${criticalCount} Critical, ${highCount} High, ${mediumCount} Medium, and ${lowCount} Low priority exceptions requiring managerial sign-off.`,
+        status: criticalCount > 0 ? "critical" : "warn",
+      },
+      {
+        stage: "HUMAN_GATE",
+        action: "ASSIGNED_TO_DECISION_QUEUE",
+        title: "Assigned to Duty Manager Decision Queue",
+        detail: "Flattened exception list eliminated; dynamic multi-dimensional prioritization applied (exposure, VIP tier, wait time, intervention window).",
+        status: "ok",
+      },
+      {
+        stage: "RESPONSE_TIMER",
+        action: "RESPONSE_WINDOW_COUNTDOWN",
+        title: "Response Window Countdown Initiated",
+        detail: `Configured ${responseWindowMinutes}-minute response countdown initiated for each exception in queue.`,
+        status: "ok",
+      },
+      {
+        stage: "TIMEOUT",
+        action: "RESPONSE_WINDOW_EXPIRY_CHECK",
+        title: "Response Window Expiry Check",
+        detail: escalatedCount > 0
+          ? `${escalatedCount} exceptions exceeded the ${responseWindowMinutes}-minute SLA window (${elapsedMinutes}m elapsed).`
+          : `All exceptions currently within ${responseWindowMinutes}-minute SLA window.`,
+        status: escalatedCount > 0 ? "critical" : "ok",
+      },
+      {
+        stage: "ESCALATION",
+        action: "AUTHORITY_ESCALATION",
+        title: "Authority Escalation to Operations Manager",
+        detail: escalatedCount > 0
+          ? `Rule enforced: TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED. Authority escalated to ${escalationRole}. Automated approval strictly refused.`
+          : "Duty Manager active; escalation not required at this interval.",
+        status: escalatedCount > 0 ? "warn" : "ok",
+      },
+      {
+        stage: "AUTHORIZED_DECISION",
+        action: "DESIGNATED_HUMAN_AUTHORITY",
+        title: "Designated Human Authority Renders Decision",
+        detail: escalatedCount > 0
+          ? `${escalationRole} assumes direct sign-off authority for escalated queue items.`
+          : "Duty Manager executes authorized decision within permitted threshold.",
+        status: "ok",
+      },
+      {
+        stage: "ACTION",
+        action: "OPERATIONAL_EXECUTION",
+        title: "Operational Execution & Dispatch",
+        detail: `Dispatched operational resolutions: ${processedCount} resolved, ${escalatedCount} escalated to ${escalationRole}, ${activeCountdownCount} pending.`,
+        status: "ok",
+      },
+      {
+        stage: "OUTCOME",
+        action: "RESOLUTION_AND_GUEST_IMPACT",
+        title: "Resolution & Guest Impact Recorded",
+        detail: `Zero unauthorized algorithmic approvals permitted. Total financial exposure contained: £${totalExposure.toLocaleString()}.`,
+        status: "ok",
+      },
+      {
+        stage: "LEARNING",
+        action: "QUEUE_BOTTLENECK_CODIFICATION",
+        title: "Queue Bottleneck Codification & SLA Audit",
+        detail: `Rule #18 Codified: ${motto}`,
+        status: "ok",
+      },
+    ],
+  };
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalExposure,
+    interventionCost: 450,
+    interventionWindowHours: responseWindowMinutes / 60,
+    responseLatencyMinutes: elapsedMinutes,
+    expectedRecoveryAmount: Math.round(totalExposure * 0.85),
+    guestImpact: {
+      affectedGuestsCount: volume,
+      satisfactionDeclinePercent: escalatedCount > 0 ? 35 : 5,
+      churnRiskExposure: Math.round(totalExposure * 0.6),
+      vipImpactCount: criticalCount + highCount,
+    },
+    marginImpact: {
+      grossMarginLoss: totalExposure,
+      laborOverrunAmount: 320,
+      wasteVarianceAmount: 0,
+      netExposure: totalExposure,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Queued Financial Exposure",
+        formula: `${volume} exceptions across VIP allocations, walks, and upgrades`,
+        amount: `£${totalExposure.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: totalExposure,
+    intangibleCost: 25000,
+    recoveryHorizonHours: 4,
+    reputationalRiskScore: escalatedCount > 0 ? 65 : 15,
+    customerChurnRisk: escalatedCount > 0 ? "HIGH — VIP guest queue delays during peak arrival" : "LOW",
+    marketTrustErosion: "MODERATE",
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "HIGH_VOLUME_GATE_BOTTLENECK",
+    title: "High-Volume Human Gate Bottleneck",
+    signal: `${volume} exceptions arrived at Front Desk during peak check-in.`,
+    context: "Peak arrival compression overwhelming single Duty Manager capacity.",
+    failureMode: "Unmanaged queue accumulation causing guest delays or temptation to auto-approve without authority.",
+    rootCause: "Single-tier human gate without time-bound escalation or dynamic priority sorting.",
+    affectedDepartment: "Front Desk / Guest Operations",
+    failedHandoff: "Front Desk Exception Queue -> Duty Manager -> Operations Manager Escalation",
+    decisionOwner: "Duty Manager",
+    authorityOwner: escalatedCount > 0 ? escalationRole : "Duty Manager",
+    authorityBoundary: `Duty Manager handles within ${responseWindowMinutes}m; ${escalationRole} assumes authority on timeout. Automation cannot approve business exceptions.`,
+    decisionState: overallDecisionStatus,
+    intervention: "Time-bound escalation to Operations Manager with dynamic queue prioritization",
+    humanIntervention: escalatedCount > 0 ? `Escalated to ${escalationRole}` : "Handled by Duty Manager",
+    outcome: "Human judgment preserved while preventing queue stagnation",
+    financialExposure: `£${totalExposure.toLocaleString()}`,
+    learning: motto,
+  };
+
+  return {
+    scenarioId: "L_HIGH_VOLUME_HUMAN_GATE",
+    scenarioName: "High-Volume Human Gate & Time-Bound Escalation",
+    baseline: {
+      occupancy: 96,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 0,
+      capacityPressureRatio: 0.96,
+      pickupVariance: 0,
+      roomReleaseBacklog: volume,
+      primarySignalSummary: `${volume} simultaneous exceptions hitting Human Judgment Gate during peak check-in.`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: escalatedCount > 0 ? [`${escalatedCount} exceptions exceeded Duty Manager response SLA`] : [],
+      marketContext: "Peak check-in surge with high VIP arrival density.",
+      operationalContext: `Duty Manager capacity: ${dutyManagerCapacityPerMinute} decisions/min vs ${volume} queued items.`,
+    },
+    decision: decisionText,
+    decision_status: overallDecisionStatus,
+    decision_gate_label: decisionGateLabel,
+    economic_impact: {
+      grossRevenue: 64000,
+      operationalOverrun: totalExposure,
+      netMargin: 52000,
+      marginVariancePercent: -2.1,
+    },
+    human_override: {
+      required: true,
+      reason: "All queued exceptions require human managerial judgment. Timeout triggers escalation, never automated approval.",
+      authorityOwner: escalatedCount > 0 ? escalationRole : "Duty Manager",
+    },
+    expected_outcome: escalatedCount > 0
+      ? `Authority escalated to ${escalationRole}; queue cleared without automated policy violations.`
+      : "Duty Manager successfully resolved priority queue within SLA.",
+    cost_of_inaction: costOfInaction,
+    learning: motto,
+    dataConfidence: 95,
+    operationalConfidence: dutyManagerAvailable && escalatedCount === 0 ? 92 : 65,
+    highVolumeHumanGateAudit: highVolumeAudit,
+    containmentState: escalatedCount > 0 ? ("HUMAN_ESCALATION_ACTIVE" as any) : "NORMAL",
+    gateResult: {
+      decision_status: overallDecisionStatus,
+      confidence_score: 90,
+      reason: decisionText,
+      evidence: [
+        `Batch volume: ${volume} simultaneous exceptions`,
+        `Duty Manager available: ${dutyManagerAvailable ? "YES" : "NO"}`,
+        `Response window SLA: ${responseWindowMinutes} minutes`,
+        `Elapsed wait time: ${elapsedMinutes} minutes`,
+        `Timed out / Escalated: ${escalatedCount}`,
+        `Active in queue: ${activeCountdownCount}`,
+        `Resolved within SLA: ${processedCount}`,
+        `Core Rule: TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED`,
+        `Motto: "${motto}"`,
+      ],
+      decision_owner: "Duty Manager",
+      authority_owner: escalatedCount > 0 ? escalationRole : "Duty Manager",
+      human_action_required: true,
+      blockers: escalatedCount > 0 ? [`Response window expired for ${escalatedCount} items; escalated to ${escalationRole}`] : [],
+      mitigations: [
+        "Prioritize by financial exposure, VIP tier, and intervention window",
+        "Deploy Operations Manager as secondary tier on SLA timeout",
+        "Strictly prohibit automated business approval on timeout",
+      ],
+    },
+    failureMode: failureModeRecord,
+    failureModeRecord,
+    owner: {
+      decisionOwner: "Duty Manager",
+      responsibleRole: "Duty Manager",
+      raciResponsible: "Duty Manager",
+      raciAccountable: escalatedCount > 0 ? escalationRole : "Duty Manager",
+    },
+    authority: {
+      authorityOwner: escalatedCount > 0 ? escalationRole : "Duty Manager",
+      raciAuthorizationObtained: !escalatedCount,
+      authorityBoundary: `Duty Manager possesses primary operational authority up to ${responseWindowMinutes}m window. Exceeded window automatically escalates authority to ${escalationRole}. Automated systems hold ZERO approval authority.`,
+    },
+    decisionTrace,
+  };
+}
+
 // ----------------------------------------------------
 // MASTER STRESS TEST DISPATCHER
 // ----------------------------------------------------
@@ -5489,6 +6218,14 @@ export function runStressTest(scenario: StressTestScenario): StressTestResult {
     title.toLowerCase().includes("digital rubber")
   ) {
     result = evaluateDigitalRubberStampingRisk(scenario);
+  } else if (
+    sId === "L_HIGH_VOLUME_HUMAN_GATE" ||
+    (sId as string) === "SCENARIO_L_HIGH_VOLUME_HUMAN_GATE" ||
+    title.toLowerCase().includes("high-volume") ||
+    title.toLowerCase().includes("human gate") ||
+    title.toLowerCase().includes("time-bound escalation")
+  ) {
+    result = evaluateHighVolumeHumanGate(scenario);
   } else {
     result = evaluateCustomStressLab(scenario);
   }
@@ -5646,6 +6383,12 @@ export function computeOperationalFingerprint(
         department: "Facilities Engineering / Front Office",
         impactRating: "High",
       },
+      {
+        code: "HIGH_VOLUME_GATE_BOTTLENECK",
+        count: 7,
+        department: "Front Desk / Guest Operations",
+        impactRating: "High",
+      },
     ],
     recurringHandoffFractures: [
       {
@@ -5751,6 +6494,8 @@ export function computeOperationalFingerprint(
       "Rule #15: Mid-Shift In-Service Velocity Escalation — Active dining check aging >45m or supervisor comp velocity >4.0% must trigger immediate real-time escalation and POS comp lock during the shift; never defer operational leakage to Night Audit post-departure.",
       "Rule #16: Multi-Channel Override Conflict — When OTA sync latency creates phantom overbooking concurrent with group block release, enforce immediate Distribution Hard Stop and suppress automated relocation recommendations; decision state must be ABSTAIN pending Duty Manager evaluation of Guest Lifetime Value Tier and context.",
       "Rule #17: Digital Rubber-Stamping Risk — Credential validation ≠ physical safety validation. Digital engineering sign-off alone is insufficient to release an Out-of-Order room; mandatory secondary verification (cross-department dual sign-off or physical safety checklist with audit photo evidence) is strictly required.",
+      "Rule #18: Time-Bound Human Escalation & Prioritized Decision Queue — Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue. Peak check-in exceptions must be prioritized dynamically (CRITICAL, HIGH, MEDIUM, LOW) and monitored via response timers; timeouts must escalate authority to Operations Manager and NEVER trigger automated business approval.",
+      "Rule #19: Physical Evidence Timestamp Integrity & Room Release Gate — Maintenance evidence photos must be validated against CMMS work order timestamps, physical checklists, room identifiers, and duplicate image hashes; any predated, recycled, or unlinked evidence triggers an immediate hard-stop with room remaining OUT_OF_ORDER and key-cutting disabled.",
     ],
     historicalTracesCount: 142,
     lastUpdated: new Date().toISOString(),
@@ -5766,7 +6511,10 @@ export function classifyFailureMode(event: {
   desynchronizedSystems?: boolean;
   humanOverrideInvoked?: boolean;
   policyExceptionRequested?: boolean;
+  highVolumeGateBottleneck?: boolean;
+  queueBottleneck?: boolean;
 }): FailureModeCode {
+  if (event.highVolumeGateBottleneck || event.queueBottleneck) return "HIGH_VOLUME_GATE_BOTTLENECK";
   if (event.hasCorruptSignal) return "SIGNAL_FAILURE";
   if (event.missingMarketContext) return "CONTEXT_FAILURE";
   if (event.unassignedOwner) return "OWNERSHIP_FAILURE";

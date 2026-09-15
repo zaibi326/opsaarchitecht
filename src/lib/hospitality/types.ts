@@ -32,7 +32,20 @@ export type FailureModeCode =
   | "MAINTENANCE_SAFETY_BREACH"
   | "MID_SHIFT_REVENUE_LEAKAGE"
   | "MULTI_CHANNEL_OVERRIDE_CONFLICT"
-  | "DIGITAL_RUBBER_STAMPING_RISK";
+  | "DIGITAL_RUBBER_STAMPING_RISK"
+  | "HIGH_VOLUME_GATE_BOTTLENECK";
+
+export type OperationalGovernanceState =
+  | "RECOMMEND"
+  | "ESCALATE"
+  | "HUMAN_OVERRIDE_REQUIRED"
+  | "ABSTAIN"
+  | "PENDING_HUMAN_DECISION"
+  | "ESCALATION_TIMER_ACTIVE"
+  | "ESCALATION_OVERDUE"
+  | "RELEASE_BLOCKED"
+  | "EVIDENCE_INVALID"
+  | "AUTHORIZED_RELEASE";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -284,6 +297,7 @@ export type StressScenarioId =
   | "I_MIDSHIFT_FB_LEAKAGE"
   | "J_MULTI_CHANNEL_CONFLICT"
   | "K_DIGITAL_RUBBER_STAMPING"
+  | "L_HIGH_VOLUME_HUMAN_GATE"
   | "CUSTOM";
 
 export type VipExceptionType =
@@ -751,6 +765,77 @@ export interface DigitalRubberStampingAudit {
   scrutinyMultiplier?: number;
   motto?: string;
   frontDeskBypassBlocked?: boolean;
+  // Physical Evidence Timestamp Integrity & Anti-Recycling fields
+  maintenanceTicketId?: string;
+  evidenceCreationTimestamp?: string;
+  evidenceUploadTimestamp?: string;
+  evidenceVerificationTimestamp?: string;
+  evidenceRoomId?: string;
+  evidenceRoomIdMatch?: boolean;
+  evidenceMaintenanceTicketMatch?: boolean;
+  evidencePredatesMaintenanceEvent?: boolean;
+  evidenceTimestampInconsistent?: boolean;
+  recycledEvidenceDetected?: boolean;
+  evidenceIntegrityStatus?:
+    | "VALID_VERIFIED"
+    | "SUSPICIOUS_TIMESTAMP_PREDATES"
+    | "SUSPICIOUS_TIMESTAMP_INCONSISTENT"
+    | "ROOM_MISMATCH"
+    | "RECYCLED_EVIDENCE"
+    | "UNLINKED_MAINTENANCE_RECORD";
+  roomReleaseGatePassed?: boolean;
+  roomReleaseGateBlockReason?: string;
+  operationalState?: OperationalGovernanceState;
+}
+
+// TEST L: High-Volume Human Gate & Time-Bound Escalation Types
+export type QueuePriority = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+
+export interface DecisionQueueItem {
+  id: string;
+  exceptionType: string;
+  guestName?: string;
+  guestLtvTier?: string;
+  roomNumber?: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  priority: QueuePriority;
+  financialExposure: number;
+  guestImpactScore: number;
+  safetyRiskScore: number;
+  interventionWindowMinutes: number;
+  elapsedMinutes: number;
+  timeRemainingMinutes: number;
+  isOverdue: boolean;
+  assignedRole: string;
+  escalatedToRole?: string;
+  escalationLevel: number;
+  decisionState: OperationalGovernanceState;
+  decisionStatus: DecisionStatus;
+  dmResponded: boolean;
+  dmResponseAction?: string;
+  notes?: string;
+}
+
+export interface HighVolumeHumanGateAudit {
+  totalPendingExceptions: number;
+  arrivalVolumePerHour: number;
+  dutyManagerAvailable: boolean;
+  responseWindowMinutes: number;
+  queue: DecisionQueueItem[];
+  criticalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  overdueCount: number;
+  escalatedCount: number;
+  resolvedCount: number;
+  currentAuthorityRole: string;
+  nextAuthorizedAuthority: string;
+  containmentState: string;
+  operationalState: OperationalGovernanceState;
+  visualMotto: string; // "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue."
+  responsibleRole: string;
+  accountableRole: string;
 }
 
 export interface GovernanceFlowRecord {
@@ -921,6 +1006,40 @@ export interface StressTestScenario {
   crossDepartmentSignOff?: boolean;
   safetyInspectorName?: string;
   verifiedNotes?: string;
+  // Evidence Timestamp Integrity & Anti-Recycling fields (Scenario K hardening)
+  maintenanceTicketId?: string;
+  maintenanceTicketCreationTimestamp?: string;
+  evidenceCreationTimestamp?: string;
+  evidenceUploadTimestamp?: string;
+  evidenceVerificationTimestamp?: string;
+  evidenceRoomId?: string;
+  evidenceRoomIdMatch?: boolean;
+  evidenceMaintenanceTicketMatch?: boolean;
+  evidencePredatesMaintenanceEvent?: boolean;
+  evidenceTimestampInconsistent?: boolean;
+  recycledEvidenceDetected?: boolean;
+  simulatePredatedEvidence?: boolean;
+  simulateRecycledEvidence?: boolean;
+  simulateRoomIdMismatch?: boolean;
+  simulateUnlinkedMaintenance?: boolean;
+  evidencePhotoHash?: string;
+  // High-Volume Human Gate fields (Scenario L)
+  volume?: number;
+  exceptionCount?: number;
+  batchSize?: number;
+  simulatedExceptionsCount?: number;
+  pendingExceptionsCount?: number;
+  arrivalVelocity?: number;
+  arrivalVolumePerHour?: number;
+  dutyManagerAvailable?: boolean;
+  dutyManagerCapacityPerMinute?: number;
+  responseWindowMinutes?: number;
+  elapsedMinutes?: number;
+  elapsedQueueMinutes?: number;
+  escalationRole?: string;
+  escalationLevel?: number;
+  customQueueItems?: DecisionQueueItem[];
+  simulatedExceptions?: DecisionQueueItem[];
 }
 
 export interface StressTestResult {
@@ -1024,6 +1143,9 @@ export interface StressTestResult {
   multiChannelAudit?: MultiChannelOverrideConflictAudit;
   digitalRubberStampingAudit?: DigitalRubberStampingAudit;
   rubberStampingAudit?: DigitalRubberStampingAudit;
+  highVolumeGateAudit?: HighVolumeHumanGateAudit;
+  highVolumeAudit?: HighVolumeHumanGateAudit;
+  operationalState?: OperationalGovernanceState;
   containmentState?:
     | "DISTRIBUTION HARD STOP"
     | "DISTRIBUTION HARD STOP — RELOCATION GATE"
@@ -1031,8 +1153,11 @@ export interface StressTestResult {
     | "FINANCIAL REPORTING LOCK"
     | "SAFETY INTERLOCK HARD STOP"
     | "SAFETY INTERLOCK HARD STOP — SECONDARY VERIFICATION PENDING"
+    | "PHYSICAL SAFETY GATE HARD STOP"
     | "MID-SHIFT COMP LOCK / ACTIVE ESCALATION"
-    | "NORMAL";
+    | "HIGH-VOLUME QUEUE BOTTLENECK / TIMEOUT ESCALATION"
+    | "NORMAL"
+    | string;
   gateResult?: HumanJudgmentGateResult;
   failureMode?: FailureModeRecord;
   governanceFlow?: GovernanceFlowRecord;
