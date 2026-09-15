@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "npx tsx tests/hospitality-decision-intelligence.test.ts"
+    "test": "npx tsx tests/hospitality-decision-intelligence.test.ts && npx tsx tests/healthcare-revenue-cycle-intelligence.test.ts && npx tsx tests/healthcare-preventable-denials-mvp.test.ts",
+    "test:healthcare": "npx tsx tests/healthcare-revenue-cycle-intelligence.test.ts && npx tsx tests/healthcare-preventable-denials-mvp.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",

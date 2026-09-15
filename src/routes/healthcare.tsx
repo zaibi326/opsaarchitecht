@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { HealthcarePreventableDenialsMVP } from "@/components/healthcare-preventable-denials-mvp";
 import {
   HEALTHCARE_VALUE_CHAIN_HANDOFFS,
   SAMPLE_LOS_SCENARIOS,
@@ -63,8 +64,13 @@ export const Route = createFileRoute("/healthcare")({
 
 function HealthcarePage() {
   const [activeTab, setActiveTab] = useState<
-    "value-chain" | "los-scenarios" | "revenue-cycle" | "decision-matrix" | "patient-to-cash"
-  >("value-chain");
+    | "preventable-denials"
+    | "value-chain"
+    | "los-scenarios"
+    | "revenue-cycle"
+    | "decision-matrix"
+    | "patient-to-cash"
+  >("preventable-denials");
   const [selectedHandoffId, setSelectedHandoffId] = useState<string>("hc-2"); // Default to Authorization
   const [selectedLOSPatientId, setSelectedLOSPatientId] = useState<string>("PT-8042");
 
@@ -369,6 +375,20 @@ function HealthcarePage() {
         {/* Tab Switcher */}
         <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
           <button
+            onClick={() => setActiveTab("preventable-denials")}
+            className={`px-4 py-2 text-xs font-semibold rounded cursor-pointer transition-all flex items-center gap-1.5 ${
+              activeTab === "preventable-denials"
+                ? "bg-accent text-accent-foreground shadow-sm font-bold"
+                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+            }`}
+          >
+            <Sparkles className="size-3.5 text-amber-400" />
+            <span>Commercial MVP: Preventable Denial Early-Warning</span>
+            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-signal-good/20 text-signal-good font-bold">
+              Live MVP
+            </span>
+          </button>
+          <button
             onClick={() => setActiveTab("value-chain")}
             className={`px-4 py-2 text-xs font-semibold rounded cursor-pointer transition-all ${
               activeTab === "value-chain"
@@ -423,6 +443,11 @@ function HealthcarePage() {
             </span>
           </button>
         </div>
+
+        {/* COMMERCIAL MVP TAB: Preventable Denial Early-Warning & Intervention */}
+        {activeTab === "preventable-denials" && (
+          <HealthcarePreventableDenialsMVP />
+        )}
 
         {/* TAB 1: 11-Step Value Chain Explorer */}
         {activeTab === "value-chain" && (
