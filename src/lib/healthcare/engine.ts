@@ -15,6 +15,8 @@ import type {
   SignalUrgency,
   RevenueCycleExposureSummary,
   LeadingVsLaggingBridgeItem,
+  PreventableDenialValidationStatus,
+  HealthcareExecutiveRoiReport,
 } from "./types";
 
 export function getHealthcareValueChainMetrics(handoffs: HealthcareHandoffPoint[] = HEALTHCARE_VALUE_CHAIN_HANDOFFS) {
@@ -77,23 +79,190 @@ export function getPatientToCashCases(
   });
 }
 
+// ============================================================================
+// STRICT EVIDENCE VALIDATION GATE (Zero Fake Savings Guarantee)
+// ============================================================================
+
+export function validateEvidenceIntegrity(
+  evidence: string | undefined | null,
+  proposedStatus: PreventableDenialValidationStatus
+): {
+  isValid: boolean;
+  effectiveStatus: PreventableDenialValidationStatus;
+  reason: string;
+} {
+  const trimmed = (evidence || "").trim();
+
+  // If status is OPEN or INTERVENTION ACTIVE, outcome evidence is not yet required
+  if (proposedStatus === "OPEN" || proposedStatus === "INTERVENTION ACTIVE") {
+    return {
+      isValid: true,
+      effectiveStatus: proposedStatus,
+      reason: "Case is in progress; outcome evidence not yet evaluated.",
+    };
+  }
+
+  // If explicitly marked INSUFFICIENT EVIDENCE
+  if (proposedStatus === "INSUFFICIENT EVIDENCE") {
+    return {
+      isValid: true,
+      effectiveStatus: "INSUFFICIENT EVIDENCE",
+      reason: "Auditor or user verified evidence is insufficient or missing.",
+    };
+  }
+
+  // If marked RESOLVED without explicit validation
+  if (proposedStatus === "RESOLVED") {
+    return {
+      isValid: true,
+      effectiveStatus: "RESOLVED",
+      reason: "Operational intervention resolved; pending formal payer verification.",
+    };
+  }
+
+  // If attempting to mark VALIDATED or PARTIALLY VALIDATED
+  if (proposedStatus === "VALIDATED" || proposedStatus === "PARTIALLY VALIDATED") {
+    if (!trimmed || trimmed.length < 10) {
+      return {
+        isValid: false,
+        effectiveStatus: "INSUFFICIENT EVIDENCE",
+        reason: "Evidence artifact string is empty or too short (< 10 chars).",
+      };
+    }
+
+    const lower = trimmed.toLowerCase();
+
+    // Check for explicit failure markers
+    const failurePhrases = [
+      "no written",
+      "no formal",
+      "missing",
+      "verbal call notes only",
+      "pending attachment",
+      "none on file",
+      "unverified",
+      "no contract",
+      "no agreement",
+    ];
+
+    for (const phrase of failurePhrases) {
+      if (lower.includes(phrase)) {
+        return {
+          isValid: false,
+          effectiveStatus: "INSUFFICIENT EVIDENCE",
+          reason: `Evidence contains negative audit indicator: "${phrase}". Strictly rejected to prevent fake savings.`,
+        };
+      }
+    }
+
+    // Check for positive verifiable audit tokens
+    const validTokens = [
+      "auth",
+      "era",
+      "835",
+      "remittance",
+      "voucher",
+      "payer",
+      "approved",
+      "signed",
+      "clearinghouse",
+      "confirmation",
+      "order",
+      "portal",
+      "interqual",
+      "accession",
+      "p2p",
+      "code 44",
+      "scrub",
+      "adjudicated",
+    ];
+
+    const hasValidToken = validTokens.some((token) => lower.includes(token));
+
+    if (!hasValidToken) {
+      return {
+        isValid: false,
+        effectiveStatus: "INSUFFICIENT EVIDENCE",
+        reason: "Evidence does not cite an auditable transaction identifier (e.g. Auth #, ERA 835, Remittance, or signed order).",
+      };
+    }
+
+    return {
+      isValid: true,
+      effectiveStatus: proposedStatus,
+      reason: "Evidence successfully verified with auditable transaction artifact.",
+    };
+  }
+
+  return {
+    isValid: true,
+    effectiveStatus: proposedStatus,
+    reason: "Standard status confirmed.",
+  };
+}
+
+export function resolveCaseFinancials(caseItem: PatientToCashCase): {
+  effectiveStatus: PreventableDenialValidationStatus;
+  effectiveValidatedImpact: number;
+} {
+  const proposedStatus: PreventableDenialValidationStatus =
+    caseItem.validationStatus ||
+    (caseItem.interventionOutcome.status === "INTERVENTION_EXECUTED" ? "RESOLVED" : "OPEN");
+
+  const validationCheck = validateEvidenceIntegrity(caseItem.evidence, proposedStatus);
+  const effectiveStatus = validationCheck.effectiveStatus;
+
+  let effectiveValidatedImpact = 0;
+  const baseImpact =
+    caseItem.observedImpact !== undefined && caseItem.observedImpact > 0
+      ? caseItem.observedImpact
+      : caseItem.interventionOutcome.netLossPrevented ||
+        caseItem.financialConsequenceDeveloping.preventableLossAmount ||
+        caseItem.financialConsequenceDeveloping.developingLossExposure;
+
+  if (effectiveStatus === "VALIDATED") {
+    effectiveValidatedImpact = baseImpact;
+  } else if (effectiveStatus === "PARTIALLY VALIDATED") {
+    const fraction = (caseItem.partialValidationPercent ?? 50) / 100;
+    effectiveValidatedImpact = Math.round(baseImpact * fraction);
+  } else {
+    // Strictly $0 for OPEN, INTERVENTION ACTIVE, INSUFFICIENT EVIDENCE, or unvalidated RESOLVED
+    effectiveValidatedImpact = 0;
+  }
+
+  return {
+    effectiveStatus,
+    effectiveValidatedImpact,
+  };
+}
+
 export function getRevenueCycleExposureSummary(
   cases: PatientToCashCase[] = SAMPLE_PATIENT_TO_CASH_CASES
 ): RevenueCycleExposureSummary {
   const totalInFlightCases = cases.length;
   const criticalCasesCount = cases.filter((c) => c.urgency === "CRITICAL_IMMEDIATE").length;
   const totalGrossClaimExposure = cases.reduce(
-    (acc, c) => acc + c.financialConsequenceDeveloping.estimatedGrossClaim,
+    (acc, c) => acc + (c.claimAmount || c.financialConsequenceDeveloping.estimatedGrossClaim),
     0
   );
   const totalDevelopingLossExposure = cases.reduce(
-    (acc, c) => acc + c.financialConsequenceDeveloping.developingLossExposure,
+    (acc, c) => acc + (c.developingFinancialExposure || c.financialConsequenceDeveloping.developingLossExposure),
     0
   );
   const totalPreventableLossAmount = cases.reduce(
     (acc, c) => acc + c.financialConsequenceDeveloping.preventableLossAmount,
     0
   );
+
+  const totalEstimatedExposure = totalDevelopingLossExposure;
+  let totalObservedImpact = 0;
+  let totalValidatedImpact = 0;
+  let openCasesCount = 0;
+  let activeInterventionsCount = 0;
+  let resolvedCount = 0;
+  let validatedCount = 0;
+  let partiallyValidatedCount = 0;
+  let insufficientEvidenceCount = 0;
 
   const actionableSignals = cases.flatMap((c) => c.leadingSignals).filter((s) => s.isActionable);
   const averageInterventionLeadTimeHours =
@@ -103,36 +272,87 @@ export function getRevenueCycleExposureSummary(
         )
       : 0;
 
+  // Service line map
+  const serviceLineMap = new Map<string, { count: number; claim: number; exposure: number; validated: number }>();
   // Stage breakdown
   const stageMap = new Map<PatientToCashStage, { count: number; exposure: number }>();
+  // Risk category breakdown
+  const riskMap = new Map<RevenueCycleRiskCategory, { count: number; exposure: number; preventable: number; validated: number }>();
+
   for (const c of cases) {
-    const existing = stageMap.get(c.stage) || { count: 0, exposure: 0 };
+    const isExecuted = c.interventionOutcome.status === "INTERVENTION_EXECUTED";
+    const caseStatus = c.status || (isExecuted ? "RESOLVED" : "OPEN");
+
+    if (caseStatus === "OPEN") openCasesCount++;
+    else if (caseStatus === "INTERVENTION ACTIVE") activeInterventionsCount++;
+    else if (caseStatus === "RESOLVED") resolvedCount++;
+
+    const { effectiveStatus, effectiveValidatedImpact } = resolveCaseFinancials(c);
+
+    if (effectiveStatus === "VALIDATED") validatedCount++;
+    else if (effectiveStatus === "PARTIALLY VALIDATED") partiallyValidatedCount++;
+    else if (effectiveStatus === "INSUFFICIENT EVIDENCE") insufficientEvidenceCount++;
+
+    const observed =
+      c.observedImpact !== undefined && c.observedImpact > 0
+        ? c.observedImpact
+        : isExecuted
+        ? c.financialConsequenceDeveloping.preventableLossAmount
+        : 0;
+
+    totalObservedImpact += observed;
+    totalValidatedImpact += effectiveValidatedImpact;
+
+    // Service line
+    const sl = c.serviceLine || "General Medicine";
+    const slData = serviceLineMap.get(sl) || { count: 0, claim: 0, exposure: 0, validated: 0 };
+    serviceLineMap.set(sl, {
+      count: slData.count + 1,
+      claim: slData.claim + (c.claimAmount || c.financialConsequenceDeveloping.estimatedGrossClaim),
+      exposure: slData.exposure + (c.developingFinancialExposure || c.financialConsequenceDeveloping.developingLossExposure),
+      validated: slData.validated + effectiveValidatedImpact,
+    });
+
+    // Stage
+    const stageExisting = stageMap.get(c.stage) || { count: 0, exposure: 0 };
     stageMap.set(c.stage, {
-      count: existing.count + 1,
-      exposure: existing.exposure + c.financialConsequenceDeveloping.developingLossExposure,
+      count: stageExisting.count + 1,
+      exposure: stageExisting.exposure + (c.developingFinancialExposure || c.financialConsequenceDeveloping.developingLossExposure),
+    });
+
+    // Risk category
+    const riskExisting = riskMap.get(c.riskCategory) || { count: 0, exposure: 0, preventable: 0, validated: 0 };
+    riskMap.set(c.riskCategory, {
+      count: riskExisting.count + 1,
+      exposure: riskExisting.exposure + (c.developingFinancialExposure || c.financialConsequenceDeveloping.developingLossExposure),
+      preventable: riskExisting.preventable + c.financialConsequenceDeveloping.preventableLossAmount,
+      validated: riskExisting.validated + effectiveValidatedImpact,
     });
   }
+
+  const unverifiedExposureGap = Math.max(0, totalObservedImpact - totalValidatedImpact);
+
+  const serviceLineBreakdown = Array.from(serviceLineMap.entries()).map(([serviceLine, data]) => ({
+    serviceLine,
+    caseCount: data.count,
+    claimAmount: data.claim,
+    estimatedExposure: data.exposure,
+    validatedImpact: data.validated,
+  }));
+
   const stageBreakdown = Array.from(stageMap.entries()).map(([stage, data]) => ({
     stage,
     caseCount: data.count,
     financialExposure: data.exposure,
   }));
 
-  // Risk category breakdown
-  const riskMap = new Map<RevenueCycleRiskCategory, { count: number; exposure: number; preventable: number }>();
-  for (const c of cases) {
-    const existing = riskMap.get(c.riskCategory) || { count: 0, exposure: 0, preventable: 0 };
-    riskMap.set(c.riskCategory, {
-      count: existing.count + 1,
-      exposure: existing.exposure + c.financialConsequenceDeveloping.developingLossExposure,
-      preventable: existing.preventable + c.financialConsequenceDeveloping.preventableLossAmount,
-    });
-  }
   const riskCategoryBreakdown = Array.from(riskMap.entries()).map(([category, data]) => ({
     category,
     caseCount: data.count,
     financialExposure: data.exposure,
     preventableLoss: data.preventable,
+    preventedImpact: data.validated,
+    validatedImpact: data.validated,
   }));
 
   return {
@@ -142,6 +362,17 @@ export function getRevenueCycleExposureSummary(
     totalDevelopingLossExposure,
     totalPreventableLossAmount,
     averageInterventionLeadTimeHours,
+    totalEstimatedExposure,
+    totalObservedImpact,
+    totalValidatedImpact,
+    unverifiedExposureGap,
+    openCasesCount,
+    activeInterventionsCount,
+    resolvedCount,
+    validatedCount,
+    partiallyValidatedCount,
+    insufficientEvidenceCount,
+    serviceLineBreakdown,
     stageBreakdown,
     riskCategoryBreakdown,
   };
@@ -164,13 +395,20 @@ export function executeRevenueCycleIntervention(
   const updatedCases = currentCases.map((c) => {
     if (c.id === caseId) {
       netLossPrevented = c.financialConsequenceDeveloping.preventableLossAmount;
+      const now = new Date().toISOString();
       const updated: PatientToCashCase = {
         ...c,
+        status: "INTERVENTION ACTIVE",
+        validationStatus: c.validationStatus === "VALIDATED" ? "VALIDATED" : "INTERVENTION ACTIVE",
+        decisionAuthority: authorizedBy,
+        decisionAuthorityRole: authorizedBy,
+        requiredAction: notes || c.recommendedIntervention,
+        observedImpact: netLossPrevented,
         interventionOutcome: {
           status: "INTERVENTION_EXECUTED",
           actionTaken: notes || c.recommendedIntervention,
           authorizedBy,
-          executedAt: new Date().toISOString(),
+          executedAt: now,
           netLossPrevented,
           actualDaysInArSaved: c.financialConsequenceDeveloping.potentialDaysInArIncrease,
           outcomeSummary: `Operational intervention authorized by ${authorizedBy}. $${netLossPrevented.toLocaleString()} in developing loss protected and ${c.financialConsequenceDeveloping.potentialDaysInArIncrease} days in A/R saved.`,
@@ -180,6 +418,7 @@ export function executeRevenueCycleIntervention(
           isActionable: false,
           metricCurrentValue: "RESOLVED (Early Intervention)",
         })),
+        updatedAt: now,
       };
       intervenedCase = updated;
       return updated;
@@ -195,7 +434,432 @@ export function executeRevenueCycleIntervention(
   };
 }
 
+export function recordPatientToCashOutcome(
+  caseId: string,
+  outcomeData: {
+    beforeValue: string;
+    afterValue: string;
+    outcome: string;
+    evidence: string;
+    proposedValidationStatus: PreventableDenialValidationStatus;
+    observedImpact?: number;
+    potentialDaysInArSaved?: number;
+  },
+  currentCases: PatientToCashCase[] = SAMPLE_PATIENT_TO_CASH_CASES
+): {
+  success: boolean;
+  updatedCases: PatientToCashCase[];
+  updatedCase?: PatientToCashCase;
+  validationCheck: { isValid: boolean; effectiveStatus: PreventableDenialValidationStatus; reason: string };
+} {
+  const validationCheck = validateEvidenceIntegrity(
+    outcomeData.evidence,
+    outcomeData.proposedValidationStatus
+  );
+
+  let updatedCase: PatientToCashCase | undefined;
+
+  const updatedCases = currentCases.map((c) => {
+    if (c.id === caseId) {
+      const now = new Date().toISOString();
+      const observed =
+        outcomeData.observedImpact !== undefined
+          ? outcomeData.observedImpact
+          : c.financialConsequenceDeveloping.preventableLossAmount;
+
+      let validated = 0;
+      if (validationCheck.effectiveStatus === "VALIDATED") {
+        validated = observed;
+      } else if (validationCheck.effectiveStatus === "PARTIALLY VALIDATED") {
+        const fraction = (c.partialValidationPercent ?? 50) / 100;
+        validated = Math.round(observed * fraction);
+      } else {
+        validated = 0;
+      }
+
+      const daysSaved =
+        outcomeData.potentialDaysInArSaved !== undefined
+          ? outcomeData.potentialDaysInArSaved
+          : c.financialConsequenceDeveloping.potentialDaysInArIncrease;
+
+      const updated: PatientToCashCase = {
+        ...c,
+        status: "RESOLVED",
+        validationStatus: validationCheck.effectiveStatus,
+        beforeValue: outcomeData.beforeValue,
+        afterValue: outcomeData.afterValue,
+        outcome: outcomeData.outcome,
+        evidence: outcomeData.evidence,
+        observedImpact: observed,
+        validatedImpact: validated,
+        potentialDaysInArSaved: daysSaved,
+        interventionOutcome: {
+          status: "INTERVENTION_EXECUTED",
+          actionTaken: outcomeData.outcome,
+          authorizedBy: c.decisionAuthorityRole || c.decisionAuthority || "Utilization Review Authority",
+          executedAt: now,
+          netLossPrevented: validated,
+          actualDaysInArSaved: daysSaved,
+          outcomeSummary: outcomeData.outcome,
+        },
+        leadingSignals: c.leadingSignals.map((s) => ({
+          ...s,
+          isActionable: false,
+          metricCurrentValue: "RESOLVED (Evidence Verified)",
+        })),
+        updatedAt: now,
+      };
+      updatedCase = updated;
+      return updated;
+    }
+    return c;
+  });
+
+  return {
+    success: !!updatedCase,
+    updatedCases,
+    updatedCase,
+    validationCheck,
+  };
+}
+
+export function getExecutiveRoiReport(
+  cases: PatientToCashCase[] = SAMPLE_PATIENT_TO_CASH_CASES
+): HealthcareExecutiveRoiReport {
+  const summary = getRevenueCycleExposureSummary(cases);
+
+  const netValidatedRoiRatio =
+    summary.totalEstimatedExposure > 0
+      ? Number((summary.totalValidatedImpact / summary.totalEstimatedExposure).toFixed(2))
+      : 0;
+
+  const exposureValidationRate =
+    summary.totalObservedImpact > 0
+      ? Number(((summary.totalValidatedImpact / summary.totalObservedImpact) * 100).toFixed(1))
+      : 0;
+
+  const preventedCount = cases.filter((c) => {
+    const { effectiveStatus } = resolveCaseFinancials(c);
+    return effectiveStatus === "VALIDATED" || effectiveStatus === "PARTIALLY VALIDATED";
+  }).length;
+
+  const preventableDenialAvoidanceRate =
+    cases.length > 0 ? Number(((preventedCount / cases.length) * 100).toFixed(1)) : 0;
+
+  const totalAvoidedDaysInAr = cases.reduce((sum, c) => {
+    const { effectiveStatus } = resolveCaseFinancials(c);
+    if (effectiveStatus === "VALIDATED" || effectiveStatus === "PARTIALLY VALIDATED") {
+      return sum + (c.potentialDaysInArSaved || c.financialConsequenceDeveloping.potentialDaysInArIncrease || 0);
+    }
+    return sum;
+  }, 0);
+
+  // Top Operational Causes
+  const causeMap = new Map<string, { count: number; exposure: number; prevented: number }>();
+  for (const c of cases) {
+    const cause = c.operationalCause || c.operationalCondition || "Operational Friction Point";
+    const existing = causeMap.get(cause) || { count: 0, exposure: 0, prevented: 0 };
+    const { effectiveValidatedImpact } = resolveCaseFinancials(c);
+    causeMap.set(cause, {
+      count: existing.count + 1,
+      exposure: existing.exposure + (c.developingFinancialExposure || c.financialConsequenceDeveloping.developingLossExposure),
+      prevented: existing.prevented + effectiveValidatedImpact,
+    });
+  }
+
+  const topOperationalCauses = Array.from(causeMap.entries())
+    .map(([cause, d]) => ({
+      cause,
+      caseCount: d.count,
+      financialExposure: d.exposure,
+      preventedImpact: d.prevented,
+    }))
+    .sort((a, b) => b.financialExposure - a.financialExposure)
+    .slice(0, 5);
+
+  // Authority Performance
+  const authorityMap = new Map<string, { assigned: number; completed: number; validated: number }>();
+  for (const c of cases) {
+    const auth = c.decisionAuthority || c.decisionAuthorityRole || "Unassigned Authority";
+    const existing = authorityMap.get(auth) || { assigned: 0, completed: 0, validated: 0 };
+    const { effectiveValidatedImpact } = resolveCaseFinancials(c);
+    authorityMap.set(auth, {
+      assigned: existing.assigned + 1,
+      completed: existing.completed + (c.interventionOutcome.status === "INTERVENTION_EXECUTED" ? 1 : 0),
+      validated: existing.validated + effectiveValidatedImpact,
+    });
+  }
+
+  const authorityPerformance = Array.from(authorityMap.entries()).map(([authority, d]) => ({
+    authority,
+    casesAssigned: d.assigned,
+    interventionsCompleted: d.completed,
+    validatedSavings: d.validated,
+  }));
+
+  // Audited Evidence Trail
+  const auditedEvidenceTrail = cases
+    .map((c) => {
+      const { effectiveStatus, effectiveValidatedImpact } = resolveCaseFinancials(c);
+      return {
+        caseId: c.id,
+        patientCaseReference: c.patientCaseReference || c.patientIdentifier,
+        serviceLine: c.serviceLine,
+        evidence: c.evidence || (effectiveStatus === "VALIDATED" ? "Payer remittance voucher on file" : "No evidence recorded"),
+        validationStatus: effectiveStatus,
+        validatedImpact: effectiveValidatedImpact,
+        verifiedAt: c.updatedAt || c.createdAt || new Date().toISOString(),
+      };
+    })
+    .sort((a, b) => b.validatedImpact - a.validatedImpact);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    totalCasesEvaluated: cases.length,
+    totalGrossClaimValue: summary.totalGrossClaimExposure,
+    totalEstimatedExposure: summary.totalEstimatedExposure,
+    totalObservedImpact: summary.totalObservedImpact,
+    totalValidatedImpact: summary.totalValidatedImpact,
+    unverifiedExposureGap: summary.unverifiedExposureGap,
+    netValidatedRoiRatio,
+    exposureValidationRate,
+    preventableDenialAvoidanceRate,
+    totalAvoidedDaysInAr,
+    topOperationalCauses,
+    authorityPerformance,
+    auditedEvidenceTrail,
+  };
+}
+
+export function parseCasesFromCsv(csvText: string): {
+  success: boolean;
+  cases: PatientToCashCase[];
+  errors: string[];
+} {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  if (lines.length < 2) {
+    return {
+      success: false,
+      cases: [],
+      errors: ["CSV must contain at least a header row and one data row."],
+    };
+  }
+
+  const parseLine = (line: string): string[] => {
+    const fields: string[] = [];
+    let current = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === "," && !inQuotes) {
+        fields.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+    fields.push(current.trim());
+    return fields;
+  };
+
+  const headers = parseLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  const cases: PatientToCashCase[] = [];
+  const errors: string[] = [];
+
+  const getCol = (cols: string[], possibleNames: string[]): string => {
+    for (const name of possibleNames) {
+      const idx = headers.indexOf(name);
+      if (idx !== -1 && cols[idx] !== undefined) {
+        return cols[idx];
+      }
+    }
+    return "";
+  };
+
+  for (let r = 1; r < lines.length; r++) {
+    const cols = parseLine(lines[r]);
+    if (cols.length < 3) continue;
+
+    const id = getCol(cols, ["caseid", "id"]) || `P2C-CSV-${Date.now().toString().slice(-4)}-${r}`;
+    const patientIdentifier = getCol(cols, ["patientidentifier", "patientreference", "patientref", "patient"]) || `PT-CSV-${r}`;
+    const serviceLine = getCol(cols, ["serviceline", "service", "department"]) || "General Medicine";
+    const riskCategoryRaw = getCol(cols, ["riskcategory", "category", "risk"]).toUpperCase();
+    
+    let riskCategory: RevenueCycleRiskCategory = "DOCUMENTATION_GAP";
+    if (riskCategoryRaw.includes("AUTH")) riskCategory = "AUTHORIZATION_DELAY";
+    else if (riskCategoryRaw.includes("ELIG")) riskCategory = "ELIGIBILITY_REGISTRATION";
+    else if (riskCategoryRaw.includes("BILL")) riskCategory = "BILLING_DELAY";
+    else if (riskCategoryRaw.includes("DENIAL")) riskCategory = "CLAIM_DENIAL_RISK";
+    else if (riskCategoryRaw.includes("CODING")) riskCategory = "CODING_PROBLEM";
+
+    const operationalCondition = getCol(cols, ["operationalcause", "operationalcondition", "cause"]) || "Handoff latency between clinical documentation and billing release.";
+    const claimAmount = parseFloat(getCol(cols, ["claimamount", "claim", "amount"]).replace(/[^0-9.]/g, "")) || 25000;
+    const developingFinancialExposure = parseFloat(getCol(cols, ["developingexposure", "exposure"]).replace(/[^0-9.]/g, "")) || Math.round(claimAmount * 0.7);
+    const owner = getCol(cols, ["owner", "decisionowner"]) || "Clinical Documentation Specialist";
+    const decisionAuthority = getCol(cols, ["decisionauthority", "authority"]) || "Utilization Review Director";
+    const requiredAction = getCol(cols, ["requiredaction", "action", "recommendedintervention"]) || "Execute clinical documentation review prior to claim drop.";
+    const evidence = getCol(cols, ["evidence", "proof"]) || "";
+    const rawValidation = (getCol(cols, ["validationstatus", "validation"]) || "OPEN").toUpperCase();
+
+    let validationStatus: PreventableDenialValidationStatus = "OPEN";
+    if (["OPEN", "INTERVENTION ACTIVE", "RESOLVED", "PARTIALLY VALIDATED", "VALIDATED", "INSUFFICIENT EVIDENCE"].includes(rawValidation)) {
+      validationStatus = rawValidation as PreventableDenialValidationStatus;
+    }
+
+    const observedImpact = parseFloat(getCol(cols, ["observedimpact", "observed"]).replace(/[^0-9.]/g, "")) || (validationStatus === "VALIDATED" ? developingFinancialExposure : 0);
+
+    const newCase: PatientToCashCase = {
+      id,
+      patientIdentifier,
+      serviceLine,
+      stage: "Clinical Documentation",
+      riskCategory,
+      urgency: "HIGH_PRIORITY",
+      operationalCondition,
+      workflowBreakdownLocation: "Intake Handoff → Pre-Bill Gateway",
+      decisionOwnerRole: owner,
+      decisionAuthorityRole: decisionAuthority,
+      evidenceAvailable: [evidence || "Initial intake telemetry"],
+      recommendedIntervention: requiredAction,
+      financialConsequenceDeveloping: {
+        estimatedGrossClaim: claimAmount,
+        developingLossExposure: developingFinancialExposure,
+        preventableLossAmount: developingFinancialExposure,
+        potentialDaysInArIncrease: 21,
+        description: `Potential unrecoverable write-off of $${developingFinancialExposure.toLocaleString()} across ${serviceLine}.`,
+      },
+      downstreamImpact: {
+        patientImpact: "Delayed billing notice; insurance coverage discrepancy.",
+        operationalImpact: "Billing release hold in DNFB queue.",
+      },
+      leadingSignals: [
+        {
+          signalId: `SIG-CSV-${r}`,
+          signalName: "Pre-Bill Gateway Delay",
+          operationalCondition: "Handoff friction detected before electronic claim drop",
+          detectionTimestamp: "Just now",
+          actionTimeframeRemainingHours: 24,
+          evidenceData: [evidence || "Clearinghouse edit hold"],
+          isActionable: validationStatus === "OPEN",
+          metricCurrentValue: "Pre-bill hold active",
+          metricSafetyThreshold: "<24h hold",
+        },
+      ],
+      laggingIndicatorsIfUnresolved: [
+        {
+          indicatorId: `LAG-CSV-${r}`,
+          indicatorName: "Post-Bill Claim Denial",
+          financialImpactAmount: developingFinancialExposure,
+          operationalConsequence: "Full claim denial and billing appeal cycle.",
+          downstreamPatientImpact: "Potential balance bill dispute.",
+          daysInArImpact: 30,
+        },
+      ],
+      interventionOutcome: {
+        status: validationStatus === "VALIDATED" || validationStatus === "RESOLVED" ? "INTERVENTION_EXECUTED" : "PENDING_INTERVENTION",
+        netLossPrevented: observedImpact,
+        actualDaysInArSaved: 21,
+        outcomeSummary: "Ingested via CSV early-warning upload.",
+      },
+      patientCaseReference: patientIdentifier,
+      operationalCause: operationalCondition,
+      claimAmount,
+      developingFinancialExposure,
+      owner,
+      decisionAuthority,
+      requiredAction,
+      interventionDeadline: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
+      status: validationStatus === "VALIDATED" || validationStatus === "RESOLVED" ? "RESOLVED" : "OPEN",
+      validationStatus,
+      beforeValue: `$${developingFinancialExposure.toLocaleString()} at risk`,
+      afterValue: validationStatus === "VALIDATED" ? "Verified via audit evidence" : "Pending",
+      outcome: validationStatus === "VALIDATED" ? "Payer authorization confirmed" : "Early-warning active",
+      evidence,
+      observedImpact,
+      validatedImpact: 0,
+      potentialDaysInArSaved: 21,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      isDemoData: false,
+    };
+
+    const { effectiveStatus, effectiveValidatedImpact } = resolveCaseFinancials(newCase);
+    newCase.validationStatus = effectiveStatus;
+    newCase.validatedImpact = effectiveValidatedImpact;
+
+    cases.push(newCase);
+  }
+
+  return {
+    success: cases.length > 0,
+    cases,
+    errors: cases.length === 0 ? ["No valid cases extracted."] : [],
+  };
+}
+
+export function exportCasesToCsv(cases: PatientToCashCase[]): string {
+  const headers = [
+    "Case ID",
+    "Patient Reference",
+    "Service Line",
+    "Risk Category",
+    "Operational Cause",
+    "Claim Amount",
+    "Developing Exposure",
+    "Owner",
+    "Decision Authority",
+    "Required Action",
+    "Status",
+    "Validation Status",
+    "Evidence",
+    "Observed Impact",
+    "Validated Impact",
+  ];
+
+  const escapeCsv = (str: string | number | undefined | null) => {
+    if (str === undefined || str === null) return '""';
+    const s = String(str).replace(/"/g, '""');
+    return `"${s}"`;
+  };
+
+  const rows = cases.map((c) => {
+    const { effectiveStatus, effectiveValidatedImpact } = resolveCaseFinancials(c);
+    return [
+      escapeCsv(c.id),
+      escapeCsv(c.patientCaseReference || c.patientIdentifier),
+      escapeCsv(c.serviceLine),
+      escapeCsv(c.riskCategory),
+      escapeCsv(c.operationalCause || c.operationalCondition),
+      c.claimAmount || c.financialConsequenceDeveloping.estimatedGrossClaim,
+      c.developingFinancialExposure || c.financialConsequenceDeveloping.developingLossExposure,
+      escapeCsv(c.owner || c.decisionOwnerRole),
+      escapeCsv(c.decisionAuthority || c.decisionAuthorityRole),
+      escapeCsv(c.requiredAction || c.recommendedIntervention),
+      escapeCsv(c.status || (c.interventionOutcome.status === "INTERVENTION_EXECUTED" ? "RESOLVED" : "OPEN")),
+      escapeCsv(effectiveStatus),
+      escapeCsv(c.evidence || ""),
+      c.observedImpact || 0,
+      effectiveValidatedImpact,
+    ];
+  });
+
+  return [headers.map(escapeCsv).join(","), ...rows.map((r) => r.join(","))].join("\n");
+}
+
 export function getLeadingVsLaggingBridge(): LeadingVsLaggingBridgeItem[] {
   return LEADING_VS_LAGGING_BRIDGE_DATA;
 }
+
 

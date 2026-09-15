@@ -184,7 +184,37 @@ export interface PatientToCashCase {
     actualDaysInArSaved?: number;
     outcomeSummary?: string;
   };
+  // Preventable Denial Early-Warning & Intervention Commercial Fields
+  patientCaseReference?: string;
+  operationalCause?: string;
+  claimAmount?: number;
+  developingFinancialExposure?: number;
+  owner?: string;
+  decisionAuthority?: string;
+  requiredAction?: string;
+  interventionDeadline?: string;
+  status?: "OPEN" | "INTERVENTION ACTIVE" | "RESOLVED";
+  beforeValue?: string;
+  afterValue?: string;
+  outcome?: string;
+  evidence?: string;
+  validationStatus?: PreventableDenialValidationStatus;
+  observedImpact?: number;
+  validatedImpact?: number;
+  potentialDaysInArSaved?: number;
+  partialValidationPercent?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  isDemoData?: boolean;
 }
+
+export type PreventableDenialValidationStatus =
+  | "OPEN"
+  | "INTERVENTION ACTIVE"
+  | "RESOLVED"
+  | "PARTIALLY VALIDATED"
+  | "VALIDATED"
+  | "INSUFFICIENT EVIDENCE";
 
 export interface RevenueCycleExposureSummary {
   totalInFlightCases: number;
@@ -193,6 +223,24 @@ export interface RevenueCycleExposureSummary {
   totalDevelopingLossExposure: number;
   totalPreventableLossAmount: number;
   averageInterventionLeadTimeHours: number;
+  // Commercial MVP Exposure Separation & Audit-Grade Impact
+  totalEstimatedExposure: number; // Loss at risk prior to resolution
+  totalObservedImpact: number; // Reported post-intervention recovery
+  totalValidatedImpact: number; // Strictly evidence-verified savings
+  unverifiedExposureGap: number; // totalObservedImpact - totalValidatedImpact (prevents fake savings)
+  openCasesCount: number;
+  activeInterventionsCount: number;
+  resolvedCount: number;
+  validatedCount: number;
+  partiallyValidatedCount: number;
+  insufficientEvidenceCount: number;
+  serviceLineBreakdown: {
+    serviceLine: string;
+    caseCount: number;
+    claimAmount: number;
+    estimatedExposure: number;
+    validatedImpact: number;
+  }[];
   stageBreakdown: {
     stage: PatientToCashStage;
     caseCount: number;
@@ -202,7 +250,44 @@ export interface RevenueCycleExposureSummary {
     category: RevenueCycleRiskCategory;
     caseCount: number;
     financialExposure: number;
+    preventedImpact?: number;
+    validatedImpact?: number;
     preventableLoss: number;
+  }[];
+}
+
+export interface HealthcareExecutiveRoiReport {
+  generatedAt: string;
+  totalCasesEvaluated: number;
+  totalGrossClaimValue: number;
+  totalEstimatedExposure: number;
+  totalObservedImpact: number;
+  totalValidatedImpact: number;
+  unverifiedExposureGap: number; // totalObservedImpact - totalValidatedImpact (anti-fake-savings audit gap)
+  netValidatedRoiRatio: number; // totalValidatedImpact / totalEstimatedExposure
+  exposureValidationRate: number; // (totalValidatedImpact / totalObservedImpact) * 100
+  preventableDenialAvoidanceRate: number; // (% of high risk claims averted)
+  totalAvoidedDaysInAr: number;
+  topOperationalCauses: {
+    cause: string;
+    caseCount: number;
+    financialExposure: number;
+    preventedImpact: number;
+  }[];
+  authorityPerformance: {
+    authority: string;
+    casesAssigned: number;
+    interventionsCompleted: number;
+    validatedSavings: number;
+  }[];
+  auditedEvidenceTrail: {
+    caseId: string;
+    patientCaseReference: string;
+    serviceLine: string;
+    evidence: string;
+    validationStatus: PreventableDenialValidationStatus;
+    validatedImpact: number;
+    verifiedAt: string;
   }[];
 }
 
@@ -223,4 +308,5 @@ export interface LeadingVsLaggingBridgeItem {
   decisionAuthority: string;
   interventionAdvantage: string;
 }
+
 
