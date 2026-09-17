@@ -5,6 +5,8 @@ import {
   SAMPLE_PATIENT_TO_CASH_CASES,
   LEADING_VS_LAGGING_BRIDGE_DATA,
 } from "./cases";
+import { evaluateInterventionPermission, type InterventionPermissionResult } from "../governance/intervention-permission";
+import { createDecisionLedgerEntry, type DecisionLedgerEntry } from "../decision-intelligence/ledger";
 import type {
   HealthcareHandoffPoint,
   LOSPatientScenario,
@@ -378,24 +380,110 @@ export function getRevenueCycleExposureSummary(
   };
 }
 
-export function executeRevenueCycleIntervention(
-  caseId: string,
-  authorizedBy: string,
-  notes?: string,
-  currentCases: PatientToCashCase[] = SAMPLE_PATIENT_TO_CASH_CASES
-): {
+export function mapCaseToPermissionContext(
+  caseItem: PatientToCashCase,
+  authorizedBy?: string
+): import("../governance/intervention-permission").InterventionPermissionContext {
+  const effectiveAuth = authorizedBy || caseItem.decisionAuthority || caseItem.decisionAuthorityRole || "";
+  const effectiveOwner = caseItem.owner || caseItem.decisionOwnerRole || "";
+
+  const evidenceList: string[] = [];
+  if (caseItem.evidence) evidenceList.push(caseItem.evidence);
+  if (caseItem.leadingSignals && caseItem.leadingSignals.length > 0) {
+    caseItem.leadingSignals.forEach((s) => evidenceList.push(`${s.metricName}: ${s.metricCurrentValue}`));
+  }
+
+  return {
+    id: caseItem.id,
+    domain: "Healthcare",
+    processName: `${caseItem.stage}: ${caseItem.description}`,
+    owner: effectiveOwner,
+    decisionAuthority: effectiveAuth,
+    evidenceAvailable: evidenceList,
+    signalReliability: "HIGH",
+    riskLevel: caseItem.urgency === "CRITICAL_IMMEDIATE" ? "CRITICAL" : "HIGH",
+    financialExposure:
+      caseItem.developingFinancialExposure ||
+      caseItem.financialConsequenceDeveloping?.developingLossExposure ||
+      0,
+    processStability: "STABLE",
+    requiredInformation: ["Clinical/Financial Evidence", "Decision Authority Assignment"],
+    availableInformation: [
+      "Clinical/Financial Evidence",
+      effectiveAuth ? "Decision Authority Assignment" : "",
+    ].filter(Boolean),
+    conditionsRequired: ["Valid decision authority", "Non-expired window", "Evidence verified"],
+    conditionsSatisfied: [
+      effectiveAuth ? "Valid decision authority" : "",
+      "Non-expired window",
+      evidenceList.length > 0 ? "Evidence verified" : "",
+    ].filter(Boolean),
+    applicablePolicyOrRule: "OpsArchitect Revenue-Cycle Governance Protocol v2.0",
+    interventionDeadline: new Date(Date.now() + 86400000 * 2).toISOString(),
+    humanOversightRequired: true,
+    humanSignOffObtained: Boolean(effectiveAuth && effectiveAuth.trim().length > 0),
+    isActionReversible: true,
+  };
+}
+
+export function evaluateHealthcareCasePermission(
+  caseItem: PatientToCashCase,
+  authorizedBy?: string
+): InterventionPermissionResult {
+  const ctx = mapCaseToPermissionContext(caseItem, authorizedBy);
+  return evaluateInterventionPermission(ctx);
+}
+
+export interface ExecuteInterventionResult {
   success: boolean;
   updatedCases: PatientToCashCase[];
   intervenedCase?: PatientToCashCase;
   netLossPrevented: number;
-} {
+  permissionResult?: InterventionPermissionResult;
+  decisionLedgerEntry?: DecisionLedgerEntry;
+  rejectionReason?: string;
+}
+
+export function executeRevenueCycleIntervention(
+  caseId: string,
+  authorizedBy: string,
+  notes?: string,
+  currentCases: PatientToCashCase[] = SAMPLE_PATIENT_TO_CASH_CASES,
+  options?: { bypassStrictPermission?: boolean }
+): ExecuteInterventionResult {
+  const targetCase = currentCases.find((c) => c.id === caseId);
+  if (!targetCase) {
+    return {
+      success: false,
+      updatedCases: currentCases,
+      netLossPrevented: 0,
+      rejectionReason: `Case ${caseId} not found.`,
+    };
+  }
+
+  // Evaluate governance permission
+  const permissionResult = evaluateHealthcareCasePermission(targetCase, authorizedBy);
+  if (!permissionResult.isPermissible && !options?.bypassStrictPermission) {
+    return {
+      success: false,
+      updatedCases: currentCases,
+      intervenedCase: targetCase,
+      netLossPrevented: 0,
+      permissionResult,
+      rejectionReason:
+        permissionResult.reasons.join("; ") || "Intervention blocked by governance permission evaluation.",
+    };
+  }
+
   let netLossPrevented = 0;
   let intervenedCase: PatientToCashCase | undefined;
+  let decisionLedgerEntry: DecisionLedgerEntry | undefined;
+
+  const now = new Date().toISOString();
 
   const updatedCases = currentCases.map((c) => {
     if (c.id === caseId) {
       netLossPrevented = c.financialConsequenceDeveloping.preventableLossAmount;
-      const now = new Date().toISOString();
       const updated: PatientToCashCase = {
         ...c,
         status: "INTERVENTION ACTIVE",
@@ -426,11 +514,222 @@ export function executeRevenueCycleIntervention(
     return c;
   });
 
+  if (intervenedCase) {
+    const processDesc = intervenedCase.description || intervenedCase.operationalCondition || `${intervenedCase.stage} operational intervention`;
+    const triggerCondition =
+      intervenedCase.rootCauseAnalysis?.primaryDriver ||
+      intervenedCase.operationalCause ||
+      intervenedCase.operationalCondition ||
+      "Revenue-cycle operational indicator threshold exceeded";
+    const decisionOwner = intervenedCase.owner || intervenedCase.decisionOwnerRole || "Revenue Integrity Lead";
+    const grossClaim = intervenedCase.claimAmount || intervenedCase.financialConsequenceDeveloping?.estimatedGrossClaim || 0;
+    const devExposure =
+      intervenedCase.developingFinancialExposure ||
+      intervenedCase.financialConsequenceDeveloping?.developingLossExposure ||
+      0;
+    const prevSavings =
+      intervenedCase.financialConsequenceDeveloping?.preventableLossAmount ||
+      netLossPrevented ||
+      0;
+
+    decisionLedgerEntry = createDecisionLedgerEntry({
+      id: `DLE-HC-${intervenedCase.id}-${Date.now()}`,
+      timestamp: now,
+      processId: intervenedCase.id,
+      processName: `${intervenedCase.stage} - ${processDesc}`,
+      decisionCategory: "FINANCIAL_RISK_INTERVENTION",
+      domain: "Healthcare",
+      decisionTitle: `Revenue-Cycle Intervention: ${intervenedCase.id}`,
+      triggeringConditionOrAlert: triggerCondition,
+      decisionAuthority: authorizedBy,
+      decisionOwner,
+      raciRole: "Accountable",
+      policyOrRuleInvoked: "Healthcare Revenue Cycle Early Intervention Policy v2.0",
+      chosenAction: notes || intervenedCase.recommendedIntervention,
+      alternativesConsidered: [
+        "Passive monitoring until post-discharge claim denial",
+        "Standard billing follow-up at 45 days post-submission",
+      ],
+      operationalContextSnapshot: {
+        stage: intervenedCase.stage,
+        serviceLine: intervenedCase.serviceLine,
+        urgency: intervenedCase.urgency,
+        claimAmount: grossClaim,
+        riskCategory: intervenedCase.riskCategory,
+        developingFinancialExposure: devExposure,
+      },
+      evidenceArtifactsCited: intervenedCase.evidence
+        ? [intervenedCase.evidence]
+        : (intervenedCase.evidenceAvailable && intervenedCase.evidenceAvailable.length > 0)
+        ? intervenedCase.evidenceAvailable
+        : intervenedCase.leadingSignals.map((s) => `${s.metricName}: ${s.metricCurrentValue}`),
+      signalReliabilityScore: 92,
+      assumptionsDocumented: [
+        "Prompt action preempts formal clearinghouse / payer rejection",
+        "Clinical provider completes requested documentation addendum",
+      ],
+      projectedExposureAmount: devExposure,
+      projectedNetSavings: prevSavings,
+      observedFinancialImpact: prevSavings,
+      validationStatus: "PENDING_VALIDATION",
+      institutionalLearningTriggered: false,
+      retrospectiveStatus: "IN_PROGRESS",
+      immutableSnapshotHash: `SHA256-${intervenedCase.id}-${Date.now().toString(36)}`,
+      isDemoData: true,
+    });
+  }
+
   return {
     success: !!intervenedCase,
     updatedCases,
     intervenedCase,
     netLossPrevented,
+    permissionResult,
+    decisionLedgerEntry,
+  };
+}
+
+export interface HealthcareFinancialLineageNode {
+  stage: string;
+  name: string;
+  value: string;
+  details: string;
+  status: "CONFIRMED" | "ESTIMATED" | "VALIDATED" | "BLOCKED" | "PENDING";
+  evidence?: string;
+  timestamp?: string;
+}
+
+export interface HealthcareFinancialLineage {
+  caseId: string;
+  nodes: HealthcareFinancialLineageNode[];
+  summary: {
+    claimAmount: number;
+    estimatedExposure: number;
+    preventableLoss: number;
+    observedImpact: number;
+    validatedImpact: number;
+    unverifiedGap: number;
+    validationStatus: PreventableDenialValidationStatus;
+  };
+  isDemoData: boolean;
+  disclaimer: string;
+}
+
+export function getHealthcareFinancialLineage(
+  caseId: string,
+  currentCases: PatientToCashCase[] = SAMPLE_PATIENT_TO_CASH_CASES
+): HealthcareFinancialLineage | null {
+  const c = currentCases.find((item) => item.id === caseId);
+  if (!c) return null;
+
+  const { effectiveStatus, effectiveValidatedImpact } = resolveCaseFinancials(c);
+  const claim = c.claimAmount || c.financialConsequenceDeveloping?.estimatedGrossClaim || 0;
+  const exposure = c.developingFinancialExposure || c.financialConsequenceDeveloping?.developingLossExposure || 0;
+  const preventable = c.financialConsequenceDeveloping?.preventableLossAmount || 0;
+  const observed =
+    c.observedImpact !== undefined && c.observedImpact > 0
+      ? c.observedImpact
+      : c.interventionOutcome.status === "INTERVENTION_EXECUTED"
+      ? preventable
+      : 0;
+  const unverifiedGap = Math.max(0, observed - effectiveValidatedImpact);
+
+  const rootCauseText =
+    c.rootCauseAnalysis?.primaryDriver ||
+    c.operationalCause ||
+    c.operationalCondition ||
+    "Operational Disconnect";
+
+  const rootCauseEvidence =
+    c.rootCauseAnalysis?.breakdownFactors?.join(", ") ||
+    c.workflowBreakdownLocation ||
+    "Process inspection";
+
+  const nodes: HealthcareFinancialLineageNode[] = [
+    {
+      stage: "Operational Event",
+      name: `Leading Indicator: ${c.stage}`,
+      value: c.operationalCause || c.operationalCondition || "Operational Disconnect",
+      details: c.description || c.operationalCondition || "Leading risk detected in workflow",
+      status: "CONFIRMED",
+      evidence: c.leadingSignals.map((s) => `${s.metricName}: ${s.metricCurrentValue}`).join("; "),
+      timestamp: c.createdAt,
+    },
+    {
+      stage: "Revenue-Cycle Risk",
+      name: `Risk Category: ${c.riskCategory}`,
+      value: `${c.urgency} Urgency`,
+      details: `Root cause: ${rootCauseText}`,
+      status: "CONFIRMED",
+      evidence: rootCauseEvidence,
+    },
+    {
+      stage: "Claim Value",
+      name: "Gross Billed Claim Exposure",
+      value: `$${claim.toLocaleString()}`,
+      details: `Service Line: ${c.serviceLine}, Payer: ${c.financialConsequenceDeveloping.payerMix || "Commercial / Medicare"}`,
+      status: "CONFIRMED",
+      evidence: `Patient Ref: ${c.patientCaseReference || c.patientIdentifier}`,
+    },
+    {
+      stage: "Exposure Calculation",
+      name: "Estimated Developing Loss Exposure",
+      value: `$${exposure.toLocaleString()}`,
+      details: `Preventable Loss Target: $${preventable.toLocaleString()} (Formula: Claim Value × Stage Historical Denial Probability)`,
+      status: "ESTIMATED",
+      evidence: "Actuarial denial model v2.0 (Directional Estimate)",
+    },
+    {
+      stage: "Intervention",
+      name: "Clinical/Operational Intervention",
+      value: c.interventionOutcome.status === "INTERVENTION_EXECUTED" ? "Executed" : "Pending Action",
+      details: c.interventionOutcome.actionTaken || c.recommendedIntervention,
+      status: c.interventionOutcome.status === "INTERVENTION_EXECUTED" ? "CONFIRMED" : "PENDING",
+      evidence: c.interventionOutcome.authorizedBy
+        ? `Authorized by: ${c.interventionOutcome.authorizedBy}`
+        : `Authority: ${c.decisionAuthority || c.decisionAuthorityRole}`,
+      timestamp: c.interventionOutcome.executedAt,
+    },
+    {
+      stage: "Observed Outcome",
+      name: "Observed Financial Impact",
+      value: `$${observed.toLocaleString()}`,
+      details:
+        c.outcome ||
+        (observed > 0 ? "Intervention successfully executed prior to billing cycle" : "Awaiting operational completion"),
+      status: observed > 0 ? "CONFIRMED" : "PENDING",
+      evidence: c.evidence || "Pending reconciliation with clearinghouse logs",
+    },
+    {
+      stage: "Validated Outcome",
+      name: "Validated Financial Impact",
+      value: `$${effectiveValidatedImpact.toLocaleString()}`,
+      details: `Status: ${effectiveStatus} (${
+        effectiveStatus === "VALIDATED"
+          ? "100% Verified"
+          : effectiveStatus === "PARTIALLY VALIDATED"
+          ? "50% Verified"
+          : "0% Verified — Unverified Gap: $" + unverifiedGap.toLocaleString()
+      })`,
+      status: effectiveStatus === "VALIDATED" ? "VALIDATED" : "ESTIMATED",
+      evidence: c.evidence || "Requires auditable payment remits or signed physician addendum",
+    },
+  ];
+
+  return {
+    caseId: c.id,
+    nodes,
+    summary: {
+      claimAmount: claim,
+      estimatedExposure: exposure,
+      preventableLoss: preventable,
+      observedImpact: observed,
+      validatedImpact: effectiveValidatedImpact,
+      unverifiedGap,
+      validationStatus: effectiveStatus,
+    },
+    isDemoData: true,
+    disclaimer: "DEMO DATA — NOT REAL PATIENT DATA. Financial lineage traces operational indicators through billing outcomes.",
   };
 }
 

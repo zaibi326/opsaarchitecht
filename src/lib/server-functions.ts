@@ -11,6 +11,7 @@ import {
 import { triggerAutomation } from "./automation-engine";
 import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
 import type { OperationalFinding } from "./findings/types";
+import { SAMPLE_DECISION_LEDGER_ENTRIES, type DecisionLedgerEntry } from "./decision-intelligence/ledger";
 
 // Helper to pre-populate fresh templates for a new organization
 async function initializeOrgTemplates(orgId: string) {
@@ -415,6 +416,63 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     [ctx.organizationId],
   );
 
+  const ledgerRes = await query(
+    "SELECT * FROM decision_ledger WHERE organization_id = $1 ORDER BY timestamp DESC",
+    [ctx.organizationId],
+  );
+  let decisionLedger = ledgerRes.rows;
+  if (decisionLedger.length === 0) {
+    await runBatched(async () => {
+      for (const d of SAMPLE_DECISION_LEDGER_ENTRIES) {
+        await query(
+          `INSERT INTO decision_ledger (
+            decision_id, organization_id, timestamp, decision, process_context,
+            decision_owner, process_owner, decision_authority, authority_level_boundary,
+            evidence_available, evidence_source, conditions_required, conditions_satisfied,
+            policy_governance_rule, risk_at_decision_time, financial_exposure_at_decision_time,
+            authorized_action, actual_action_taken, intervention_window, outcome,
+            evidence_of_outcome, validation_status, confidence, exception_override,
+            override_reason, organizational_learning, follow_up_reassessment, domain, is_demo_data
+          ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29
+          )`,
+          [
+            d.decisionId,
+            ctx.organizationId,
+            d.timestamp,
+            d.decision,
+            d.processContext,
+            d.decisionOwner,
+            d.processOwner,
+            d.decisionAuthority,
+            d.authorityLevelBoundary,
+            JSON.stringify(d.evidenceAvailable),
+            d.evidenceSource,
+            JSON.stringify(d.conditionsRequired),
+            JSON.stringify(d.conditionsSatisfied),
+            d.policyGovernanceRule,
+            d.riskAtDecisionTime,
+            d.financialExposureAtDecisionTime,
+            d.authorizedAction,
+            d.actualActionTaken,
+            d.interventionWindow,
+            d.outcome,
+            d.evidenceOfOutcome,
+            d.validationStatus,
+            d.confidence,
+            d.exceptionOverride,
+            d.overrideReason || "",
+            d.organizationalLearning,
+            d.followUpReassessment,
+            d.domain || "Enterprise",
+            d.isDemoData ?? true,
+          ]
+        );
+      }
+    });
+    decisionLedger = (await query("SELECT * FROM decision_ledger WHERE organization_id = $1 ORDER BY timestamp DESC", [ctx.organizationId])).rows;
+  }
+
   let findRes = await query(
     "SELECT * FROM operational_findings WHERE organization_id = $1 ORDER BY created_at DESC",
     [ctx.organizationId],
@@ -507,6 +565,7 @@ export const getDbState = createServerFn({ method: "GET" }).handler(async () => 
     operational_evidence: evidRes.rows,
     operational_decision_audits: auditRes.rows,
     operational_findings: operationalFindings,
+    decision_ledger: decisionLedger,
   };
 });
 
@@ -529,6 +588,7 @@ export const resetDatabase = createServerFn({ method: "POST" }).handler(async ()
     await query("DELETE FROM operational_evidence WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM operational_decision_audits WHERE organization_id = $1", [ctx.organizationId]);
     await query("DELETE FROM operational_findings WHERE organization_id = $1", [ctx.organizationId]);
+    await query("DELETE FROM decision_ledger WHERE organization_id = $1", [ctx.organizationId]);
 
     // Reset assessment metadata (organisation name is kept)
     await query(
@@ -1708,6 +1768,94 @@ export const recordFindingOutcomeAndLearning = createServerFn({ method: "POST" }
 
     return { success: true };
   });
+
+export const recordDecisionLedgerEntry = createServerFn({ method: "POST" })
+  .validator((d: any) => d as DecisionLedgerEntry)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    const decisionId = data.decisionId || `DEC-${Date.now().toString().slice(-6)}`;
+    const now = data.timestamp || new Date().toISOString();
+
+    await query(
+      `INSERT INTO decision_ledger (
+        decision_id, organization_id, timestamp, decision, process_context,
+        decision_owner, process_owner, decision_authority, authority_level_boundary,
+        evidence_available, evidence_source, conditions_required, conditions_satisfied,
+        policy_governance_rule, risk_at_decision_time, financial_exposure_at_decision_time,
+        authorized_action, actual_action_taken, intervention_window, outcome,
+        evidence_of_outcome, validation_status, confidence, exception_override,
+        override_reason, organizational_learning, follow_up_reassessment, domain, is_demo_data,
+        historical_snapshot
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
+      )`,
+      [
+        decisionId,
+        ctx.organizationId,
+        now,
+        data.decision,
+        data.processContext,
+        data.decisionOwner,
+        data.processOwner,
+        data.decisionAuthority,
+        data.authorityLevelBoundary,
+        JSON.stringify(data.evidenceAvailable || []),
+        data.evidenceSource,
+        JSON.stringify(data.conditionsRequired || []),
+        JSON.stringify(data.conditionsSatisfied || []),
+        data.policyGovernanceRule,
+        data.riskAtDecisionTime,
+        Number(data.financialExposureAtDecisionTime) || 0,
+        data.authorizedAction,
+        data.actualActionTaken,
+        data.interventionWindow,
+        data.outcome || "",
+        data.evidenceOfOutcome || "",
+        data.validationStatus || "ESTIMATED",
+        data.confidence || "HIGH",
+        Boolean(data.exceptionOverride),
+        data.overrideReason || "",
+        data.organizationalLearning || "",
+        data.followUpReassessment || "",
+        data.domain || "Enterprise",
+        Boolean(data.isDemoData),
+        JSON.stringify(data.historicalSnapshot || {}),
+      ]
+    );
+
+    return { success: true, decisionId };
+  });
+
+export const updateDecisionLedgerOutcome = createServerFn({ method: "POST" })
+  .validator((d: any) => d as { decisionId: string; outcome: string; evidenceOfOutcome: string; validationStatus: string; organizationalLearning?: string })
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    if (!ctx) throw new Error("Unauthenticated");
+
+    await query(
+      `UPDATE decision_ledger SET
+        outcome = $1,
+        evidence_of_outcome = $2,
+        validation_status = $3,
+        organizational_learning = COALESCE($4, organizational_learning),
+        updated_at = $5
+      WHERE decision_id = $6 AND organization_id = $7`,
+      [
+        data.outcome,
+        data.evidenceOfOutcome,
+        data.validationStatus,
+        data.organizationalLearning || null,
+        new Date().toISOString(),
+        data.decisionId,
+        ctx.organizationId,
+      ]
+    );
+
+    return { success: true };
+  });
+
 
 
 

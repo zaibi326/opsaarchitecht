@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { DecisionLedgerView } from "@/components/decision-ledger-view";
 import {
   DEFAULT_DECISION_OBJECTS,
   DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT,
@@ -56,7 +57,12 @@ export const Route = createFileRoute("/decision-intelligence")({
 
 function DecisionIntelligencePage() {
   const [activeTab, setActiveTab] = useState<
-    "decision-objects" | "signal-authority" | "accountability-authority" | "strategy-bridge" | "impact-graph"
+    | "decision-objects"
+    | "signal-authority"
+    | "accountability-authority"
+    | "strategy-bridge"
+    | "impact-graph"
+    | "decision-ledger"
   >(() => {
     if (typeof window !== "undefined") {
       const p = new URLSearchParams(window.location.search).get("tab");
@@ -64,6 +70,7 @@ function DecisionIntelligencePage() {
       if (p === "alignment") return "accountability-authority";
       if (p === "strategy" || p === "bridge") return "strategy-bridge";
       if (p === "impact") return "impact-graph";
+      if (p === "ledger" || p === "provenance") return "decision-ledger";
     }
     return "decision-objects";
   });
@@ -200,6 +207,16 @@ function DecisionIntelligencePage() {
             }`}
           >
             5. Cross-Functional Impact Chain Graph
+          </button>
+          <button
+            onClick={() => setActiveTab("decision-ledger")}
+            className={`px-4 py-2 text-xs font-semibold rounded cursor-pointer transition-all ${
+              activeTab === "decision-ledger"
+                ? "bg-accent text-accent-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+            }`}
+          >
+            6. Decision Ledger (26-Field Audit Log)
           </button>
         </div>
 
@@ -802,6 +819,13 @@ function DecisionIntelligencePage() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* TAB 6: 26-Field Decision Ledger & Audit Reconstruction */}
+        {activeTab === "decision-ledger" && (
+          <div className="space-y-6">
+            <DecisionLedgerView />
           </div>
         )}
       </div>

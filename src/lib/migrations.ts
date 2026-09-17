@@ -369,6 +369,45 @@ export async function runMigrations() {
       )
     `);
 
+    // 23. First-Class Decision Ledger Table (26 Canonical Fields)
+    await query(`
+      CREATE TABLE IF NOT EXISTS decision_ledger (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        decision_id VARCHAR(255) NOT NULL UNIQUE,
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        decision TEXT NOT NULL,
+        process_context VARCHAR(255) NOT NULL,
+        decision_owner VARCHAR(255) NOT NULL,
+        process_owner VARCHAR(255) NOT NULL,
+        decision_authority VARCHAR(255) NOT NULL,
+        authority_level_boundary TEXT NOT NULL,
+        evidence_available JSONB DEFAULT '[]'::jsonb,
+        evidence_source TEXT NOT NULL,
+        conditions_required JSONB DEFAULT '[]'::jsonb,
+        conditions_satisfied JSONB DEFAULT '[]'::jsonb,
+        policy_governance_rule TEXT NOT NULL,
+        risk_at_decision_time TEXT NOT NULL,
+        financial_exposure_at_decision_time NUMERIC DEFAULT 0,
+        authorized_action TEXT NOT NULL,
+        actual_action_taken TEXT NOT NULL,
+        intervention_window VARCHAR(255) NOT NULL,
+        outcome TEXT DEFAULT '',
+        evidence_of_outcome TEXT DEFAULT '',
+        validation_status VARCHAR(50) DEFAULT 'ESTIMATED',
+        confidence VARCHAR(20) DEFAULT 'HIGH',
+        exception_override BOOLEAN DEFAULT FALSE,
+        override_reason TEXT,
+        organizational_learning TEXT DEFAULT '',
+        follow_up_reassessment VARCHAR(255) DEFAULT '',
+        domain VARCHAR(50) DEFAULT 'Enterprise',
+        is_demo_data BOOLEAN DEFAULT FALSE,
+        historical_snapshot JSONB DEFAULT '{}'::jsonb,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     console.log("Database Migration: PostgreSQL schema initialized successfully.");
   } catch (error: any) {
     console.error("Database Migration Error: Failed to execute migration:", error.message);

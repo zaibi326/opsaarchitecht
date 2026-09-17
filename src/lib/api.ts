@@ -127,6 +127,17 @@ export const recordFindingOutcomeAndLearning = async (data: {
   policyOrRuleUpdate?: string;
 }) => (fn.recordFindingOutcomeAndLearning as any)({ data });
 
+export const recordDecisionLedgerEntry = async (entry: any) =>
+  (fn.recordDecisionLedgerEntry as any)({ data: entry });
+
+export const updateDecisionLedgerOutcome = async (data: {
+  decisionId: string;
+  outcome: string;
+  evidenceOfOutcome: string;
+  validationStatus: string;
+  organizationalLearning?: string;
+}) => (fn.updateDecisionLedgerOutcome as any)({ data });
+
 
 
 

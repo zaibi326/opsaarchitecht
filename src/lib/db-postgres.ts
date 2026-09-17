@@ -64,6 +64,7 @@ export interface DbSchema {
     createdAt: string;
   }>;
   operational_findings?: any[];
+  decision_ledger?: any[];
 }
 
 // Local fallback is memory-only; production persistence uses Lovable Cloud.
@@ -159,7 +160,7 @@ async function writeCloudDb(db: any): Promise<boolean> {
   }
 }
 
-function defaultDbStructure() {
+export function defaultDbStructure() {
   return {
       users: [],
       organizations: [],
@@ -184,6 +185,7 @@ function defaultDbStructure() {
       operational_evidence: [],
       operational_decision_audits: [],
       operational_findings: [],
+      decision_ledger: [],
   };
 }
 
@@ -379,6 +381,64 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             created_at: r.created_at || r.createdAt || new Date().toISOString(),
             updatedAt: r.updated_at || r.updatedAt || new Date().toISOString(),
             updated_at: r.updated_at || r.updatedAt || new Date().toISOString(),
+          }));
+        } else if (tableName === "decision_ledger") {
+          rows = rows.map((r: any) => ({
+            id: r.id || r.decision_id || r.decisionId,
+            decisionId: r.decision_id || r.decisionId || r.id,
+            decision_id: r.decision_id || r.decisionId || r.id,
+            timestamp: r.timestamp || r.created_at || new Date().toISOString(),
+            decision: r.decision || "",
+            processContext: r.process_context || r.processContext || "",
+            process_context: r.process_context || r.processContext || "",
+            decisionOwner: r.decision_owner || r.decisionOwner || "",
+            decision_owner: r.decision_owner || r.decisionOwner || "",
+            processOwner: r.process_owner || r.processOwner || "",
+            process_owner: r.process_owner || r.processOwner || "",
+            decisionAuthority: r.decision_authority || r.decisionAuthority || "",
+            decision_authority: r.decision_authority || r.decisionAuthority || "",
+            authorityLevelBoundary: r.authority_level_boundary || r.authorityLevelBoundary || "",
+            authority_level_boundary: r.authority_level_boundary || r.authorityLevelBoundary || "",
+            evidenceAvailable: typeof r.evidence_available === "string" ? JSON.parse(r.evidence_available) : r.evidence_available || r.evidenceAvailable || [],
+            evidence_available: typeof r.evidence_available === "string" ? JSON.parse(r.evidence_available) : r.evidence_available || r.evidenceAvailable || [],
+            evidenceSource: r.evidence_source || r.evidenceSource || "",
+            evidence_source: r.evidence_source || r.evidenceSource || "",
+            conditionsRequired: typeof r.conditions_required === "string" ? JSON.parse(r.conditions_required) : r.conditions_required || r.conditionsRequired || [],
+            conditions_required: typeof r.conditions_required === "string" ? JSON.parse(r.conditions_required) : r.conditions_required || r.conditionsRequired || [],
+            conditionsSatisfied: typeof r.conditions_satisfied === "string" ? JSON.parse(r.conditions_satisfied) : r.conditions_satisfied || r.conditionsSatisfied || [],
+            conditions_satisfied: typeof r.conditions_satisfied === "string" ? JSON.parse(r.conditions_satisfied) : r.conditions_satisfied || r.conditionsSatisfied || [],
+            policyGovernanceRule: r.policy_governance_rule || r.policyGovernanceRule || "",
+            policy_governance_rule: r.policy_governance_rule || r.policyGovernanceRule || "",
+            riskAtDecisionTime: r.risk_at_decision_time || r.riskAtDecisionTime || "",
+            risk_at_decision_time: r.risk_at_decision_time || r.riskAtDecisionTime || "",
+            financialExposureAtDecisionTime: Number(r.financial_exposure_at_decision_time ?? r.financialExposureAtDecisionTime ?? 0),
+            financial_exposure_at_decision_time: Number(r.financial_exposure_at_decision_time ?? r.financialExposureAtDecisionTime ?? 0),
+            authorizedAction: r.authorized_action || r.authorizedAction || "",
+            authorized_action: r.authorized_action || r.authorizedAction || "",
+            actualActionTaken: r.actual_action_taken || r.actualActionTaken || "",
+            actual_action_taken: r.actual_action_taken || r.actualActionTaken || "",
+            interventionWindow: r.intervention_window || r.interventionWindow || "",
+            intervention_window: r.intervention_window || r.interventionWindow || "",
+            outcome: r.outcome || "",
+            evidenceOfOutcome: r.evidence_of_outcome || r.evidenceOfOutcome || "",
+            evidence_of_outcome: r.evidence_of_outcome || r.evidenceOfOutcome || "",
+            validationStatus: r.validation_status || r.validationStatus || "ESTIMATED",
+            validation_status: r.validation_status || r.validationStatus || "ESTIMATED",
+            confidence: r.confidence || "HIGH",
+            exceptionOverride: Boolean(r.exception_override ?? r.exceptionOverride),
+            exception_override: Boolean(r.exception_override ?? r.exceptionOverride),
+            overrideReason: r.override_reason || r.overrideReason || "",
+            override_reason: r.override_reason || r.overrideReason || "",
+            organizationalLearning: r.organizational_learning || r.organizationalLearning || "",
+            organizational_learning: r.organizational_learning || r.organizationalLearning || "",
+            followUpReassessment: r.follow_up_reassessment || r.followUpReassessment || "",
+            follow_up_reassessment: r.follow_up_reassessment || r.followUpReassessment || "",
+            domain: r.domain || "Enterprise",
+            isDemoData: Boolean(r.is_demo_data ?? r.isDemoData),
+            is_demo_data: Boolean(r.is_demo_data ?? r.isDemoData),
+            historicalSnapshot: typeof r.historical_snapshot === "string" ? JSON.parse(r.historical_snapshot) : r.historical_snapshot || r.historicalSnapshot || {},
+            organizationId: r.organization_id || r.organizationId || "",
+            organization_id: r.organization_id || r.organizationId || "",
           }));
         }
 
@@ -1087,6 +1147,82 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         }
         await saveJsonDb(db);
         return { rows: [{ id: record.id }], rowCount: 1 };
+      } else if (tableName === "decision_ledger") {
+        const recordId = (params && typeof params[0] === "string" && params[0].trim().length > 0)
+          ? params[0].trim()
+          : `DEC-${Date.now().toString().slice(-6)}`;
+        
+        const record: any = {
+          id: recordId,
+          decision_id: recordId,
+          timestamp: new Date().toISOString(),
+          decision: "",
+          process_context: "",
+          decision_owner: "",
+          process_owner: "",
+          decision_authority: "",
+          authority_level_boundary: "",
+          evidence_available: [],
+          evidence_source: "",
+          conditions_required: [],
+          conditions_satisfied: [],
+          policy_governance_rule: "",
+          risk_at_decision_time: "",
+          financial_exposure_at_decision_time: 0,
+          authorized_action: "",
+          actual_action_taken: "",
+          intervention_window: "",
+          outcome: "",
+          evidence_of_outcome: "",
+          validation_status: "ESTIMATED",
+          confidence: "HIGH",
+          exception_override: false,
+          override_reason: "",
+          organizational_learning: "",
+          follow_up_reassessment: "",
+          domain: "Enterprise",
+          is_demo_data: false,
+          historical_snapshot: {},
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+
+        const colsMatch = cleanSql.match(/INSERT\s+INTO\s+decision_ledger\s*\(([^)]+)\)/i);
+        const valsMatch = cleanSql.match(/VALUES\s*\(([^)]+)\)/i);
+        if (colsMatch && valsMatch) {
+          const cols = colsMatch[1].split(",").map((c) => c.trim());
+          const vals = valsMatch[1].split(",").map((v) => v.trim());
+          cols.forEach((col, i) => {
+            const raw = vals[i];
+            if (raw === undefined) return;
+            let val: any;
+            if (/^\$\d+$/.test(raw)) {
+              val = params[Number(raw.slice(1)) - 1];
+            } else if (/^'.*'$/.test(raw)) {
+              val = raw.slice(1, -1);
+            } else if (/^-?\d+(\.\d+)?$/.test(raw)) {
+              val = Number(raw);
+            } else {
+              val = raw;
+            }
+            if (["evidence_available", "conditions_required", "conditions_satisfied", "historical_snapshot"].includes(col) && typeof val === "string") {
+              try { val = JSON.parse(val); } catch {}
+            }
+            record[col] = val;
+          });
+        }
+
+        if (!db.decision_ledger) {
+          db.decision_ledger = [];
+        }
+        const existingIdx = db.decision_ledger.findIndex((x: any) => (x.decision_id || x.decisionId || x.id) === (record.decision_id || record.id));
+        if (existingIdx !== -1) {
+          db.decision_ledger[existingIdx] = { ...db.decision_ledger[existingIdx], ...record, updated_at: new Date().toISOString() };
+        } else {
+          db.decision_ledger.push(record);
+        }
+        await saveJsonDb(db);
+        return { rows: [{ id: record.id, decision_id: record.decision_id }], rowCount: 1 };
       }
 
       await saveJsonDb(db);

@@ -20,6 +20,9 @@ import {
   validateEvidenceIntegrity,
   resolveCaseFinancials,
   getLeadingVsLaggingBridge,
+  getHealthcareFinancialLineage,
+  evaluateHealthcareCasePermission,
+  type HealthcareFinancialLineage,
 } from "@/lib/healthcare/engine";
 import type {
   PatientToCashCase,
@@ -57,6 +60,7 @@ import {
   Plus,
   RotateCcw,
   FileCheck,
+  Layers,
   X,
   ExternalLink,
 } from "lucide-react";
@@ -167,6 +171,23 @@ function HealthcarePage() {
   const selectedP2CCase =
     p2cCases.find((c) => c.id === selectedP2CCaseId) || p2cCases[0];
 
+  const [selectedCaseLineage, setSelectedCaseLineage] = useState<HealthcareFinancialLineage | null>(null);
+  const [isLineageModalOpen, setIsLineageModalOpen] = useState(false);
+  const [selectedPermissionResult, setSelectedPermissionResult] = useState<import("@/lib/governance/intervention-permission").InterventionPermissionResult | null>(null);
+  const [isPermissionModalOpen, setIsPermissionModalOpen] = useState(false);
+
+  const handleOpenLineageModal = (caseId: string) => {
+    const lineage = getHealthcareFinancialLineage(caseId, p2cCases);
+    setSelectedCaseLineage(lineage);
+    setIsLineageModalOpen(true);
+  };
+
+  const handleOpenPermissionModal = (caseItem: PatientToCashCase) => {
+    const perm = evaluateHealthcareCasePermission(caseItem);
+    setSelectedPermissionResult(perm);
+    setIsPermissionModalOpen(true);
+  };
+
   const handleExecuteIntervention = (caseId: string) => {
     const targetCase = p2cCases.find((c) => c.id === caseId);
     if (!targetCase) return;
@@ -184,6 +205,12 @@ function HealthcarePage() {
         type: "success",
       });
       setCustomInterventionNotes("");
+      setTimeout(() => setFeedbackBanner(null), 7000);
+    } else {
+      setFeedbackBanner({
+        message: result.rejectionReason || "Intervention blocked: governance permission evaluation requirements not yet met.",
+        type: "error",
+      });
       setTimeout(() => setFeedbackBanner(null), 7000);
     }
   };
@@ -1805,13 +1832,40 @@ function HealthcarePage() {
                         </h5>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(() => {
+                          const perm = evaluateHealthcareCasePermission(selectedP2CCase);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPermissionModal(selectedP2CCase)}
+                              className={`px-2.5 py-1.5 rounded font-mono text-[11px] font-bold uppercase cursor-pointer border flex items-center gap-1.5 transition-all ${
+                                perm.isPermissible
+                                  ? "bg-signal-good/15 text-signal-good border-signal-good/30 hover:bg-signal-good/25"
+                                  : "bg-signal-warn/15 text-signal-warn border-signal-warn/30 hover:bg-signal-warn/25"
+                              }`}
+                            >
+                              <ShieldCheck className="size-3.5" />
+                              <span>{perm.verdict}</span>
+                            </button>
+                          );
+                        })()}
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenLineageModal(selectedP2CCase.id)}
+                          className="px-3 py-1.5 rounded bg-accent/15 text-accent hover:bg-accent/25 border border-accent/40 font-mono text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+                        >
+                          <Layers className="size-3.5 text-accent" />
+                          <span>7-Stage Lineage</span>
+                        </button>
+
                         <button
                           onClick={() => handleOpenOutcomeModal(selectedP2CCase)}
                           className="px-3 py-1.5 rounded bg-secondary text-foreground hover:bg-secondary/80 border border-border font-medium text-xs cursor-pointer flex items-center gap-1.5"
                         >
                           <FileCheck className="size-3.5 text-accent" />
-                          <span>Record Outcome &amp; Validate Evidence</span>
+                          <span>Record Outcome</span>
                         </button>
                       </div>
                     </div>
@@ -2585,6 +2639,267 @@ function HealthcarePage() {
                       className="px-4 py-1.5 rounded bg-accent text-accent-foreground font-bold hover:bg-accent/90 cursor-pointer shadow"
                     >
                       Save &amp; Audit Validate
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL 1: Governance Intervention Permission Evaluation */}
+            {isPermissionModalOpen && selectedPermissionResult && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+                <div className="bg-card border border-border rounded-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto space-y-6 shadow-2xl">
+                  <div className="flex items-start justify-between border-b border-border pb-4">
+                    <div>
+                      <span className="label-eyebrow text-accent font-mono">12-Dimension Governance Gate</span>
+                      <h3 className="text-lg font-bold text-foreground mt-0.5">
+                        Intervention Permission Evaluation
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Strictly distinguishes &quot;Risk detected&quot; from &quot;Action permissible&quot; under formal hospital governance.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setIsPermissionModalOpen(false)}
+                      className="p-1 rounded text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="size-5" />
+                    </button>
+                  </div>
+
+                  {/* Summary Callout */}
+                  <div
+                    className={`p-4 rounded-lg border text-xs space-y-2 ${
+                      selectedPermissionResult.isPermissible
+                        ? "bg-signal-good/10 border-signal-good/40 text-signal-good"
+                        : "bg-signal-warn/10 border-signal-warn/40 text-signal-warn"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono font-bold uppercase text-[11px]">
+                      <span>{selectedPermissionResult.verdict}</span>
+                      <span>Evaluated: {new Date(selectedPermissionResult.evaluatedAt).toLocaleTimeString()}</span>
+                    </div>
+                    <p className="text-foreground text-xs leading-relaxed font-medium">
+                      {selectedPermissionResult.headline}
+                    </p>
+                    <p className="text-muted-foreground text-[11px]">
+                      {selectedPermissionResult.riskDetectedVsActionPermissible.governanceGateSummary}
+                    </p>
+                  </div>
+
+                  {/* Missing & Satisfied Conditions */}
+                  <div className="grid gap-4 sm:grid-cols-2 text-xs">
+                    <div className="p-3.5 rounded-lg bg-background/50 border border-signal-good/30 space-y-2">
+                      <strong className="text-signal-good text-[11px] uppercase font-mono block">
+                        Satisfied Conditions ({selectedPermissionResult.satisfiedConditions.length})
+                      </strong>
+                      <ul className="space-y-1 text-muted-foreground text-[11px]">
+                        {selectedPermissionResult.satisfiedConditions.map((cond, i) => (
+                          <li key={i} className="flex items-center gap-1.5 text-foreground">
+                            <CheckCircle2 className="size-3 text-signal-good shrink-0" />
+                            <span>{cond}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="p-3.5 rounded-lg bg-background/50 border border-signal-warn/30 space-y-2">
+                      <strong className="text-signal-warn text-[11px] uppercase font-mono block">
+                        Missing Conditions ({selectedPermissionResult.missingConditions.length})
+                      </strong>
+                      {selectedPermissionResult.missingConditions.length === 0 ? (
+                        <p className="text-signal-good text-[11px]">All governance preconditions satisfied.</p>
+                      ) : (
+                        <ul className="space-y-1 text-muted-foreground text-[11px]">
+                          {selectedPermissionResult.missingConditions.map((cond, i) => (
+                            <li key={i} className="flex items-center gap-1.5 text-signal-warn">
+                              <AlertTriangle className="size-3 text-signal-warn shrink-0" />
+                              <span>{cond}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 12-Dimension Evaluation Table */}
+                  <div className="space-y-2">
+                    <span className="label-eyebrow text-muted-foreground font-mono">
+                      Dimension Audit Checklist (12 Gates)
+                    </span>
+                    <div className="border border-border rounded-lg overflow-hidden divide-y divide-border text-xs">
+                      {selectedPermissionResult.dimensions.map((dim, i) => (
+                        <div key={i} className="p-2.5 flex items-start justify-between gap-3 bg-card hover:bg-secondary/30">
+                          <div className="space-y-0.5">
+                            <span className="font-semibold text-foreground">{dim.dimension}</span>
+                            <p className="text-muted-foreground text-[11px]">{dim.rationale}</p>
+                            {dim.prerequisiteRemediation && (
+                              <span className="text-amber-400 text-[10px] block">
+                                Remediation: {dim.prerequisiteRemediation}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase shrink-0 ${
+                              dim.status === "PASS"
+                                ? "bg-signal-good/20 text-signal-good"
+                                : dim.status === "WARN"
+                                ? "bg-amber-500/20 text-amber-400"
+                                : "bg-signal-bad/20 text-signal-bad"
+                            }`}
+                          >
+                            {dim.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end pt-3 border-t border-border">
+                    <button
+                      onClick={() => setIsPermissionModalOpen(false)}
+                      className="px-4 py-2 rounded bg-primary text-primary-foreground font-semibold text-xs cursor-pointer hover:opacity-90"
+                    >
+                      Close Evaluation
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL 2: 7-Stage Financial Lineage Inspection Drawer */}
+            {isLineageModalOpen && selectedCaseLineage && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+                <div className="bg-card border border-border rounded-xl max-w-3xl w-full p-6 max-h-[90vh] overflow-y-auto space-y-6 shadow-2xl">
+                  <div className="flex items-start justify-between border-b border-border pb-4">
+                    <div>
+                      <span className="label-eyebrow text-accent font-mono">End-to-End Financial Provenance</span>
+                      <h3 className="text-lg font-bold text-foreground mt-0.5">
+                        Healthcare Financial Lineage: {selectedCaseLineage.caseId}
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Traces an operational event through risk detection, exposure math, intervention, and empirical evidence verification.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setIsLineageModalOpen(false)}
+                      className="p-1 rounded text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="size-5" />
+                    </button>
+                  </div>
+
+                  {/* Demo Disclaimer */}
+                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-500 flex items-center gap-2">
+                    <AlertTriangle className="size-4 shrink-0" />
+                    <span className="font-mono text-[11px]">{selectedCaseLineage.disclaimer}</span>
+                  </div>
+
+                  {/* Summary Metric Cards */}
+                  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6 font-mono text-xs text-center">
+                    <div className="p-2.5 rounded bg-background/60 border border-border">
+                      <span className="text-muted-foreground text-[9px] uppercase block">Gross Claim</span>
+                      <span className="font-bold text-foreground text-sm mt-0.5 block">
+                        ${selectedCaseLineage.summary.claimAmount.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-background/60 border border-signal-bad/30">
+                      <span className="text-signal-bad text-[9px] uppercase block">Developing Exposure</span>
+                      <span className="font-bold text-signal-bad text-sm mt-0.5 block">
+                        ${selectedCaseLineage.summary.estimatedExposure.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-background/60 border border-border">
+                      <span className="text-muted-foreground text-[9px] uppercase block">Preventable Target</span>
+                      <span className="font-bold text-foreground text-sm mt-0.5 block">
+                        ${selectedCaseLineage.summary.preventableLoss.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-background/60 border border-border">
+                      <span className="text-muted-foreground text-[9px] uppercase block">Observed Impact</span>
+                      <span className="font-bold text-foreground text-sm mt-0.5 block">
+                        ${selectedCaseLineage.summary.observedImpact.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-background/60 border border-signal-good/30">
+                      <span className="text-signal-good text-[9px] uppercase block">Validated Impact</span>
+                      <span className="font-bold text-signal-good text-sm mt-0.5 block">
+                        ${selectedCaseLineage.summary.validatedImpact.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-background/60 border border-signal-warn/30">
+                      <span className="text-signal-warn text-[9px] uppercase block">Unverified Gap</span>
+                      <span className="font-bold text-signal-warn text-sm mt-0.5 block">
+                        ${selectedCaseLineage.summary.unverifiedGap.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 7-Stage Flow Cards */}
+                  <div className="space-y-3">
+                    <span className="label-eyebrow text-muted-foreground font-mono">
+                      The 7-Stage Calculation Chain
+                    </span>
+                    <div className="space-y-2.5">
+                      {selectedCaseLineage.nodes.map((node, i) => (
+                        <div
+                          key={i}
+                          className="p-3.5 rounded-lg border border-border bg-background/50 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-start gap-3">
+                            <span className="size-6 rounded-full bg-accent/20 text-accent font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                              {i + 1}
+                            </span>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-[10px] text-muted-foreground uppercase">
+                                  {node.stage}
+                                </span>
+                                <span className="font-bold text-foreground text-xs">{node.name}</span>
+                              </div>
+                              <p className="text-muted-foreground text-xs leading-relaxed">{node.details}</p>
+                              {node.evidence && (
+                                <p className="text-[11px] font-mono text-accent/90">
+                                  Evidence: {node.evidence}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="sm:text-right shrink-0 font-mono space-y-1">
+                            <span className="font-bold text-foreground text-sm block">{node.value}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase inline-block ${
+                                node.status === "VALIDATED"
+                                  ? "bg-signal-good/20 text-signal-good"
+                                  : node.status === "CONFIRMED"
+                                  ? "bg-sky-500/20 text-sky-400"
+                                  : node.status === "ESTIMATED"
+                                  ? "bg-amber-500/20 text-amber-400"
+                                  : "bg-secondary text-muted-foreground"
+                              }`}
+                            >
+                              {node.status}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
+                    <a
+                      href="/decision-intelligence?tab=ledger"
+                      className="text-accent hover:underline font-medium inline-flex items-center gap-1 font-mono"
+                    >
+                      <ExternalLink className="size-3.5" />
+                      <span>Open Decision Ledger (26-Field Audit Log) &rarr;</span>
+                    </a>
+                    <button
+                      onClick={() => setIsLineageModalOpen(false)}
+                      className="px-4 py-2 rounded bg-primary text-primary-foreground font-semibold text-xs cursor-pointer hover:opacity-90"
+                    >
+                      Done
                     </button>
                   </div>
                 </div>

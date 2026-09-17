@@ -7,6 +7,8 @@ import { ReadinessGate } from "@/components/readiness-gate";
 import { OperationalAttentionQueue } from "@/components/operational-attention-queue";
 import { CommercialProductJourney } from "@/components/commercial-product-journey";
 import { EvidenceTraceabilityModal } from "@/components/evidence-traceability-modal";
+import { MetricLineageModal } from "@/components/metric-lineage-modal";
+import { getMetricLineage, type MetricLineageReport } from "@/lib/lineage/engine";
 import {
   getDbState,
   updateCompany,
@@ -85,6 +87,8 @@ export function Dashboard() {
   const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
   const [selectedTrace, setSelectedTrace] = useState<ScoreEvidenceTrace | null>(null);
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
+  const [selectedMetricLineage, setSelectedMetricLineage] = useState<MetricLineageReport | null>(null);
+  const [isMetricLineageModalOpen, setIsMetricLineageModalOpen] = useState(false);
 
   // Form states for company editing
   const [companyName, setCompanyName] = useState("");
@@ -151,6 +155,13 @@ export function Dashboard() {
     const trace = explainScoreTrace(metricKey, dbState);
     setSelectedTrace(trace);
     setIsTraceModalOpen(true);
+  };
+
+  const handleOpenLineage = (metricKey: string, customScope?: string) => {
+    if (!dbState) return;
+    const report = getMetricLineage(metricKey, dbState, customScope);
+    setSelectedMetricLineage(report);
+    setIsMetricLineageModalOpen(true);
   };
 
   if (isLoading || !dbState) {
@@ -450,9 +461,19 @@ export function Dashboard() {
                     <DollarSign className="size-4" />
                     <span>Financial Exposure &amp; Friction Recovery</span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Quantified annual operating loss caused by unowned steps and duplicate approvals.
-                  </p>
+                  <div className="flex items-center justify-between mt-1">
+                    <p className="text-xs text-muted-foreground">
+                      Quantified annual operating loss caused by unowned steps and duplicate approvals.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenLineage("friction_annual_cost")}
+                      className="shrink-0 ml-2 inline-flex items-center gap-1 text-[11px] font-mono text-accent hover:underline cursor-pointer border border-accent/30 px-2 py-0.5 rounded bg-accent/10"
+                    >
+                      <Layers className="size-3" />
+                      <span>Trace Lineage</span>
+                    </button>
+                  </div>
 
                   <div className="py-5 flex flex-col items-center border-b border-border">
                     <span className="text-4xl font-bold font-mono text-signal-good tracking-tight">
@@ -1547,6 +1568,12 @@ export function Dashboard() {
         isOpen={isTraceModalOpen}
         onClose={() => setIsTraceModalOpen(false)}
         trace={selectedTrace}
+      />
+
+      <MetricLineageModal
+        isOpen={isMetricLineageModalOpen}
+        onClose={() => setIsMetricLineageModalOpen(false)}
+        report={selectedMetricLineage}
       />
     </AppShell>
   );

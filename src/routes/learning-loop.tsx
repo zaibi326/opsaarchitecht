@@ -52,7 +52,11 @@ export function LearningLoopPage() {
   const liveTenantLearnings: LearningLoopItem[] = useMemo(() => {
     const findings = dbState?.operational_findings || [];
     return findings
-      .filter((f: any) => f.learningGenerated || f.actualOutcome || f.status === "LEARNED" || f.validationStatus === "VALIDATED")
+      .filter(
+        (f: any) =>
+          (f.validationStatus === "VALIDATED" || f.status === "LEARNED") &&
+          Boolean(f.learningGenerated || f.actualOutcome)
+      )
       .map((f: any) => ({
         id: `tenant-${f.id}`,
         decisionContext: f.process,
