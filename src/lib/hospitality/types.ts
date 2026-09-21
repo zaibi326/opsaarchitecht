@@ -782,7 +782,12 @@ export interface DigitalRubberStampingAudit {
     | "SUSPICIOUS_TIMESTAMP_INCONSISTENT"
     | "ROOM_MISMATCH"
     | "RECYCLED_EVIDENCE"
-    | "UNLINKED_MAINTENANCE_RECORD";
+    | "UNLINKED_MAINTENANCE_RECORD"
+    | "VERIFIED"
+    | "PREDATED"
+    | "RECYCLED_HASH"
+    | "TIMESTAMP_INCONSISTENT"
+    | "INVALID";
   roomReleaseGatePassed?: boolean;
   roomReleaseGateBlockReason?: string;
   operationalState?: OperationalGovernanceState;
@@ -976,7 +981,6 @@ export interface StressTestScenario {
   guestLtvTier?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD" | string | null;
   guestLoyaltySpend?: number;
   corporateAccountContext?: string;
-  dutyManagerNotes?: string;
   // Case K (Digital Rubber-Stamping Risk) fields
   roomInitialStatus?: "OUT_OF_ORDER" | "OUT_OF_SERVICE";
   digitalEngineeringSignoff?: boolean;
@@ -992,7 +996,6 @@ export interface StressTestScenario {
   frontDeskOverrideAttempted?: boolean;
   engineeringSignoffEngineerName?: string;
   // Case K Aliases
-  roomNumber?: string;
   workOrderNumber?: string;
   hvacRefrigerantHazard?: boolean;
   digitalSignOffPresent?: boolean;
