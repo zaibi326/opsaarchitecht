@@ -866,14 +866,13 @@ export interface HighVolumeHumanGateAudit {
   operationalState?: OperationalGovernanceState;
   motto?: string;
   ruleCodified?: string;
-  resolvedCount: number;
-  currentAuthorityRole: string;
-  nextAuthorizedAuthority: string;
-  containmentState: string;
-  operationalState: OperationalGovernanceState;
-  visualMotto: string; // "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue."
-  responsibleRole: string;
-  accountableRole: string;
+  resolvedCount?: number;
+  currentAuthorityRole?: string;
+  nextAuthorizedAuthority?: string;
+  containmentState?: string;
+  visualMotto?: string; // "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue."
+  responsibleRole?: string;
+  accountableRole?: string;
 }
 
 export interface GovernanceFlowRecord {
