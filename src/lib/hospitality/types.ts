@@ -93,7 +93,8 @@ export interface DecisionTraceStep {
     | "TIMEOUT"
     | "ESCALATION"
     | "AUTHORIZED_DECISION"
-    | "CHECKLIST";
+    | "CHECKLIST"
+    | "CROSS_DEPARTMENT";
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
