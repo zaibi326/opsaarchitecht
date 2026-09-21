@@ -857,13 +857,13 @@ export interface HighVolumeHumanGateAudit {
   bottleneckDetected?: boolean;
   timeoutTriggered?: boolean;
   escalationRole?: string;
-  queuePrioritySummary?: {
+  queuePrioritySummary: {
     critical: number;
     high: number;
     medium: number;
     low: number;
   };
-  operationalState?: OperationalGovernanceState;
+  operationalState: OperationalGovernanceState;
   motto?: string;
   ruleCodified?: string;
   resolvedCount?: number;

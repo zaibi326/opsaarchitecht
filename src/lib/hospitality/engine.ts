@@ -1,5 +1,10 @@
 import type {
   DecisionStatus,
+  DecisionQueueItem,
+  DecisionTraceStep,
+  HighVolumeHumanGateAudit,
+  OperationalGovernanceState,
+  QueuePriority,
   DemandInterpretation,
   FailureModeCode,
   FailureModeRecord,
@@ -5070,7 +5075,7 @@ export function evaluateDigitalRubberStampingRisk(
   const physicalInspected = scenario.physicalSafetyInspectionConducted ?? scenario.physicalChecklistCompleted ?? false;
   const checklistDone = scenario.checklistCompleted ?? scenario.physicalChecklistCompleted ?? physicalInspected;
   const photoUploaded = scenario.auditEvidencePhotoUploaded ?? scenario.photoEvidenceAttached ?? physicalInspected;
-  const crossDeptVerified = scenario.crossDepartmentSignOff ?? (scenario.crossDepartmentVerifiedBy != null) ?? false;
+  const crossDeptVerified = scenario.crossDepartmentSignOff ?? (scenario.crossDepartmentVerifiedBy != null);
   const crossDeptRole = scenario.crossDepartmentVerifyingRole || (scenario.digitalSignOffRole ? "Executive Housekeeper" : "Executive Housekeeper & Floor Lead");
   const crossDeptBy = scenario.crossDepartmentVerifiedBy || scenario.safetyInspectorName || (crossDeptVerified ? "M. Thorne (Executive Housekeeper)" : undefined);
   const frontDeskOverride = scenario.frontDeskBypassAttempted ?? scenario.frontDeskOverrideAttempted ?? false;
