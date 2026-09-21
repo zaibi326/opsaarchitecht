@@ -4,7 +4,8 @@ export type DecisionStatus =
   | "RECOMMEND"
   | "ESCALATE"
   | "HUMAN_OVERRIDE_REQUIRED"
-  | "ABSTAIN";
+  | "ABSTAIN"
+  | "PENDING";
 
 export type DemandInterpretation =
   | "NO_DEMAND"
@@ -91,7 +92,8 @@ export interface DecisionTraceStep {
     | "RESPONSE_TIMER"
     | "TIMEOUT"
     | "ESCALATION"
-    | "AUTHORIZED_DECISION";
+    | "AUTHORIZED_DECISION"
+    | "CHECKLIST";
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
@@ -820,9 +822,9 @@ export interface DecisionQueueItem {
   guestImpactScore?: number;
   safetyRiskScore?: number;
   interventionWindowMinutes: number;
-  responseWindowMinutes?: number;
+  responseWindowMinutes: number;
   elapsedMinutes?: number;
-  elapsedTimeMinutes?: number;
+  elapsedTimeMinutes: number;
   timeRemainingMinutes?: number;
   isOverdue?: boolean;
   assignedRole: string;
