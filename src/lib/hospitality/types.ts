@@ -85,7 +85,13 @@ export interface DecisionTraceStep {
     | "LEARNING"
     | "RISK_VARIANCE"
     | "CONTAINMENT"
-    | "HUMAN_ACTION";
+    | "HUMAN_ACTION"
+    | "DECISION_REQUIRED"
+    | "HUMAN_GATE"
+    | "RESPONSE_TIMER"
+    | "TIMEOUT"
+    | "ESCALATION"
+    | "AUTHORIZED_DECISION";
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
@@ -799,40 +805,67 @@ export type QueuePriority = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 export interface DecisionQueueItem {
   id: string;
   exceptionType: string;
+  timestamp?: string;
+  category?: string;
+  description?: string;
   guestName?: string;
+  guestTier?: string;
   guestLtvTier?: string;
   roomNumber?: string;
-  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   priority: QueuePriority;
   financialExposure: number;
-  guestImpactScore: number;
-  safetyRiskScore: number;
+  guestWaitTimeMinutes?: number;
+  safetyRisk?: string;
+  guestImpactScore?: number;
+  safetyRiskScore?: number;
   interventionWindowMinutes: number;
-  elapsedMinutes: number;
-  timeRemainingMinutes: number;
-  isOverdue: boolean;
+  responseWindowMinutes?: number;
+  elapsedMinutes?: number;
+  elapsedTimeMinutes?: number;
+  timeRemainingMinutes?: number;
+  isOverdue?: boolean;
   assignedRole: string;
   escalatedToRole?: string;
-  escalationLevel: number;
-  decisionState: OperationalGovernanceState;
+  escalationLevel?: number;
+  decisionState?: OperationalGovernanceState;
+  operationalState?: OperationalGovernanceState;
   decisionStatus: DecisionStatus;
-  dmResponded: boolean;
+  resolution?: string;
+  queuePosition?: number;
+  dmResponded?: boolean;
   dmResponseAction?: string;
   notes?: string;
 }
 
 export interface HighVolumeHumanGateAudit {
-  totalPendingExceptions: number;
-  arrivalVolumePerHour: number;
+  totalPendingExceptions?: number;
+  arrivalVolumePerHour?: number;
   dutyManagerAvailable: boolean;
   responseWindowMinutes: number;
   queue: DecisionQueueItem[];
-  criticalCount: number;
-  highCount: number;
-  mediumCount: number;
-  lowCount: number;
-  overdueCount: number;
-  escalatedCount: number;
+  criticalCount?: number;
+  highCount?: number;
+  mediumCount?: number;
+  lowCount?: number;
+  overdueCount?: number;
+  escalatedCount?: number;
+  volume?: number;
+  arrivalVelocity?: number;
+  dutyManagerCapacityPerMinute?: number;
+  elapsedMinutes?: number;
+  bottleneckDetected?: boolean;
+  timeoutTriggered?: boolean;
+  escalationRole?: string;
+  queuePrioritySummary?: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  operationalState?: OperationalGovernanceState;
+  motto?: string;
+  ruleCodified?: string;
   resolvedCount: number;
   currentAuthorityRole: string;
   nextAuthorizedAuthority: string;
@@ -1148,6 +1181,7 @@ export interface StressTestResult {
   rubberStampingAudit?: DigitalRubberStampingAudit;
   highVolumeGateAudit?: HighVolumeHumanGateAudit;
   highVolumeAudit?: HighVolumeHumanGateAudit;
+  highVolumeHumanGateAudit?: HighVolumeHumanGateAudit;
   operationalState?: OperationalGovernanceState;
   containmentState?:
     | "DISTRIBUTION HARD STOP"
