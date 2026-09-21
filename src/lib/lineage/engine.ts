@@ -3,7 +3,8 @@
 // Strictly displays "Evidence unavailable" or "Estimate only" when empirical proof is lacking.
 
 import { computeEnterpriseFinancials, FINANCIAL_CONSTANTS } from "../financial/engine";
-import { computeMetrics, band } from "../scoring";
+import { computeMetrics } from "../scoring";
+import { band } from "../ops-data";
 import { getRevenueCycleExposureSummary, resolveCaseFinancials } from "../healthcare/engine";
 import { SAMPLE_PATIENT_TO_CASH_CASES } from "../healthcare/cases";
 
@@ -25,10 +26,12 @@ export interface MetricLineageTrace {
   evaluatedAt: string;
 }
 
+export type MetricLineageReport = MetricLineageTrace;
+
 /**
  * Traces the complete data and calculation lineage for any executive metric.
  */
-export function getMetricLineage(metricKey: string, dbState: any): MetricLineageTrace {
+export function getMetricLineage(metricKey: string, dbState: any, customScope?: any): MetricLineageTrace {
   const evaluatedAt = new Date().toISOString();
   const normalizedKey = (metricKey || "").toLowerCase().replace(/[-_]/g, "");
 

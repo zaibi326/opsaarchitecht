@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { DecisionLedgerView } from "@/components/decision-ledger-view";
+import { SAMPLE_DECISION_LEDGER_ENTRIES } from "@/lib/decision-intelligence/ledger";
 import {
   DEFAULT_DECISION_OBJECTS,
   DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT,
@@ -825,7 +826,7 @@ function DecisionIntelligencePage() {
         {/* TAB 6: 26-Field Decision Ledger & Audit Reconstruction */}
         {activeTab === "decision-ledger" && (
           <div className="space-y-6">
-            <DecisionLedgerView />
+            <DecisionLedgerView entries={SAMPLE_DECISION_LEDGER_ENTRIES} />
           </div>
         )}
       </div>

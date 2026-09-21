@@ -20,10 +20,12 @@ import {
 interface MetricLineageModalProps {
   isOpen: boolean;
   onClose: () => void;
-  lineage: MetricLineageTrace | null;
+  lineage?: MetricLineageTrace | null;
+  report?: MetricLineageTrace | null;
 }
 
-export function MetricLineageModal({ isOpen, onClose, lineage }: MetricLineageModalProps) {
+export function MetricLineageModal({ isOpen, onClose, lineage: propLineage, report }: MetricLineageModalProps) {
+  const lineage = propLineage || report;
   if (!lineage) return null;
 
   const isVerified = lineage.evidenceStatus === "VERIFIED";

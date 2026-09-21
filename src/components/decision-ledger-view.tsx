@@ -3,6 +3,7 @@ import {
   DecisionLedgerEntry,
   reconstructDecision,
   DecisionValidationStatus,
+  SAMPLE_DECISION_LEDGER_ENTRIES,
 } from "@/lib/decision-intelligence/ledger";
 import {
   ShieldCheck,
@@ -25,21 +26,22 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 interface DecisionLedgerViewProps {
-  entries: DecisionLedgerEntry[];
+  entries?: DecisionLedgerEntry[];
   activeDomain?: string;
   onSelectEntry?: (entry: DecisionLedgerEntry) => void;
 }
 
 export function DecisionLedgerView({
-  entries,
+  entries = SAMPLE_DECISION_LEDGER_ENTRIES,
   activeDomain = "ALL",
 }: DecisionLedgerViewProps) {
+  const safeEntries = entries && entries.length > 0 ? entries : SAMPLE_DECISION_LEDGER_ENTRIES;
   const [selectedEntry, setSelectedEntry] = useState<DecisionLedgerEntry | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<DecisionValidationStatus | "ALL">("ALL");
   const [domainFilter, setDomainFilter] = useState<string>(activeDomain);
 
-  const filteredEntries = entries.filter((e) => {
+  const filteredEntries = safeEntries.filter((e) => {
     if (domainFilter !== "ALL" && e.domain !== domainFilter) return false;
     if (statusFilter !== "ALL" && e.validationStatus !== statusFilter) return false;
     if (searchQuery.trim()) {
@@ -438,6 +440,7 @@ export function DecisionLedgerView({
                     </>
                   );
                 })()}
+              </div>
             </div>
           </DialogContent>
         </Dialog>

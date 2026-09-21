@@ -1,6 +1,7 @@
 import type { DbSchema } from "./db-postgres";
 import { band, type Band } from "./ops-data";
 import type { ScoreEvidenceTrace, ScoreEvidenceFactor } from "./findings/types";
+import { getCostOfFrictionSummary } from "./cost-of-friction/engine";
 
 export interface DecisionDriver {
   title: string;
@@ -157,6 +158,30 @@ export interface ComputedMetrics {
     overallQuality: "HIGH" | "MEDIUM" | "LOW";
     confidenceScore: number;
     measuredRatioPercent: number;
+  };
+  // Direct Operational & Reporting Properties
+  ownershipPercentage: number;
+  unownedCount: number;
+  activeBottlenecks: Array<{
+    id: string;
+    title: string;
+    category: string;
+    impact: string;
+    priority: "Critical" | "High" | "Medium";
+    rootCause: string;
+    recommendation: string;
+    resolved: boolean;
+  }>;
+  dataBottlenecks: number;
+  docScore: number;
+  completedDiagnostics: number;
+  totalDiagnostics: number;
+  frictionSummary: {
+    averageFrictionScore: number;
+    totalEstimatedAnnualFriction: number;
+    breakdown?: any[];
+    currencySymbol?: string;
+    confidenceScore?: number;
   };
 }
 
@@ -894,6 +919,12 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
     measuredRatioPercent: 72,
   };
 
+  const costSummary = getCostOfFrictionSummary(undefined, dbState);
+  const frictionSummary = {
+    ...costSummary,
+    averageFrictionScore: Math.max(15, Math.round(100 - workflowScore)),
+  };
+
   return {
     healthScore,
     ownershipScore,
@@ -917,6 +948,15 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
     operatingModelHealth,
     executiveAttentionQueue,
     evidenceQuality,
+    // Direct operational & reporting access properties
+    ownershipPercentage,
+    unownedCount,
+    activeBottlenecks: activeCustomBottlenecks,
+    dataBottlenecks,
+    docScore,
+    completedDiagnostics,
+    totalDiagnostics,
+    frictionSummary,
   };
 }
 

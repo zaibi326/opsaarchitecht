@@ -209,7 +209,7 @@ function HealthcarePage() {
     } else {
       setFeedbackBanner({
         message: result.rejectionReason || "Intervention blocked: governance permission evaluation requirements not yet met.",
-        type: "error",
+        type: "warn",
       });
       setTimeout(() => setFeedbackBanner(null), 7000);
     }

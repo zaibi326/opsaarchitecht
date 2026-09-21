@@ -8,7 +8,7 @@ import { OperationalAttentionQueue } from "@/components/operational-attention-qu
 import { CommercialProductJourney } from "@/components/commercial-product-journey";
 import { EvidenceTraceabilityModal } from "@/components/evidence-traceability-modal";
 import { MetricLineageModal } from "@/components/metric-lineage-modal";
-import { getMetricLineage, type MetricLineageReport } from "@/lib/lineage/engine";
+import { getMetricLineage, type MetricLineageTrace } from "@/lib/lineage/engine";
 import {
   getDbState,
   updateCompany,
@@ -87,7 +87,7 @@ export function Dashboard() {
   const [activeRole, setActiveRole] = useState<RoleKey>("CEO");
   const [selectedTrace, setSelectedTrace] = useState<ScoreEvidenceTrace | null>(null);
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
-  const [selectedMetricLineage, setSelectedMetricLineage] = useState<MetricLineageReport | null>(null);
+  const [selectedMetricLineage, setSelectedMetricLineage] = useState<MetricLineageTrace | null>(null);
   const [isMetricLineageModalOpen, setIsMetricLineageModalOpen] = useState(false);
 
   // Form states for company editing
@@ -1719,7 +1719,7 @@ export function Dashboard() {
       <MetricLineageModal
         isOpen={isMetricLineageModalOpen}
         onClose={() => setIsMetricLineageModalOpen(false)}
-        report={selectedMetricLineage}
+        lineage={selectedMetricLineage}
       />
     </AppShell>
   );
