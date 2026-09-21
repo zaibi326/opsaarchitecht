@@ -94,7 +94,8 @@ export interface DecisionTraceStep {
     | "ESCALATION"
     | "AUTHORIZED_DECISION"
     | "CHECKLIST"
-    | "CROSS_DEPARTMENT";
+    | "CROSS_DEPARTMENT"
+    | (string & {});
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
