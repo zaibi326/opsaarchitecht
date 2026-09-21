@@ -68,12 +68,28 @@ export function createAuditEntry(
 }
 
 export function synthesizeOperationalFindings(
-  organizationId: string,
-  bottlenecks: any[] = [],
-  ownership: any[] = [],
-  diagnostics: any[] = [],
-  interventions: any[] = [],
+  orgIdOrDbState: any,
+  bottlenecksParam: any[] = [],
+  ownershipParam: any[] = [],
+  diagnosticsParam: any[] = [],
+  interventionsParam: any[] = [],
 ): OperationalFinding[] {
+  let organizationId = "default-org";
+  let bottlenecks = bottlenecksParam;
+  let ownership = ownershipParam;
+  let diagnostics = diagnosticsParam;
+  let interventions = interventionsParam;
+
+  if (typeof orgIdOrDbState === "object" && orgIdOrDbState !== null) {
+    organizationId = orgIdOrDbState.organizationId || orgIdOrDbState.company?.name || "default-org";
+    bottlenecks = orgIdOrDbState.bottlenecks || bottlenecks;
+    ownership = orgIdOrDbState.ownership || ownership;
+    diagnostics = orgIdOrDbState.diagnostics || diagnostics;
+    interventions = orgIdOrDbState.interventions || interventions;
+  } else if (typeof orgIdOrDbState === "string") {
+    organizationId = orgIdOrDbState;
+  }
+
   const findings: OperationalFinding[] = [];
   const nowStr = new Date().toISOString();
 
@@ -92,8 +108,10 @@ export function synthesizeOperationalFindings(
 
     findings.push({
       id: `FIND-BOT-${idx + 1}`,
+      title: b.title,
       organizationId,
       sourceEvidence: `Diagnostic Bottleneck detected: "${b.title}". Root cause: ${b.rootCause || "Operational execution friction"}. Impact rating: ${b.impact}. Priority: ${b.priority}.`,
+      source: `Bottleneck Diagnostic Engine (ID: ${b.id || idx + 1})`,
       operatingContext,
       process: b.title.split(" - ")[0] || "Operations",
       signal: `Recurring Bottleneck [${b.priority}]: ${b.title}`,
@@ -106,6 +124,8 @@ export function synthesizeOperationalFindings(
       requiredAction: b.recommendation || `Implement structured triage, assign execution lead, and clear ${b.title}.`,
       status: b.resolved ? "VALIDATED" : isCritical ? "DECISION_REQUIRED" : "ACTION_IN_PROGRESS",
       dueDate: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString().split("T")[0],
+      layer: "Layer 1 — Process Reality",
+      readinessImpact: isCritical ? "BLOCKER" : "HIGH",
       escalationState: {
         isEscalated: isCritical,
         escalatedToRole: isCritical ? "COO / Board Ops Committee" : undefined,
@@ -146,8 +166,10 @@ export function synthesizeOperationalFindings(
 
       findings.push({
         id: `FIND-OWN-${idx + 1}`,
+        title: `RACI Ownership & Decision Right Gap: ${o.step}`,
         organizationId,
         sourceEvidence: `RACI Matrix Audit on "${o.step}": Issue flagged as "${o.issue || 'Missing Accountable Owner'}". Accountable: ${o.accountable || o.decisionOwner || 'None'}, Responsible: ${o.responsible || o.processOwner || 'None'}.`,
+        source: `Organizational RACI Governance Engine (${o.step})`,
         operatingContext,
         process: o.step,
         signal: `Governance Risk: ${o.issue || "Unassigned Authority"} on ${o.step}`,
@@ -160,6 +182,8 @@ export function synthesizeOperationalFindings(
         requiredAction: `Formalize single accountable decision owner for "${o.step}" and eliminate split approval loops.`,
         status: "DECISION_REQUIRED",
         dueDate: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().split("T")[0],
+        layer: "Layer 2 — Decision & Governance",
+        readinessImpact: "BLOCKER",
         escalationState: {
           isEscalated: false,
           escalatedToRole: "VP Operations",
@@ -189,8 +213,10 @@ export function synthesizeOperationalFindings(
   if (findings.length === 0) {
     findings.push({
       id: "FIND-GOV-1",
+      title: "Establish Single-Threaded RACI Accountability and SLA Boundaries",
       organizationId,
       sourceEvidence: "Organizational readiness assessment indicates undocumented decision boundaries and missing SLA governance.",
+      source: "Baseline Readiness Audit",
       operatingContext,
       process: "Core Operational Governance",
       signal: "Initial Operational Baseline Audit",
@@ -203,6 +229,8 @@ export function synthesizeOperationalFindings(
       requiredAction: "Review initial diagnostic outputs, designate accountable process leads, and codify 60-day review cycle.",
       status: "OPEN",
       dueDate: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().split("T")[0],
+      layer: "Layer 2 — Decision & Governance",
+      readinessImpact: "HIGH",
       escalationState: {
         isEscalated: false,
         escalatedToRole: "CEO",

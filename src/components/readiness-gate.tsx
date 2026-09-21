@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getDbState } from "@/lib/api";
 import { computeMetrics } from "@/lib/scoring";
 import { READINESS_THRESHOLD } from "@/lib/ops-data";
+import { Why75Modal } from "@/components/why-75-modal";
 import {
   Sparkles,
   ArrowRight,
@@ -170,6 +171,7 @@ export function ReadinessGate({
   message?: string;
   children?: ReactNode;
 }) {
+  const [isWhy75Open, setIsWhy75Open] = useState(false);
   const { data: dbState, isLoading } = useQuery({
     queryKey: ["dbState"],
     queryFn: () => getDbState(),
@@ -197,150 +199,195 @@ export function ReadinessGate({
       return <>{children}</>;
     }
     return (
-      <div className="panel p-8 bg-card border border-signal-warn/30 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Lock className="size-5 text-signal-warn" />
-            <span className="label-eyebrow text-signal-warn">Readiness Gate Enforced</span>
+      <>
+        <div className="panel p-8 bg-card border border-signal-warn/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Lock className="size-5 text-signal-warn" />
+              <span className="label-eyebrow text-signal-warn">Readiness Gate Enforced</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsWhy75Open(true)}
+                className="px-2.5 py-1 rounded text-xs font-mono font-bold uppercase bg-accent/15 text-accent border border-accent/30 hover:bg-accent/25 transition-colors cursor-pointer flex items-center gap-1"
+              >
+                <HelpCircle className="size-3.5" /> Why 75?
+              </button>
+              <span className={`px-3 py-1 rounded text-xs font-mono font-bold uppercase border ${explanation.badgeBg}`}>
+                {explanation.verdict}
+              </span>
+            </div>
           </div>
-          <span className={`px-3 py-1 rounded text-xs font-mono font-bold uppercase border ${explanation.badgeBg}`}>
-            {explanation.verdict}
-          </span>
-        </div>
 
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
-          {explanation.headline}
-        </h2>
-        <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
-          {message ?? explanation.rationale}
-        </p>
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            {explanation.headline}
+          </h2>
+          <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+            {message ?? explanation.rationale}
+          </p>
 
-        {blockers.length > 0 && (
-          <div className="pt-2">
-            <span className="label-eyebrow text-signal-warn mb-2 block">Active Gating Blockers ({blockers.length})</span>
-            <ul className="grid gap-2 md:grid-cols-2">
-              {blockers.map((b) => (
-                <li key={b} className="flex items-start gap-2.5 text-xs text-muted-foreground">
-                  <span className="mt-1.5 inline-block size-1.5 shrink-0 bg-signal-warn rounded-full" />
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
+          {blockers.length > 0 && (
+            <div className="pt-2">
+              <span className="label-eyebrow text-signal-warn mb-2 block">Active Gating Blockers ({blockers.length})</span>
+              <ul className="grid gap-2 md:grid-cols-2">
+                {blockers.map((b) => (
+                  <li key={b} className="flex items-start gap-2.5 text-xs text-muted-foreground">
+                    <span className="mt-1.5 inline-block size-1.5 shrink-0 bg-signal-warn rounded-full" />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-4 pt-4 border-t border-border flex flex-wrap gap-3">
+            <Link
+              to="/recommendations"
+              className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>Resolve Remediation Items</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
+            <Link
+              to="/readiness"
+              className="border border-border text-foreground text-xs font-medium px-4 py-2 rounded hover:bg-secondary transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>Open What-If Simulator</span>
+              <TrendingUp className="size-3.5" />
+            </Link>
           </div>
-        )}
-
-        <div className="mt-4 pt-4 border-t border-border flex flex-wrap gap-3">
-          <Link
-            to="/recommendations"
-            className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>Resolve Remediation Items</span>
-            <ArrowRight className="size-3.5" />
-          </Link>
-          <Link
-            to="/readiness"
-            className="border border-border text-foreground text-xs font-medium px-4 py-2 rounded hover:bg-secondary transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>Open What-If Simulator</span>
-            <TrendingUp className="size-3.5" />
-          </Link>
         </div>
-      </div>
+        <Why75Modal
+          isOpen={isWhy75Open}
+          onClose={() => setIsWhy75Open(false)}
+          dbState={dbState}
+        />
+      </>
     );
   }
 
   return (
-    <div className={`panel relative overflow-hidden ${compact ? "p-6" : "p-8 md:p-10"} bg-card border border-border`}>
-      <div className="flex flex-wrap items-start justify-between gap-6 relative z-10">
-        <div className="max-w-3xl">
-          <div className="flex items-center gap-2">
-            <span className="label-eyebrow">Enterprise Automation Gate</span>
-            <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${explanation.badgeBg}`}>
-              {explanation.verdict}
-            </span>
-          </div>
-
-          <div className="mt-3 flex items-center gap-3">
-            <span className={`inline-block size-3 rounded-full animate-pulse ${explanation.statusDot}`} />
-            <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
-              {explanation.headline}
-            </h2>
-          </div>
-
-          <p className="mt-3 text-xs md:text-sm leading-relaxed text-muted-foreground">
-            {explanation.rationale}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-4 bg-secondary/30 border border-border p-4 rounded text-right shrink-0">
-          <div>
-            <span className="label-eyebrow text-[10px]">Readiness Index</span>
-            <div className={`font-mono text-4xl font-bold tracking-tight ${explanation.colorClass}`}>
-              {readinessScore}
+    <>
+      <div className={`panel relative overflow-hidden ${compact ? "p-6" : "p-8 md:p-10"} bg-card border border-border`}>
+        <div className="flex flex-wrap items-start justify-between gap-6 relative z-10">
+          <div className="max-w-3xl">
+            <div className="flex items-center gap-2">
+              <span className="label-eyebrow">Enterprise Automation Gate</span>
+              <button
+                type="button"
+                onClick={() => setIsWhy75Open(true)}
+                className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-accent/15 text-accent border border-accent/30 hover:bg-accent/25 transition-colors cursor-pointer flex items-center gap-1"
+              >
+                <HelpCircle className="size-3" /> Why 75?
+              </button>
+              <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${explanation.badgeBg}`}>
+                {explanation.verdict}
+              </span>
             </div>
-            <div className="font-mono text-[9px] text-muted-foreground mt-0.5">
-              Target Threshold: {READINESS_THRESHOLD}/100
+
+            <div className="mt-3 flex items-center gap-3">
+              <span className={`inline-block size-3 rounded-full animate-pulse ${explanation.statusDot}`} />
+              <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
+                {explanation.headline}
+              </h2>
             </div>
+
+            <p className="mt-3 text-xs md:text-sm leading-relaxed text-muted-foreground">
+              {explanation.rationale}
+            </p>
           </div>
-        </div>
-      </div>
 
-      <div className="mt-6 h-1.5 w-full bg-secondary rounded-full overflow-hidden relative z-10">
-        <div
-          className={`h-full transition-all duration-500 ${explanation.statusDot}`}
-          style={{ width: `${Math.min(100, (readinessScore / READINESS_THRESHOLD) * 100)}%` }}
-        />
-      </div>
-
-      {/* 9-Factor Diagnostic Gating Breakdown */}
-      <div className="mt-6 border-t border-border pt-5 relative z-10 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="label-eyebrow text-muted-foreground">9-Factor Gate Evaluation Matrix</span>
-          <span className="text-[10px] font-mono text-muted-foreground">Why was this verdict reached?</span>
-        </div>
-
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          {explanation.gatingFactors.map((gf, idx) => (
-            <div
-              key={idx}
-              className="p-3 rounded bg-background/50 border border-border text-xs space-y-1"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-foreground">{gf.factor}</span>
-                <span
-                  className={`font-mono text-[9px] font-bold px-1.5 py-0.2 rounded uppercase ${
-                    gf.status === "PASS"
-                      ? "bg-signal-good/15 text-signal-good"
-                      : gf.status === "WARN"
-                      ? "bg-signal-warn/15 text-signal-warn"
-                      : "bg-signal-bad/15 text-signal-bad"
-                  }`}
-                >
-                  {gf.status}
-                </span>
+          <div className="flex items-center gap-4 bg-secondary/30 border border-border p-4 rounded text-right shrink-0">
+            <div>
+              <span className="label-eyebrow text-[10px]">Readiness Index</span>
+              <div className={`font-mono text-4xl font-bold tracking-tight ${explanation.colorClass}`}>
+                {readinessScore}
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">{gf.detail}</p>
+              <div className="font-mono text-[9px] text-muted-foreground mt-0.5">
+                Target Threshold: {READINESS_THRESHOLD}/100
+              </div>
             </div>
-          ))}
+          </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-border/70 flex flex-wrap gap-3">
-          <Link
-            to="/readiness"
-            className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>Open What-If Simulator</span>
-            <TrendingUp className="size-3.5" />
-          </Link>
-          <Link
-            to="/governance"
-            className="border border-border text-xs font-medium px-4 py-2 rounded hover:bg-secondary transition-colors text-foreground flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>Review Decision Governance Gate</span>
-            <ArrowRight className="size-3.5" />
-          </Link>
+        <div className="mt-6 h-1.5 w-full bg-secondary rounded-full overflow-hidden relative z-10">
+          <div
+            className={`h-full transition-all duration-500 ${explanation.statusDot}`}
+            style={{ width: `${Math.min(100, (readinessScore / READINESS_THRESHOLD) * 100)}%` }}
+          />
+        </div>
+
+        {/* 9-Factor Diagnostic Gating Breakdown */}
+        <div className="mt-6 border-t border-border pt-5 relative z-10 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="label-eyebrow text-muted-foreground">9-Factor Gate Evaluation Matrix</span>
+            <button
+              type="button"
+              onClick={() => setIsWhy75Open(true)}
+              className="text-[11px] font-mono text-primary hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>Methodology: Why 75? &rarr;</span>
+            </button>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {explanation.gatingFactors.map((gf, idx) => (
+              <div
+                key={idx}
+                className="p-3 rounded bg-background/50 border border-border text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-foreground">{gf.factor}</span>
+                  <span
+                    className={`font-mono text-[9px] font-bold px-1.5 py-0.2 rounded uppercase ${
+                      gf.status === "PASS"
+                        ? "bg-signal-good/15 text-signal-good"
+                        : gf.status === "WARN"
+                        ? "bg-signal-warn/15 text-signal-warn"
+                        : "bg-signal-bad/15 text-signal-bad"
+                    }`}
+                  >
+                    {gf.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-snug">{gf.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-border/70 flex flex-wrap gap-3">
+            <Link
+              to="/readiness"
+              className="bg-primary text-primary-foreground text-xs font-semibold px-4 py-2 rounded hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>Open What-If Simulator</span>
+              <TrendingUp className="size-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsWhy75Open(true)}
+              className="border border-border text-xs font-medium px-4 py-2 rounded hover:bg-secondary transition-colors text-foreground flex items-center gap-1.5 cursor-pointer"
+            >
+              <HelpCircle className="size-3.5 text-accent" />
+              <span>OpsArchitect 75 Gate Methodology</span>
+            </button>
+            <Link
+              to="/governance"
+              className="border border-border text-xs font-medium px-4 py-2 rounded hover:bg-secondary transition-colors text-foreground flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>Review Decision Governance Gate</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
         </div>
       </div>
-    </div>
+
+      <Why75Modal
+        isOpen={isWhy75Open}
+        onClose={() => setIsWhy75Open(false)}
+        dbState={dbState}
+      />
+    </>
   );
 }

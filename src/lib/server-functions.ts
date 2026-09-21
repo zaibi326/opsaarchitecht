@@ -1623,7 +1623,12 @@ export const saveOperationalFinding = createServerFn({ method: "POST" })
       `Status: ${f.status || 'OPEN'}. Owner: ${f.owner || '—'}.`
     ));
 
-    const milestones = f.milestones && f.milestones.length > 0 ? f.milestones : createMilestonesForFinding(now);
+    const milestones =
+      f.milestones && f.milestones.length > 0
+        ? f.milestones
+        : f.followThroughMilestones && f.followThroughMilestones.length > 0
+        ? f.followThroughMilestones
+        : createMilestonesForFinding(now);
 
     const res = await query(
       `INSERT INTO operational_findings (
@@ -1649,10 +1654,10 @@ export const saveOperationalFinding = createServerFn({ method: "POST" })
         f.owner || "—",
         f.decisionOwner || "—",
         f.decisionRight || "—",
-        f.requiredAction || "",
+        f.requiredAction || f.action || "",
         f.status || "OPEN",
-        f.dueDate || "",
-        JSON.stringify(f.escalationState || { isEscalated: false }),
+        f.dueDate || f.targetResolutionDate || "",
+        JSON.stringify(f.escalationState || f.escalationGovernance || { isEscalated: false }),
         f.targetOutcome || "",
         f.actualOutcome || "",
         f.outcomeVariancePercent || 0,
@@ -1663,7 +1668,7 @@ export const saveOperationalFinding = createServerFn({ method: "POST" })
         JSON.stringify(milestones),
         f.sourceBottleneckId || null,
         f.sourceOwnershipStep || null,
-        f.costOfInactionAnnual || 0,
+        f.costOfInactionAnnual || f.financialExposure || 0,
         f.createdAt || now,
         now,
       ],

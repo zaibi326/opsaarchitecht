@@ -87,8 +87,53 @@ export function ResiliencePage() {
     const day60 = new Date(Date.now() + 60 * 86400000).toISOString().split("T")[0];
     const day90 = new Date(Date.now() + 90 * 86400000).toISOString().split("T")[0];
 
+    const milestoneList = [
+      {
+        targetDay: 0,
+        name: "Baseline",
+        dueDate: today,
+        status: "COMPLETED" as const,
+        evidenceNotes: `Initial baseline: £${item.costOfRescueAnnually.toLocaleString()}/yr rescue cost. Tribal knowledge dependency in ${item.keyRoleInvolved}.`,
+        metricSnapshot: "Baseline established",
+      },
+      {
+        targetDay: 30,
+        name: "SOP & Backup Appointment",
+        dueDate: day30,
+        status: "PENDING" as const,
+        evidenceNotes: `Document standard operating procedure and designate named backup role for ${item.keyRoleInvolved}.`,
+        metricSnapshot: "Leading indicators underway",
+      },
+      {
+        targetDay: 60,
+        name: "Outcome Validation",
+        dueDate: day60,
+        status: "PENDING" as const,
+        evidenceNotes: `Verify process execution without heroics intervention; audit handoff latency.`,
+        metricSnapshot: "Lagging indicator audit",
+      },
+      {
+        targetDay: 90,
+        name: "Learning / Reassessment",
+        dueDate: day90,
+        status: "PENDING" as const,
+        evidenceNotes: "Institutionalize learning into permanent policy and automated system governance.",
+        metricSnapshot: "Permanent policy adjustment",
+      },
+    ];
+
+    const escalationData = {
+      isEscalated: item.severity === "CRITICAL",
+      escalationThreshold: "Critical hero dependency with single point of failure and zero documented SOP",
+      mandatoryHumanBoundary: "Manual managerial sign-off required for all handovers exceeding standard capacity",
+      unresolvedConsequence: item.riskIfPersonUnavailable,
+    };
+
     promoteMutation.mutate({
       id: `FIND-RES-${item.id}-${Date.now().toString(36)}`,
+      title: `Single-Person Dependency: ${item.title}`,
+      source: "Resilience Engine",
+      layer: "Layer 3: Resilience",
       operatingContext: "Enterprise",
       process: item.title,
       signal: `Fragility Alert: ${item.title} (${item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Rescued by People" : "Fragile Process Dependency"})`,
@@ -99,15 +144,14 @@ export function ResiliencePage() {
       owner: item.keyRoleInvolved,
       decisionOwner: item.backupRole || "Operations Director",
       decisionRight: `Formalize institutional handover and codify standard operating procedure. Sanction designated backup decision authority for ${item.backupRole || "alternate operational lead"}.`,
+      requiredAction: item.recommendedRemediation,
       action: item.recommendedRemediation,
       status: "DECISION_REQUIRED",
+      dueDate: day30,
       targetResolutionDate: day30,
-      escalationGovernance: {
-        isEscalated: item.severity === "CRITICAL",
-        escalationThreshold: "Critical hero dependency with single point of failure and zero documented SOP",
-        mandatoryHumanBoundary: "Manual managerial sign-off required for all handovers exceeding standard capacity",
-        unresolvedConsequence: item.riskIfPersonUnavailable,
-      },
+      escalationState: escalationData,
+      escalationGovernance: escalationData,
+      readinessImpact: item.severity === "CRITICAL" ? -12 : item.severity === "HIGH" ? -8 : -4,
       targetOutcome: `Eliminate personal heroics dependency; codify process in SOP with trained backup role in place within 60 days.`,
       actualOutcome: "",
       outcomeVariancePercent: 0,
@@ -122,40 +166,9 @@ export function ResiliencePage() {
           action: "Promoted to Operational Attention Queue from Fragility Audit",
         },
       ],
-      followThroughMilestones: [
-        {
-          targetDay: 0,
-          name: "Baseline",
-          dueDate: today,
-          status: "COMPLETED",
-          evidenceNotes: `Initial baseline: £${item.costOfRescueAnnually.toLocaleString()}/yr rescue cost. Tribal knowledge dependency in ${item.keyRoleInvolved}.`,
-          metricSnapshot: "Baseline established",
-        },
-        {
-          targetDay: 30,
-          name: "SOP & Backup Appointment",
-          dueDate: day30,
-          status: "PENDING",
-          evidenceNotes: `Document standard operating procedure and designate named backup role for ${item.keyRoleInvolved}.`,
-          metricSnapshot: "Leading indicators underway",
-        },
-        {
-          targetDay: 60,
-          name: "Outcome Validation",
-          dueDate: day60,
-          status: "PENDING",
-          evidenceNotes: `Verify process execution without heroics intervention; audit handoff latency.`,
-          metricSnapshot: "Lagging indicator audit",
-        },
-        {
-          targetDay: 90,
-          name: "Learning / Reassessment",
-          dueDate: day90,
-          status: "PENDING",
-          evidenceNotes: "Institutionalize learning into permanent policy and automated system governance.",
-          metricSnapshot: "Permanent policy adjustment",
-        },
-      ],
+      milestones: milestoneList,
+      followThroughMilestones: milestoneList,
+      costOfInactionAnnual: item.costOfRescueAnnually,
       financialExposure: item.costOfRescueAnnually,
     });
   };

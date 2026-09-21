@@ -54,27 +54,42 @@ export function LearningLoopPage() {
     return findings
       .filter(
         (f: any) =>
-          (f.validationStatus === "VALIDATED" || f.status === "LEARNED") &&
-          Boolean(f.learningGenerated || f.actualOutcome)
+          f.validationStatus === "VALIDATED" ||
+          f.status === "LEARNED" ||
+          f.status === "AWAITING_OUTCOME" ||
+          Boolean(f.actualOutcome || f.learningGenerated)
       )
-      .map((f: any) => ({
-        id: `tenant-${f.id}`,
-        decisionContext: f.process,
-        decisionMade: f.decisionRight || f.action,
-        authorizedActorRole: f.decisionOwner || f.owner || "Operating Lead",
-        actionTaken: f.action,
-        expectedOutcome: f.targetOutcome,
-        actualOutcome: f.actualOutcome || "Pending measurement",
-        variancePercent: f.outcomeVariancePercent || 0,
-        didExpectedOutcomeOccur: f.validationStatus === "VALIDATED" || (f.outcomeVariancePercent >= 0),
-        whatHappenedAfterDecision: f.actualOutcome || "Decision executed; outcome observation in progress.",
-        outcomeEvidence: f.sourceEvidence || "Continuous floor telemetry and operational audit trail.",
-        organisationalLearning: f.learningGenerated || `Institutional learning for ${f.process}: Validate authority alignment and monitor leading throughput.`,
-        ruleChangeRecommended: f.policyOrRuleUpdate || "Standard operating rule codified into operating procedures.",
-        workflowChangeRequired: "Workflow handoff gates adjusted to match empirical decision authority.",
-        policyUpdateStatus: (f.status === "LEARNED" ? "APPLIED" : "UNDER_REVIEW") as LearningLoopItem["policyUpdateStatus"],
-        governanceSignOffRole: f.decisionOwner || "Operations Director",
-      }));
+      .map((f: any) => {
+        const isValidated = f.validationStatus === "VALIDATED" && Boolean(f.actualOutcome);
+        return {
+          id: `tenant-${f.id}`,
+          decisionContext: f.process,
+          decisionMade: f.decisionRight || f.requiredAction || f.action,
+          authorizedActorRole: f.decisionOwner || f.owner || "Operating Lead",
+          actionTaken: f.requiredAction || f.action,
+          expectedOutcome: f.targetOutcome || "Mitigate operational exposure",
+          actualOutcome: isValidated ? f.actualOutcome : (f.actualOutcome || "Outcome pending"),
+          variancePercent: f.outcomeVariancePercent || 0,
+          didExpectedOutcomeOccur: isValidated && (f.outcomeVariancePercent >= 0),
+          whatHappenedAfterDecision: isValidated
+            ? f.actualOutcome
+            : (f.actualOutcome || "Outcome pending: post-decision operational observation in progress."),
+          outcomeEvidence: isValidated
+            ? (f.sourceEvidence || "Validated operational audit artifact.")
+            : "Insufficient outcome evidence.",
+          organisationalLearning: isValidated
+            ? (f.learningGenerated || `Institutional learning for ${f.process}: Authority alignment verified.`)
+            : "Insufficient outcome evidence.",
+          ruleChangeRecommended: isValidated
+            ? (f.policyOrRuleUpdate || "Standard operating rule codified into operating procedures.")
+            : "Rule change deferred until outcome evidence is validated.",
+          workflowChangeRequired: isValidated
+            ? "Workflow handoff gates adjusted to match empirical decision authority."
+            : "Pending outcome validation.",
+          policyUpdateStatus: (f.status === "LEARNED" ? "APPLIED" : "UNDER_REVIEW") as LearningLoopItem["policyUpdateStatus"],
+          governanceSignOffRole: f.decisionOwner || "Operations Director",
+        };
+      });
   }, [dbState?.operational_findings]);
 
   const items = useMemo(() => {

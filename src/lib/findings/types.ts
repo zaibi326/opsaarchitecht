@@ -2,12 +2,16 @@
 // Central recurring loop: Evidence -> Finding -> Owner -> Decision Right -> Action -> Outcome -> Learning
 
 export type FindingStatus =
-  | "OPEN"
+  | "NEW"
   | "ASSIGNED"
   | "DECISION_REQUIRED"
   | "ACTION_IN_PROGRESS"
-  | "OUTCOME_PENDING"
+  | "AWAITING_OUTCOME"
   | "VALIDATED"
+  | "NEEDS_REASSESSMENT"
+  | "RESOLVED"
+  | "OPEN"
+  | "OUTCOME_PENDING"
   | "LEARNED"
   | "ESCALATED"
   | "BLOCKED"
@@ -27,7 +31,8 @@ export type AttentionCategory =
   | "UNVALIDATED_OUTCOME"
   | "RECURRING_BOTTLENECK"
   | "HIGH_OPERATIONAL_RISK"
-  | "HIGH_COST_OF_INACTION";
+  | "HIGH_COST_OF_INACTION"
+  | "AUTOMATION_BLOCKED";
 
 export interface FindingAuditEntry {
   id: string;
@@ -51,8 +56,10 @@ export interface FollowThroughMilestone {
 
 export interface OperationalFinding {
   id: string; // e.g. "FIND-101"
+  title?: string;
   organizationId: string;
   sourceEvidence: string;
+  source?: string;
   operatingContext: "Core Enterprise" | "Hospitality" | "Healthcare" | "Custom Industry";
   process: string;
   signal: string;
@@ -65,6 +72,8 @@ export interface OperationalFinding {
   requiredAction: string;
   status: FindingStatus;
   dueDate: string;
+  layer?: "Layer 1 — Process Reality" | "Layer 2 — Decision & Governance" | "Layer 3 — Outcomes & Resilience";
+  readinessImpact?: "BLOCKER" | "HIGH" | "MODERATE" | "LOW";
   escalationState: {
     isEscalated: boolean;
     escalatedToRole?: string;
@@ -88,6 +97,14 @@ export interface OperationalFinding {
   createdAt: string;
   updatedAt: string;
   auditHistory: FindingAuditEntry[];
+  // Before vs After comparison for resolved/reassessed items
+  beforeAfterSnapshot?: {
+    beforeMetric?: string;
+    afterMetric?: string;
+    varianceAchieved?: string;
+    dateResolved?: string;
+    resolvedBy?: string;
+  };
   // Links to existing OpsArchitect entities
   sourceBottleneckId?: string;
   sourceOwnershipStep?: string;
@@ -110,7 +127,7 @@ export interface ScoreEvidenceFactor {
 export interface ScoreEvidenceTrace {
   metricKey: string;
   metricLabel: string;
-  currentScore: number;
+  currentScore: number | string;
   band: "good" | "warn" | "bad";
   plainEnglishExplanation: string;
   mathematicalFormula: string;
@@ -120,6 +137,7 @@ export interface ScoreEvidenceTrace {
     finding: string;
     severity: "Critical" | "High" | "Medium" | "Low";
     linkTo?: string;
+    type?: "MEASURED EVIDENCE" | "CALCULATED SCORE" | "ASSUMPTION" | "SIMULATION";
   }>;
   affectedProcesses: string[];
   ownershipGapsIdentified: string[];
@@ -129,4 +147,21 @@ export interface ScoreEvidenceTrace {
   recommendationWhy: string;
   isRealCalculatedData: boolean;
   evaluatedAt: string;
+  // 10-point explainability fields (OpsArchitect methodology)
+  threshold: number | string;
+  whyThresholdMatters: string;
+  loweringFactors: Array<{
+    issue: string;
+    impactText: string;
+    severity: "Critical" | "High" | "Medium" | "Low";
+  }>;
+  improvingFactors: Array<{
+    action: string;
+    potentialLiftText: string;
+    priority: "High" | "Medium";
+  }>;
+  relatedOwner: string;
+  relatedAction: string;
+  methodologyLabel: "OpsArchitect methodology";
+  classification: "MEASURED EVIDENCE" | "CALCULATED SCORE" | "ASSUMPTION" | "SIMULATION";
 }

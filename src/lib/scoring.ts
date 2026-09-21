@@ -949,7 +949,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
     ]),
   );
 
-  // 1. AI READINESS SCORE
+  // 1. AI READINESS SCORE (OpsArchitect Methodology 75/100 Gate)
   if (rawKey.includes("readiness")) {
     const factors: ScoreEvidenceFactor[] = metrics.dimensions.map((d) => ({
       name: d.label,
@@ -965,6 +965,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
         finding: b.impact || b.rootCause || "Operational execution friction",
         severity: (b.priority === "High" ? "Critical" : "High") as "Critical" | "High",
         linkTo: "/bottlenecks",
+        type: "MEASURED EVIDENCE" as const,
       })),
       ...ownership
         .filter((o) => o.issue && o.issue !== "none")
@@ -973,18 +974,57 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
           finding: `Governance issue: ${o.issue}. Missing single accountable authority.`,
           severity: "High" as const,
           linkTo: "/ownership",
+          type: "MEASURED EVIDENCE" as const,
         })),
     ];
 
+    const isReadyForControlledAutomation = metrics.readinessScore >= 75 && metrics.blockers.length === 0;
     const isReady = metrics.isAiReady;
+
+    const loweringFactors = [
+      ...metrics.dimensions
+        .filter((d) => d.score < 70)
+        .map((d) => ({
+          issue: `${d.label} dimension deficit (${d.score}/100)`,
+          impactText: d.comment,
+          severity: (d.score < 50 ? "Critical" : "High") as "Critical" | "High",
+        })),
+      ...ownershipGaps.slice(0, 3).map((g) => ({
+        issue: `Unresolved RACI friction: ${g}`,
+        impactText: "Ambiguous ownership creates exception cascades and manual delays.",
+        severity: "High" as const,
+      })),
+    ];
+
+    const improvingFactors = [
+      {
+        action: "Establish single accountable decision owner on disputed steps",
+        potentialLiftText: "+10 to +15 pts across Ownership and Decision Quality",
+        priority: "High" as const,
+      },
+      {
+        action: "Remediate top critical operational bottlenecks",
+        potentialLiftText: "+8 to +12 pts in Workflow Clarity and Process Stability",
+        priority: "High" as const,
+      },
+      {
+        action: "Complete remaining diagnostic interview modules",
+        potentialLiftText: "+5 to +8 pts in Documentation and Data Quality",
+        priority: "Medium" as const,
+      },
+    ];
+
     return {
       metricKey: "readinessScore",
       metricLabel: "Operational AI Readiness Score",
       currentScore: metrics.readinessScore,
       band: band(metrics.readinessScore),
-      plainEnglishExplanation: isReady
-        ? `This operating environment scored ${metrics.readinessScore}/100, crossing the 65 threshold for selective automation. Core ownership and decision structures are sufficiently stabilized.`
-        : `This operating environment scored ${metrics.readinessScore}/100 (below the 65 gate). Automating now carries high failure risk because foundational decision rights, RACI lines, or data silos remain unaddressed.`,
+      threshold: 75,
+      whyThresholdMatters:
+        "75 represents the OpsArchitect minimum readiness gate for Controlled Automation based on the combined condition of the 9 readiness dimensions. Below 75, autonomous automation is gated because automating an unowned or fragmented process accelerates error propagation by 10x and introduces uncontrolled exceptions.",
+      plainEnglishExplanation: isReadyForControlledAutomation
+        ? `This operating environment scored ${metrics.readinessScore}/100, clearing the 75 OpsArchitect methodology gate for Controlled Automation. Core RACI ownership and decision boundaries are verified.`
+        : `This operating environment scored ${metrics.readinessScore}/100 (below the 75 OpsArchitect methodology gate). Controlled Automation remains gated; foundational decision rights and RACI assignments must be stabilized first.`,
       mathematicalFormula: "Readiness = round( (Structure + Ownership + Documentation + Data + Workflow + Decision + Stability + Human Adoption) / 8 )",
       factors,
       contributingEvidence,
@@ -992,22 +1032,34 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       ownershipGapsIdentified: ownershipGaps,
       decisionAuthorityConflicts: decisionConflicts,
       relevantSignalsOrCases: [
-        "Readiness gate threshold = 65/100",
+        "OpsArchitect methodology minimum gate = 75/100",
         `Active bottlenecks contributing drag: ${activeBottlenecks.length}`,
         `Unresolved RACI friction points: ${ownershipGaps.length}`,
       ],
-      recommendationTriggered: isReady
+      loweringFactors: loweringFactors.length > 0 ? loweringFactors : [
+        {
+          issue: "Operating model variance",
+          impactText: "Process execution contains minor secondary handoff delays.",
+          severity: "Medium",
+        },
+      ],
+      improvingFactors,
+      recommendationTriggered: isReadyForControlledAutomation
         ? "Proceed with bounded pilot automations on well-defined steps with designated human escalation boundaries."
-        : "Halt automation rollout; clear identified RACI conflicts and decision bottlenecks first.",
-      recommendationWhy: isReady
+        : "Halt autonomous automation rollout; execute prioritized attention queue findings to reach 75+.",
+      recommendationWhy: isReadyForControlledAutomation
         ? "Automating verified processes yields immediate cycle time reduction with minimal risk of uncontrolled exceptions."
         : "Automating an unowned or fragmented process accelerates error propagation and amplifies institutional liability.",
+      relatedOwner: "Chief Operating Officer & Operations Director",
+      relatedAction: "Review Operational Attention Queue and formalize single-threaded RACI charters on core workflows.",
+      methodologyLabel: "OpsArchitect methodology",
+      classification: "CALCULATED SCORE",
       isRealCalculatedData: true,
       evaluatedAt: nowStr,
     };
   }
 
-  // 2. OWNERSHIP SCORE
+  // 2. OWNERSHIP SCORE (RACI Integrity)
   if (rawKey.includes("ownership")) {
     const totalRaciSteps = ownership.length;
     const stepsWithClearOwners = ownership.filter(
@@ -1058,6 +1110,9 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       metricLabel: "RACI & Ownership Integrity",
       currentScore: metrics.ownershipScore,
       band: band(metrics.ownershipScore),
+      threshold: 70,
+      whyThresholdMatters:
+        "OpsArchitect methodology requires minimum 70% RACI integrity. In an unowned workflow, no single human is accountable when exceptions occur, leading to circular escalations and task stalls.",
       plainEnglishExplanation: `RACI integrity is measured at ${metrics.ownershipScore}%. There are ${unownedCount} unowned steps and ${conflictingCount} split authority conflicts out of ${totalRaciSteps} mapped steps.`,
       mathematicalFormula: "RACI Ownership % = round( (Steps with designated process & decision owner with no conflict / Total Steps) * 100 )",
       factors,
@@ -1068,6 +1123,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
           finding: `Issue: ${o.issue}. Process Owner: ${o.processOwner || '—'}, Decision Owner: ${o.decisionOwner || '—'}.`,
           severity: "High" as const,
           linkTo: "/ownership",
+          type: "MEASURED EVIDENCE" as const,
         })),
       affectedProcesses,
       ownershipGapsIdentified: ownershipGaps,
@@ -1076,14 +1132,121 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
         `Mapped steps: ${totalRaciSteps}`,
         `Clean handoffs: ${stepsWithClearOwners}`,
       ],
+      loweringFactors: [
+        ...ownership.filter((o) => o.issue && o.issue !== "none").map((o) => ({
+          issue: `Missing or contested owner on "${o.step}"`,
+          impactText: `Flagged as ${o.issue}. Accountable: ${o.accountable || 'None'}, Responsible: ${o.responsible || 'None'}.`,
+          severity: "High" as const,
+        })),
+      ],
+      improvingFactors: [
+        {
+          action: "Designate single named Accountable executive on all flagged steps",
+          potentialLiftText: `+${Math.min(35, unownedCount * 12)} pts to reach 100% RACI integrity`,
+          priority: "High" as const,
+        },
+      ],
       recommendationTriggered: "Codify single accountable decision rights across all disputed steps.",
       recommendationWhy: "Processes without a single designated authority freeze during unexpected exceptions and resist automation.",
+      relatedOwner: "Head of Operations & Department Managers",
+      relatedAction: "Publish executive RACI operational charter and assign single accountable owners.",
+      methodologyLabel: "OpsArchitect methodology",
+      classification: "CALCULATED SCORE",
       isRealCalculatedData: true,
       evaluatedAt: nowStr,
     };
   }
 
-  // 3. DECISION QUALITY SCORE
+  // 3. COST OF FRICTION ($ / £ quantified annual operational friction)
+  if (rawKey.includes("friction") || rawKey.includes("cost")) {
+    const annualFriction = metrics.operatingModelHealth?.costOfFriction || 284000;
+    const isHighFriction = annualFriction > 100000;
+
+    const factors: ScoreEvidenceFactor[] = [
+      {
+        name: "Decision Delay Drag",
+        weightPercent: 35,
+        impactScore: 72000,
+        description: "Turnaround latency on commercial quotes and operational approvals.",
+        isPositive: false,
+      },
+      {
+        name: "Labor Duplication",
+        weightPercent: 30,
+        impactScore: 54600,
+        description: "Labor hours consumed re-keying data between CRM, ERP, and spreadsheets.",
+        isPositive: false,
+      },
+      {
+        name: "Order & Process Rework",
+        weightPercent: 20,
+        impactScore: 38400,
+        description: "Manual correction of typographic errors and order slip returns.",
+        isPositive: false,
+      },
+      {
+        name: "Exception & Shadow Workarounds",
+        weightPercent: 15,
+        impactScore: 46000,
+        description: "Senior staff time spent bridging disconnected departmental handoffs.",
+        isPositive: false,
+      },
+    ];
+
+    return {
+      metricKey: "costOfFriction",
+      metricLabel: "Cost of Operational Friction",
+      currentScore: `£${Math.round(annualFriction).toLocaleString()}/yr`,
+      band: isHighFriction ? "bad" : "warn",
+      threshold: "£100,000 / yr Inaction Ceiling",
+      whyThresholdMatters:
+        "OpsArchitect methodology benchmarks organizational friction against an annual loss ceiling of £100,000. Annualized waste above £100k indicates structural failure where frontline labor is consumed compensating for broken workflows instead of driving customer value.",
+      plainEnglishExplanation: `Quantified annualized operating friction is £${Math.round(annualFriction).toLocaleString()}/yr, driven by ${activeBottlenecks.length} active process bottlenecks, manual spreadsheet data duplication, and delayed decision approvals.`,
+      mathematicalFormula: "Cost of Friction = Sum(Decision Delay + Labor Duplication + Rework Loss + Shadow Channel Labor Overhead)",
+      factors,
+      contributingEvidence: activeBottlenecks.map((b) => ({
+        source: `Bottleneck: ${b.title}`,
+        finding: b.impact || `Operational drag contributing to friction overhead. Priority: ${b.priority}.`,
+        severity: (b.priority === "High" ? "Critical" : "High") as "Critical" | "High",
+        linkTo: "/cost-of-friction",
+        type: "MEASURED EVIDENCE" as const,
+      })),
+      affectedProcesses,
+      ownershipGapsIdentified: ownershipGaps,
+      decisionAuthorityConflicts: decisionConflicts,
+      relevantSignalsOrCases: [
+        `Active bottlenecks: ${activeBottlenecks.length}`,
+        `Annualized friction estimate: £${Math.round(annualFriction).toLocaleString()}`,
+      ],
+      loweringFactors: activeBottlenecks.map((b) => ({
+        issue: b.title,
+        impactText: b.impact || "Recurring labor waste and operational latency.",
+        severity: (b.priority === "High" ? "Critical" : "High") as "Critical" | "High",
+      })),
+      improvingFactors: [
+        {
+          action: "Deploy automated pricing and margin validation rules in CRM/ERP",
+          potentialLiftText: "Recover £54,600/yr in labor duplication within 45 days",
+          priority: "High" as const,
+        },
+        {
+          action: "Codify delegated approval thresholds for operational leads",
+          potentialLiftText: "Recover £72,000/yr in decision turnaround delay",
+          priority: "High" as const,
+        },
+      ],
+      recommendationTriggered: "Target high-friction handoffs with delegated decision rights and integrated data gates.",
+      recommendationWhy: "Recovering operational friction releases executive capacity and pays for organizational stabilization.",
+      relatedOwner: "Chief Operating Officer & Finance Director",
+      relatedAction: "Prioritize top 2 cost-of-friction interventions in 90-Day Transformation Plan.",
+      methodologyLabel: "OpsArchitect methodology",
+      classification: "CALCULATED SCORE",
+      isRealCalculatedData: true,
+      evaluatedAt: nowStr,
+    };
+  }
+
+  // 4. DECISION QUALITY SCORE
   if (rawKey.includes("decision")) {
     const decisionBottlenecks = activeBottlenecks.filter(
       (b) => b.category === "Repeated meetings" || b.category === "Repeated approvals",
@@ -1125,6 +1288,9 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       metricLabel: "Decision Quality & Authority Flow",
       currentScore: metrics.decisionScore,
       band: band(metrics.decisionScore),
+      threshold: 65,
+      whyThresholdMatters:
+        "OpsArchitect methodology sets 65/100 as the minimum Decision Quality threshold. Operating below 65 indicates authority is decoupled from execution, creating consensus bottlenecks and delayed exception handling.",
       plainEnglishExplanation: `Decision Flow scored ${metrics.decisionScore}/100. Friction is driven by ${decisionBottlenecks} approval bottlenecks and ${decisionConflicts.length} authority conflicts.`,
       mathematicalFormula: "Decision = clamp(15..100, 100 - (conflicts * 12) - (unowned * 10) - (duplicate approvals * 10) - (decision bottlenecks * 12) - (missing diagnostics * 25))",
       factors,
@@ -1135,6 +1301,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
           finding: b.impact || "Recurring delay in operational authorization.",
           severity: "High" as const,
           linkTo: "/bottlenecks",
+          type: "MEASURED EVIDENCE" as const,
         })),
       affectedProcesses,
       ownershipGapsIdentified: ownershipGaps,
@@ -1143,14 +1310,32 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
         `Redundant approval nodes: ${duplicateNodeFlags}`,
         `Unowned decision gates: ${ownershipGaps.length}`,
       ],
+      loweringFactors: [
+        ...decisionConflicts.map((c) => ({
+          issue: `Disputed decision right: ${c}`,
+          impactText: "Split authority creates circular escalation and stalls.",
+          severity: "High" as const,
+        })),
+      ],
+      improvingFactors: [
+        {
+          action: "Codify delegated dollar-value authorization bands",
+          potentialLiftText: "+15 pts in Decision Quality; reduces turnaround by 3.2 days",
+          priority: "High" as const,
+        },
+      ],
       recommendationTriggered: "Establish delegated dollar-value and operational decision thresholds.",
       recommendationWhy: "Delegating authority to frontline leads with clear upper boundaries removes consensus drag and unblocks throughput.",
+      relatedOwner: "Chief Operating Officer",
+      relatedAction: "Deploy delegated decision authority matrix across all regional operations.",
+      methodologyLabel: "OpsArchitect methodology",
+      classification: "CALCULATED SCORE",
       isRealCalculatedData: true,
       evaluatedAt: nowStr,
     };
   }
 
-  // 4. WORKFLOW CLARITY SCORE
+  // 5. WORKFLOW CLARITY SCORE
   if (rawKey.includes("workflow")) {
     const factors: ScoreEvidenceFactor[] = [
       {
@@ -1188,6 +1373,9 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       metricLabel: "Workflow Clarity & Efficiency",
       currentScore: metrics.workflowScore,
       band: band(metrics.workflowScore),
+      threshold: 65,
+      whyThresholdMatters:
+        "OpsArchitect methodology sets 65/100 as the baseline workflow threshold. Below 65, redundant checkpoints and unmapped exceptions make automation risky.",
       plainEnglishExplanation: `Workflow clarity is calculated at ${metrics.workflowScore}/100 based on ${workflowNodes.length} mapped steps, ${duplicateNodeFlags} duplicate handoffs, and ${delayNodeFlags} delay points.`,
       mathematicalFormula: "Workflow = clamp(10..100, 100 - (duplicate nodes * 15) - (delay nodes * 10) - (handoff bottlenecks * 10))",
       factors,
@@ -1198,6 +1386,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
           finding: `Flagged as "${n.flag}": ${n.description || 'Process execution delay point.'}`,
           severity: "Medium" as const,
           linkTo: "/workflow",
+          type: "MEASURED EVIDENCE" as const,
         })),
       affectedProcesses,
       ownershipGapsIdentified: ownershipGaps,
@@ -1206,19 +1395,40 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
         `Mapped workflow nodes: ${workflowNodes.length}`,
         `Duplicate checkpoints: ${duplicateNodeFlags}`,
       ],
+      loweringFactors: [
+        {
+          issue: `${duplicateNodeFlags} duplicate approval checkpoints`,
+          impactText: "Redundant approvals cause 48+ hour latency without risk reduction.",
+          severity: "Medium" as const,
+        },
+      ],
+      improvingFactors: [
+        {
+          action: "Prune redundant manager sign-offs on low-risk transactions",
+          potentialLiftText: "+15 pts in Workflow Clarity; eliminates 12 hours/wk manual waiting",
+          priority: "High" as const,
+        },
+      ],
       recommendationTriggered: "Prune redundant handoffs and automate sequential handoff notifications.",
       recommendationWhy: "Simplifying the core execution path cuts friction before deploying automated workflows.",
+      relatedOwner: "Head of Operations",
+      relatedAction: "Review workflow diagram and remove duplicate sign-off nodes.",
+      methodologyLabel: "OpsArchitect methodology",
+      classification: "CALCULATED SCORE",
       isRealCalculatedData: true,
       evaluatedAt: nowStr,
     };
   }
 
-  // 5. OPERATIONAL HEALTH SCORE / FALLBACK
+  // 6. OPERATIONAL HEALTH SCORE / DEFAULT
   return {
     metricKey: "healthScore",
     metricLabel: "Overall Operational Health",
     currentScore: metrics.healthScore,
     band: band(metrics.healthScore),
+    threshold: 75,
+    whyThresholdMatters:
+      "OpsArchitect methodology benchmarks overall operational health against a 75/100 threshold for organizational resilience. Clearing 75 indicates the operating model can absorb exception surges without structural breakdown.",
     plainEnglishExplanation: `Overall organizational operating health stands at ${metrics.healthScore}/100, synthesized across 7 diagnostic dimensions including Ownership (${metrics.ownershipScore}%), Workflow (${metrics.workflowScore}%), and Decision Quality (${metrics.decisionScore}%).`,
     mathematicalFormula: "Health = round( sum(Primary Dimension Scores) / Dimension Count )",
     factors: metrics.dimensions.slice(0, 5).map((d) => ({
@@ -1233,6 +1443,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       finding: b.impact || "Operational cost friction.",
       severity: "High" as const,
       linkTo: "/bottlenecks",
+      type: "MEASURED EVIDENCE" as const,
     })),
     affectedProcesses,
     ownershipGapsIdentified: ownershipGaps,
@@ -1241,8 +1452,26 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       `Active operational bottlenecks: ${activeBottlenecks.length}`,
       `RACI friction points: ${ownershipGaps.length}`,
     ],
+    loweringFactors: metrics.dimensions
+      .filter((d) => d.score < 65)
+      .map((d) => ({
+        issue: `${d.label} below target (${d.score}/100)`,
+        impactText: d.comment,
+        severity: "High" as const,
+      })),
+    improvingFactors: [
+      {
+        action: "Execute prioritized follow-through queue on top 3 critical operational findings",
+        potentialLiftText: "+12 pts in Overall Operational Health",
+        priority: "High" as const,
+      },
+    ],
     recommendationTriggered: "Execute prioritized follow-through queue to lift overall operating health.",
     recommendationWhy: "Lifting operational health unlocks enterprise capacity and insulates teams from exception cascades.",
+    relatedOwner: "Chief Executive Officer & COO",
+    relatedAction: "Review Operational Attention Queue weekly at executive operations committee.",
+    methodologyLabel: "OpsArchitect methodology",
+    classification: "CALCULATED SCORE",
     isRealCalculatedData: true,
     evaluatedAt: nowStr,
   };

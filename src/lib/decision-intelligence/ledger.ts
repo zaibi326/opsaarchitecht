@@ -171,14 +171,37 @@ export function reconstructDecision(entry: DecisionLedgerEntry): DecisionReconst
     {
       pointNumber: 8,
       question: "What was the measurable outcome and evidence of result?",
-      reconstructedAnswer: `${entry.outcome} (Validated Impact: $${entry.financialExposureAtDecisionTime.toLocaleString()}, Evidence: ${entry.evidenceOfOutcome})`,
-      fidelityStatus: entry.outcome && entry.evidenceOfOutcome ? "COMPLETE" : "PARTIAL",
+      reconstructedAnswer: `${
+        !entry.outcome || entry.outcome === "Outcome pending" || entry.validationStatus === "INSUFFICIENT EVIDENCE"
+          ? "Outcome pending"
+          : entry.outcome
+      } (Validated Impact: $${entry.financialExposureAtDecisionTime.toLocaleString()}, Evidence: ${
+        !entry.evidenceOfOutcome || entry.evidenceOfOutcome === "Insufficient outcome evidence." || entry.validationStatus === "INSUFFICIENT EVIDENCE"
+          ? "Insufficient outcome evidence."
+          : entry.evidenceOfOutcome
+      })`,
+      fidelityStatus:
+        entry.outcome &&
+        entry.outcome !== "Outcome pending" &&
+        entry.evidenceOfOutcome &&
+        entry.evidenceOfOutcome !== "Insufficient outcome evidence." &&
+        entry.validationStatus === "VALIDATED"
+          ? "COMPLETE"
+          : "PARTIAL",
     },
     {
       pointNumber: 9,
       question: "What did the organization learn?",
-      reconstructedAnswer: entry.organizationalLearning,
-      fidelityStatus: entry.organizationalLearning ? "COMPLETE" : "MISSING",
+      reconstructedAnswer:
+        entry.validationStatus === "INSUFFICIENT EVIDENCE" || (!entry.outcome || entry.outcome === "Outcome pending")
+          ? "Insufficient outcome evidence."
+          : entry.organizationalLearning,
+      fidelityStatus:
+        entry.organizationalLearning &&
+        entry.validationStatus !== "INSUFFICIENT EVIDENCE" &&
+        entry.outcome !== "Outcome pending"
+          ? "COMPLETE"
+          : "PARTIAL",
     },
   ];
 
@@ -258,13 +281,26 @@ export function createDecisionLedgerEntry(
   const authorizedAction = params.authorizedAction || params.chosenAction || "Execute operational remediation";
   const actualActionTaken = params.actualActionTaken || params.chosenAction || "Remediation executed";
   const interventionWindow = params.interventionWindow || "Concurrent operational window";
-  const outcome = params.outcome || "Operational intervention in progress; risk mitigated.";
-  const evidenceOfOutcome = params.evidenceOfOutcome || (evidenceAvailable[0] ? String(evidenceAvailable[0]) : "Pending audit log");
+  const outcome =
+    params.outcome ||
+    (params.validationStatus === "VALIDATED" || params.validationStatus === "OBSERVED"
+      ? "Operational intervention executed; outcome observed."
+      : "Outcome pending");
+  const evidenceOfOutcome =
+    params.evidenceOfOutcome ||
+    (params.evidenceArtifactsCited && params.evidenceArtifactsCited[0]
+      ? String(params.evidenceArtifactsCited[0])
+      : params.validationStatus === "VALIDATED"
+      ? "Verified audit log"
+      : "Insufficient outcome evidence.");
   const validationStatus = params.validationStatus || "ESTIMATED";
   const confidence = params.confidence || "HIGH";
   const exceptionOverride = Boolean(params.exceptionOverride);
   const organizationalLearning =
-    params.organizationalLearning || "Early intervention under clear decision rights preserves operational continuity.";
+    params.organizationalLearning ||
+    (validationStatus === "VALIDATED"
+      ? "Early intervention under clear decision rights preserves operational continuity."
+      : "Outcome pending operational observation before institutional learning can be codified.");
   const followUpReassessment = params.followUpReassessment || "Continuous monitoring";
   const immutableSnapshotHash =
     params.immutableSnapshotHash || `SHA256-${decisionId}-${Date.now().toString(36)}`;

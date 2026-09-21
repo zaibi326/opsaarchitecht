@@ -330,6 +330,14 @@ function Readiness() {
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground block text-[9px] uppercase">1. CURRENT AUDIT SCORE</span>
+                  <span className="text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
+                    MEASURED EVIDENCE
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between mt-1">
+                  <span className="text-2xl font-bold font-mono text-foreground">
+                    {readinessScore} / 100
+                  </span>
                   <button
                     onClick={() => setIsTraceModalOpen(true)}
                     className="text-[10px] font-mono text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
@@ -337,25 +345,37 @@ function Readiness() {
                     Why? Trace &rarr;
                   </button>
                 </div>
-                <span className="text-2xl font-bold font-mono text-foreground mt-1 block">
-                  {readinessScore} / 100
-                </span>
               </div>
             </div>
             <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">2. SIMULATED PROJECTED SCORE</span>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground block text-[9px] uppercase">2. SIMULATED PROJECTED SCORE</span>
+                <span className="text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 uppercase">
+                  SIMULATED / ASSUMED
+                </span>
+              </div>
               <span className={`text-2xl font-bold font-mono mt-1 block ${isSimReady ? "text-signal-good" : "text-signal-warn"}`}>
                 {simulatedScore} / 100
               </span>
             </div>
             <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">3. SCORE DELTA</span>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground block text-[9px] uppercase">3. SCORE DELTA</span>
+                <span className="text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent/30 uppercase">
+                  PROJECTED LIFT
+                </span>
+              </div>
               <span className="text-2xl font-bold font-mono text-signal-good mt-1 block">
                 +{simulatedScore - readinessScore} pts
               </span>
             </div>
             <div className="p-3 rounded bg-background/50 border border-border">
-              <span className="text-muted-foreground block text-[9px] uppercase">4. UNLOCKED CANDIDATES</span>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground block text-[9px] uppercase">4. UNLOCKED CANDIDATES</span>
+                <span className="text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/30 uppercase">
+                  SIMULATED GATES
+                </span>
+              </div>
               <span className="text-2xl font-bold font-mono text-accent mt-1 block">
                 {simulatedUnlockedCount} / 9
               </span>
@@ -515,9 +535,14 @@ function Readiness() {
                       } ${isActive ? "bg-accent/10" : "bg-card/40 hover:bg-secondary/30"}`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-secondary text-muted-foreground">
-                          {sc.category}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-secondary text-muted-foreground">
+                            {sc.category}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            SIMULATED
+                          </span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => toggleScenario(sc.id)}

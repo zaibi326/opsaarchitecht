@@ -79,14 +79,14 @@ function ProcessRealityPage() {
 
           <div className="panel p-5 bg-card border border-border space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Employee Compensation Cost</span>
-              <DollarSign className="size-4 text-signal-warn" />
+              <span>Labor Workaround Drag</span>
+              <Clock className="size-4 text-signal-warn" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-warn">
               £{(realityData.totalAnnualCompensationCost / 1000).toFixed(0)}k / year
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Estimated labor time spent manually bridging broken handoffs.
+              Labor drag: employees compensating with time to manually bridge broken handoffs.
             </p>
           </div>
 
@@ -112,6 +112,146 @@ function ProcessRealityPage() {
             <p className="text-[11px] text-muted-foreground">
               Workarounds are treated as empirical evidence of operating model defects.
             </p>
+          </div>
+        </section>
+
+        {/* Diagnostic Section: Compensation & Incentive Structure vs Labor Workaround Drag */}
+        <section className="panel p-6 bg-card border border-border space-y-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                <DollarSign className="size-3.5" />
+                <span>Behavioral Operations Diagnostic</span>
+              </div>
+              <h3 className="text-base font-bold text-foreground mt-0.5">
+                Incentive &amp; Compensation Structure &rarr; Operational Reality Audit
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Auditing how formal incentive alignment drives floor behavior, separating labor workaround drag from compensation incentives.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded bg-secondary text-[10px] font-mono text-muted-foreground border border-border font-bold">
+                OPSARCHITECT METHODOLOGY
+              </span>
+            </div>
+          </div>
+
+          {/* Critical Methodological Distinction Alert */}
+          <div className="p-4 rounded-lg bg-secondary/30 border border-border/80 grid gap-4 md:grid-cols-2 text-xs">
+            <div className="space-y-1 border-l-2 border-l-signal-warn pl-3">
+              <span className="font-bold text-foreground block uppercase text-[10px] tracking-wider">
+                1. Labor Workaround Friction (Compensating Labor)
+              </span>
+              <p className="text-muted-foreground leading-relaxed">
+                The manual time, friction, and heroic effort employees expend (£142k/yr) to keep broken handoffs moving when enterprise tools fail. Framed as operational debt, not worker error.
+              </p>
+            </div>
+            <div className="space-y-1 border-l-2 border-l-accent pl-3">
+              <span className="font-bold text-foreground block uppercase text-[10px] tracking-wider">
+                2. Incentive &amp; Compensation Alignment (Behavioral Driver)
+              </span>
+              <p className="text-muted-foreground leading-relaxed">
+                The formal commission, quota, and bonus rules that unintentionally incentivize employees to bypass formal gates. Rational actors optimize for their incentive plan.
+              </p>
+            </div>
+          </div>
+
+          {/* Canonical Progression Banner */}
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3.5 text-center">
+            <span className="text-[10px] font-mono uppercase text-muted-foreground block mb-1">
+              Diagnostic Behavioral Causal Chain
+            </span>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono font-bold text-foreground">
+              <span className="px-2.5 py-1 rounded bg-card border border-border text-accent">INCENTIVE / COMPENSATION STRUCTURE</span>
+              <span className="text-muted-foreground">&rarr;</span>
+              <span className="px-2.5 py-1 rounded bg-card border border-border text-foreground">EMPLOYEE BEHAVIOUR</span>
+              <span className="text-muted-foreground">&rarr;</span>
+              <span className="px-2.5 py-1 rounded bg-card border border-border text-signal-warn">PROCESS EXECUTION REALITY</span>
+              <span className="text-muted-foreground">&rarr;</span>
+              <span className="px-2.5 py-1 rounded bg-card border border-border text-signal-bad">OPERATIONAL OUTCOME</span>
+            </div>
+          </div>
+
+          {/* Multi-Domain Case Audits */}
+          <div className="grid gap-4 md:grid-cols-3 text-xs">
+            {/* Sales / Enterprise */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                <span className="font-bold text-foreground uppercase tracking-wider text-[11px]">Enterprise / Sales</span>
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">Deal Desk</span>
+              </div>
+              <div className="space-y-2 text-[11px]">
+                <div>
+                  <strong className="text-muted-foreground block text-[10px] uppercase font-mono">Incentive Structure:</strong>
+                  <p className="text-foreground">Quarterly gross booking quotas; commission paid on closed bookings with zero margin clawback.</p>
+                </div>
+                <div>
+                  <strong className="text-muted-foreground block text-[10px] uppercase font-mono">Observed Behaviour:</strong>
+                  <p className="text-foreground">Reps prioritize cycle speed; negotiate non-standard contract discounts via offline WhatsApp chats.</p>
+                </div>
+                <div>
+                  <strong className="text-signal-warn block text-[10px] uppercase font-mono">Process Reality:</strong>
+                  <p className="text-muted-foreground">Formal 3-day Deal Desk and Legal review workflows are bypassed; contracts submitted at midnight on quarter-end.</p>
+                </div>
+                <div>
+                  <strong className="text-signal-bad block text-[10px] uppercase font-mono">Operational Outcome:</strong>
+                  <p className="text-foreground font-semibold">£180k/yr billing rework, unapproved SLAs, and 6.2% gross margin erosion.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Healthcare / Clinical */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                <span className="font-bold text-foreground uppercase tracking-wider text-[11px]">Healthcare / Clinical</span>
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">Inpatient Ward</span>
+              </div>
+              <div className="space-y-2 text-[11px]">
+                <div>
+                  <strong className="text-muted-foreground block text-[10px] uppercase font-mono">Incentive Structure:</strong>
+                  <p className="text-foreground">Shift discharge turnaround time KPIs; departmental throughput bonuses tied to bed clearance velocity.</p>
+                </div>
+                <div>
+                  <strong className="text-muted-foreground block text-[10px] uppercase font-mono">Observed Behaviour:</strong>
+                  <p className="text-foreground">Floor staff rush to mark beds vacant before shift changeover to prevent turnaround penalty flags.</p>
+                </div>
+                <div>
+                  <strong className="text-signal-warn block text-[10px] uppercase font-mono">Process Reality:</strong>
+                  <p className="text-muted-foreground">Mandatory 4-screen electronic medical record medication reconciliation bypassed with paper notes.</p>
+                </div>
+                <div>
+                  <strong className="text-signal-bad block text-[10px] uppercase font-mono">Operational Outcome:</strong>
+                  <p className="text-foreground font-semibold">Delayed pharmacy delivery, missed discharge scripts, and a 14% elevation in 30-day readmission risk.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Hospitality / Front Desk */}
+            <div className="p-4 rounded-lg bg-background/60 border border-border space-y-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                <span className="font-bold text-foreground uppercase tracking-wider text-[11px]">Hospitality / Guest</span>
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">Front Desk</span>
+              </div>
+              <div className="space-y-2 text-[11px]">
+                <div>
+                  <strong className="text-muted-foreground block text-[10px] uppercase font-mono">Incentive Structure:</strong>
+                  <p className="text-foreground">Monthly individual customer review scores (TripAdvisor / NPS) directly dictate front desk variable compensation.</p>
+                </div>
+                <div>
+                  <strong className="text-muted-foreground block text-[10px] uppercase font-mono">Observed Behaviour:</strong>
+                  <p className="text-foreground">Staff avoid check-in friction or guest confrontation at all costs to protect review ratings.</p>
+                </div>
+                <div>
+                  <strong className="text-signal-warn block text-[10px] uppercase font-mono">Process Reality:</strong>
+                  <p className="text-muted-foreground">Complimentary room upgrades and comp vouchers given offline without updating PMS inventory status.</p>
+                </div>
+                <div>
+                  <strong className="text-signal-bad block text-[10px] uppercase font-mono">Operational Outcome:</strong>
+                  <p className="text-foreground font-semibold">Review scores remain green, but £68k/yr phantom inventory discrepancy and housekeeping schedule chaos.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

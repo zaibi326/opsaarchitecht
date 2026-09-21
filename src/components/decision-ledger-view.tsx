@@ -237,6 +237,57 @@ export function DecisionLedgerView({
             </DialogHeader>
 
             <div className="space-y-6 pt-4 text-xs">
+              {/* 8-Stage Canonical Operational Loop: SIGNAL → DECISION → DECISION OWNER → AUTHORITY → ACTION → EXPECTED OUTCOME → ACTUAL OUTCOME → LEARNING */}
+              {(() => {
+                const isOutcomePending =
+                  !selectedEntry.outcome ||
+                  selectedEntry.outcome === "Outcome pending" ||
+                  selectedEntry.outcome.toLowerCase().includes("pending") ||
+                  selectedEntry.validationStatus === "INSUFFICIENT EVIDENCE";
+                const displayOutcome = isOutcomePending ? "Outcome pending" : selectedEntry.outcome;
+                const displayLearning = isOutcomePending ? "Insufficient outcome evidence." : selectedEntry.organizationalLearning;
+
+                const loopSteps = [
+                  { label: "1. SIGNAL", val: selectedEntry.evidenceSource || "Process Telemetry", color: "text-accent" },
+                  { label: "2. DECISION", val: selectedEntry.decision, color: "text-foreground" },
+                  { label: "3. DECISION OWNER", val: selectedEntry.decisionOwner, color: "text-foreground" },
+                  { label: "4. AUTHORITY", val: selectedEntry.decisionAuthority, color: "text-primary" },
+                  { label: "5. ACTION", val: selectedEntry.authorizedAction, color: "text-foreground" },
+                  { label: "6. EXPECTED OUTCOME", val: selectedEntry.riskAtDecisionTime ? `Mitigate: ${selectedEntry.riskAtDecisionTime}` : "Expected risk mitigation", color: "text-muted-foreground" },
+                  { label: "7. ACTUAL OUTCOME", val: displayOutcome, color: isOutcomePending ? "text-amber-400 font-bold" : "text-signal-good font-bold" },
+                  { label: "8. LEARNING", val: displayLearning, color: isOutcomePending ? "text-amber-400" : "text-primary" },
+                ];
+
+                return (
+                  <div className="rounded-lg border border-primary/30 bg-card p-4 space-y-3 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">
+                      <div className="flex items-center gap-2">
+                        <Layers className="size-4 text-primary" />
+                        <h4 className="font-mono font-bold uppercase text-[11px] text-primary">
+                          Canonical Decision Loop (8 Stages)
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-secondary text-muted-foreground">
+                        SIGNAL &rarr; DECISION &rarr; OWNER &rarr; AUTHORITY &rarr; ACTION &rarr; EXPECTED &rarr; ACTUAL &rarr; LEARNING
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
+                      {loopSteps.map((st, i) => (
+                        <div key={i} className="p-2 rounded bg-background/60 border border-border/60 flex flex-col justify-between text-left">
+                          <span className="text-[9px] font-mono uppercase text-muted-foreground block font-bold mb-1 truncate">
+                            {st.label}
+                          </span>
+                          <span className={`text-[11px] font-medium line-clamp-3 leading-snug ${st.color}`}>
+                            {st.val}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Provenance Reconstruction Assistant: "The 9 Questions" */}
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
                 <h4 className="font-mono font-bold uppercase text-[11px] text-primary flex items-center gap-2">
@@ -323,37 +374,70 @@ export function DecisionLedgerView({
                 </div>
 
                 {/* Outcome & Evidence of Outcome */}
-                <div className="p-4 rounded-lg border border-border bg-background/50 space-y-2">
-                  <h5 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-                    <ShieldCheck className="size-3.5 text-signal-good" /> Result &amp; Empirical Evidence Artifact
-                  </h5>
-                  <p className="text-foreground font-medium">{selectedEntry.outcome}</p>
-                  <div className="p-2.5 rounded bg-secondary/30 border border-border font-mono text-[11px] text-muted-foreground">
-                    <strong className="text-foreground block text-[10px] uppercase">Audit Proof Artifact:</strong>
-                    {selectedEntry.evidenceOfOutcome}
-                  </div>
-                  {selectedEntry.exceptionOverride && (
-                    <p className="text-amber-400 font-medium">
-                      <strong>Exception Override: </strong>{selectedEntry.overrideReason || "Approved exception."}
-                    </p>
-                  )}
-                </div>
-              </div>
+                {(() => {
+                  const isOutcomePending =
+                    !selectedEntry.outcome ||
+                    selectedEntry.outcome === "Outcome pending" ||
+                    selectedEntry.outcome.toLowerCase().includes("pending") ||
+                    selectedEntry.validationStatus === "INSUFFICIENT EVIDENCE";
+                  const displayOutcome = isOutcomePending ? "Outcome pending" : selectedEntry.outcome;
+                  const displayEvidence =
+                    isOutcomePending || !selectedEntry.evidenceOfOutcome || selectedEntry.evidenceOfOutcome.includes("Insufficient")
+                      ? "Insufficient outcome evidence."
+                      : selectedEntry.evidenceOfOutcome;
+                  const displayLearning =
+                    isOutcomePending || selectedEntry.validationStatus === "INSUFFICIENT EVIDENCE"
+                      ? "Insufficient outcome evidence."
+                      : selectedEntry.organizationalLearning;
 
-              {/* Institutional Learning & Reassessment */}
-              <div className="p-4 rounded-lg border border-border bg-secondary/30 space-y-2">
-                <h5 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="size-3.5 text-accent" /> Institutional Learning &amp; Follow-up Reassessment
-                </h5>
-                <p className="text-muted-foreground leading-relaxed">
-                  <strong className="text-foreground">Organizational Learning: </strong>
-                  {selectedEntry.organizationalLearning}
-                </p>
-                <p className="text-muted-foreground font-mono text-[11px]">
-                  <strong>Follow-up / Reassessment: </strong>
-                  {selectedEntry.followUpReassessment}
-                </p>
-              </div>
+                  return (
+                    <>
+                      <div className="p-4 rounded-lg border border-border bg-background/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <h5 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
+                            <ShieldCheck className="size-3.5 text-signal-good" /> Result &amp; Empirical Evidence Artifact
+                          </h5>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase border ${
+                              isOutcomePending
+                                ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                            }`}
+                          >
+                            {isOutcomePending ? "OUTCOME PENDING" : "OUTCOME VALIDATED"}
+                          </span>
+                        </div>
+                        <p className={`font-medium ${isOutcomePending ? "text-amber-400 font-mono text-xs" : "text-foreground"}`}>
+                          {displayOutcome}
+                        </p>
+                        <div className="p-2.5 rounded bg-secondary/30 border border-border font-mono text-[11px] text-muted-foreground">
+                          <strong className="text-foreground block text-[10px] uppercase">Audit Proof Artifact:</strong>
+                          {displayEvidence}
+                        </div>
+                        {selectedEntry.exceptionOverride && (
+                          <p className="text-amber-400 font-medium">
+                            <strong>Exception Override: </strong>{selectedEntry.overrideReason || "Approved exception."}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Institutional Learning & Reassessment */}
+                      <div className="p-4 rounded-lg border border-border bg-secondary/30 space-y-2 sm:col-span-2">
+                        <h5 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
+                          <Sparkles className="size-3.5 text-accent" /> Institutional Learning &amp; Follow-up Reassessment
+                        </h5>
+                        <p className="text-muted-foreground leading-relaxed">
+                          <strong className="text-foreground">Organizational Learning: </strong>
+                          {displayLearning}
+                        </p>
+                        <p className="text-muted-foreground font-mono text-[11px]">
+                          <strong>Follow-up / Reassessment: </strong>
+                          {selectedEntry.followUpReassessment}
+                        </p>
+                      </div>
+                    </>
+                  );
+                })()}
             </div>
           </DialogContent>
         </Dialog>

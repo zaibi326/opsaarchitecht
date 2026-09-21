@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { ScorePanel } from "@/components/score-panel";
@@ -222,6 +222,62 @@ export function Dashboard() {
   const outcomes = computed.measurableOutcomes;
   const bench = computed.benchmarking;
 
+  const roleExecutiveInquiries = useMemo(() => {
+    switch (activeRole) {
+      case "COO":
+        return [
+          { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `RACI coverage is currently at ${computed.ownershipPercentage}%. Average workflow friction index is ${computed.frictionSummary.averageFrictionScore}/100 with ${computed.activeBottlenecks.length} active process bottlenecks across core departments.` },
+          { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Process breakdowns occur primarily at unowned handoffs (${computed.unownedCount} steps lacking named accountability) and manual re-keying between disconnected departmental systems.` },
+          { q: "3. WHO IS ACCOUNTABLE?", a: `COO holds operational throughput accountability; functional department leads are accountable for assigning named step and decision owners across all unowned handoffs.` },
+          { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Total annual friction cost is £${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k/yr, driven by approval delay, rework loops, and ${computed.measurableOutcomes.estimatedHoursSavedPerWeek} weekly labor hours lost to manual workarounds.` },
+          { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Execute the 90-day remediation schedule: codify single-threaded decision rights for top bottlenecks and establish SLA turnaround gates within 30 days.` },
+          { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Tribal knowledge dependency: critical handoffs are rescued by individual heroics rather than institutional capability. Single-person dependencies create single points of failure.` },
+          { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Readiness score of ${computed.readinessScore}/100 is below the 75-point gate. Automation candidate workflows are blocked until ownership ambiguity and data validation defects are resolved.` },
+        ];
+      case "Operations Manager":
+        return [
+          { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Frontline execution maturity is ${computed.workflowScore}/100. Teams are executing informal workarounds (spreadsheets and offline channels) to bypass broken handoffs.` },
+          { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Friction concentrates in daily system re-keying (${computed.dataBottlenecks} silos) and duplicate managerial approvals on standard requests.` },
+          { q: "3. WHO IS ACCOUNTABLE?", a: `Floor supervisors and workflow coordinators own step-level execution, but lack codified decision thresholds to clear routine exceptions without escalation.` },
+          { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Frontline labor drag equals £${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k/yr, creating ${computed.measurableOutcomes.decisionTimeReductionDays} days of avoidable latency on customer orders and quotes.` },
+          { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Standardize SOP handoff checklists, remove duplicate finance approvals under £2,500, and eliminate offline spreadsheets in favor of system records.` },
+          { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Shift-to-shift knowledge loss when senior operators are on leave, causing immediate backlog spikes and customer expedites.` },
+          { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Inconsistent input data schemas and manual workaround lanes prevent reliable robotic process automation or AI agent deployment.` },
+        ];
+      case "Department Manager":
+        return [
+          { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Department RACI definition is ${computed.ownershipPercentage}% complete, with documentation coverage at ${computed.docScore}%.` },
+          { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Cross-boundary handoffs with upstream and downstream departments lack explicit SLAs and clear escalation paths.` },
+          { q: "3. WHO IS ACCOUNTABLE?", a: `Department head is accountable for assigning named responsible individuals to the ${computed.unownedCount} unowned steps within their operating boundary.` },
+          { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Departmental friction contributes directly to the £${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k enterprise friction total through inter-departmental rework and wait time.` },
+          { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Formalize RACI roles in the OpsArchitect ownership matrix and align handover criteria with peer department leads.` },
+          { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Over-reliance on named individual contributors for specialized approvals without designated backups or cross-training.` },
+          { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Ambiguous authority boundaries mean automated actions cannot determine whether to proceed or halt when exceptions occur.` },
+        ];
+      case "Admin":
+        return [
+          { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Multi-tenant workspace is active and isolated. Diagnostics audit shows ${computed.completedDiagnostics}/${computed.totalDiagnostics} operational sections completed.` },
+          { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Data ingestion integrity gaps and unmapped organizational steps prevent automated system-to-system sync.` },
+          { q: "3. WHO IS ACCOUNTABLE?", a: `System Administrator and Governance Lead are accountable for tenant security, role permissions, and immutable audit log compliance.` },
+          { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Security, compliance, and governance exposure across ${computed.governanceSummary.criticalRisksCount} critical operational risks requiring executive oversight.` },
+          { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Verify role-based access controls, review immutable decision provenance logs, and complete remaining diagnostic sections.` },
+          { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `System configuration dependencies and lack of automated backup administration protocols.` },
+          { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Readiness gate status is currently ${computed.isAiReady ? "PASSED" : "BLOCKED (Score < 75)"}. Controlled automation requires 75/100 threshold.` },
+        ];
+      case "CEO":
+      default:
+        return [
+          { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Enterprise operational health score is ${computed.healthScore}/100 with readiness score at ${computed.readinessScore}/100. Core operations operate with substantial informal friction.` },
+          { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Structural friction occurs where operating reality diverges from designed workflows: ${computed.unownedCount} unowned steps, ${computed.activeBottlenecks.length} chronic bottlenecks, and fragmented decision authority.` },
+          { q: "3. WHO IS ACCOUNTABLE?", a: `Executive leadership and board governance committee hold ultimate accountability for enterprise operational resilience and capital allocation.` },
+          { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Annual quantifiable friction loss of £${(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k/yr, with strategic risk exposure across ${computed.governanceSummary.criticalRisksCount} high-risk operational areas.` },
+          { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Mandate the 90-day operational remediation plan: establish single-threaded RACI ownership and resolve structural bottlenecks before approving new IT spend.` },
+          { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Key-person vulnerability and heroic individual interventions mask systemic organizational fragility, creating severe business continuity risks.` },
+          { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Readiness is gated below 75/100. Deploying AI or automation into broken workflows accelerates error propagation and destroys gross margin.` },
+        ];
+    }
+  }, [activeRole, computed]);
+
   return (
     <AppShell>
       <PageHeader
@@ -391,12 +447,33 @@ export function Dashboard() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-5 text-xs text-center font-mono">
-            {roleView.bannerMetrics.map((m, i) => (
-              <div key={i} className="p-3 rounded-lg bg-background/60 border border-border">
-                <span className="text-muted-foreground block text-[9px] uppercase tracking-wider">{m.label}</span>
-                <span className={`font-bold text-base mt-1 block ${m.colorClass}`}>{m.value}</span>
-              </div>
-            ))}
+            {roleView.bannerMetrics.map((m, i) => {
+              const getTraceKey = (label: string) => {
+                const l = label.toLowerCase();
+                if (l.includes("raci") || l.includes("ownership") || l.includes("unassigned") || l.includes("gap")) return "ownership";
+                if (l.includes("friction") || l.includes("financial") || l.includes("cost") || l.includes("loss")) return "costOfFriction";
+                if (l.includes("readiness") || l.includes("health") || l.includes("gate")) return "readiness";
+                if (l.includes("workflow") || l.includes("bottleneck") || l.includes("re-keying")) return "workflow";
+                return "decision";
+              };
+              const traceKey = getTraceKey(m.label);
+
+              return (
+                <div key={i} className="p-3 rounded-lg bg-background/60 border border-border flex flex-col justify-between">
+                  <div>
+                    <span className="text-muted-foreground block text-[9px] uppercase tracking-wider">{m.label}</span>
+                    <span className={`font-bold text-base mt-1 block ${m.colorClass}`}>{m.value}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenTrace(traceKey)}
+                    className="mt-2 text-[10px] font-sans font-medium text-primary hover:underline flex items-center justify-center gap-0.5 cursor-pointer"
+                  >
+                    <span>Why? Trace</span> &rarr;
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -443,6 +520,75 @@ export function Dashboard() {
                 ))}
               </ul>
             </div>
+          </div>
+        </section>
+
+        {/* Executive Experience: The 7 Core Inquiries Across Roles */}
+        <section className="panel p-6 bg-card border border-border space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <div>
+              <div className="label-eyebrow text-accent flex items-center gap-1.5">
+                <Target className="size-3.5" />
+                <span>Executive Perspective Alignment</span>
+              </div>
+              <h3 className="text-base font-bold text-foreground mt-0.5">
+                The 7 Core Executive Questions &mdash; {activeRole} Perspective
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                All 5 executive roles (CEO, COO, Operations Manager, Department Manager, Admin) answer the same 7 operational questions from one shared operational data layer.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-primary/10 text-primary border border-primary/20">
+                ROLE: {activeRole}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleOpenTrace("readiness")}
+                className="text-[10px] font-mono text-primary hover:underline border border-border bg-card px-2.5 py-1 rounded cursor-pointer"
+              >
+                Trace Readiness Evidence &rarr;
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-1">
+            {roleExecutiveInquiries.map((inq, idx) => (
+              <div
+                key={idx}
+                className="p-3.5 rounded-lg bg-background/60 border border-border/80 flex flex-col justify-between space-y-2 text-xs"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <span className="size-4 rounded-full bg-accent/15 text-accent font-bold font-mono text-[10px] flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <strong className="text-[10px] font-mono uppercase text-muted-foreground tracking-wider line-clamp-1">
+                      {inq.q.replace(/^\d+\.\s*/, "")}
+                    </strong>
+                  </div>
+                  <p className="text-foreground leading-relaxed text-[11px]">
+                    {inq.a}
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-border/50 flex justify-between items-center text-[10px] text-muted-foreground font-mono">
+                  <span>Data: Live Context</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (idx === 0 || idx === 6) handleOpenTrace("readiness");
+                      else if (idx === 1 || idx === 4) handleOpenTrace("workflow");
+                      else if (idx === 2) handleOpenTrace("ownership");
+                      else if (idx === 3) handleOpenTrace("costOfFriction");
+                      else handleOpenTrace("decision");
+                    }}
+                    className="text-primary hover:underline cursor-pointer"
+                  >
+                    Trace &rarr;
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
