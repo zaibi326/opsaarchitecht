@@ -137,6 +137,7 @@ export interface RevenueCycleLeadingSignal {
   isActionable: boolean;
   metricCurrentValue: string;
   metricSafetyThreshold: string;
+  metricName?: string;
 }
 
 export interface RevenueCycleLaggingIndicator {
@@ -168,6 +169,7 @@ export interface PatientToCashCase {
     preventableLossAmount: number;
     potentialDaysInArIncrease: number;
     description: string;
+    payerMix?: string;
   };
   downstreamImpact: {
     patientImpact: string;
@@ -206,6 +208,11 @@ export interface PatientToCashCase {
   createdAt?: string;
   updatedAt?: string;
   isDemoData?: boolean;
+  description?: string;
+  rootCauseAnalysis?: {
+    primaryDriver?: string;
+    breakdownFactors?: string[];
+  };
 }
 
 export type PreventableDenialValidationStatus =
