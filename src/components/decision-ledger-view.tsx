@@ -438,6 +438,7 @@ export function DecisionLedgerView({
                     </>
                   );
                 })()}
+              </div>
             </div>
           </DialogContent>
         </Dialog>

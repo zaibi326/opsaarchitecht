@@ -4,7 +4,8 @@ export type DecisionStatus =
   | "RECOMMEND"
   | "ESCALATE"
   | "HUMAN_OVERRIDE_REQUIRED"
-  | "ABSTAIN";
+  | "ABSTAIN"
+  | "PENDING";
 
 export type DemandInterpretation =
   | "NO_DEMAND"
@@ -85,7 +86,16 @@ export interface DecisionTraceStep {
     | "LEARNING"
     | "RISK_VARIANCE"
     | "CONTAINMENT"
-    | "HUMAN_ACTION";
+    | "HUMAN_ACTION"
+    | "DECISION_REQUIRED"
+    | "HUMAN_GATE"
+    | "RESPONSE_TIMER"
+    | "TIMEOUT"
+    | "ESCALATION"
+    | "AUTHORIZED_DECISION"
+    | "CHECKLIST"
+    | "CROSS_DEPARTMENT"
+    | (string & {});
   title: string;
   detail: string;
   status?: "ok" | "warn" | "critical" | "blocked";
@@ -782,7 +792,12 @@ export interface DigitalRubberStampingAudit {
     | "SUSPICIOUS_TIMESTAMP_INCONSISTENT"
     | "ROOM_MISMATCH"
     | "RECYCLED_EVIDENCE"
-    | "UNLINKED_MAINTENANCE_RECORD";
+    | "UNLINKED_MAINTENANCE_RECORD"
+    | "VERIFIED"
+    | "PREDATED"
+    | "RECYCLED_HASH"
+    | "TIMESTAMP_INCONSISTENT"
+    | "INVALID";
   roomReleaseGatePassed?: boolean;
   roomReleaseGateBlockReason?: string;
   operationalState?: OperationalGovernanceState;
@@ -794,48 +809,74 @@ export type QueuePriority = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 export interface DecisionQueueItem {
   id: string;
   exceptionType: string;
+  timestamp?: string;
+  category?: string;
+  description?: string;
   guestName?: string;
+  guestTier?: string;
   guestLtvTier?: string;
   roomNumber?: string;
-  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   priority: QueuePriority;
   financialExposure: number;
-  guestImpactScore: number;
-  safetyRiskScore: number;
+  guestWaitTimeMinutes?: number;
+  safetyRisk?: string;
+  guestImpactScore?: number;
+  safetyRiskScore?: number;
   interventionWindowMinutes: number;
-  elapsedMinutes: number;
-  timeRemainingMinutes: number;
-  isOverdue: boolean;
+  responseWindowMinutes: number;
+  elapsedMinutes?: number;
+  elapsedTimeMinutes: number;
+  timeRemainingMinutes?: number;
+  isOverdue?: boolean;
   assignedRole: string;
   escalatedToRole?: string;
-  escalationLevel: number;
-  decisionState: OperationalGovernanceState;
+  escalationLevel?: number;
+  decisionState?: OperationalGovernanceState;
+  operationalState?: OperationalGovernanceState;
   decisionStatus: DecisionStatus;
-  dmResponded: boolean;
+  resolution?: string;
+  queuePosition?: number;
+  dmResponded?: boolean;
   dmResponseAction?: string;
   notes?: string;
 }
 
 export interface HighVolumeHumanGateAudit {
-  totalPendingExceptions: number;
-  arrivalVolumePerHour: number;
+  totalPendingExceptions?: number;
+  arrivalVolumePerHour?: number;
   dutyManagerAvailable: boolean;
   responseWindowMinutes: number;
   queue: DecisionQueueItem[];
-  criticalCount: number;
-  highCount: number;
-  mediumCount: number;
-  lowCount: number;
-  overdueCount: number;
-  escalatedCount: number;
-  resolvedCount: number;
-  currentAuthorityRole: string;
-  nextAuthorizedAuthority: string;
-  containmentState: string;
+  criticalCount?: number;
+  highCount?: number;
+  mediumCount?: number;
+  lowCount?: number;
+  overdueCount?: number;
+  escalatedCount?: number;
+  volume?: number;
+  arrivalVelocity?: number;
+  dutyManagerCapacityPerMinute?: number;
+  elapsedMinutes?: number;
+  bottleneckDetected?: boolean;
+  timeoutTriggered?: boolean;
+  escalationRole?: string;
+  queuePrioritySummary: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
   operationalState: OperationalGovernanceState;
-  visualMotto: string; // "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue."
-  responsibleRole: string;
-  accountableRole: string;
+  motto?: string;
+  ruleCodified?: string;
+  resolvedCount?: number;
+  currentAuthorityRole?: string;
+  nextAuthorizedAuthority?: string;
+  containmentState?: string;
+  visualMotto?: string; // "Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue."
+  responsibleRole?: string;
+  accountableRole?: string;
 }
 
 export interface GovernanceFlowRecord {
@@ -976,7 +1017,6 @@ export interface StressTestScenario {
   guestLtvTier?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD" | string | null;
   guestLoyaltySpend?: number;
   corporateAccountContext?: string;
-  dutyManagerNotes?: string;
   // Case K (Digital Rubber-Stamping Risk) fields
   roomInitialStatus?: "OUT_OF_ORDER" | "OUT_OF_SERVICE";
   digitalEngineeringSignoff?: boolean;
@@ -992,7 +1032,6 @@ export interface StressTestScenario {
   frontDeskOverrideAttempted?: boolean;
   engineeringSignoffEngineerName?: string;
   // Case K Aliases
-  roomNumber?: string;
   workOrderNumber?: string;
   hvacRefrigerantHazard?: boolean;
   digitalSignOffPresent?: boolean;
@@ -1145,6 +1184,7 @@ export interface StressTestResult {
   rubberStampingAudit?: DigitalRubberStampingAudit;
   highVolumeGateAudit?: HighVolumeHumanGateAudit;
   highVolumeAudit?: HighVolumeHumanGateAudit;
+  highVolumeHumanGateAudit?: HighVolumeHumanGateAudit;
   operationalState?: OperationalGovernanceState;
   containmentState?:
     | "DISTRIBUTION HARD STOP"
