@@ -173,12 +173,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("executive_role_changed", handleRoleChange);
   }, []);
 
-  // Redirect to login if not authenticated
+  // Redirect to login if not authenticated and not on a public/showcase page
   useEffect(() => {
-    if (!isSigningOut && isFetchedAfterMount && !isFetching && !isError && dbState === null) {
+    const isPublicShowcase =
+      currentPath.startsWith("/hospitality") ||
+      currentPath.startsWith("/healthcare") ||
+      currentPath.startsWith("/cost-of-friction") ||
+      currentPath.startsWith("/custom-industry") ||
+      currentPath.startsWith("/auth") ||
+      currentPath.startsWith("/booking") ||
+      currentPath === "/";
+
+    if (!isSigningOut && isFetchedAfterMount && !isFetching && !isError && dbState === null && !isPublicShowcase) {
       navigate({ to: "/auth", replace: true });
     }
-  }, [dbState, isError, isFetchedAfterMount, isFetching, isSigningOut, navigate]);
+  }, [dbState, isError, isFetchedAfterMount, isFetching, isSigningOut, currentPath, navigate]);
 
   // Theme synchronization
   useEffect(() => {

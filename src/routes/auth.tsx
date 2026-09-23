@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { signupUser, loginUser, getDbState } from "@/lib/api";
+import { signupUser, loginUser, loginDemoUser, getDbState } from "@/lib/api";
 import { toast } from "sonner";
-import { Shield, Lock, Mail, Users, ArrowRight } from "lucide-react";
+import { Shield, Lock, Mail, Users, ArrowRight, Sparkles } from "lucide-react";
 
 const TITLE = "Access Portal — OpsArchitect AI";
 const DESC = "Sign up or log in to secure your organization's operational intelligence data.";
@@ -79,6 +79,34 @@ function AuthPortal() {
     },
   });
 
+  const demoMutation = useMutation({
+    mutationFn: async () => {
+      return await loginDemoUser();
+    },
+    onSuccess: async (res: any) => {
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      if (res?.token) {
+        try {
+          localStorage.setItem("session_token", res.token);
+          document.cookie = `session_token=${res.token}; path=/; max-age=2592000; SameSite=Lax`;
+          document.cookie = `session_token=${res.token}; path=/; max-age=2592000; SameSite=None; Secure`;
+        } catch (e) {
+          console.warn("Storage warning:", e);
+        }
+      }
+      await queryClient.cancelQueries({ queryKey: ["dbState"] });
+      queryClient.removeQueries({ queryKey: ["dbState"] });
+      toast.success("Demo enterprise session established. Welcome to OpsArchitect AI!");
+      window.location.href = "/dashboard";
+    },
+    onError: (err: any) => {
+      toast.error(err.message || "Failed to establish demo session.");
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password.trim()) {
@@ -93,7 +121,7 @@ function AuthPortal() {
       {/* Background soft light gradient */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/5 rounded-full blur-[100px] pointer-events-none" />
 
-      <div className="w-full max-w-md space-y-8 relative z-10">
+      <div className="w-full max-w-md space-y-6 relative z-10">
         <div className="text-center">
           <div className="inline-flex items-center gap-2 text-accent font-semibold tracking-wider uppercase text-xs font-mono">
             <Shield className="size-4" />
@@ -107,8 +135,8 @@ function AuthPortal() {
           </p>
         </div>
 
-        <div className="panel p-8 bg-card shadow-lg border border-border/80">
-          <div className="flex border-b border-border mb-6">
+        <div className="panel p-8 bg-card shadow-lg border border-border/80 rounded-xl space-y-5">
+          <div className="flex border-b border-border">
             <button
               onClick={() => setIsSignUp(false)}
               className={`flex-1 pb-3 text-xs font-semibold border-b-2 text-center transition-all cursor-pointer ${
@@ -129,6 +157,26 @@ function AuthPortal() {
             >
               Register
             </button>
+          </div>
+
+          {/* Instant 1-Click Demo Login */}
+          <button
+            type="button"
+            disabled={demoMutation.isPending || authMutation.isPending}
+            onClick={() => demoMutation.mutate()}
+            className="w-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 py-2.5 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Sparkles className="size-4 text-amber-400" />
+            <span>{demoMutation.isPending ? "Connecting Demo..." : "Instant Demo Access (1-Click Enterprise Session)"}</span>
+          </button>
+
+          <div className="relative my-2">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border/60" />
+            </div>
+            <div className="relative flex justify-center text-[10px] uppercase font-mono">
+              <span className="bg-card px-2 text-muted-foreground">or with credentials</span>
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -184,13 +232,28 @@ function AuthPortal() {
 
             <button
               type="submit"
-              disabled={authMutation.isPending}
-              className="mt-6 w-full bg-primary text-primary-foreground py-2.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              disabled={authMutation.isPending || demoMutation.isPending}
+              className="mt-4 w-full bg-primary text-primary-foreground py-2.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{authMutation.isPending ? "Connecting..." : isSignUp ? "Create Account" : "Access Platform"}</span>
               <ArrowRight className="size-3.5" />
             </button>
           </form>
+
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setEmail("demo.executive@opsarchitect.ai");
+                setPassword("demo123456");
+                setIsSignUp(false);
+                toast.info("Demo credentials populated. Click 'Access Platform'.");
+              }}
+              className="text-[11px] text-muted-foreground hover:text-primary transition underline cursor-pointer"
+            >
+              Auto-fill demo credentials (demo.executive@opsarchitect.ai)
+            </button>
+          </div>
         </div>
 
         <div className="text-center text-[10px] text-muted-foreground leading-relaxed">

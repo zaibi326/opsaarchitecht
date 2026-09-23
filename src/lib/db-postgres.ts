@@ -186,6 +186,10 @@ export function defaultDbStructure() {
       operational_decision_audits: [],
       operational_findings: [],
       decision_ledger: [],
+      hospitality_alert_clusters: [],
+      hospitality_override_tracking: [],
+      hospitality_conflict_deadlocks: [],
+      hospitality_governance_configs: [],
   };
 }
 
@@ -465,7 +469,9 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
 
         return { rows, rowCount: rows.length };
       }
+      return { rows: [], rowCount: 0 };
     }
+    return { rows: [], rowCount: 0 };
   }
 
   // 2. DELETE Dispatcher

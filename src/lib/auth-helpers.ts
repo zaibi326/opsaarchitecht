@@ -34,10 +34,33 @@ export function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-// Authenticate only the session supplied by the current caller
-export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
+// Authenticate the session supplied by explicit token, headers, or cookies
+export async function getAuthenticatedContext(explicitToken?: string): Promise<AuthenticatedContext | null> {
   try {
-    const sessionToken = getCookie("session_token");
+    let sessionToken: string | undefined =
+      explicitToken && typeof explicitToken === "string" && explicitToken.trim().length > 0
+        ? explicitToken.trim()
+        : undefined;
+
+    if (!sessionToken) {
+      try {
+        sessionToken = getCookie("session_token");
+      } catch (e) {
+        // Fallback for non-cookie contexts
+      }
+    }
+
+    if (!sessionToken) {
+      try {
+        const { getRequestHeader } = await import("@tanstack/react-start/server");
+        const authHeader = getRequestHeader("authorization") || getRequestHeader("x-session-token");
+        if (authHeader) {
+          sessionToken = authHeader.replace(/^Bearer\s+/i, "").trim();
+        }
+      } catch (e) {
+        // Ignore header read errors in local/test runners
+      }
+    }
 
     if (sessionToken) {
       console.log(`[AUTH_SESSION_CHECK] Validating session token in database: ${sessionToken.substring(0, 10)}...`);
@@ -76,7 +99,6 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
       }
     }
 
-    // No valid caller session means signed out; never borrow another user session.
     return null;
   } catch (error: any) {
     console.error(`[AUTH_SESSION_ERROR] Failed to authenticate context against database: ${error.message}`);

@@ -1,6 +1,13 @@
 import * as fn from "./server-functions";
 
-export const getDbState = () => fn.getDbState();
+export const getDbState = (token?: string) => {
+  const sessionToken =
+    token ||
+    (typeof window !== "undefined"
+      ? localStorage.getItem("session_token") || undefined
+      : undefined);
+  return (fn.getDbState as any)({ data: { token: sessionToken } });
+};
 export const resetDatabase = () => fn.resetDatabase();
 export const getUserSession = () => fn.getUserSession();
 export const logoutUser = () => fn.logoutUser();
@@ -9,6 +16,8 @@ export const getAutomations = () => fn.getAutomations();
 export const signupUser = async (data: any) => (fn.signupUser as any)({ data });
 
 export const loginUser = async (data: any) => (fn.loginUser as any)({ data });
+
+export const loginDemoUser = async () => (fn.loginDemoUser as any)();
 
 export const updateCompany = async (data: any) => (fn.updateCompany as any)({ data });
 

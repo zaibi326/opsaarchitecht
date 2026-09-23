@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { HospitalityStressLab } from "@/components/hospitality-stress-lab";
@@ -89,6 +89,33 @@ export const Route = createFileRoute("/hospitality")({
       { property: "og:description", content: DESC },
     ],
   }),
+  errorComponent: ({ error, reset }) => (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="p-3 bg-rose-500/10 rounded-full border border-rose-500/20 text-rose-400">
+        <AlertTriangle className="w-8 h-8" />
+      </div>
+      <h1 className="text-xl font-bold text-foreground">Hospitality Intelligence Error</h1>
+      <p className="text-xs text-muted-foreground max-w-md">
+        An unexpected error occurred while loading this view: {error?.message || "Operational component failure"}
+      </p>
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => reset()}
+          className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:opacity-90"
+        >
+          Try Again
+        </button>
+        <button
+          onClick={() => {
+            window.location.href = "/hospitality";
+          }}
+          className="px-4 py-2 bg-secondary text-foreground rounded-lg text-xs font-semibold hover:bg-secondary/80 border border-border"
+        >
+          Reload Hospitality
+        </button>
+      </div>
+    </div>
+  ),
   component: HospitalityPage,
 });
 
@@ -112,58 +139,111 @@ export function HospitalityPage() {
   const [institutionalizedIds, setInstitutionalizedIds] = useState<string[]>([]);
 
   // Queries
-  const { data: cases = [], isLoading: loadingCases } = useQuery({
+  const { data: rawCases = [], isLoading: loadingCases } = useQuery({
     queryKey: ["hospitalityCases"],
     queryFn: () => getHospitalityCases(),
   });
+  const cases: HospitalityCase[] = Array.isArray(rawCases) ? rawCases : [];
 
   const { data: fingerprint } = useQuery({
     queryKey: ["operationalFingerprint"],
     queryFn: () => getOperationalFingerprint(),
   });
 
-  const { data: failureModes = [] } = useQuery({
+  const { data: rawFailureModes = [] } = useQuery({
     queryKey: ["hospitalityFailures"],
     queryFn: () => getHospitalityFailureModes(),
   });
+  const failureModes = Array.isArray(rawFailureModes) ? rawFailureModes : [];
 
-  const { data: importedDataList = [] } = useQuery({
+  const { data: rawImportedData = [] } = useQuery({
     queryKey: ["hospitalityOperationalData"],
     queryFn: () => getHospitalityOperationalData(),
   });
+  const importedDataList = Array.isArray(rawImportedData) ? rawImportedData : [];
 
   const { data: relationshipData } = useQuery({
     queryKey: ["relationshipCapitalAnalysis"],
     queryFn: () => getRelationshipCapitalAnalysis(),
   });
 
-  const { data: handoffFracturesData = [] as HandoffFractureRecord[] } = useQuery({
+  const { data: rawHandoffs = [] } = useQuery({
     queryKey: ["hospitalityHandoffFractures"],
     queryFn: () => getHospitalityHandoffFractures(),
   });
+  const handoffFracturesData: HandoffFractureRecord[] = Array.isArray(rawHandoffs) ? rawHandoffs : [];
 
-  const { data: departmentalSilosData = [] } = useQuery({
+  const { data: rawSilos = [] } = useQuery({
     queryKey: ["departmentalSilos"],
     queryFn: () => getDepartmentalSiloReports(),
   });
+  const departmentalSilosData: DepartmentalSiloReport[] = Array.isArray(rawSilos) ? rawSilos : [];
 
   // Alert Fatigue Clusters Query
-  const { data: alertClusters = [] as AlertCluster[], refetch: refetchAlerts } = useQuery({
+  const { data: rawAlertClusters, refetch: refetchAlerts } = useQuery({
     queryKey: ["hospitalityAlertClusters"],
     queryFn: () => getHospitalityAlertClusters(),
   });
+  const alertClusters: AlertCluster[] = useMemo(() => {
+    if (Array.isArray(rawAlertClusters)) return rawAlertClusters;
+    if (Array.isArray((rawAlertClusters as any)?.clusters)) return (rawAlertClusters as any).clusters;
+    return [];
+  }, [rawAlertClusters]);
 
   // Override Latency Queue Query
-  const { data: overrideQueue = [] as PendingDecisionTracking[], refetch: refetchOverrideQueue } = useQuery({
+  const { data: rawOverrideQueue, refetch: refetchOverrideQueue } = useQuery({
     queryKey: ["hospitalityOverrideLatencyQueue"],
     queryFn: () => getHospitalityOverrideLatencyQueue(),
   });
+  const overrideQueue: PendingDecisionTracking[] = useMemo(() => {
+    if (Array.isArray(rawOverrideQueue)) return rawOverrideQueue;
+    if (Array.isArray((rawOverrideQueue as any)?.urgencyPrioritizedQueue)) return (rawOverrideQueue as any).urgencyPrioritizedQueue;
+    if (Array.isArray((rawOverrideQueue as any)?.queue)) return (rawOverrideQueue as any).queue;
+    return [];
+  }, [rawOverrideQueue]);
 
   // Conflict Deadlocks Query
-  const { data: conflictDeadlocks = [] as ConflictDeadlockNode[], refetch: refetchDeadlocks } = useQuery({
+  const { data: rawConflictDeadlocks, refetch: refetchDeadlocks } = useQuery({
     queryKey: ["hospitalityConflictDeadlocks"],
     queryFn: () => getHospitalityConflictDeadlocks(),
   });
+
+  const conflictDeadlocks: any[] = useMemo(() => {
+    const list = Array.isArray(rawConflictDeadlocks) ? rawConflictDeadlocks : [];
+    return list.map((item: any, idx: number) => {
+      if (item.deadlockId && Array.isArray(item.conflictingActions) && typeof item.conflictingActions[0] === "object") {
+        return item;
+      }
+      const nodes = item.nodes || [];
+      const firstNode = nodes[0];
+      const actions = (firstNode ? [firstNode.decisionA, firstNode.decisionB] : []).map((dec: any, dIdx: number) => ({
+        actionId: dec?.id || `ACT-${dIdx + 1}`,
+        department: dec?.department || item.involvedDepartments?.[dIdx] || "Operations",
+        isSafetyHardStop: dec?.safetyLevel === "LIFE_SAFETY" || dec?.safetyLevel === "RESTRICTED",
+        actionDescription: dec?.intent || dec?.action || "Conflicting Operational Action",
+        initiatingRole: dec?.ownerRole || item.involvedOwners?.[dIdx] || "Floor Supervisor",
+        timestamp: dec?.timestamp || new Date().toISOString(),
+      }));
+
+      return {
+        deadlockId: item.deadlockId || item.conflictId || `DEADLOCK-${idx + 1}`,
+        sharedEntityId: item.sharedEntityId || item.entity || "Shared Asset",
+        safetyHardStopInvolved: item.safetyHardStopInvolved ?? item.safetyHardStopEnforced ?? false,
+        fifoAttemptedRejected: item.fifoAttemptedRejected ?? item.noFifoRuleEnforced ?? true,
+        deadlockStatus: item.deadlockStatus || item.governanceState || "DEADLOCK_ACTIVE",
+        lowestCommonAuthorityRole: item.lowestCommonAuthorityRole || item.resolutionAuthorityRole || "Director of Operations",
+        conflictingActions: actions.length > 0 ? actions : (Array.isArray(item.conflictingActions) ? item.conflictingActions.map((act: any, aIdx: number) => typeof act === "object" ? act : {
+          actionId: `ACT-${aIdx + 1}`,
+          department: item.involvedDepartments?.[aIdx] || "Operations",
+          isSafetyHardStop: false,
+          actionDescription: String(act),
+          initiatingRole: item.involvedOwners?.[aIdx] || "Supervisor",
+          timestamp: new Date().toISOString(),
+        }) : []),
+        arbitrationMatrixResult: item.arbitrationMatrixResult,
+      };
+    });
+  }, [rawConflictDeadlocks]);
 
   // Human Conflict Deadlock Resolution State
   const [resolvingDeadlockId, setResolvingDeadlockId] = useState<string | null>(null);
@@ -1804,10 +1884,10 @@ export function HospitalityPage() {
                     {overrideQueue.length} In Queue
                   </span>
                   <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-bold">
-                    {overrideQueue.filter((d: PendingDecisionTracking) => d.isBreached).length} SLA Breached
+                    {overrideQueue.filter((d: any) => d.isBreached || d.isSlaExpired).length} SLA Breached
                   </span>
                   <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">
-                    {overrideQueue.filter((d: PendingDecisionTracking) => d.isApproachingSla).length} Approaching SLA
+                    {overrideQueue.filter((d: any) => d.isApproachingSla).length} Approaching SLA
                   </span>
                 </div>
               </div>
