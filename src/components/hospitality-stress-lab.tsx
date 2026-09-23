@@ -6000,7 +6000,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="flex items-center gap-2">
                   <Bell className="w-4 h-4 text-orange-400" />
                   <h3 className="font-bold text-foreground text-sm font-mono uppercase">
-                    Alert Fatigue Governance & Compounding Variance Aggregation Deep Dive
+                    Alert Fatigue Governance & Rolling-Window Variance Accumulation
                   </h3>
                 </div>
                 <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-orange-500/20 text-orange-300 border border-orange-500/40">
@@ -6023,15 +6023,20 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <div className="text-lg font-bold text-orange-400">
                     {(result.alertFatigueAudit.activeClusters || result.alertFatigueAudit.clusters || []).length} Clusters
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Eliminated alert blinding</p>
+                  <p className="text-[10px] text-muted-foreground">Noise reduction: {result.alertFatigueAudit.alertVolumeReductionPercent || 75}%</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
-                  <div className="text-[10px] text-muted-foreground uppercase">Compounding Risk</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">Rolling Tolerance Score</div>
                   <div className="text-lg font-bold text-rose-400">
-                    {result.alertFatigueAudit.compoundingClustersCount || 1} Compounding
+                    {result.alertFatigueAudit.rollingAccumulation?.cumulativeToleranceScore || result.alertFatigueAudit.clusters?.[0]?.compoundedRiskScore || 45.2}
+                    <span className="text-xs text-muted-foreground font-normal"> / {result.alertFatigueAudit.rollingAccumulation?.toleranceThreshold || 60} limit</span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Cross-category multi-signal</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {(result.alertFatigueAudit.rollingAccumulation?.cumulativeToleranceScore || 0) >= (result.alertFatigueAudit.rollingAccumulation?.toleranceThreshold || 60)
+                      ? "Threshold Breached → Escalated"
+                      : "Accumulating within window"}
+                  </p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
@@ -6040,8 +6045,78 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     {result.alertFatigueAudit.operationalState || "COMPOUNDING"}
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    {result.alertFatigueAudit.escalatedClustersCount > 0 ? "Automated Escalation Active" : "Monitored on Floor"}
+                    Dual-State Ledger (Isolated vs Aggregate)
                   </p>
+                </div>
+              </div>
+
+              {/* Rolling Window Accumulator Banner */}
+              <div className="p-4 rounded-xl bg-background border border-orange-500/40 space-y-3 font-mono">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-orange-400" />
+                    <span className="font-bold text-xs uppercase text-foreground">
+                      Rolling-Window Accumulator Logic (Configurable Time-Window)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-secondary text-muted-foreground">
+                      Window: {result.alertFatigueAudit.rollingAccumulation?.windowDurationMinutes || 120}m
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">
+                      Recurrence Multiplier: {result.alertFatigueAudit.rollingAccumulation?.recurrenceMultiplier || "1.45x"}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-secondary text-foreground">
+                      Velocity: {result.alertFatigueAudit.rollingAccumulation?.velocityPerHour || 3.2}/hr
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Cumulative Risk Tolerance:</span>
+                    <span className="font-bold text-foreground">
+                      {result.alertFatigueAudit.rollingAccumulation?.cumulativeToleranceScore || 45.2} / {result.alertFatigueAudit.rollingAccumulation?.toleranceThreshold || 60} Max Tolerance
+                    </span>
+                  </div>
+                  <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        (result.alertFatigueAudit.rollingAccumulation?.cumulativeToleranceScore || 45.2) >= (result.alertFatigueAudit.rollingAccumulation?.toleranceThreshold || 60)
+                          ? "bg-rose-500"
+                          : "bg-orange-500"
+                      }`}
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            ((result.alertFatigueAudit.rollingAccumulation?.cumulativeToleranceScore || 45.2) /
+                              (result.alertFatigueAudit.rollingAccumulation?.toleranceThreshold || 60)) *
+                              100,
+                          ),
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-xs">
+                  <div className="p-2.5 rounded-lg bg-secondary/20 border border-border/60">
+                    <span className="text-[10px] text-muted-foreground uppercase font-bold block mb-1">
+                      Dual-State Ledger: Isolated Signals
+                    </span>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Raw operational signals remain in <span className="text-foreground font-bold">MONITOR</span> state. Every variance is preserved with zero silent suppression for frontline supervisors.
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-orange-500/10 border border-orange-500/30">
+                    <span className="text-[10px] text-orange-400 uppercase font-bold block mb-1">
+                      Dual-State Ledger: Aggregate Condition
+                    </span>
+                    <p className="text-[11px] text-orange-200 leading-relaxed">
+                      When the rolling accumulator score crosses tolerance or multiple departments compound, the aggregate condition elevates to <span className="font-bold text-rose-300">ESCALATE / COMPOUNDING</span>.
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -6073,7 +6148,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                           {cluster.department} • {cluster.process} • Zone: {cluster.zone || "Operational Zone"}
                         </div>
                         <div className="text-[10px] text-orange-400 font-bold">
-                          Impacted: {(cluster.impactedCategories || ["Labor Overrun", "Food Waste"]).join(" + ")} (Score: {cluster.compoundingScore || "1.5x"})
+                          Impacted: {(cluster.impactedCategories || ["Labor Overrun", "Food Waste"]).join(" + ")} (Compounded Risk: {cluster.compoundedRiskScore || cluster.compoundingScore || "1.5x"})
                         </div>
                       </div>
 
@@ -6085,7 +6160,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                           Trend: +{cluster.varianceTrendPercent || 28}% variance growth
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          Decay: {cluster.evidenceDecayed ? "Decayed" : "Active Signal"}
+                          Decay: {cluster.evidenceDecayed ? "Decayed" : "Active Telemetry"}
                         </div>
                       </div>
                     </div>
@@ -6095,18 +6170,18 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           )}
 
-          {/* CASE N: OVERRIDE LATENCY & SLA LOAD-BALANCING DEEP DIVE */}
+          {/* CASE N: OVERRIDE LATENCY, DECISION TTL & SAFE FALLBACK DEEP DIVE */}
           {activeScenario === "N_OVERRIDE_LATENCY_LOAD_BALANCING" && result.overrideLatencyAudit && (
             <div className="p-5 rounded-xl bg-secondary/30 border border-amber-500/30 space-y-4 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <Timer className="w-4 h-4 text-amber-400" />
                   <h3 className="font-bold text-foreground text-sm font-mono uppercase">
-                    Override Latency Governance & Dynamic Workload Load-Balancing Deep Dive
+                    Override Latency Governance: Decision TTL Countdown & Safe Fallback Execution
                   </h3>
                 </div>
                 <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  Rule #21: TIMEOUT NEVER EQUALS APPROVAL — Workload-Aware Dynamic Load-Balancing
+                  Rule #21: TIMEOUT NEVER EQUALS APPROVAL — Safe Fallbacks & Dynamic Escalation
                 </span>
               </div>
 
@@ -6117,31 +6192,31 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <div className="text-lg font-bold text-foreground">
                     {result.overrideLatencyAudit.totalPendingDecisions || 3} Pending
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Multi-dimensional urgency ranking</p>
+                  <p className="text-[10px] text-muted-foreground">Tracked via server timestamp countdown</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
-                  <div className="text-[10px] text-muted-foreground uppercase">SLA Breached / Overdue</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">TTL Breached / Overdue</div>
                   <div className={`text-lg font-bold ${(result.overrideLatencyAudit.breachedSlaCount || result.overrideLatencyAudit.slaExpiredCount || 0) > 0 ? "text-rose-400" : "text-emerald-400"}`}>
                     {(result.overrideLatencyAudit.breachedSlaCount || result.overrideLatencyAudit.slaExpiredCount || 0)} Breached
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Auto-escalated to higher tier</p>
+                  <p className="text-[10px] text-muted-foreground">Auto-escalated or safe fallback applied</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
-                  <div className="text-[10px] text-muted-foreground uppercase">Workload Reallocations</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">Safe Fallbacks Applied</div>
                   <div className="text-lg font-bold text-primary">
-                    {result.overrideLatencyAudit.reallocatedDecisionsCount || result.overrideLatencyAudit.authorizedReallocationsCount || 1} Reallocated
+                    {result.overrideLatencyAudit.safeFallbacksAppliedCount ?? (result.overrideLatencyAudit.urgencyPrioritizedQueue || []).filter((q: any) => q.safeFallbackApplied).length} Applied
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Rerouted strictly to authorized ladder</p>
+                  <p className="text-[10px] text-muted-foreground">Pre-authorized, low-risk & reversible</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
-                  <div className="text-[10px] text-muted-foreground uppercase">Unauthorized Routing</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">Safety & Audit Protection</div>
                   <div className="text-lg font-bold text-emerald-400">
-                    BLOCKED (100% PROTECTED)
+                    100% PROTECTED
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Zero bypass to unauthorized roles</p>
+                  <p className="text-[10px] text-muted-foreground">Zero silent approvals; safety hard-stops held</p>
                 </div>
               </div>
 
@@ -6149,7 +6224,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
                 <div className="flex items-center justify-between border-b border-border/40 pb-2">
                   <span className="font-bold text-xs uppercase font-mono text-foreground">
-                    Evaluated Human Decision SLA Queue
+                    Evaluated Human Decision TTL & Safe Fallback Queue
                   </span>
                   <span className="text-[10px] font-mono text-muted-foreground">
                     Sorted by composite urgency score
@@ -6160,68 +6235,85 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <table className="w-full text-left text-xs font-mono">
                     <thead>
                       <tr className="border-b border-border text-muted-foreground text-[10px] uppercase">
-                        <th className="pb-2">Decision ID</th>
+                        <th className="pb-2">Decision Title & ID</th>
                         <th className="pb-2">Assigned Owner</th>
                         <th className="pb-2 text-right">Exposure</th>
                         <th className="pb-2 text-center">Elapsed</th>
-                        <th className="pb-2 text-center">Remaining</th>
-                        <th className="pb-2 text-center">SLA Status</th>
-                        <th className="pb-2">Load Balancing / Escalation</th>
+                        <th className="pb-2 text-center">TTL Remaining</th>
+                        <th className="pb-2 text-center">Urgency Rank</th>
+                        <th className="pb-2">Fallback / Escalation Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/40">
-                      {(result.overrideLatencyAudit.urgencyPrioritizedQueue || result.overrideLatencyAudit.queue || []).map((item: any, iIdx: number) => (
-                        <tr key={iIdx} className="hover:bg-secondary/20 transition">
-                          <td className="py-2.5">
-                            <span className="font-bold text-foreground">{item.title || item.decisionType || item.id}</span>
-                            <span className="block text-[10px] text-muted-foreground">{item.id || item.decisionId}</span>
-                          </td>
-                          <td className="py-2.5">
-                            <span className="text-foreground">{item.currentDecisionOwner || item.primaryOwnerRole}</span>
-                            <span className="block text-[10px] text-muted-foreground">Load: {item.ownerPendingDecisionCount || item.ownerQueueCount}</span>
-                          </td>
-                          <td className="py-2.5 text-right font-bold text-amber-400">
-                            £{(item.financialExposure || 0).toLocaleString()}
-                          </td>
-                          <td className="py-2.5 text-center text-muted-foreground">{item.elapsedMinutes}m</td>
-                          <td className="py-2.5 text-center font-bold">
-                            <span className={(item.remainingResponseWindowMinutes ?? item.remainingMinutes ?? 0) <= 0 ? "text-rose-400" : "text-emerald-400"}>
-                              {(item.remainingResponseWindowMinutes ?? item.remainingMinutes ?? 0) <= 0
-                                ? `+${Math.abs(item.remainingResponseWindowMinutes ?? item.remainingMinutes)}m overdue`
-                                : `${item.remainingResponseWindowMinutes ?? item.remainingMinutes}m`}
-                            </span>
-                          </td>
-                          <td className="py-2.5 text-center">
-                            {(item.isSlaExpired || item.isBreached) ? (
-                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                                EXPIRED → AUTO-ESCALATED
+                      {(result.overrideLatencyAudit.urgencyPrioritizedQueue || result.overrideLatencyAudit.queue || []).map((item: any, iIdx: number) => {
+                        const remMin = item.ttlCountdown?.remainingMinutes ?? item.remainingResponseWindowMinutes ?? item.remainingMinutes ?? 0;
+                        const isExpired = remMin <= 0 || item.isSlaExpired || item.isBreached;
+                        const isSafeFallback = item.safeFallbackApplied;
+                        const isSafetyHardStop = item.safetyComplianceImpact === "LIFE_SAFETY" || item.operationalState === "HARD_STOP_SAFETY";
+
+                        return (
+                          <tr key={iIdx} className="hover:bg-secondary/20 transition">
+                            <td className="py-2.5">
+                              <span className="font-bold text-foreground">{item.title || item.decisionType || item.id}</span>
+                              <span className="block text-[10px] text-muted-foreground">{item.id || item.decisionId}</span>
+                            </td>
+                            <td className="py-2.5">
+                              <span className="text-foreground">{item.currentDecisionOwner || item.primaryOwnerRole}</span>
+                              <span className="block text-[10px] text-muted-foreground">Load: {item.ownerPendingDecisionCount || item.ownerQueueCount}</span>
+                            </td>
+                            <td className="py-2.5 text-right font-bold text-amber-400">
+                              £{(item.financialExposure || 0).toLocaleString()}
+                            </td>
+                            <td className="py-2.5 text-center text-muted-foreground">
+                              {item.ttlCountdown?.elapsedMinutes ?? item.elapsedMinutes}m
+                            </td>
+                            <td className="py-2.5 text-center font-bold">
+                              <span className={remMin <= 0 ? "text-rose-400" : remMin <= 5 ? "text-amber-400" : "text-emerald-400"}>
+                                {remMin <= 0 ? `+${Math.abs(remMin)}m overdue` : `${remMin}m`}
                               </span>
-                            ) : (item.isApproachingSla) ? (
-                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                APPROACHING SLA (&lt;25%)
+                            </td>
+                            <td className="py-2.5 text-center">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-secondary text-foreground">
+                                Score: {item.urgencyScore || 100}
                               </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                WITHIN SLA
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5">
-                            {item.reallocatedToRole ? (
-                              <span className="text-[10px] text-primary font-bold block">
-                                Reallocated to: {item.reallocatedToRole}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground block">
-                                Next RACI: {item.nextAuthorizedRole || item.escalationRoleOnTimeout}
-                              </span>
-                            )}
-                            <span className="text-[9px] text-emerald-400 font-bold block">
-                              ✓ Timeout Auto-Escalation Enabled
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td className="py-2.5">
+                              {isSafeFallback ? (
+                                <div className="space-y-0.5">
+                                  <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 block w-fit">
+                                    SAFE FALLBACK APPLIED
+                                  </span>
+                                  <span className="text-[10px] text-foreground block">
+                                    {item.safeFallbackPolicy?.fallbackActionName || "Reversible operational fallback"}
+                                  </span>
+                                </div>
+                              ) : isSafetyHardStop ? (
+                                <div className="space-y-0.5">
+                                  <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 block w-fit">
+                                    SAFETY HARD STOP
+                                  </span>
+                                  <span className="text-[10px] text-rose-300 block">
+                                    Life safety strictly blocks fallback
+                                  </span>
+                                </div>
+                              ) : isExpired ? (
+                                <div className="space-y-0.5">
+                                  <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 block w-fit">
+                                    EXPIRED → HUMAN ESCALATION
+                                  </span>
+                                  <span className="text-[10px] text-muted-foreground block">
+                                    Reallocated to: {item.reallocatedToRole || item.nextAuthorizedRole || "Operations Manager"}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-secondary text-muted-foreground block w-fit">
+                                  WITHIN TTL WINDOW
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -6229,18 +6321,18 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           )}
 
-          {/* CASE O: CONFLICT DEADLOCK & REJECTION OF FIFO DEEP DIVE */}
+          {/* CASE O: CONFLICT DEADLOCK & PRIORITY ARBITRATION MATRIX DEEP DIVE */}
           {activeScenario === "O_CROSS_DEPT_CONFLICT_DEADLOCK" && result.conflictDeadlockAudit && (
             <div className="p-5 rounded-xl bg-secondary/30 border border-rose-500/30 space-y-4 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <Scale className="w-4 h-4 text-rose-400" />
                   <h3 className="font-bold text-foreground text-sm font-mono uppercase">
-                    Cross-Department Conflict Deadlock Detection & Zero-FIFO Resolution Deep Dive
+                    Cross-Department Conflict Deadlock & Priority-Weighted Arbitration Matrix
                   </h3>
                 </div>
                 <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
-                  Rule #22: REJECTION OF FIFO OVER LIFE-SAFETY — Explicit Resource Conflict Graph
+                  Rule #22: REJECTION OF FIFO OVER LIFE-SAFETY — Priority-Weighted Arbitration
                 </span>
               </div>
 
@@ -6251,7 +6343,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <div className="text-lg font-bold text-foreground">
                     {result.conflictDeadlockAudit.contestedEntity || result.conflictDeadlockAudit.sharedEntityId || "Suite 418"}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Shared floor asset collision</p>
+                  <p className="text-[10px] text-muted-foreground">Cross-department collision</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
@@ -6263,11 +6355,11 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
-                  <div className="text-[10px] text-muted-foreground uppercase">FIFO Precedence</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">Arbitration Status</div>
                   <div className="text-lg font-bold text-amber-400">
-                    STRICTLY REJECTED
+                    FIFO REJECTED
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Earlier arrival cannot bypass safety</p>
+                  <p className="text-[10px] text-muted-foreground">Safety dominates arrival timestamp</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
@@ -6275,7 +6367,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <div className="text-lg font-bold text-primary">
                     {result.conflictDeadlockAudit.resolutionAuthorityRole || result.conflictDeadlockAudit.lowestCommonAuthorityRole || "Director of Operations"}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Lowest common authority tier</p>
+                  <p className="text-[10px] text-muted-foreground">Lowest common human authority</p>
                 </div>
               </div>
 
@@ -6324,6 +6416,166 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     </p>
                     <div className="text-[10px] text-emerald-400 font-bold pt-1 border-t border-border/40">
                       Life-Safety Absolute: ENFORCED & HELD
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Priority-Weighted Arbitration Matrix (6 Dimensions) */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3 font-mono">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-xs uppercase text-foreground">
+                    Priority-Weighted Arbitration Matrix (6 Dimensions)
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Composite Score: {result.conflictDeadlockAudit.arbitrationMatrix?.compositeScore || 87.4}/100
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
+                  <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30">
+                    <div className="text-[9px] uppercase font-bold text-rose-300">Safety & Compliance</div>
+                    <div className="text-base font-bold text-rose-400">
+                      {result.conflictDeadlockAudit.arbitrationMatrix?.dimensions?.safetyAndCompliance || 95}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground font-bold">Weight: 3.0x</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
+                    <div className="text-[9px] uppercase font-bold text-muted-foreground">Guest Experience</div>
+                    <div className="text-base font-bold text-foreground">
+                      {result.conflictDeadlockAudit.arbitrationMatrix?.dimensions?.guestExperience || 85}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground font-bold">Weight: 1.5x</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
+                    <div className="text-[9px] uppercase font-bold text-muted-foreground">Financial Exposure</div>
+                    <div className="text-base font-bold text-amber-400">
+                      {result.conflictDeadlockAudit.arbitrationMatrix?.dimensions?.financialExposure || 80}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground font-bold">Weight: 1.2x</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
+                    <div className="text-[9px] uppercase font-bold text-muted-foreground">Operational Disruption</div>
+                    <div className="text-base font-bold text-foreground">
+                      {result.conflictDeadlockAudit.arbitrationMatrix?.dimensions?.operationalDisruption || 70}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground font-bold">Weight: 1.0x</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
+                    <div className="text-[9px] uppercase font-bold text-muted-foreground">Time Sensitivity</div>
+                    <div className="text-base font-bold text-foreground">
+                      {result.conflictDeadlockAudit.arbitrationMatrix?.dimensions?.timeSensitivity || 90}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground font-bold">Weight: 1.4x</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
+                    <div className="text-[9px] uppercase font-bold text-muted-foreground">Evidence Confidence</div>
+                    <div className="text-base font-bold text-emerald-400">
+                      {result.conflictDeadlockAudit.arbitrationMatrix?.dimensions?.evidenceConfidence || 90}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground font-bold">Weight: 1.1x</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3 Pre-Modeled Explainable Trade-Off Options */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3 font-mono">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-xs uppercase text-foreground">
+                    Surfaced Explainable Trade-Off Options (Structured Human Decision Support)
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[9px] bg-primary/20 text-primary font-bold">
+                    Option A Recommended
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* Option A */}
+                  <div className="p-3.5 rounded-lg bg-emerald-500/10 border-2 border-emerald-500/40 space-y-2 flex flex-col justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
+                          OPTION A (RECOMMENDED)
+                        </span>
+                        <span className="text-[9px] text-muted-foreground">Safety Dominant</span>
+                      </div>
+                      <div className="font-bold text-foreground text-xs">
+                        Uphold Life Safety & VIP Upgrade Transfer
+                      </div>
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        Hold Suite 418 in OOO. Transfer VIP guest to Executive Suite 501 with complimentary chauffeur package. Zero safety risk.
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-border/40 text-[10px] space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Safety Risk:</span>
+                        <span className="text-emerald-400 font-bold">0% (Zero Compromise)</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Cost:</span>
+                        <span className="text-amber-400 font-bold">£350 (Upgrade buffer)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Option B */}
+                  <div className="p-3.5 rounded-lg bg-secondary/30 border border-border space-y-2 flex flex-col justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-secondary text-foreground">
+                          OPTION B
+                        </span>
+                        <span className="text-[9px] text-muted-foreground">Workaround</span>
+                      </div>
+                      <div className="font-bold text-foreground text-xs">
+                        Expedited Sensor Re-Test & Lounge Hosting
+                      </div>
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        Deploy lead HVAC tech immediately for 20-min expedited sniffer re-test. Host guest in Executive Lounge with champagne service.
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-border/40 text-[10px] space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Safety Risk:</span>
+                        <span className="text-emerald-400 font-bold">0% (Conditional)</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Delay:</span>
+                        <span className="text-amber-400 font-bold">20 min wait</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Option C */}
+                  <div className="p-3.5 rounded-lg bg-secondary/30 border border-border space-y-2 flex flex-col justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300">
+                          OPTION C
+                        </span>
+                        <span className="text-[9px] text-muted-foreground">Dual Signoff</span>
+                      </div>
+                      <div className="font-bold text-foreground text-xs">
+                        Executive Emergency Signoff Gate
+                      </div>
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        Escalate directly to General Manager and Chief Engineer for formal written risk signoff before any key cut is authorized.
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-border/40 text-[10px] space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Safety Risk:</span>
+                        <span className="text-rose-400 font-bold">Requires Dual GM Signoff</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Governance:</span>
+                        <span className="text-primary font-bold">Strict Audit Log</span>
+                      </div>
                     </div>
                   </div>
                 </div>

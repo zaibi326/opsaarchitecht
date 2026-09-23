@@ -17,11 +17,16 @@ import {
   detectConflictDeadlocks,
   DEFAULT_ALERT_FATIGUE_CONFIG,
   DEFAULT_OVERRIDE_LATENCY_CONFIG,
+  DEFAULT_ARBITRATION_MATRIX_CONFIG,
 } from "../src/lib/hospitality/engine";
 import type {
   OperationalSignal,
   PendingDecisionTracking,
   ActiveOperationalDecision,
+  SafeFallbackPolicy,
+  RollingWindowAccumulation,
+  ArbitrationMatrixResult,
+  TradeOffOption,
 } from "../src/lib/hospitality/types";
 import { query } from "../src/lib/db-postgres";
 
@@ -1271,7 +1276,7 @@ async function runHospitalityTests() {
     guestLtvTier: "TIER_1_GLOBAL_AMBASSADOR",
     guestLoyaltySpend: 48500,
     corporateAccountContext: "Global Strategic Enterprise - TechSummit Keynote Host (£480k portfolio)",
-    dutyManagerNotes: "Duty Manager Charles Tan personally assigned released Executive Suites to Tier 1 Guests and offered private lounge reception.",
+    dutyManagerNotes: "Duty Manager Marcus Vance personally assigned released Executive Suites to Tier 1 Guests and offered private lounge reception.",
   });
   assert(scenarioJAuthorized.gateResult.decision_status === "RECOMMEND", "Scenario J Authorized: Transitions to RECOMMEND after Duty Manager LTV evaluation");
   assert(scenarioJAuthorized.multiChannelAudit?.resolutionStatus === "DUTY_MANAGER_AUTHORIZED", "Scenario J Authorized: Resolution status is DUTY_MANAGER_AUTHORIZED");
@@ -2152,6 +2157,586 @@ async function runHospitalityTests() {
   assert(
     updatedFp.recurringFailureModes.some((m) => m.code === "CROSS_DEPT_CONFLICT_DEADLOCK"),
     "Operational Fingerprint logs CROSS_DEPT_CONFLICT_DEADLOCK failure mode",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 31: ALERT FATIGUE ROLLING-WINDOW ACCUMULATION (SHIFT-LEVEL STRESS)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 31: ALERT FATIGUE ROLLING-WINDOW ACCUMULATION ---");
+
+  // Create 14 low-grade operational telemetry variances arriving across a 120-minute rolling shift window
+  const shiftStartTime = Date.now() - 110 * 60000;
+  const shiftSignals: OperationalSignal[] = Array.from({ length: 14 }, (_, i) => ({
+    id: `sig-shift-low-var-${i + 1}`,
+    propertyId: "grand-opus-london",
+    department: i % 2 === 0 ? "Housekeeping" : "Front Office",
+    operationalZone: "4th Floor West Wing",
+    process: "Mid-Shift Turnaround Protocol",
+    category: i % 3 === 0 ? "TURNOVER_LATENCY" : i % 3 === 1 ? "AMENITY_DEFECT" : "KEY_ENCODER_DRIFT",
+    timestamp: new Date(shiftStartTime + i * 8 * 60000).toISOString(), // Arrives every ~8 minutes
+    severity: "LOW",
+    varianceValue: 1.5 + (i * 0.2),
+    varianceUnit: "minutes delay",
+    thresholdValue: 1.0,
+    ownership: {
+      decisionOwner: "Floor Supervisor Elena Rostova",
+      responsibleRole: "Turnaround Attendant",
+      accountableRole: "Director of Rooms",
+    },
+    affectedResourceOrEntity: "ZONE:4th Floor West Wing",
+  }));
+
+  const shiftAccumulationAudit = ingestOperationalSignals(shiftSignals, {
+    rollingWindowMinutes: 120,
+    toleranceThreshold: 60,
+    recurrenceWeighting: 0.15,
+  });
+
+  assert(
+    shiftAccumulationAudit.totalSignalsIngested === 14,
+    "Test 1 Accumulation: Ingested all 14 shift-level low-grade variances",
+  );
+  assert(
+    shiftAccumulationAudit.clusters.length === 1,
+    "Test 1 Accumulation: Synthesized 14 signals into single spatial/process cluster",
+  );
+
+  const shiftCluster = shiftAccumulationAudit.clusters[0];
+  assert(
+    shiftCluster.rollingWindowAccumulation !== undefined,
+    "Test 1 Accumulation: Produces structured RollingWindowAccumulation record",
+  );
+  assert(
+    shiftCluster.rollingWindowAccumulation!.signalsInWindowCount === 14,
+    "Test 1 Accumulation: Captures all 14 signals within the active rolling window",
+  );
+  assert(
+    shiftCluster.rollingWindowAccumulation!.contributingSignals.length === 14,
+    "Test 1 Accumulation: Full audit trail of contributing signals preserved without silent loss",
+  );
+  assert(
+    shiftCluster.signals.every((s) => s.isSuppressed === false),
+    "Test 1 Accumulation: Zero silent suppression — all signals remain unsuppressed in telemetry",
+  );
+  assert(
+    shiftCluster.rollingWindowAccumulation!.cumulativeToleranceScore > 60,
+    `Test 1 Accumulation: Cumulative tolerance score (${shiftCluster.rollingWindowAccumulation!.cumulativeToleranceScore}) crossed threshold (60)`,
+  );
+  assert(
+    shiftCluster.rollingWindowAccumulation!.isToleranceExceeded === true,
+    "Test 1 Accumulation: Flagged isToleranceExceeded: true",
+  );
+  assert(
+    shiftCluster.state === "ESCALATE" || shiftCluster.state === "COMPOUNDING",
+    `Test 1 Accumulation: Cluster state elevated to ${shiftCluster.state} upon tolerance breach`,
+  );
+  assert(
+    shiftCluster.governanceDecision === "ESCALATE" || shiftCluster.governanceDecision === "HUMAN_OVERRIDE_REQUIRED",
+    "Test 1 Accumulation: Governance decision elevates to ESCALATE / HUMAN_OVERRIDE_REQUIRED",
+  );
+  assert(
+    shiftCluster.recommendedAction.includes("TOLERANCE EXCEEDED") || shiftCluster.recommendedAction.includes("ESCALATE"),
+    "Test 1 Accumulation: Recommended action clearly explains cumulative tolerance breach",
+  );
+  assert(
+    shiftCluster.rollingWindowAccumulation!.varianceVelocity > 0,
+    `Test 1 Accumulation: Calculates positive variance velocity (${shiftCluster.rollingWindowAccumulation!.varianceVelocity} units/hr)`,
+  );
+
+  // Verification of Threshold Protection: higher threshold (1500) keeps cluster in non-escalated state
+  const highThresholdAudit = ingestOperationalSignals(shiftSignals, {
+    rollingWindowMinutes: 120,
+    toleranceThreshold: 1500,
+  });
+  const highThresholdCluster = highThresholdAudit.clusters[0];
+  assert(
+    highThresholdCluster.rollingWindowAccumulation!.isToleranceExceeded === false,
+    "Test 1 Configurable: Higher threshold (1500) prevents premature escalation",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 32: OVERRIDE TTL UNDER LOAD & SAFE FALLBACK
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 32: OVERRIDE TTL UNDER LOAD & SAFE FALLBACK ---");
+
+  const loadReferenceTime = Date.now();
+  const highVolumeQueue: PendingDecisionTracking[] = [
+    // 1. Safe Fallback Eligible: F&B meal voucher under £25 (TTL Expired 5 mins ago)
+    {
+      id: "DEC-TTL-FB-VOUCHER",
+      title: "Interim Dining Courtesy Voucher Issue",
+      domain: "FB_CAPACITY",
+      process: "Breakfast Seating Delay Protocol",
+      operationalZone: "Main Dining Room",
+      severity: "LOW",
+      guestImpactScore: 35,
+      financialExposure: 20, // under £25 limit
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 8,
+      ownerWorkload: "OVERLOADED",
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Operations Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(loadReferenceTime - 20 * 60000).toISOString(),
+      decisionDueAt: new Date(loadReferenceTime - 5 * 60000).toISOString(), // Expired
+      elapsedMinutes: 20,
+      remainingResponseWindowMinutes: -5,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 50,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+      isHumanOnly: false,
+      safeFallbackPolicy: {
+        policyId: "FB_SAFE_VOUCHER_POLICY",
+        actionName: "ISSUE_TEMPORARY_SERVICE_VOUCHER",
+        description: "Auto-issue standard interim service voucher (capped £25) during dining rush",
+        isPreAuthorized: true,
+        isReversible: true,
+        isLowRisk: true,
+        allowedDomains: ["FB_CAPACITY"],
+        fallbackOutcomeDescription: "Issued £20 courtesy breakfast voucher; folio settlement deferred to duty manager.",
+      },
+    },
+    // 2. Safe Fallback Eligible: HK sector buffer runner dispatch (TTL Expired 2 mins ago)
+    {
+      id: "DEC-TTL-HK-RUNNER",
+      title: "Dispatch Sector Housekeeping Buffer Runner",
+      domain: "HOUSEKEEPING_TURNOVER",
+      process: "Turnover Buffer Protocol",
+      operationalZone: "3rd Floor Suites",
+      severity: "LOW",
+      guestImpactScore: 40,
+      financialExposure: 45,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 8,
+      ownerWorkload: "OVERLOADED",
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Operations Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(loadReferenceTime - 17 * 60000).toISOString(),
+      decisionDueAt: new Date(loadReferenceTime - 2 * 60000).toISOString(), // Expired
+      elapsedMinutes: 17,
+      remainingResponseWindowMinutes: -2,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 60,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+      isHumanOnly: false,
+      safeFallbackPolicy: {
+        policyId: "HK_SECTOR_BUFFER_HOLD",
+        actionName: "BUFFER_INSPECTION_RUNNER_DISPATCH",
+        description: "Dispatch secondary runner to buffer turnover without releasing room key",
+        isPreAuthorized: true,
+        isReversible: true,
+        isLowRisk: true,
+        allowedDomains: ["HOUSEKEEPING_TURNOVER"],
+        fallbackOutcomeDescription: "Dispatched turnover runner buffer; room physical key remains withheld until supervisor check.",
+      },
+    },
+    // 3. Prohibited Fallback: LIFE_SAFETY Engineering Lockout (Expired 4 mins ago)
+    {
+      id: "DEC-TTL-ENG-SAFETY",
+      title: "Suite 502 High-Pressure Refrigerant Pipe Rupture",
+      domain: "ROOM_RECONCILIATION",
+      process: "HVAC Life Safety Lockout",
+      operationalZone: "Suite 502",
+      severity: "CRITICAL",
+      guestImpactScore: 90,
+      financialExposure: 45000,
+      safetyComplianceImpact: "LIFE_SAFETY",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 8,
+      ownerWorkload: "OVERLOADED",
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Director of Operations",
+      authorizedEscalationLadder: ["Duty Manager", "Director of Operations", "General Manager"],
+      createdAt: new Date(loadReferenceTime - 19 * 60000).toISOString(),
+      decisionDueAt: new Date(loadReferenceTime - 4 * 60000).toISOString(), // Expired
+      elapsedMinutes: 19,
+      remainingResponseWindowMinutes: -4,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 280,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+      isHumanOnly: true,
+    },
+    // 4. Prohibited Fallback: Financial Audit Lock > £500 (Expired 10 mins ago)
+    {
+      id: "DEC-TTL-FIN-AUDIT",
+      title: "Corporate Master Folio Discrepancy Reconciliation",
+      domain: "RESERVATION_POLICY",
+      process: "Financial Audit Settlement",
+      operationalZone: "Accounting Office",
+      severity: "HIGH",
+      guestImpactScore: 50,
+      financialExposure: 4200, // > £500 limit
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 8,
+      ownerWorkload: "OVERLOADED",
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Finance Director",
+      authorizedEscalationLadder: ["Duty Manager", "Finance Director", "General Manager"],
+      createdAt: new Date(loadReferenceTime - 25 * 60000).toISOString(),
+      decisionDueAt: new Date(loadReferenceTime - 10 * 60000).toISOString(), // Expired
+      elapsedMinutes: 25,
+      remainingResponseWindowMinutes: -10,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 190,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+      isHumanOnly: true,
+    },
+    // 5. Prohibited Fallback: VIP Guest Relocation & Lifetime Equity (Expired 6 mins ago)
+    {
+      id: "DEC-TTL-VIP-RELOC",
+      title: "Chairman VIP Tier-1 Emergency Relocation",
+      domain: "ROOM_RECONCILIATION",
+      process: "VIP Relocation Gate",
+      operationalZone: "Penthouse Suite",
+      severity: "CRITICAL",
+      guestImpactScore: 98,
+      financialExposure: 15000,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 8,
+      ownerWorkload: "OVERLOADED",
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "General Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(loadReferenceTime - 21 * 60000).toISOString(),
+      decisionDueAt: new Date(loadReferenceTime - 6 * 60000).toISOString(), // Expired
+      elapsedMinutes: 21,
+      remainingResponseWindowMinutes: -6,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 260,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+      isHumanOnly: true,
+    },
+    // 6. Active Decision Approaching SLA Window (2 mins remaining)
+    {
+      id: "DEC-TTL-ACTIVE-WARN",
+      title: "Late Check-Out Courtesy Extension",
+      domain: "ROOM_RECONCILIATION",
+      process: "Late Departure Extension",
+      operationalZone: "Front Desk",
+      severity: "LOW",
+      guestImpactScore: 25,
+      financialExposure: 80,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Front Desk Supervisor",
+      ownerPendingDecisionCount: 2,
+      ownerWorkload: "NORMAL",
+      escalationTier: 1,
+      currentRole: "Supervisor",
+      nextAuthorizedRole: "Duty Manager",
+      authorizedEscalationLadder: ["Supervisor", "Duty Manager"],
+      createdAt: new Date(loadReferenceTime - 8 * 60000).toISOString(),
+      decisionDueAt: new Date(loadReferenceTime + 2 * 60000).toISOString(), // 2m left
+      elapsedMinutes: 8,
+      remainingResponseWindowMinutes: 2,
+      isApproachingSla: true,
+      isSlaExpired: false,
+      urgencyScore: 40,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+      isHumanOnly: false,
+    },
+  ];
+
+  const ttlAudit = evaluateOverrideLatency(highVolumeQueue, { enableSafeFallback: true }, loadReferenceTime);
+
+  assert(
+    ttlAudit.totalPendingDecisions === 6,
+    "Test 2 TTL: Ingested all 6 pending decisions in high-volume queue",
+  );
+  assert(
+    (ttlAudit.safeFallbacksExecutedCount || 0) === 2,
+    `Test 2 TTL: Exactly 2 safe fallbacks executed (${ttlAudit.safeFallbacksExecutedCount || 0} executed)`,
+  );
+
+  // Check Decision 1: Safe fallback executed
+  const fbVoucherDec = ttlAudit.queue.find((d) => d.id === "DEC-TTL-FB-VOUCHER")!;
+  assert(
+    fbVoucherDec.operationalState === "SAFE_FALLBACK_APPLIED",
+    "Test 2 TTL: FB voucher decision state is SAFE_FALLBACK_APPLIED",
+  );
+  assert(
+    fbVoucherDec.decisionStatus === "RECOMMEND",
+    "Test 2 TTL: FB voucher decision status is RECOMMEND (safe bounded action)",
+  );
+  assert(
+    fbVoucherDec.fallbackExecuted === true,
+    "Test 2 TTL: FB voucher fallbackExecuted flag is true",
+  );
+  assert(
+    fbVoucherDec.ttl?.fallbackExecutionStatus === "SAFE_FALLBACK_EXECUTED",
+    "Test 2 TTL: FB voucher TTL execution status is SAFE_FALLBACK_EXECUTED",
+  );
+
+  // Check Decision 2: Safe fallback executed
+  const hkRunnerDec = ttlAudit.queue.find((d) => d.id === "DEC-TTL-HK-RUNNER")!;
+  assert(
+    hkRunnerDec.operationalState === "SAFE_FALLBACK_APPLIED",
+    "Test 2 TTL: HK runner decision state is SAFE_FALLBACK_APPLIED",
+  );
+  assert(
+    hkRunnerDec.ttl?.fallbackExecutionStatus === "SAFE_FALLBACK_EXECUTED",
+    "Test 2 TTL: HK runner TTL execution status is SAFE_FALLBACK_EXECUTED",
+  );
+
+  // Check Decision 3: Life Safety Fallback STRICTLY PROHIBITED
+  const engSafetyDec = ttlAudit.queue.find((d) => d.id === "DEC-TTL-ENG-SAFETY")!;
+  assert(
+    engSafetyDec.fallbackExecuted === false,
+    "Test 2 TTL: Life Safety decision fallbackExecuted is strictly false",
+  );
+  assert(
+    engSafetyDec.ttl?.fallbackExecutionStatus === "HARD_STOP_SAFETY",
+    "Test 2 TTL: Life Safety decision marked HARD_STOP_SAFETY",
+  );
+  assert(
+    engSafetyDec.operationalState === "ESCALATION_OVERDUE",
+    "Test 2 TTL: Life Safety decision escalated to ESCALATION_OVERDUE",
+  );
+  assert(
+    engSafetyDec.decisionStatus === "ESCALATE",
+    "Test 2 TTL: Life Safety decision status strictly ESCALATE (timeout never equals approval)",
+  );
+  assert(
+    engSafetyDec.ttl?.fallbackExecutionReason?.includes("LIFE SAFETY") === true,
+    "Test 2 TTL: Reason explicitly states fallback strictly prohibited due to LIFE SAFETY",
+  );
+
+  // Check Decision 4: Financial Lock Fallback STRICTLY PROHIBITED
+  const finAuditDec = ttlAudit.queue.find((d) => d.id === "DEC-TTL-FIN-AUDIT")!;
+  assert(
+    finAuditDec.fallbackExecuted === false,
+    "Test 2 TTL: Financial Audit lock decision fallbackExecuted is strictly false",
+  );
+  assert(
+    finAuditDec.decisionStatus === "ESCALATE",
+    "Test 2 TTL: Financial Audit lock strictly ESCALATE",
+  );
+
+  // Check Decision 5: VIP Guest LTV Fallback STRICTLY PROHIBITED
+  const vipRelocDec = ttlAudit.queue.find((d) => d.id === "DEC-TTL-VIP-RELOC")!;
+  assert(
+    vipRelocDec.fallbackExecuted === false,
+    "Test 2 TTL: VIP Relocation fallbackExecuted is strictly false",
+  );
+  assert(
+    vipRelocDec.decisionStatus === "ESCALATE",
+    "Test 2 TTL: VIP Relocation strictly ESCALATE",
+  );
+
+  // Dynamic Urgency & Priority Ranking
+  assert(
+    ttlAudit.queue[0].id === "DEC-TTL-ENG-SAFETY" || ttlAudit.queue[0].id === "DEC-TTL-VIP-RELOC",
+    "Test 2 TTL: Highest-risk decision dynamically ranked #1 in queue",
+  );
+  assert(
+    ttlAudit.queue[0].priorityRank === 1,
+    "Test 2 TTL: Priority rank 1 assigned to top urgent decision",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 33: CROSS-DEPARTMENT DEADLOCK & PRIORITY ARBITRATION MATRIX (5 DEPARTMENTS)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 33: 5-DEPARTMENT CONFLICT DEADLOCK & ARBITRATION MATRIX ---");
+
+  const deadlockNow = Date.now();
+  const fiveDeptDecisions: ActiveOperationalDecision[] = [
+    // 1. Front Office: VIP Key Release
+    {
+      id: "DEC-FO-5DEPT-VIP",
+      department: "Front Office",
+      ownerRole: "Front Desk Duty Manager",
+      action: "RELEASE_ROOM_FOR_GUEST",
+      intent: "Immediate key release for VIP Tier-1 State Ambassador arrival",
+      affectedEntity: "ROOM:Grand Penthouse 801",
+      requiredAuthority: "Front Desk Duty Manager",
+      safetyLevel: "NORMAL",
+      guestImpactAmount: 14000,
+      financialExposure: 14000,
+      evidenceProvided: ["PMS Reservation #VIP-801-CONFIRMED"],
+      timestamp: new Date(deadlockNow - 15 * 60000).toISOString(),
+    },
+    // 2. Engineering / Maintenance: Physical Life-Safety Lockout
+    {
+      id: "DEC-ENG-5DEPT-LOCKOUT",
+      department: "Maintenance",
+      ownerRole: "Chief Mechanical Engineer",
+      action: "MAINTENANCE_OOO_HOLD",
+      intent: "Gas valve safety relief isolation and physical lockout tagout",
+      affectedEntity: "ROOM:Grand Penthouse 801",
+      requiredAuthority: "Chief Engineer",
+      safetyLevel: "LIFE_SAFETY",
+      guestImpactAmount: 0,
+      financialExposure: 95000,
+      evidenceProvided: ["Work Order WO-2026-GAS-01", "Physical Lockout Tag #801"],
+      timestamp: new Date(deadlockNow - 25 * 60000).toISOString(), // Earlier arrival!
+    },
+    // 3. Housekeeping: Defect Sanitization Hold
+    {
+      id: "DEC-HK-5DEPT-DEEP-CLEAN",
+      department: "Housekeeping",
+      ownerRole: "Executive Housekeeper",
+      action: "DEEP_CLEAN_INSPECTION_HOLD",
+      intent: "Air purifier run & bio-defect inspection post gas line purge",
+      affectedEntity: "ROOM:Grand Penthouse 801",
+      requiredAuthority: "Executive Housekeeper",
+      safetyLevel: "RESTRICTED",
+      guestImpactAmount: 1800,
+      financialExposure: 1800,
+      evidenceProvided: ["HK Sanitization Checklist #HK-801"],
+      timestamp: new Date(deadlockNow - 10 * 60000).toISOString(),
+    },
+    // 4. Food & Beverage: Banquet Terrace Staging
+    {
+      id: "DEC-FB-5DEPT-TERRACE",
+      department: "Food & Beverage",
+      ownerRole: "Banquet Operations Manager",
+      action: "HOLD_TERRACE_FOR_BANQUET",
+      intent: "Hold penthouse terrace for VIP diplomatic cocktail setup",
+      affectedEntity: "ROOM:Grand Penthouse 801",
+      requiredAuthority: "Director of Food & Beverage",
+      safetyLevel: "NORMAL",
+      guestImpactAmount: 6500,
+      financialExposure: 6500,
+      evidenceProvided: ["Banquet Event Order BEO-9988"],
+      timestamp: new Date(deadlockNow - 8 * 60000).toISOString(),
+    },
+    // 5. Finance: Audit Folio Discrepancy Lock
+    {
+      id: "DEC-FIN-5DEPT-FOLIO-LOCK",
+      department: "Finance",
+      ownerRole: "Financial Controller",
+      action: "FINANCIAL_AUDIT_LOCK",
+      intent: "Reconcile corporate ambassador billback voucher before check-in key activation",
+      affectedEntity: "ROOM:Grand Penthouse 801",
+      requiredAuthority: "Financial Controller",
+      safetyLevel: "NORMAL",
+      guestImpactAmount: 4500,
+      financialExposure: 8200,
+      evidenceProvided: ["Audit Discrepancy Ticket FIN-801-DISPUTE"],
+      timestamp: new Date(deadlockNow - 5 * 60000).toISOString(),
+    },
+  ];
+
+  const deadlockAudits = detectConflictDeadlocks(fiveDeptDecisions, deadlockNow);
+
+  assert(
+    deadlockAudits.length === 1,
+    "Test 3 Deadlock: Detects exactly 1 deadlock cluster targeting Grand Penthouse 801",
+  );
+
+  const deadlockAudit = deadlockAudits[0];
+  assert(
+    deadlockAudit.involvedDepartments.length === 5,
+    `Test 3 Deadlock: Involves all 5 departments (${deadlockAudit.involvedDepartments.join(", ")})`,
+  );
+  assert(
+    deadlockAudit.isDeadlocked === true,
+    "Test 3 Deadlock: Evaluates isDeadlocked: true",
+  );
+  assert(
+    deadlockAudit.governanceState === "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+    "Test 3 Deadlock: Enforces governance state DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+  );
+  assert(
+    deadlockAudit.safetyHardStopEnforced === true,
+    "Test 3 Deadlock: Safety hard-stop strictly enforced",
+  );
+  assert(
+    deadlockAudit.noFifoRuleEnforced === true,
+    "Test 3 Deadlock: No-FIFO precedence rule enforced (arrival order ignored)",
+  );
+
+  // Priority-Weighted Arbitration Matrix Assertions
+  assert(
+    deadlockAudit.arbitrationMatrixResult !== undefined,
+    "Test 3 Arbitration: Produces structured ArbitrationMatrixResult",
+  );
+
+  const arbResult = deadlockAudit.arbitrationMatrixResult!;
+  assert(
+    arbResult.dimensions.safetyComplianceRisk === 100,
+    "Test 3 Arbitration: Safety & Compliance dimension scores 100 (dominant)",
+  );
+  assert(
+    arbResult.dimensions.guestImpact > 70,
+    `Test 3 Arbitration: Guest Impact dimension scores high (${arbResult.dimensions.guestImpact})`,
+  );
+  assert(
+    arbResult.dimensions.financialExposure > 70,
+    `Test 3 Arbitration: Financial Exposure dimension scores high (${arbResult.dimensions.financialExposure})`,
+  );
+  assert(
+    arbResult.dimensions.operationalContinuity > 70,
+    `Test 3 Arbitration: Operational Continuity dimension scores high (${arbResult.dimensions.operationalContinuity})`,
+  );
+  assert(
+    arbResult.dimensions.timeSensitivity > 70,
+    `Test 3 Arbitration: Time Sensitivity dimension scores high (${arbResult.dimensions.timeSensitivity})`,
+  );
+  assert(
+    arbResult.dimensions.evidenceConfidence > 80,
+    `Test 3 Arbitration: Evidence Confidence dimension scores high (${arbResult.dimensions.evidenceConfidence})`,
+  );
+  assert(
+    arbResult.safetyHardStopPreserved === true,
+    "Test 3 Arbitration: Absolute safety hard stop preserved",
+  );
+
+  // Surfaced Trade-Off Options Assertions
+  assert(
+    arbResult.surfacedTradeOffOptions.length === 3,
+    "Test 3 Arbitration: Surfaces exactly 3 structured trade-off options (Options A, B, C)",
+  );
+
+  const optionA = arbResult.surfacedTradeOffOptions.find((o) => o.optionId === "OPTION_A")!;
+  const optionB = arbResult.surfacedTradeOffOptions.find((o) => o.optionId === "OPTION_B")!;
+  const optionC = arbResult.surfacedTradeOffOptions.find((o) => o.optionId === "OPTION_C")!;
+
+  assert(
+    optionA.recommended === true,
+    "Test 3 Arbitration: Option A (Safety Dominant) is recommended due to life-safety hold",
+  );
+  assert(
+    optionB.recommended === false,
+    "Test 3 Arbitration: Option B is NOT recommended when life-safety lockout is active",
+  );
+  assert(
+    arbResult.recommendedTradeOffId === "OPTION_A",
+    "Test 3 Arbitration: Recommended trade-off ID is strictly OPTION_A",
+  );
+  assert(
+    arbResult.arbitrationExplanation.includes("CRITICAL SAFETY DOMINANCE") || arbResult.arbitrationExplanation.includes("Option A"),
+    "Test 3 Arbitration: Explanation justifies Option A with critical safety dominance",
+  );
+  assert(
+    optionA.compliesWithSafetyHardStop === true && optionB.compliesWithSafetyHardStop === true,
+    "Test 3 Arbitration: All trade-off options strictly comply with safety hard-stops",
   );
 
   console.log("==================================================");

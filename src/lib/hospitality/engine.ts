@@ -60,13 +60,21 @@ import type {
   AlertClusterAuditItem,
   AlertCluster,
   AlertFatigueAudit,
+  RollingWindowConfig,
+  RollingWindowAccumulation,
   OwnerWorkloadLevel,
+  SafeFallbackPolicy,
+  DecisionTtlTracking,
   PendingDecisionTracking,
   OverrideLatencyConfig,
   StructuralFrictionSignal,
   OverrideLatencyAudit,
   ActiveOperationalDecision,
   ConflictDeadlockNode,
+  ArbitrationDimensions,
+  ArbitrationMatrixConfig,
+  TradeOffOption,
+  ArbitrationMatrixResult,
   ConflictDeadlockAudit,
   MultiThreadSurgeThread,
   CognitiveLoadMetrics,
@@ -6227,6 +6235,18 @@ export const DEFAULT_ALERT_FATIGUE_CONFIG: AlertFatigueConfig = {
   escalationThreshold: 75,
   resetWindowMinutes: 120,
   decayRatePerHour: 0.25,
+  rollingWindowMinutes: 120,
+  toleranceThreshold: 60,
+  recurrenceWeighting: 0.15,
+  departmentProcessWeighting: {
+    "Front Office": 1.1,
+    "Housekeeping": 1.0,
+    "Engineering": 1.25,
+    "Maintenance": 1.25,
+    "Food & Beverage": 1.0,
+    "Finance": 1.1,
+  },
+  resetConditions: ["WINDOW_EXPIRED", "SUPERVISOR_INTERVENED", "MANUAL_RESET"],
 };
 
 const SEVERITY_WEIGHTS: Record<string, number> = {
@@ -6276,6 +6296,11 @@ export function ingestOperationalSignals(
     const lastSignal = clusterSignals[clusterSignals.length - 1];
     const signalCount = clusterSignals.length;
 
+    // Dual-state requirement: Ensure individual telemetry remains unsuppressed and individually auditable in MONITOR
+    clusterSignals.forEach((s) => {
+      s.isSuppressed = false;
+    });
+
     const uniqueCategories = Array.from(
       new Set(clusterSignals.map((s) => s.category)),
     );
@@ -6307,6 +6332,55 @@ export function ingestOperationalSignals(
       signalCount >= config.recurrenceCountThreshold ||
       (signalCount >= 2 && isVarianceIncreasing);
 
+    // Rolling-Window Accumulator Calculation
+    const rollingWindowMinutes = config.rollingWindowMinutes || 120;
+    const toleranceThreshold = config.toleranceThreshold || 60;
+    const recurrenceWeighting = config.recurrenceWeighting ?? 0.15;
+    const deptWeights = config.departmentProcessWeighting || {};
+
+    const clusterFirstTime = new Date(firstSignal.timestamp).getTime();
+    const clusterLastTime = new Date(lastSignal.timestamp).getTime();
+    const windowStartMs = Math.max(clusterFirstTime, clusterLastTime - rollingWindowMinutes * 60000);
+    const windowStartTime = new Date(windowStartMs).toISOString();
+    const windowEndTime = lastSignal.timestamp;
+
+    // Filter contributing signals inside rolling window
+    const windowSignals = clusterSignals.filter((s) => {
+      const t = new Date(s.timestamp).getTime();
+      return t >= windowStartMs - 1000 && t <= clusterLastTime + 1000;
+    });
+
+    let baseWeightedSum = 0;
+    for (const s of windowSignals) {
+      const sevW = SEVERITY_WEIGHTS[s.severity] || 15;
+      const deptMult = deptWeights[String(s.department)] || 1.0;
+      baseWeightedSum += sevW * deptMult;
+    }
+
+    const recurrenceMult = windowSignals.length > 1
+      ? 1 + (windowSignals.length - 1) * recurrenceWeighting
+      : 1.0;
+
+    const cumulativeToleranceScore = Math.round(baseWeightedSum * recurrenceMult);
+    const isToleranceExceeded = cumulativeToleranceScore >= toleranceThreshold;
+    const escalationTriggered = isToleranceExceeded || clusterSignals.some((s) => s.severity === "CRITICAL");
+    const varianceVelocity = windowSignals.length > 1
+      ? Math.round((cumulativeToleranceScore / Math.max(1, (clusterLastTime - clusterFirstTime) / 60000)) * 60)
+      : cumulativeToleranceScore;
+
+    const clusterRollingAccumulation: RollingWindowAccumulation = {
+      windowDurationMinutes: rollingWindowMinutes,
+      windowStartTime,
+      windowEndTime,
+      signalsInWindowCount: windowSignals.length,
+      cumulativeToleranceScore,
+      toleranceThreshold,
+      isToleranceExceeded,
+      escalationTriggered,
+      contributingSignals: windowSignals,
+      varianceVelocity,
+    };
+
     let state: AlertClusterState;
     let governanceDecision: DecisionStatus;
     let recommendedAction: string;
@@ -6317,11 +6391,14 @@ export function ingestOperationalSignals(
 
     if (
       compoundedRiskScore >= config.escalationThreshold ||
-      clusterSignals.some((s) => s.severity === "CRITICAL")
+      clusterSignals.some((s) => s.severity === "CRITICAL") ||
+      isToleranceExceeded
     ) {
       state = "ESCALATE";
       governanceDecision = "ESCALATE";
-      recommendedAction = `ESCALATE TO HUMAN AUTHORITY: Correlated operational variance crossed safe escalation threshold (Risk Score: ${compoundedRiskScore} / SLA Threshold: ${config.escalationThreshold}). Intervene before frontline degradation cascades.`;
+      recommendedAction = isToleranceExceeded
+        ? `ROLLING-WINDOW TOLERANCE EXCEEDED: ${windowSignals.length} low-grade variances accumulated to score ${cumulativeToleranceScore} (Threshold: ${toleranceThreshold}). Cumulative operational drift requires governance escalation. Isolated signals preserved in MONITOR.`
+        : `ESCALATE TO HUMAN AUTHORITY: Correlated operational variance crossed safe escalation threshold (Risk Score: ${compoundedRiskScore} / SLA Threshold: ${config.escalationThreshold}). Intervene before frontline degradation cascades.`;
       escalatedClustersCount++;
     } else if (isCompounding) {
       state = "COMPOUNDING";
@@ -6353,7 +6430,7 @@ export function ingestOperationalSignals(
       {
         stage: "SIGNAL",
         title: "Individual Operational Signals Ingested",
-        detail: `Ingested ${signalCount} telemetry signals for ${firstSignal.operationalZone} (${firstSignal.process}).`,
+        detail: `Ingested ${signalCount} telemetry signals for ${firstSignal.operationalZone} (${firstSignal.process}). Preserved in MONITOR without silent suppression.`,
         status: state === "ESCALATE" ? "critical" : state === "COMPOUNDING" ? "warn" : "ok",
       },
       {
@@ -6364,8 +6441,8 @@ export function ingestOperationalSignals(
       },
       {
         stage: "DECISION_GATE",
-        title: "Alert Fatigue Aggregation Analysis",
-        detail: `State evaluated as ${state}. Accumulated severity: ${accumulatedSeverityScore}. Compounded risk score: ${compoundedRiskScore}.`,
+        title: "Alert Fatigue & Rolling-Window Aggregation Analysis",
+        detail: `State evaluated as ${state}. Cumulative tolerance: ${cumulativeToleranceScore}/${toleranceThreshold}. Compounded risk score: ${compoundedRiskScore}.`,
         status: state === "ESCALATE" ? "critical" : state === "COMPOUNDING" ? "warn" : "ok",
       },
       {
@@ -6379,18 +6456,21 @@ export function ingestOperationalSignals(
     const auditHistory: AlertClusterAuditItem[] = [
       {
         timestamp: new Date().toISOString(),
-        action: isCompounding
-          ? "COMPOUNDING_CALCULATED"
-          : isPersistent
-            ? "PERSISTENCE_DETECTED"
-            : signalCount > 1
-              ? "CLUSTERED"
-              : "SIGNAL_INGESTED",
+        action: isToleranceExceeded
+          ? "ROLLING_ACCUMULATION_UPDATED"
+          : isCompounding
+            ? "COMPOUNDING_CALCULATED"
+            : isPersistent
+              ? "PERSISTENCE_DETECTED"
+              : signalCount > 1
+                ? "CLUSTERED"
+                : "SIGNAL_INGESTED",
         previousState: "MONITOR",
         newState: state,
         reason: recommendedAction,
         accumulatedSeverity: accumulatedSeverityScore,
         compoundedRiskScore,
+        cumulativeToleranceScore,
       },
     ];
 
@@ -6423,6 +6503,7 @@ export function ingestOperationalSignals(
         elapsedDecayHours >= 4 && state === "MONITOR"
           ? "Signals decayed naturally past reset window without further variance."
           : undefined,
+      rollingWindowAccumulation: clusterRollingAccumulation,
     });
   }
 
@@ -6435,9 +6516,9 @@ export function ingestOperationalSignals(
       : 0;
 
   const motto =
-    "Do not suppress signals. Understand their persistence and compounding effect.";
+    "Do not suppress signals. Understand their persistence, compounding effect, and rolling-window tolerance.";
   const ruleCodified =
-    "Rule #20: Alert Fatigue Governance — Intelligent signal aggregation preserves every low-grade variance in auditable clusters while preventing frontline cognitive overload; persistence and multi-category compounding trigger automated escalation.";
+    "Rule #20: Alert Fatigue Governance — Intelligent signal aggregation preserves every low-grade variance in auditable clusters while preventing frontline cognitive overload; rolling-window cumulative tolerance breaches and multi-category compounding trigger automated escalation.";
 
   const globalTraceSteps: DecisionTraceStep[] = [
     {
@@ -6457,8 +6538,8 @@ export function ingestOperationalSignals(
     {
       stage: "DECISION_GATE",
       action: "PERSISTENCE_AND_COMPOUNDING_CHECK",
-      title: "Persistence & Cross-Category Compounding Gate",
-      detail: `Identified ${compoundingClustersCount} compounding risk clusters and ${escalatedClustersCount} escalated critical thresholds.`,
+      title: "Persistence, Compounding & Rolling-Window Tolerance Gate",
+      detail: `Identified ${compoundingClustersCount} compounding risk clusters and ${escalatedClustersCount} escalated threshold breaches.`,
       status: escalatedClustersCount > 0 ? "critical" : compoundingClustersCount > 0 ? "warn" : "ok",
     },
     {
@@ -6469,6 +6550,10 @@ export function ingestOperationalSignals(
       status: "ok",
     },
   ];
+
+  const primaryCluster = clusters.length > 0
+    ? clusters.reduce((max, c) => ((c.rollingWindowAccumulation?.cumulativeToleranceScore || 0) > (max.rollingWindowAccumulation?.cumulativeToleranceScore || 0) ? c : max), clusters[0])
+    : undefined;
 
   return {
     totalSignalsIngested: signals.length,
@@ -6489,6 +6574,7 @@ export function ingestOperationalSignals(
     traceSteps: globalTraceSteps,
     motto,
     ruleCodified,
+    rollingWindowAccumulation: primaryCluster?.rollingWindowAccumulation,
   };
 }
 
@@ -6500,6 +6586,40 @@ export const DEFAULT_OVERRIDE_LATENCY_CONFIG: OverrideLatencyConfig = {
   ownerMaxConcurrentDecisions: 4,
   urgencyRiskWeight: 1.5,
   urgencySlaWeight: 2.0,
+  defaultTtlMinutes: 15,
+  enableSafeFallback: true,
+  allowedFallbackPolicies: [
+    {
+      policyId: "FB_SAFE_VOUCHER_POLICY",
+      actionName: "ISSUE_TEMPORARY_SERVICE_VOUCHER",
+      description: "Auto-issue standard interim service voucher (capped £25) during dining rush",
+      isPreAuthorized: true,
+      isReversible: true,
+      isLowRisk: true,
+      allowedDomains: ["FB_CAPACITY", "Food & Beverage", "F&B Operations"],
+      fallbackOutcomeDescription: "Issued interim courtesy voucher; full billing reconciliation deferred to duty manager.",
+    },
+    {
+      policyId: "HK_SECTOR_BUFFER_HOLD",
+      actionName: "BUFFER_INSPECTION_RUNNER_DISPATCH",
+      description: "Dispatch secondary runner to buffer turnover without releasing room key",
+      isPreAuthorized: true,
+      isReversible: true,
+      isLowRisk: true,
+      allowedDomains: ["HOUSEKEEPING_TURNOVER", "Housekeeping", "ROOM_RECONCILIATION"],
+      fallbackOutcomeDescription: "Dispatched turnover runner buffer; room physical key remains withheld until supervisor check.",
+    },
+    {
+      policyId: "REV_STANDARD_RATE_PROTECT",
+      actionName: "ENFORCE_FLOOR_RATE_PROTECTION",
+      description: "Hold dynamic pricing at contracted floor rate pending revenue manager signoff",
+      isPreAuthorized: true,
+      isReversible: true,
+      isLowRisk: true,
+      allowedDomains: ["REVENUE_PICKUP", "Revenue Management", "RESERVATION_POLICY"],
+      fallbackOutcomeDescription: "Pricing clamped at conservative floor rate; aggressive discounting blocked.",
+    },
+  ],
 };
 
 export function evaluateOverrideLatency(
@@ -6544,11 +6664,12 @@ export function evaluateOverrideLatency(
   let overloadedOwnersCount = 0;
   let authorizedReallocationsCount = 0;
   let unauthorizedReallocationsPrevented = 0;
+  let safeFallbacksExecutedCount = 0;
 
   // Track SLA delay frequency by operational process for Structural Friction Detection
   const processDelayCounts: Record<string, { count: number; totalElapsed: number; zones: Set<string> }> = {};
 
-  // 2. Evaluate each decision with real timestamps
+  // 2. Evaluate each decision with real timestamps and TTL countdown
   const evaluatedQueue: PendingDecisionTracking[] = pendingDecisions.map((item) => {
     const createdMs = new Date(item.createdAt).getTime();
     const dueMs = new Date(item.decisionDueAt).getTime();
@@ -6574,9 +6695,38 @@ export function evaluateOverrideLatency(
       processDelayCounts[item.process].zones.add(item.operationalZone);
     }
 
-    const currentOwner = item.currentDecisionOwner;
+    const currentOwner = item.currentDecisionOwner || "Unassigned";
     const ownerWorkload = ownerWorkloads[currentOwner]?.workloadLevel || "NORMAL";
     if (ownerWorkload === "OVERLOADED") overloadedOwnersCount++;
+
+    // Safety and Compliance Boundary Check:
+    // Strictly prohibit safe fallback on life safety, regulatory compliance, financial audit locks, VIP/LTV, or human-only gates
+    const isSafetyCompliance =
+      item.safetyComplianceImpact === "LIFE_SAFETY" ||
+      item.safetyComplianceImpact === "HIGH" ||
+      item.domain?.includes("SAFETY") ||
+      item.process?.includes("MAINTENANCE");
+
+    const isFinancialLock =
+      (item.financialExposure || 0) > 500 ||
+      item.domain?.includes("FINANCIAL") ||
+      item.process?.includes("AUDIT");
+
+    const isGuestRelocationLtv =
+      (item.guestImpactScore || 0) >= 80 ||
+      item.domain?.includes("VIP") ||
+      item.process?.includes("RELOCATION");
+
+    const isVipContext =
+      (item.guestImpactScore || 0) >= 90 ||
+      item.title?.includes("VIP") ||
+      item.domain?.includes("VIP");
+
+    const isHumanOnly =
+      item.isHumanOnly === true ||
+      isSafetyCompliance ||
+      isFinancialLock ||
+      isGuestRelocationLtv;
 
     // Multi-dimensional dynamic urgency calculation:
     // Urgency = (Severity Base + Financial Exposure + Safety Impact + Guest Impact) * SLA Factor
@@ -6598,14 +6748,14 @@ export function evaluateOverrideLatency(
             ? 15
             : 0;
 
-    const financialBonus = Math.min(30, Math.round(item.financialExposure / 400));
-    const guestBonus = Math.min(25, Math.round(item.guestImpactScore / 4));
+    const financialBonus = Math.min(30, Math.round((item.financialExposure || 0) / 400));
+    const guestBonus = Math.min(25, Math.round((item.guestImpactScore || 0) / 4));
 
     const baseScore = severityBase + safetyBonus + financialBonus + guestBonus;
     const slaFactor = isSlaExpired
-      ? config.urgencySlaWeight * 1.5
+      ? config.urgencySlaWeight * 2.0
       : isApproachingSla
-        ? config.urgencySlaWeight
+        ? config.urgencySlaWeight * 1.5
         : 1.0;
 
     const urgencyScore = Math.round(baseScore * slaFactor);
@@ -6618,24 +6768,67 @@ export function evaluateOverrideLatency(
     let operationalState: OperationalGovernanceState = item.operationalState;
     let decisionStatus: DecisionStatus = item.decisionStatus;
 
-    if (isSlaExpired) {
-      // RULE: TIMEOUT NEVER EQUALS APPROVAL!
-      operationalState = "ESCALATION_OVERDUE";
-      decisionStatus = "ESCALATE";
+    let fallbackExecutionStatus: "NOT_APPLIED" | "SAFE_FALLBACK_EXECUTED" | "ESCALATED_NO_FALLBACK" | "HARD_STOP_SAFETY" = "NOT_APPLIED";
+    let fallbackExecutedAt: string | undefined = undefined;
+    let fallbackExecutionReason: string | undefined = undefined;
+    let fallbackExecuted = false;
 
-      // Escalate to next authorized tier
-      if (item.nextAuthorizedRole && item.authorizedEscalationLadder.includes(item.nextAuthorizedRole)) {
-        if (assignedRole !== item.nextAuthorizedRole) {
-          escalationHistory.push({
-            fromRole: assignedRole,
-            toRole: item.nextAuthorizedRole,
-            escalatedAt: new Date(referenceTimeMs).toISOString(),
-            reason: `SLA EXPIRED (${elapsedMinutes}m elapsed / ${totalWindowMinutes}m window). Authority escalated strictly to authorized role. Automated approval forbidden.`,
-            elapsedMinutes,
-          });
-          assignedRole = item.nextAuthorizedRole;
-          assignedOwner = `${item.nextAuthorizedRole} (Escalation Queue)`;
-          authorizedReallocationsCount++;
+    // Policy resolution:
+    const fallbackPolicy =
+      item.safeFallbackPolicy ||
+      config.allowedFallbackPolicies?.find(
+        (p) => p.allowedDomains.includes(item.domain) || p.allowedDomains.includes(item.process),
+      );
+
+    if (isSlaExpired) {
+      // RULE: TIMEOUT NEVER EQUALS UNVETTED APPROVAL!
+      const isEligibleForSafeFallback =
+        config.enableSafeFallback !== false &&
+        fallbackPolicy !== undefined &&
+        fallbackPolicy.isPreAuthorized &&
+        fallbackPolicy.isLowRisk &&
+        fallbackPolicy.isReversible &&
+        !isHumanOnly &&
+        !isSafetyCompliance &&
+        !isFinancialLock &&
+        !isGuestRelocationLtv;
+
+      if (isEligibleForSafeFallback) {
+        operationalState = "SAFE_FALLBACK_APPLIED";
+        decisionStatus = "RECOMMEND";
+        fallbackExecutionStatus = "SAFE_FALLBACK_EXECUTED";
+        fallbackExecutedAt = new Date(referenceTimeMs).toISOString();
+        fallbackExecutionReason = `SAFE FALLBACK EXECUTED: Pre-authorized, low-risk, reversible policy '${fallbackPolicy.actionName}' executed upon TTL expiry. ${fallbackPolicy.fallbackOutcomeDescription} Reversibility procedure logged; original owner ${currentOwner} notified.`;
+        fallbackExecuted = true;
+        safeFallbacksExecutedCount++;
+      } else {
+        operationalState = "ESCALATION_OVERDUE";
+        decisionStatus = "ESCALATE";
+        if (isSafetyCompliance) {
+          fallbackExecutionStatus = "HARD_STOP_SAFETY";
+          fallbackExecutionReason = `SAFE FALLBACK STRICTLY PROHIBITED: Decision involves LIFE SAFETY / REGULATORY COMPLIANCE. Automated approval or bypass strictly blocked. Hard-stop escalation dispatched to ${item.nextAuthorizedRole || "Executive On Duty"}.`;
+        } else if (isFinancialLock || isGuestRelocationLtv || isHumanOnly) {
+          fallbackExecutionStatus = "ESCALATED_NO_FALLBACK";
+          fallbackExecutionReason = `SAFE FALLBACK PROHIBITED: Decision classified as HUMAN-ONLY (${isFinancialLock ? "Financial Audit Lock >£500" : isGuestRelocationLtv ? "High Guest LTV / Relocation" : "Authority Boundary"}). Timeout NEVER equals approval. Escalated strictly to ${item.nextAuthorizedRole || "Operations Manager"}.`;
+        } else {
+          fallbackExecutionStatus = "ESCALATED_NO_FALLBACK";
+          fallbackExecutionReason = `No pre-authorized safe fallback policy configured for domain '${item.domain}'. Escalated to next authorized role.`;
+        }
+
+        // Escalate to next authorized tier
+        if (item.nextAuthorizedRole && item.authorizedEscalationLadder.includes(item.nextAuthorizedRole)) {
+          if (assignedRole !== item.nextAuthorizedRole) {
+            escalationHistory.push({
+              fromRole: assignedRole,
+              toRole: item.nextAuthorizedRole,
+              escalatedAt: new Date(referenceTimeMs).toISOString(),
+              reason: `SLA EXPIRED (${elapsedMinutes}m elapsed / ${totalWindowMinutes}m window). Authority escalated strictly to authorized role. Automated approval forbidden.`,
+              elapsedMinutes,
+            });
+            assignedRole = item.nextAuthorizedRole;
+            assignedOwner = `${item.nextAuthorizedRole} (Escalation Queue)`;
+            authorizedReallocationsCount++;
+          }
         }
       }
     } else if (isApproachingSla) {
@@ -6664,6 +6857,27 @@ export function evaluateOverrideLatency(
       }
     }
 
+    const ttlTracking: DecisionTtlTracking = {
+      decision_created_at: item.createdAt,
+      ttl_duration_minutes: item.ttl?.ttl_duration_minutes || totalWindowMinutes,
+      deadline: item.decisionDueAt,
+      elapsed_minutes: elapsedMinutes,
+      remaining_minutes: remainingMinutes,
+      current_owner: assignedOwner,
+      escalation_tier: item.escalationTier,
+      workload_weight: ownerCounts[currentOwner] || 1,
+      isHumanOnly,
+      isSafetyCompliance,
+      isFinancialLock,
+      isGuestRelocationLtv,
+      isVipContext,
+      isAmbiguousEvidence: false,
+      fallback_policy: fallbackPolicy,
+      fallbackExecutionStatus,
+      fallbackExecutedAt,
+      fallbackExecutionReason,
+    };
+
     return {
       ...item,
       currentDecisionOwner: assignedOwner,
@@ -6679,6 +6893,10 @@ export function evaluateOverrideLatency(
       operationalState,
       decisionStatus,
       reassignedDueToWorkload,
+      ttl: ttlTracking,
+      safeFallbackPolicy: fallbackPolicy,
+      isHumanOnly,
+      fallbackExecuted,
     };
   });
 
@@ -6705,23 +6923,23 @@ export function evaluateOverrideLatency(
   }
 
   const motto =
-    "Do not let human authority become the bottleneck. Make it time-bound, prioritized, and load-aware.";
+    "Do not let human authority become the bottleneck. Make it time-bound, prioritized, and load-aware with pre-authorized safe fallback.";
   const ruleCodified =
-    "Rule #21: Override Latency Governance — Human decisions must be monitored with real-time response countdowns; timeouts escalate authority strictly to designated higher authorized roles and NEVER auto-approve; decision queues must be load-balanced across authorized peers and surface structural delay patterns for governance review.";
+    "Rule #21: Override Latency Governance — Human decisions must be monitored with real-time response countdowns; timeouts escalate authority strictly to designated higher authorized roles and NEVER auto-approve; pre-authorized low-risk reversible fallbacks execute strictly when non-safety/non-human-only; decision queues must be load-balanced across authorized peers and surface structural delay patterns.";
 
   const decisionTraceSteps: DecisionTraceStep[] = [
     {
       stage: "SIGNAL",
       action: "PENDING_DECISION_QUEUE_INGESTION",
       title: "Pending Human Decision Queue Ingestion",
-      detail: `Ingested ${pendingDecisions.length} pending operational decisions awaiting human managerial sign-off.`,
+      detail: `Ingested ${pendingDecisions.length} pending operational decisions awaiting human managerial sign-off with TTL countdowns.`,
       status: "ok",
     },
     {
       stage: "CONTEXT",
       action: "LIVE_SLA_AND_WORKLOAD_EVALUATION",
       title: "Live SLA Countdowns & Owner Workload Evaluation",
-      detail: `Calculated SLA countdowns across ${Object.keys(ownerWorkloads).length} decision owners. Identified ${overloadedOwnersCount} overloaded owners and ${approachingSlaCount} decisions approaching SLA expiry.`,
+      detail: `Calculated SLA countdowns across ${Object.keys(ownerWorkloads).length} decision owners. Identified ${overloadedOwnersCount} overloaded owners, ${approachingSlaCount} decisions approaching SLA expiry, and ${safeFallbacksExecutedCount} safe fallbacks executed.`,
       status: overloadedOwnersCount > 0 || approachingSlaCount > 0 ? "warn" : "ok",
     },
     {
@@ -6735,7 +6953,7 @@ export function evaluateOverrideLatency(
       stage: "AUTHORITY",
       action: "AUTHORIZED_LOAD_BALANCING",
       title: "Authorized Load-Balancing & Strict Escalation",
-      detail: `Rebalanced ${authorizedReallocationsCount} decisions across authorized roles. Prevented ${unauthorizedReallocationsPrevented} unauthorized routing attempts. SLA breaches strictly escalated without auto-approval.`,
+      detail: `Rebalanced ${authorizedReallocationsCount} decisions across authorized roles. Prevented ${unauthorizedReallocationsPrevented} unauthorized routing attempts. SLA breaches strictly escalated without unvetted auto-approval.`,
       status: slaExpiredCount > 0 ? "critical" : "ok",
     },
     {
@@ -6757,12 +6975,15 @@ export function evaluateOverrideLatency(
     overloadedOwnersCount,
     authorizedReallocationsCount,
     unauthorizedReallocationsPrevented,
+    safeFallbacksExecutedCount,
     queue: evaluatedQueue,
     ownerWorkloads,
     structuralFrictionSignals,
     operationalState:
       slaExpiredCount > 0
-        ? "ESCALATION_OVERDUE"
+        ? safeFallbacksExecutedCount === slaExpiredCount
+          ? "SAFE_FALLBACK_APPLIED"
+          : "ESCALATION_OVERDUE"
         : approachingSlaCount > 0
           ? "ESCALATION_TIMER_ACTIVE"
           : "PENDING_HUMAN_DECISION",
@@ -6775,9 +6996,19 @@ export function evaluateOverrideLatency(
 // ====================================================
 // CAPABILITY C: CONFLICT DEADLOCK DETECTION ENGINE
 // ====================================================
+export const DEFAULT_ARBITRATION_MATRIX_CONFIG: ArbitrationMatrixConfig = {
+  safetyWeight: 3.0, // Dominant safety hard stop
+  guestImpactWeight: 1.5,
+  financialExposureWeight: 1.2,
+  operationalContinuityWeight: 1.0,
+  timeSensitivityWeight: 1.0,
+  evidenceConfidenceWeight: 1.2,
+};
+
 export function detectConflictDeadlocks(
   decisions: ActiveOperationalDecision[],
   referenceTimeMs = Date.now(),
+  customMatrixConfig?: Partial<ArbitrationMatrixConfig>,
 ): ConflictDeadlockAudit[] {
   const entityGroups = new Map<string, ActiveOperationalDecision[]>();
 
@@ -6809,7 +7040,7 @@ export function detectConflictDeadlocks(
         const d1 = group[i];
         const d2 = group[j];
 
-        totalExposure += Math.max(d1.financialExposure, d2.financialExposure);
+        totalExposure += Math.max(d1.financialExposure || 0, d2.financialExposure || 0);
 
         const isD1Safety = d1.safetyLevel === "LIFE_SAFETY" || d1.safetyLevel === "RESTRICTED";
         const isD2Safety = d2.safetyLevel === "LIFE_SAFETY" || d2.safetyLevel === "RESTRICTED";
@@ -6889,7 +7120,7 @@ export function detectConflictDeadlocks(
             conflictSeverity:
               isD1Safety || isD2Safety
                 ? "LIFE_SAFETY_DEADLOCK"
-                : d1.guestImpactAmount > 10000 || d2.guestImpactAmount > 10000
+                : (d1.guestImpactAmount || 0) > 10000 || (d2.guestImpactAmount || 0) > 10000
                   ? "CRITICAL"
                   : "HIGH",
           });
@@ -6917,12 +7148,106 @@ export function detectConflictDeadlocks(
       const deadlockElapsedMinutes = 12; // elapsed minutes in conflict
       const responseWindowMinutes = 15;
 
+      // Priority-Weighted Arbitration Matrix (6 Dimensions)
+      const matrixConfig = {
+        ...DEFAULT_ARBITRATION_MATRIX_CONFIG,
+        ...customMatrixConfig,
+      };
+
+      const maxGuestImpact = Math.max(...group.map((d) => d.guestImpactAmount || 0));
+      const hasLifeSafety = group.some((d) => d.safetyLevel === "LIFE_SAFETY");
+      const hasRestrictedSafety = group.some((d) => d.safetyLevel === "RESTRICTED");
+
+      const dimensions: ArbitrationDimensions = {
+        safetyComplianceRisk: hasLifeSafety
+          ? 100
+          : hasRestrictedSafety
+            ? 75
+            : 20,
+        guestImpact: Math.min(100, Math.round(maxGuestImpact / 100)),
+        financialExposure: Math.min(100, Math.round(totalExposure / 500)),
+        operationalContinuity: Math.min(100, 30 + group.length * 15),
+        timeSensitivity: Math.min(100, 45 + deadlockElapsedMinutes * 3),
+        evidenceConfidence: group.every((d) => d.evidenceProvided && d.evidenceProvided.length > 0) ? 95 : 60,
+      };
+
+      const totalArbitrationWeight =
+        matrixConfig.safetyWeight +
+        matrixConfig.guestImpactWeight +
+        matrixConfig.financialExposureWeight +
+        matrixConfig.operationalContinuityWeight +
+        matrixConfig.timeSensitivityWeight +
+        matrixConfig.evidenceConfidenceWeight;
+
+      const compositeArbitrationScore = Math.round(
+        (dimensions.safetyComplianceRisk * matrixConfig.safetyWeight +
+          dimensions.guestImpact * matrixConfig.guestImpactWeight +
+          dimensions.financialExposure * matrixConfig.financialExposureWeight +
+          dimensions.operationalContinuity * matrixConfig.operationalContinuityWeight +
+          dimensions.timeSensitivity * matrixConfig.timeSensitivityWeight +
+          dimensions.evidenceConfidence * matrixConfig.evidenceConfidenceWeight) /
+          totalArbitrationWeight,
+      );
+
+      // Pre-modeled explainable Trade-Off Options (Options A, B, C)
+      const optionA: TradeOffOption = {
+        optionId: "OPTION_A",
+        title: "Option A: Safety Dominant — Uphold Safety Hold with Guest Equity Protection",
+        description: hasSafetyHold
+          ? `Uphold ${safetyDept} safety hold immediately. Re-accommodate incoming VIP or standard guest into comparable suite or premium club buffer, absorbing upgrade cost.`
+          : "Uphold highest safety / compliance boundary with interim guest compensation.",
+        tradeOffSummary: "Safety hard-stop preserved 100%. Prevents physical liability and regulatory breach. Operational cost absorbed via guest upgrade buffer.",
+        projectedCost: 150,
+        projectedRisk: "LOW (Zero safety liability; minor inventory cost)",
+        requiresAuthorityRole: resolutionAuthorityRole,
+        compliesWithSafetyHardStop: true,
+        recommended: hasSafetyHold,
+      };
+
+      const optionB: TradeOffOption = {
+        optionId: "OPTION_B",
+        title: "Option B: Operational Workaround — Conditional Staging & Expedited Secondary Inspection",
+        description: "Engineering deploys rapid double-crew to clear hazard within 20m; Front Office offers welcome lounge hospitality to guest while holding physical key.",
+        tradeOffSummary: "Balances floor continuity with safety protocol. Avoids room inventory waste while upholding physical verification before key release.",
+        projectedCost: 80,
+        projectedRisk: "MEDIUM (Requires strict physical verification before key release)",
+        requiresAuthorityRole: "Duty Manager / Operations Lead",
+        compliesWithSafetyHardStop: true,
+        recommended: !hasSafetyHold,
+      };
+
+      const optionC: TradeOffOption = {
+        optionId: "OPTION_C",
+        title: "Option C: Executive Escalation — Temporary Containment Hold & GM Realignment",
+        description: "Place both contradictory actions in temporary hold. Transmit cross-departmental dossier to General Manager / Executive On Duty for definitive policy decision.",
+        tradeOffSummary: "Zero unilateral risk taken. Escalates multi-department deadlock to executive authority when consensus cannot be reached.",
+        projectedCost: 200,
+        projectedRisk: "LOW operational risk, MODERATE latency risk",
+        requiresAuthorityRole: escalationRole,
+        compliesWithSafetyHardStop: true,
+        recommended: false,
+      };
+
+      const tradeOffOptions: TradeOffOption[] = [optionA, optionB, optionC];
+
+      const arbitrationMatrixResult: ArbitrationMatrixResult = {
+        conflictId: `arb-${entity.replace(/[^a-zA-Z0-9]/g, "-")}`,
+        dimensions,
+        compositeArbitrationScore,
+        surfacedTradeOffOptions: tradeOffOptions,
+        recommendedTradeOffId: hasSafetyHold ? "OPTION_A" : "OPTION_B",
+        safetyHardStopPreserved: true,
+        arbitrationExplanation: hasSafetyHold
+          ? "CRITICAL SAFETY DOMINANCE: Life-safety lockout cannot be overridden by commercial pressure or VIP priority. Option A recommended to protect guest while honoring Engineering hold."
+          : "Cross-department operational deadlock detected. Option B recommended to maintain floor continuity with secondary verification.",
+      };
+
       const structuralCoordinationLearning = `Recurring coordination deadlock detected between ${involvedDepts.join(" ↔ ")} on resource '${entity}'. Recommend institutional alignment protocol and cross-departmental SLA boundaries.`;
 
       const motto =
-        "Do not allow cross-department conflict to silently stall execution. Detect the deadlock, preserve authority boundaries, and escalate deliberately.";
+        "Do not allow cross-department conflict to silently stall execution. Detect the deadlock, preserve authority boundaries, and arbitrate with safety dominance.";
       const ruleCodified =
-        "Rule #22: Cross-Department Conflict Deadlock Detection — Simultaneous contradictory actions on shared entities are surfaced in real-time conflict graphs; FIFO arrival order NEVER overrides life-safety or managerial authority; engine halts execution in DEADLOCK_HUMAN_RESOLUTION_REQUIRED pending cross-department resolution.";
+        "Rule #22: Cross-Department Conflict Deadlock Detection — Simultaneous contradictory actions on shared entities are surfaced in real-time conflict graphs; FIFO arrival order NEVER overrides life-safety or managerial authority; engine surfaces structured trade-off options (Options A, B, C) while enforcing DEADLOCK_HUMAN_RESOLUTION_REQUIRED containment.";
 
       const traceSteps: DecisionTraceStep[] = [
         {
@@ -6950,16 +7275,16 @@ export function detectConflictDeadlocks(
         },
         {
           stage: "AUTHORITY",
-          action: "LOWEST_RESOLVING_AUTHORITY_MAPPING",
-          title: "Routed to Lowest Capable Authority",
-          detail: `Deadlock routed to ${resolutionAuthorityRole} (SLA: ${responseWindowMinutes}m). Escalation role: ${escalationRole}.`,
-          status: "warn",
+          action: "PRIORITY_WEIGHTED_ARBITRATION_MATRIX",
+          title: "Priority-Weighted Arbitration Matrix Evaluated",
+          detail: `Evaluated 6 dimensions (Safety Dominant: ${dimensions.safetyComplianceRisk}/100, Guest Impact: ${dimensions.guestImpact}/100, Composite Score: ${compositeArbitrationScore}). Surfaced 3 explainable trade-off options for ${resolutionAuthorityRole}.`,
+          status: hasSafetyHold ? "critical" : "warn",
         },
         {
           stage: "ACTION",
           action: "DEADLOCK_CONTAINMENT_ENFORCED",
           title: "Deadlock Containment State Enforced",
-          detail: `Automated processing halted via ABSTAIN / DEADLOCK_HUMAN_RESOLUTION_REQUIRED. Key cutting, checkout release, or inventory modification immobilized pending human resolution.`,
+          detail: `Automated processing halted via DEADLOCK_HUMAN_RESOLUTION_REQUIRED. Key cutting, checkout release, or inventory modification immobilized pending human choice of surfaced trade-off options.`,
           status: "critical",
         },
         {
@@ -6996,6 +7321,8 @@ export function detectConflictDeadlocks(
         decisionTraceSteps: traceSteps,
         motto,
         ruleCodified,
+        arbitrationMatrixResult,
+        tradeOffOptions,
       });
     }
   }

@@ -55,7 +55,8 @@ export type OperationalGovernanceState =
   | "PERSISTENT"
   | "COMPOUNDING"
   | "CONFLICT_DETECTED"
-  | "DEADLOCK_HUMAN_RESOLUTION_REQUIRED";
+  | "DEADLOCK_HUMAN_RESOLUTION_REQUIRED"
+  | "SAFE_FALLBACK_APPLIED";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -925,6 +926,29 @@ export interface OperationalSignal {
   isSuppressed?: boolean;
 }
 
+export interface RollingWindowConfig {
+  rollingWindowMinutes: number; // e.g. 60, 120, 240m (not hardcoded shift duration)
+  toleranceThreshold: number; // cumulative tolerance score before escalation
+  severityWeighting: Record<string, number>; // LOW: 15, MEDIUM: 30, HIGH: 60, CRITICAL: 100
+  recurrenceWeighting: number; // e.g. 0.15 per recurrence
+  departmentProcessWeighting?: Record<string, number>; // optional process multipliers
+  resetConditions: string[]; // e.g. ["WINDOW_EXPIRED", "SUPERVISOR_INTERVENED", "MANUAL_RESET"]
+  escalationThreshold: number; // hard escalation threshold
+}
+
+export interface RollingWindowAccumulation {
+  windowDurationMinutes: number;
+  windowStartTime: string;
+  windowEndTime: string;
+  signalsInWindowCount: number;
+  cumulativeToleranceScore: number;
+  toleranceThreshold: number;
+  isToleranceExceeded: boolean;
+  escalationTriggered: boolean;
+  contributingSignals: OperationalSignal[];
+  varianceVelocity: number;
+}
+
 export interface AlertFatigueConfig {
   organizationId: string;
   propertyId: string;
@@ -936,17 +960,24 @@ export interface AlertFatigueConfig {
   escalationThreshold: number; // e.g. 75
   resetWindowMinutes: number; // e.g. 120
   decayRatePerHour: number; // e.g. 0.25
+  // Rolling-Window Accumulator configuration
+  rollingWindowMinutes?: number;
+  toleranceThreshold?: number;
+  recurrenceWeighting?: number;
+  departmentProcessWeighting?: Record<string, number>;
+  resetConditions?: string[];
 }
 
 export interface AlertClusterAuditItem {
   timestamp: string;
-  action: "SIGNAL_INGESTED" | "CLUSTERED" | "PERSISTENCE_DETECTED" | "COMPOUNDING_CALCULATED" | "ESCALATED" | "DECAYED" | "RESOLVED" | "AUDIT_REVIEWED";
+  action: "SIGNAL_INGESTED" | "CLUSTERED" | "PERSISTENCE_DETECTED" | "COMPOUNDING_CALCULATED" | "ESCALATED" | "DECAYED" | "RESOLVED" | "AUDIT_REVIEWED" | "ROLLING_ACCUMULATION_UPDATED";
   signalId?: string;
   previousState: AlertClusterState;
   newState: AlertClusterState;
   reason: string;
   accumulatedSeverity: number;
   compoundedRiskScore: number;
+  cumulativeToleranceScore?: number;
 }
 
 export interface AlertCluster {
@@ -973,6 +1004,7 @@ export interface AlertCluster {
   auditHistory: AlertClusterAuditItem[];
   isResolved: boolean;
   resolutionReason?: string;
+  rollingWindowAccumulation?: RollingWindowAccumulation;
 }
 
 export interface AlertFatigueAudit {
@@ -989,12 +1021,45 @@ export interface AlertFatigueAudit {
   traceSteps: DecisionTraceStep[];
   motto: string;
   ruleCodified: string;
+  rollingWindowAccumulation?: RollingWindowAccumulation;
 }
 
 // ==========================================
 // CAPABILITY B: OVERRIDE LATENCY GOVERNANCE TYPES
 // ==========================================
 export type OwnerWorkloadLevel = "NORMAL" | "MODERATE" | "HEAVY" | "OVERLOADED";
+
+export interface SafeFallbackPolicy {
+  policyId: string;
+  actionName: string;
+  description: string;
+  isPreAuthorized: boolean;
+  isReversible: boolean;
+  isLowRisk: boolean;
+  allowedDomains: string[];
+  fallbackOutcomeDescription: string;
+}
+
+export interface DecisionTtlTracking {
+  decision_created_at: string;
+  ttl_duration_minutes: number;
+  deadline: string;
+  elapsed_minutes: number;
+  remaining_minutes: number;
+  current_owner: string;
+  escalation_tier: number;
+  workload_weight: number;
+  isHumanOnly: boolean;
+  isSafetyCompliance: boolean;
+  isFinancialLock: boolean;
+  isGuestRelocationLtv: boolean;
+  isVipContext: boolean;
+  isAmbiguousEvidence: boolean;
+  fallback_policy?: SafeFallbackPolicy;
+  fallbackExecutionStatus?: "NOT_APPLIED" | "SAFE_FALLBACK_EXECUTED" | "ESCALATED_NO_FALLBACK" | "HARD_STOP_SAFETY";
+  fallbackExecutedAt?: string;
+  fallbackExecutionReason?: string;
+}
 
 export interface PendingDecisionTracking {
   id: string;
@@ -1031,6 +1096,10 @@ export interface PendingDecisionTracking {
   operationalState: OperationalGovernanceState;
   decisionStatus: DecisionStatus;
   reassignedDueToWorkload?: boolean;
+  ttl?: DecisionTtlTracking;
+  safeFallbackPolicy?: SafeFallbackPolicy;
+  isHumanOnly?: boolean;
+  fallbackExecuted?: boolean;
 }
 
 export interface OverrideLatencyConfig {
@@ -1038,6 +1107,9 @@ export interface OverrideLatencyConfig {
   ownerMaxConcurrentDecisions: number; // e.g. 5
   urgencyRiskWeight: number;
   urgencySlaWeight: number;
+  defaultTtlMinutes?: number;
+  enableSafeFallback?: boolean;
+  allowedFallbackPolicies?: SafeFallbackPolicy[];
 }
 
 export interface StructuralFrictionSignal {
@@ -1057,6 +1129,7 @@ export interface OverrideLatencyAudit {
   overloadedOwnersCount: number;
   authorizedReallocationsCount: number;
   unauthorizedReallocationsPrevented: number; // always 0 allowed
+  safeFallbacksExecutedCount?: number;
   queue: PendingDecisionTracking[];
   ownerWorkloads: Record<string, { pendingCount: number; workloadLevel: OwnerWorkloadLevel; maxCapacity: number }>;
   structuralFrictionSignals: StructuralFrictionSignal[];
@@ -1097,6 +1170,46 @@ export interface ConflictDeadlockNode {
   conflictSeverity: "HIGH" | "CRITICAL" | "LIFE_SAFETY_DEADLOCK";
 }
 
+export interface ArbitrationDimensions {
+  safetyComplianceRisk: number; // 0-100
+  guestImpact: number; // 0-100
+  financialExposure: number; // 0-100
+  operationalContinuity: number; // 0-100
+  timeSensitivity: number; // 0-100
+  evidenceConfidence: number; // 0-100
+}
+
+export interface ArbitrationMatrixConfig {
+  safetyWeight: number; // e.g. 3.0 (dominant)
+  guestImpactWeight: number; // e.g. 1.5
+  financialExposureWeight: number; // e.g. 1.2
+  operationalContinuityWeight: number; // e.g. 1.0
+  timeSensitivityWeight: number; // e.g. 1.0
+  evidenceConfidenceWeight: number; // e.g. 1.2
+}
+
+export interface TradeOffOption {
+  optionId: "OPTION_A" | "OPTION_B" | "OPTION_C" | string;
+  title: string;
+  description: string;
+  tradeOffSummary: string;
+  projectedCost: number;
+  projectedRisk: string;
+  requiresAuthorityRole: string;
+  compliesWithSafetyHardStop: boolean;
+  recommended: boolean;
+}
+
+export interface ArbitrationMatrixResult {
+  conflictId: string;
+  dimensions: ArbitrationDimensions;
+  compositeArbitrationScore: number;
+  surfacedTradeOffOptions: TradeOffOption[];
+  recommendedTradeOffId: string;
+  safetyHardStopPreserved: boolean;
+  arbitrationExplanation: string;
+}
+
 export interface ConflictDeadlockAudit {
   conflictId: string;
   entity: string;
@@ -1123,6 +1236,8 @@ export interface ConflictDeadlockAudit {
   decisionTraceSteps: DecisionTraceStep[];
   motto: string;
   ruleCodified: string;
+  arbitrationMatrixResult?: ArbitrationMatrixResult;
+  tradeOffOptions?: TradeOffOption[];
 }
 
 // ==========================================

@@ -1710,6 +1710,55 @@ export function HospitalityPage() {
                           </div>
                         )}
 
+                        {/* Rolling-Window Accumulator Breakdown */}
+                        {cluster.rollingWindowAccumulation && (
+                          <div className="p-3 rounded-lg bg-background/80 border border-primary/30 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="font-bold text-foreground flex items-center gap-1.5">
+                                <Activity className="w-3.5 h-3.5 text-primary" />
+                                Rolling-Window Accumulator ({cluster.rollingWindowAccumulation.windowDurationMinutes}m window)
+                              </span>
+                              <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
+                                cluster.rollingWindowAccumulation.isToleranceExceeded
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                  : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              }`}>
+                                {cluster.rollingWindowAccumulation.isToleranceExceeded
+                                  ? "TOLERANCE EXCEEDED → ESCALATE"
+                                  : "WITHIN ROLLING TOLERANCE"}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
+                                <span>Cumulative Tolerance Score</span>
+                                <span className="font-bold text-foreground">
+                                  {cluster.rollingWindowAccumulation.cumulativeToleranceScore} / {cluster.rollingWindowAccumulation.toleranceThreshold} Threshold
+                                </span>
+                              </div>
+                              <div className="w-full bg-secondary/50 h-2 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    cluster.rollingWindowAccumulation.isToleranceExceeded ? "bg-rose-500" : "bg-primary"
+                                  }`}
+                                  style={{
+                                    width: `${Math.min(100, Math.round((cluster.rollingWindowAccumulation.cumulativeToleranceScore / cluster.rollingWindowAccumulation.toleranceThreshold) * 100))}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-muted-foreground pt-1 border-t border-border/40">
+                              <span>Window Signals: <strong className="text-foreground">{cluster.rollingWindowAccumulation.signalsInWindowCount} telemetry points</strong></span>
+                              <span>Velocity: <strong className="text-foreground">{cluster.rollingWindowAccumulation.varianceVelocity} units/hr</strong></span>
+                            </div>
+
+                            <div className="text-[9px] text-muted-foreground font-mono bg-secondary/20 p-2 rounded">
+                              Dual-State Governance: {cluster.signals ? cluster.signals.length : cluster.signalCount} isolated signals preserved in <span className="text-emerald-400 font-bold">MONITOR</span> ledger without blind suppression. Cumulative condition elevated to <span className="text-orange-400 font-bold">{cluster.state}</span>.
+                            </div>
+                          </div>
+                        )}
+
                         {/* Decision Audit Trail Snippet */}
                         {cluster.decisionTrace && cluster.decisionTrace.length > 0 && (
                           <div className="space-y-1.5 pt-1">
@@ -1791,36 +1840,48 @@ export function HospitalityPage() {
                         <th className="pb-2">Target Entity</th>
                         <th className="pb-2">Assigned Owner</th>
                         <th className="pb-2 text-right">Exposure</th>
-                        <th className="pb-2 text-center">Elapsed</th>
+                        <th className="pb-2 text-center">TTL Elapsed / Limit</th>
                         <th className="pb-2 text-center">Remaining</th>
                         <th className="pb-2 text-center">SLA Status</th>
-                        <th className="pb-2">Load Balancing / Escalation</th>
+                        <th className="pb-2">Safe Fallback & Escalation</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/40">
-                      {overrideQueue.map((item: PendingDecisionTracking) => (
-                        <tr key={item.decisionId} className="hover:bg-secondary/20 transition">
-                          <td className="py-2.5 font-bold text-foreground">#{item.currentQueuePosition}</td>
-                          <td className="py-2.5">
-                            <span className="font-semibold text-foreground">{item.decisionType}</span>
-                            <span className="block text-[10px] text-muted-foreground">{item.decisionId}</span>
+                      {overrideQueue.map((item: any, idx: number) => (
+                        <tr key={item.id || item.decisionId || idx} className="hover:bg-secondary/20 transition">
+                          <td className="py-2.5 font-bold text-foreground">
+                            #{item.priorityRank || item.currentQueuePosition || idx + 1}
                           </td>
-                          <td className="py-2.5 text-muted-foreground font-semibold">{item.entityId}</td>
                           <td className="py-2.5">
-                            <span className="text-foreground">{item.primaryOwnerRole}</span>
-                            <span className="block text-[10px] text-muted-foreground">Queue Load: {item.ownerQueueCount}</span>
+                            <span className="font-semibold text-foreground">{item.title || item.decisionType}</span>
+                            <span className="block text-[10px] text-muted-foreground">{item.id || item.decisionId}</span>
+                          </td>
+                          <td className="py-2.5 text-muted-foreground font-semibold">
+                            {item.affectedResourceOrEntity || item.operationalZone || item.entityId}
+                          </td>
+                          <td className="py-2.5">
+                            <span className="text-foreground">{item.currentDecisionOwner || item.primaryOwnerRole}</span>
+                            <span className="block text-[10px] text-muted-foreground">
+                              Role: {item.currentRole || "Duty Manager"} • Load: {item.ownerPendingDecisionCount || item.ownerQueueCount || 1}
+                            </span>
                           </td>
                           <td className="py-2.5 text-right font-bold text-amber-400">
-                            £{item.financialExposure.toLocaleString()}
+                            £{(item.financialExposure || 0).toLocaleString()}
                           </td>
-                          <td className="py-2.5 text-center text-muted-foreground">{item.elapsedMinutes}m</td>
+                          <td className="py-2.5 text-center text-muted-foreground">
+                            {item.elapsedMinutes}m / {item.ttl?.ttl_duration_minutes || 15}m TTL
+                          </td>
                           <td className="py-2.5 text-center font-bold">
-                            <span className={item.remainingMinutes <= 0 ? "text-rose-400" : item.remainingMinutes <= 5 ? "text-amber-400" : "text-emerald-400"}>
-                              {item.remainingMinutes <= 0 ? `+${Math.abs(item.remainingMinutes)}m overdue` : `${item.remainingMinutes}m`}
+                            <span className={(item.remainingResponseWindowMinutes ?? item.remainingMinutes) <= 0 ? "text-rose-400" : (item.remainingResponseWindowMinutes ?? item.remainingMinutes) <= 5 ? "text-amber-400" : "text-emerald-400"}>
+                              {(item.remainingResponseWindowMinutes ?? item.remainingMinutes) <= 0 ? `+${Math.abs(item.remainingResponseWindowMinutes ?? item.remainingMinutes)}m overdue` : `${item.remainingResponseWindowMinutes ?? item.remainingMinutes}m`}
                             </span>
                           </td>
                           <td className="py-2.5 text-center">
-                            {item.isBreached ? (
+                            {item.fallbackExecuted || item.ttl?.fallbackExecutionStatus === "SAFE_FALLBACK_EXECUTED" ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                SAFE FALLBACK APPLIED
+                              </span>
+                            ) : item.isSlaExpired || item.isBreached ? (
                               <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
                                 BREACHED → AUTO-ESCALATED
                               </span>
@@ -1835,7 +1896,34 @@ export function HospitalityPage() {
                             )}
                           </td>
                           <td className="py-2.5">
-                            {item.reallocatedToRole ? (
+                            {item.fallbackExecuted || item.ttl?.fallbackExecutionStatus === "SAFE_FALLBACK_EXECUTED" ? (
+                              <div className="space-y-0.5">
+                                <span className="text-[10px] font-bold text-emerald-400 block">
+                                  ✓ Policy: {item.ttl?.fallback_policy?.actionName || item.safeFallbackPolicy?.actionName || "Interim Bounded Action"}
+                                </span>
+                                <span className="text-[9px] text-muted-foreground block">
+                                  Low-risk & reversible; full audit logged.
+                                </span>
+                              </div>
+                            ) : item.ttl?.fallbackExecutionStatus === "HARD_STOP_SAFETY" ? (
+                              <div className="space-y-0.5">
+                                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 inline-block">
+                                  SAFETY HARD STOP (FALLBACK FORBIDDEN)
+                                </span>
+                                <span className="text-[9px] text-rose-400 block font-semibold">
+                                  Life-Safety / Regulatory gate strictly human.
+                                </span>
+                              </div>
+                            ) : item.ttl?.fallbackExecutionStatus === "ESCALATED_NO_FALLBACK" ? (
+                              <div className="space-y-0.5">
+                                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block">
+                                  HUMAN-ONLY ESCALATION
+                                </span>
+                                <span className="text-[9px] text-muted-foreground block">
+                                  {item.reallocatedToRole ? `Rerouted to ${item.reallocatedToRole}` : `Escalated strictly to ${item.nextAuthorizedRole || item.currentRole}`}
+                                </span>
+                              </div>
+                            ) : item.reallocatedToRole ? (
                               <div>
                                 <span className="text-[10px] font-bold text-primary block">
                                   Reallocated to: {item.reallocatedToRole}
@@ -1844,7 +1932,7 @@ export function HospitalityPage() {
                               </div>
                             ) : (
                               <span className="text-[10px] text-muted-foreground">
-                                Escalation Ladder: {item.escalationRoleOnTimeout}
+                                Escalation Ladder: {item.escalationRoleOnTimeout || item.nextAuthorizedRole || "Operations Manager"}
                               </span>
                             )}
                             {item.unauthorizedRoutingBlocked && (
@@ -1964,6 +2052,149 @@ export function HospitalityPage() {
                           </div>
                         ))}
                       </div>
+
+                      {/* Priority-Weighted Arbitration Matrix (6 Dimensions & Trade-Off Options) */}
+                      {deadlock.arbitrationMatrixResult && (
+                        <div className="p-4 rounded-xl bg-background/90 border border-primary/30 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-2">
+                            <span className="text-xs font-mono font-bold text-foreground flex items-center gap-1.5 uppercase">
+                              <Scale className="w-3.5 h-3.5 text-primary" />
+                              Priority-Weighted Arbitration Matrix & Trade-Off Engine
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-mono text-muted-foreground">Composite Arbitration Score:</span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary/20 text-primary border border-primary/30">
+                                {deadlock.arbitrationMatrixResult.compositeArbitrationScore} / 100
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* 6 Dimensions Radar Grid */}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[10px] font-mono">
+                            <div className="p-2 rounded bg-rose-500/10 border border-rose-500/30 space-y-0.5">
+                              <span className="text-rose-400 font-bold block">1. Safety & Compliance</span>
+                              <span className="text-foreground font-bold text-sm">
+                                {deadlock.arbitrationMatrixResult.dimensions.safetyComplianceRisk}/100
+                              </span>
+                              <span className="text-[9px] text-rose-300 block font-semibold">Dominant (3.0x)</span>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30 border border-border/60 space-y-0.5">
+                              <span className="text-amber-400 font-bold block">2. Guest Impact</span>
+                              <span className="text-foreground font-bold text-sm">
+                                {deadlock.arbitrationMatrixResult.dimensions.guestImpact}/100
+                              </span>
+                              <span className="text-[9px] text-muted-foreground block">VIP / LTV (1.5x)</span>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30 border border-border/60 space-y-0.5">
+                              <span className="text-emerald-400 font-bold block">3. Financial Exposure</span>
+                              <span className="text-foreground font-bold text-sm">
+                                {deadlock.arbitrationMatrixResult.dimensions.financialExposure}/100
+                              </span>
+                              <span className="text-[9px] text-muted-foreground block">ADR/Cost (1.2x)</span>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30 border border-border/60 space-y-0.5">
+                              <span className="text-blue-400 font-bold block">4. Operational Disruption</span>
+                              <span className="text-foreground font-bold text-sm">
+                                {deadlock.arbitrationMatrixResult.dimensions.operationalContinuity}/100
+                              </span>
+                              <span className="text-[9px] text-muted-foreground block">Cascades (1.0x)</span>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30 border border-border/60 space-y-0.5">
+                              <span className="text-purple-400 font-bold block">5. Time Sensitivity</span>
+                              <span className="text-foreground font-bold text-sm">
+                                {deadlock.arbitrationMatrixResult.dimensions.timeSensitivity}/100
+                              </span>
+                              <span className="text-[9px] text-muted-foreground block">Reversibility (1.0x)</span>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/30 border border-border/60 space-y-0.5">
+                              <span className="text-cyan-400 font-bold block">6. Evidence Confidence</span>
+                              <span className="text-foreground font-bold text-sm">
+                                {deadlock.arbitrationMatrixResult.dimensions.evidenceConfidence}/100
+                              </span>
+                              <span className="text-[9px] text-muted-foreground block">Verified Tokens (1.2x)</span>
+                            </div>
+                          </div>
+
+                          {/* Pre-Modeled Explainable Trade-Off Options */}
+                          <div className="space-y-2 pt-2 border-t border-border/40">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="font-bold text-foreground uppercase">
+                                Surfaced Pre-Modeled Trade-Off Options (Human Authorization Required)
+                              </span>
+                              <span className="text-[10px] text-rose-400 font-bold">
+                                Absolute Safety Dominance: Matrix Never Overrides Safety Lockouts
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                              {(deadlock.arbitrationMatrixResult.surfacedTradeOffOptions || []).map((option: any) => (
+                                <div
+                                  key={option.optionId}
+                                  className={`p-3.5 rounded-lg border flex flex-col justify-between space-y-2.5 text-xs ${
+                                    option.recommended
+                                      ? "bg-primary/10 border-primary shadow-sm"
+                                      : "bg-secondary/20 border-border"
+                                  }`}
+                                >
+                                  <div className="space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-mono text-[10px] font-bold uppercase text-foreground">
+                                        {option.optionId}
+                                      </span>
+                                      {option.recommended ? (
+                                        <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-primary text-primary-foreground font-mono">
+                                          RECOMMENDED
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded text-[9px] font-mono text-muted-foreground bg-secondary">
+                                          ALTERNATIVE
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="font-bold text-foreground text-xs leading-snug">
+                                      {option.title}
+                                    </div>
+                                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                      {option.description}
+                                    </p>
+                                    <div className="text-[10px] text-foreground bg-background/60 p-2 rounded border border-border/60">
+                                      <strong className="text-primary block font-mono">Trade-Off:</strong>
+                                      {option.tradeOffSummary}
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-2 pt-2 border-t border-border/40 text-[10px] font-mono">
+                                    <div className="flex justify-between">
+                                      <span className="text-muted-foreground">Projected Cost:</span>
+                                      <span className="font-bold text-amber-400">£{option.projectedCost}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-muted-foreground">Risk Level:</span>
+                                      <span className="font-bold text-foreground">{option.projectedRisk}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-muted-foreground">Required Role:</span>
+                                      <span className="font-bold text-primary">{option.requiresAuthorityRole}</span>
+                                    </div>
+                                    <button
+                                      onClick={() => {
+                                        toast.success(`Adopted ${option.title}. Operational handoffs realigned.`);
+                                      }}
+                                      className={`w-full py-1.5 rounded font-bold text-xs transition ${
+                                        option.recommended
+                                          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                                          : "bg-secondary text-foreground hover:bg-secondary/80 border border-border"
+                                      }`}
+                                    >
+                                      Adopt {option.optionId.replace("_", " ")}
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Lowest Common Authority Mapping & Resolution */}
                       <div className="p-3.5 rounded-lg bg-background/80 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
