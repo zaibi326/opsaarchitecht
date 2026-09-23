@@ -1431,6 +1431,314 @@ export const getDepartmentalSiloReports = createServerFn({ method: "POST" })
     );
   });
 
+export const getHospitalityAlertClusters = createServerFn({ method: "POST" })
+  .validator((d?: { signals?: any[]; config?: any; elapsedDecayHours?: number }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const { ingestOperationalSignals } = await import("./hospitality/engine");
+    const defaultSignals = [
+      {
+        id: "sig-fb-var-1",
+        propertyId: "grand-opus-london",
+        department: "Food & Beverage",
+        operationalZone: "Grand Oak Dining Room",
+        process: "Breakfast Buffet Service",
+        category: "LABOR_VARIANCE",
+        timestamp: new Date(Date.now() - 50 * 60000).toISOString(),
+        severity: "LOW",
+        varianceValue: 1.2,
+        varianceUnit: "hours overrun",
+        thresholdValue: 0.5,
+        ownership: { decisionOwner: "F&B Floor Supervisor", responsibleRole: "Head Waiter", accountableRole: "Director of Food & Beverage" },
+        affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+      },
+      {
+        id: "sig-fb-var-2",
+        propertyId: "grand-opus-london",
+        department: "Food & Beverage",
+        operationalZone: "Grand Oak Dining Room",
+        process: "Breakfast Buffet Service",
+        category: "LABOR_VARIANCE",
+        timestamp: new Date(Date.now() - 35 * 60000).toISOString(),
+        severity: "LOW",
+        varianceValue: 1.8,
+        varianceUnit: "hours overrun",
+        thresholdValue: 0.5,
+        ownership: { decisionOwner: "F&B Floor Supervisor", responsibleRole: "Head Waiter", accountableRole: "Director of Food & Beverage" },
+        affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+      },
+      {
+        id: "sig-fb-var-3",
+        propertyId: "grand-opus-london",
+        department: "Food & Beverage",
+        operationalZone: "Grand Oak Dining Room",
+        process: "Breakfast Buffet Service",
+        category: "WASTE_VARIANCE",
+        timestamp: new Date(Date.now() - 20 * 60000).toISOString(),
+        severity: "MEDIUM",
+        varianceValue: 2.4,
+        varianceUnit: "% perishable waste",
+        thresholdValue: 1.0,
+        ownership: { decisionOwner: "F&B Floor Supervisor", responsibleRole: "Sous Chef", accountableRole: "Director of Food & Beverage" },
+        affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+      },
+      {
+        id: "sig-fb-var-4",
+        propertyId: "grand-opus-london",
+        department: "Food & Beverage",
+        operationalZone: "Grand Oak Dining Room",
+        process: "Breakfast Buffet Service",
+        category: "SERVICE_DELAY",
+        timestamp: new Date(Date.now() - 5 * 60000).toISOString(),
+        severity: "MEDIUM",
+        varianceValue: 14,
+        varianceUnit: "minutes table queue wait",
+        thresholdValue: 5,
+        ownership: { decisionOwner: "F&B Floor Supervisor", responsibleRole: "Maitre D'", accountableRole: "Director of Food & Beverage" },
+        affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+      },
+    ];
+
+    const audit = ingestOperationalSignals(
+      data?.signals || defaultSignals,
+      data?.config,
+      data?.elapsedDecayHours || 0,
+    );
+
+    if (ctx) {
+      for (const cluster of audit.clusters) {
+        await query(
+          `INSERT INTO hospitality_alert_clusters (organization_id, cluster_id, property_id, department, operational_zone, process, state, signal_count, accumulated_severity, compounded_risk, payload)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (organization_id, cluster_id) DO UPDATE
+           SET state = EXCLUDED.state, signal_count = EXCLUDED.signal_count, accumulated_severity = EXCLUDED.accumulated_severity, compounded_risk = EXCLUDED.compounded_risk, payload = EXCLUDED.payload, updated_at = CURRENT_TIMESTAMP`,
+          [
+            ctx.organizationId,
+            cluster.clusterId,
+            cluster.propertyId,
+            cluster.department,
+            cluster.operationalZone,
+            cluster.process,
+            cluster.state,
+            cluster.signalCount,
+            cluster.accumulatedSeverityScore,
+            cluster.compoundedRiskScore,
+            JSON.stringify(cluster),
+          ],
+        );
+      }
+    }
+
+    return audit;
+  });
+
+export const getHospitalityOverrideLatencyQueue = createServerFn({ method: "POST" })
+  .validator((d?: { pendingDecisions?: any[]; config?: any }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const { evaluateOverrideLatency } = await import("./hospitality/engine");
+    const now = Date.now();
+    const defaultDecisions = [
+      {
+        id: "DEC-2026-VIP-ALLOC",
+        title: "VIP Chairman Suite Upgrade vs Walk Allocation",
+        domain: "ROOM_RECONCILIATION",
+        process: "VIP Suite Allocation",
+        operationalZone: "Front Desk & Suites Wing",
+        severity: "CRITICAL",
+        guestImpactScore: 95,
+        financialExposure: 3200,
+        safetyComplianceImpact: "NONE",
+        currentDecisionOwner: "Duty Manager Marcus Vance",
+        ownerPendingDecisionCount: 6,
+        ownerWorkload: "OVERLOADED",
+        escalationTier: 2,
+        currentRole: "Duty Manager",
+        nextAuthorizedRole: "Operations Manager",
+        authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+        createdAt: new Date(now - 14 * 60000).toISOString(),
+        decisionDueAt: new Date(now - 2 * 60000).toISOString(),
+        elapsedMinutes: 14,
+        remainingResponseWindowMinutes: -2,
+        isApproachingSla: false,
+        isSlaExpired: true,
+        urgencyScore: 180,
+        escalationHistory: [],
+        operationalState: "ESCALATION_OVERDUE",
+        decisionStatus: "ESCALATE",
+      },
+      {
+        id: "DEC-2026-BANQUET-COMP",
+        title: "Banquet Beverage Comp Authorization",
+        domain: "FB_CAPACITY",
+        process: "Banquet Comp Settlement",
+        operationalZone: "Banqueting Hall A",
+        severity: "MEDIUM",
+        guestImpactScore: 50,
+        financialExposure: 650,
+        safetyComplianceImpact: "NONE",
+        currentDecisionOwner: "Duty Manager Marcus Vance",
+        ownerPendingDecisionCount: 6,
+        ownerWorkload: "OVERLOADED",
+        escalationTier: 2,
+        currentRole: "Duty Manager",
+        nextAuthorizedRole: "Operations Manager",
+        authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+        createdAt: new Date(now - 8 * 60000).toISOString(),
+        decisionDueAt: new Date(now + 2 * 60000).toISOString(),
+        elapsedMinutes: 8,
+        remainingResponseWindowMinutes: 2,
+        isApproachingSla: true,
+        isSlaExpired: false,
+        urgencyScore: 110,
+        escalationHistory: [],
+        operationalState: "ESCALATION_TIMER_ACTIVE",
+        decisionStatus: "ESCALATE",
+      },
+    ];
+
+    const audit = evaluateOverrideLatency(data?.pendingDecisions || defaultDecisions, data?.config);
+
+    if (ctx) {
+      for (const dec of audit.queue) {
+        await query(
+          `INSERT INTO hospitality_override_tracking (organization_id, decision_id, current_owner, operational_zone, severity, urgency_score, elapsed_minutes, is_sla_expired, escalation_history)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (organization_id, decision_id) DO UPDATE
+           SET current_owner = EXCLUDED.current_owner, urgency_score = EXCLUDED.urgency_score, elapsed_minutes = EXCLUDED.elapsed_minutes, is_sla_expired = EXCLUDED.is_sla_expired, escalation_history = EXCLUDED.escalation_history, updated_at = CURRENT_TIMESTAMP`,
+          [
+            ctx.organizationId,
+            dec.id,
+            dec.currentDecisionOwner,
+            dec.operationalZone,
+            dec.severity,
+            dec.urgencyScore,
+            dec.elapsedMinutes,
+            dec.isSlaExpired,
+            JSON.stringify(dec.escalationHistory),
+          ],
+        );
+      }
+    }
+
+    return audit;
+  });
+
+export const getHospitalityConflictDeadlocks = createServerFn({ method: "POST" })
+  .validator((d?: { activeDecisions?: any[] }) => d)
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const { detectConflictDeadlocks } = await import("./hospitality/engine");
+    const defaultDecisions = [
+      {
+        id: "DEC-FO-RELEASE",
+        department: "Front Office",
+        ownerRole: "Front Desk Floor Supervisor",
+        action: "RELEASE_ROOM_FOR_GUEST",
+        intent: "Assign Suite 418 to arriving VIP Tier-1 Corporate Principal",
+        affectedEntity: "ROOM:Suite 418",
+        requiredAuthority: "Front Desk Duty Manager",
+        safetyLevel: "NORMAL",
+        guestImpactAmount: 8500,
+        financialExposure: 8500,
+        evidenceProvided: ["PMS Vacant Clean Flag"],
+        timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
+      },
+      {
+        id: "DEC-ENG-SAFETY-HOLD",
+        department: "Maintenance",
+        ownerRole: "Lead HVAC Mechanical Engineer",
+        action: "MAINTENANCE_OOO_HOLD",
+        intent: "Hold Suite 418 Out-of-Order for active refrigerant sniffer re-test",
+        affectedEntity: "ROOM:Suite 418",
+        requiredAuthority: "Chief Engineer",
+        safetyLevel: "LIFE_SAFETY",
+        guestImpactAmount: 0,
+        financialExposure: 75000,
+        evidenceProvided: ["Work Order WO-2026-HVAC-994", "Physical Lockout Tag #418"],
+        timestamp: new Date(Date.now() - 25 * 60000).toISOString(),
+      },
+      {
+        id: "DEC-HK-INSPECTION-HOLD",
+        department: "Housekeeping",
+        ownerRole: "Floor Housekeeping Supervisor",
+        action: "DEEP_CLEAN_INSPECTION_HOLD",
+        intent: "Perform secondary air-sanitization inspection before occupancy",
+        affectedEntity: "ROOM:Suite 418",
+        requiredAuthority: "Executive Housekeeper",
+        safetyLevel: "RESTRICTED",
+        guestImpactAmount: 1200,
+        financialExposure: 1200,
+        evidenceProvided: ["Turnover Defect Ticket HK-418"],
+        timestamp: new Date(Date.now() - 10 * 60000).toISOString(),
+      },
+    ];
+
+    const audits = detectConflictDeadlocks(data?.activeDecisions || defaultDecisions);
+
+    if (ctx && audits.length > 0) {
+      for (const audit of audits) {
+        await query(
+          `INSERT INTO hospitality_conflict_deadlocks (organization_id, conflict_id, entity, state, resolution_authority, safety_hard_stop, financial_exposure, payload)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (organization_id, conflict_id) DO UPDATE
+           SET state = EXCLUDED.state, safety_hard_stop = EXCLUDED.safety_hard_stop, financial_exposure = EXCLUDED.financial_exposure, payload = EXCLUDED.payload`,
+          [
+            ctx.organizationId,
+            audit.conflictId,
+            audit.entity,
+            audit.governanceState,
+            audit.resolutionAuthorityRole,
+            audit.safetyHardStopEnforced,
+            audit.financialExposure,
+            JSON.stringify(audit),
+          ],
+        );
+      }
+    }
+
+    return audits;
+  });
+
+export const resolveHospitalityConflictDeadlock = createServerFn({ method: "POST" })
+  .validator(
+    (d: {
+      conflictId?: string;
+      deadlockId?: string;
+      resolutionAction?: string;
+      chosenActionId?: string;
+      resolvedByRole: string;
+      notes?: string;
+      rationale?: string;
+    }) => d,
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getAuthenticatedContext();
+    const conflictId = data.conflictId || data.deadlockId || "";
+    const resolutionAction = data.resolutionAction || data.chosenActionId || "";
+    const rationale = data.notes || data.rationale || "";
+
+    if (ctx && conflictId) {
+      await query(
+        `UPDATE hospitality_conflict_deadlocks
+         SET state = 'RESOLVED', resolved_at = CURRENT_TIMESTAMP,
+             payload = jsonb_set(payload, '{resolutionStatus}', '"RESOLVED_BY_AUTHORITY"')
+         WHERE organization_id = $1 AND conflict_id = $2`,
+        [ctx.organizationId, conflictId],
+      );
+    }
+    return {
+      success: true,
+      conflictId,
+      deadlockId: conflictId,
+      resolvedAt: new Date().toISOString(),
+      resolutionAction,
+      resolvedByRole: data.resolvedByRole,
+      rationale,
+      message: `Conflict deadlock on ${conflictId} successfully resolved by ${data.resolvedByRole}. Containment released.`,
+    };
+  });
+
 // ==========================================
 // OPERATIONAL VALIDATION & EVIDENCE SERVER FUNCTIONS
 // ==========================================

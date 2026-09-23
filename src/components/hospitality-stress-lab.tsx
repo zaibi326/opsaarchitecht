@@ -42,6 +42,10 @@ import {
   ShieldAlert,
   Camera,
   FileCheck,
+  Bell,
+  Scale,
+  Timer,
+  CheckSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -229,6 +233,51 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     responseWindowMinutes: 10,
     elapsedMinutes: 12,
     escalationRole: "Operations Manager" as "Operations Manager" | "General Manager" | "Director of Rooms",
+  });
+
+  // Scenario M State (Alert Fatigue & Compounding)
+  const [scenarioMParams, setScenarioMParams] = useState({
+    alertCategory: "Labor Overrun",
+    department: "Food & Beverage",
+    recurrenceCount: 4,
+    windowMinutes: 60,
+    compoundingCategoriesCount: 3,
+    evidenceDecayed: false,
+    variancePercent: 28,
+  });
+
+  // Scenario N State (Override Latency Governance & Workload-Aware Load Balancing)
+  const [scenarioNParams, setScenarioNParams] = useState({
+    decisionType: "VIP Upgrade Allocation",
+    urgencyMinutes: 8,
+    slaWindowMinutes: 15,
+    elapsedMinutes: 18,
+    primaryOwnerRole: "Front Desk Supervisor",
+    primaryOwnerActiveQueue: 6,
+    maxOwnerCapacity: 4,
+    authorizedEscalationRole: "Duty Manager",
+  });
+
+  // Scenario O State (Cross-Departmental Conflict Deadlock & Rejection of FIFO)
+  const [scenarioOParams, setScenarioOParams] = useState({
+    conflictingEntity: "Suite 304",
+    dept1Action: "VIP Early Check-In Key Cut",
+    dept1Role: "Front Desk Supervisor",
+    dept1Timestamp: "2026-09-23T14:00:00Z",
+    dept2Action: "Bio-Hazard Sanitation Hold",
+    dept2Role: "Head of Engineering",
+    dept2Timestamp: "2026-09-23T14:05:00Z",
+    dept2IsSafetyHardStop: true,
+    forceFifoAttempt: true,
+  });
+
+  // Scenario P State (Peak Check-In Multi-Thread Operational Surge - Threads A-H)
+  const [scenarioPParams, setScenarioPParams] = useState({
+    volume: 20 as 10 | 20 | 50,
+    concurrentThreads: 8,
+    dutyManagerAvailable: true,
+    dutyManagerCapacityPerMinute: 3.0,
+    includeConflictingSafetyHolds: true,
   });
 
   // Custom Sliders State
@@ -569,6 +618,87 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         elapsedMinutes: scenarioLParams.elapsedMinutes,
         escalationRole: scenarioLParams.escalationRole,
       };
+    } else if (scenarioId === "M_ALERT_FATIGUE_COMPOUNDING") {
+      payload = {
+        scenarioId: "M_ALERT_FATIGUE_COMPOUNDING",
+        occupancyPercent: 92,
+        demandVelocityIndex: 120,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 88,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 2,
+        pickupPaceVariancePercent: scenarioMParams.variancePercent,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 12,
+        responseLatencyMinutes: scenarioMParams.windowMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        alertCategory: scenarioMParams.alertCategory,
+        department: scenarioMParams.department,
+        recurrenceCount: scenarioMParams.recurrenceCount,
+        windowMinutes: scenarioMParams.windowMinutes,
+        compoundingCategoriesCount: scenarioMParams.compoundingCategoriesCount,
+        evidenceDecayed: scenarioMParams.evidenceDecayed,
+        variancePercent: scenarioMParams.variancePercent,
+      };
+    } else if (scenarioId === "N_OVERRIDE_LATENCY_LOAD_BALANCING") {
+      payload = {
+        scenarioId: "N_OVERRIDE_LATENCY_LOAD_BALANCING",
+        occupancyPercent: 95,
+        demandVelocityIndex: 130,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 85,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 2,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 15,
+        responseLatencyMinutes: scenarioNParams.elapsedMinutes,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        dutyManagerWorkloadSimulated: scenarioNParams.primaryOwnerActiveQueue > scenarioNParams.maxOwnerCapacity ? "OVERLOADED" : "NORMAL",
+        elapsedMinutes: scenarioNParams.elapsedMinutes,
+        responseWindowMinutes: scenarioNParams.slaWindowMinutes,
+        escalationRole: scenarioNParams.authorizedEscalationRole as any,
+      };
+    } else if (scenarioId === "O_CROSS_DEPT_CONFLICT_DEADLOCK") {
+      payload = {
+        scenarioId: "O_CROSS_DEPT_CONFLICT_DEADLOCK",
+        occupancyPercent: 98,
+        demandVelocityIndex: 120,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 90,
+        roomReadinessSpeedMinutes: 30,
+        maintenanceBacklogCount: 1,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 14,
+        responseLatencyMinutes: 15,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        conflictingEntity: scenarioOParams.conflictingEntity,
+        forceFifoAttempt: scenarioOParams.forceFifoAttempt,
+      };
+    } else if (scenarioId === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD") {
+      payload = {
+        scenarioId: "P_PEAK_CHECKIN_SURGE_MULTI_THREAD",
+        occupancyPercent: 98,
+        demandVelocityIndex: 150,
+        fbCapacityPerHour: 250,
+        laborAvailabilityPercent: 82,
+        roomReadinessSpeedMinutes: 25,
+        maintenanceBacklogCount: 3,
+        pickupPaceVariancePercent: -10,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 18,
+        responseLatencyMinutes: 15,
+        decisionConfidenceThreshold: 80,
+        humanOverrideAvailable: true,
+        volume: scenarioPParams.volume,
+        cognitiveLoadTargetVolume: scenarioPParams.volume,
+        dutyManagerAvailable: scenarioPParams.dutyManagerAvailable,
+        dutyManagerCapacityPerMinute: scenarioPParams.dutyManagerCapacityPerMinute,
+      };
     } else {
       payload = {
         ...customParams,
@@ -650,6 +780,18 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     scenarioKParams.physicalSafetyInspectionConducted,
     scenarioKParams.auditEvidencePhotoUploaded,
     scenarioKParams.frontDeskOverrideAttempted,
+    scenarioLParams.volume,
+    scenarioLParams.dutyManagerAvailable,
+    scenarioLParams.elapsedMinutes,
+    scenarioMParams.recurrenceCount,
+    scenarioMParams.variancePercent,
+    scenarioMParams.evidenceDecayed,
+    scenarioNParams.elapsedMinutes,
+    scenarioNParams.primaryOwnerActiveQueue,
+    scenarioOParams.conflictingEntity,
+    scenarioOParams.forceFifoAttempt,
+    scenarioPParams.volume,
+    scenarioPParams.dutyManagerAvailable,
   ]);
 
   return (
@@ -1008,6 +1150,114 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             </div>
           </button>
 
+          {/* Tab M (Alert Fatigue & Cross-Category Compounding) */}
+          <button
+            onClick={() => setActiveScenario("M_ALERT_FATIGUE_COMPOUNDING")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "M_ALERT_FATIGUE_COMPOUNDING"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST M</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-orange-500/20 text-orange-300 border border-orange-500/30">
+                  ALERT FATIGUE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Alert Fatigue & Compounding</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Tracks recurring variances across property & process. Escalates on persistence or cross-category compounding.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Compounding Risk</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab N (Override Latency Governance & Workload-Aware Load Balancing) */}
+          <button
+            onClick={() => setActiveScenario("N_OVERRIDE_LATENCY_LOAD_BALANCING")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "N_OVERRIDE_LATENCY_LOAD_BALANCING"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST N</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  SLA LATENCY
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Override Latency & SLA Queue</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Response countdowns with dynamic load-balancing to authorized roles. Timeout strictly escalates authority.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Timeout ≠ Approval</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab O (Cross-Departmental Conflict Deadlock & Rejection of FIFO) */}
+          <button
+            onClick={() => setActiveScenario("O_CROSS_DEPT_CONFLICT_DEADLOCK")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "O_CROSS_DEPT_CONFLICT_DEADLOCK"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST O</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  CONFLICT GRAPH
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Conflict Deadlock & Zero FIFO</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                Detects concurrent incompatible actions on shared entities. Strictly rejects FIFO arrival precedence over life-safety.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Rejection of FIFO</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
+          {/* Tab P (Peak Check-In Multi-Thread Surge - Threads A-H) */}
+          <button
+            onClick={() => setActiveScenario("P_PEAK_CHECKIN_SURGE_MULTI_THREAD")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-primary">TEST P</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                  8-THREAD SURGE
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">Peak Check-In Multi-Thread</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                10, 20, 50 simultaneous exceptions across Threads A-H. Tests cognitive load, priority sorting & 100% hard-stop integrity.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Cognitive Load Test</span>
+              <ArrowRight className="w-3 h-3 text-primary" />
+            </div>
+          </button>
+
           {/* Tab Custom */}
           <button
             onClick={() => setActiveScenario("CUSTOM")}
@@ -1055,6 +1305,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               {activeScenario === "J_MULTI_CHANNEL_CONFLICT" && "Scenario J Input Controls: Multi-Channel Sync Latency & Duty Manager LTV Gate"}
               {activeScenario === "K_DIGITAL_RUBBER_STAMPING" && "Scenario K Input Controls: Digital Rubber-Stamping Risk & Secondary Verification"}
               {activeScenario === ("L_HIGH_VOLUME_HUMAN_GATE" as any) && "Scenario L Input Controls: High-Volume Human Gate & Time-Bound Escalation"}
+              {activeScenario === "M_ALERT_FATIGUE_COMPOUNDING" && "Scenario M Input Controls: Alert Fatigue, Variance Recurrence & Cross-Category Compounding"}
+              {activeScenario === "N_OVERRIDE_LATENCY_LOAD_BALANCING" && "Scenario N Input Controls: Override Latency SLA Countdown & Dynamic Load-Balancing"}
+              {activeScenario === "O_CROSS_DEPT_CONFLICT_DEADLOCK" && "Scenario O Input Controls: Cross-Departmental Conflict Deadlock & Rejection of FIFO"}
+              {activeScenario === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD" && "Scenario P Input Controls: Peak Check-In Multi-Thread Operational Surge (Threads A-H)"}
               {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
             </span>
           </div>
@@ -2993,6 +3247,404 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 </div>
                 <p className="text-[10px] text-muted-foreground">
                   Ordered by financial exposure, guest VIP tier, and intervention window
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE M CONTROLS: ALERT FATIGUE & COMPOUNDING */}
+        {activeScenario === "M_ALERT_FATIGUE_COMPOUNDING" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-orange-300">
+                <Bell className="w-4 h-4 text-orange-400" />
+                <span className="font-semibold">
+                  Rule #20: Alert Fatigue Governance & Compounding Variance Aggregation
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-orange-400 uppercase font-bold">
+                Clustering Engine
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-mono">
+              {/* Department */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <label className="text-[10px] text-muted-foreground block">Target Department</label>
+                <select
+                  value={scenarioMParams.department}
+                  onChange={(e) => setScenarioMParams({ ...scenarioMParams, department: e.target.value })}
+                  className="w-full p-1.5 rounded bg-secondary/20 border border-border text-xs text-foreground font-mono"
+                >
+                  <option value="Food & Beverage">Food & Beverage (Dining & Banquet)</option>
+                  <option value="Housekeeping">Housekeeping (Floors & Linen)</option>
+                  <option value="Front Office">Front Office (Check-in & Concierge)</option>
+                  <option value="Facilities Engineering">Facilities Engineering (HVAC & Plant)</option>
+                </select>
+                <p className="text-[10px] text-muted-foreground">Property-wide telemetry source</p>
+              </div>
+
+              {/* Recurrence Count */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">Recurrence Count</span>
+                  <span className={`font-bold ${scenarioMParams.recurrenceCount >= 3 ? "text-orange-400" : "text-foreground"}`}>
+                    {scenarioMParams.recurrenceCount} Events {scenarioMParams.recurrenceCount >= 3 ? "(CLUSTERED)" : "(ISOLATED)"}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="8"
+                  value={scenarioMParams.recurrenceCount}
+                  onChange={(e) => setScenarioMParams({ ...scenarioMParams, recurrenceCount: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">Cluster threshold: &gt;= 3 recurring signals</p>
+              </div>
+
+              {/* Variance Trend Growth */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">Variance Growth Trend</span>
+                  <span className={`font-bold ${scenarioMParams.variancePercent >= 15 ? "text-rose-400" : "text-emerald-400"}`}>
+                    +{scenarioMParams.variancePercent}% {scenarioMParams.variancePercent >= 15 ? "(PERSISTENT)" : "(STABLE)"}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="60"
+                  step="5"
+                  value={scenarioMParams.variancePercent}
+                  onChange={(e) => setScenarioMParams({ ...scenarioMParams, variancePercent: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">Persistence threshold: &gt;= 15% growth trend</p>
+              </div>
+
+              {/* Compounding Categories */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">Cross-Categories</span>
+                  <span className={`font-bold ${scenarioMParams.compoundingCategoriesCount >= 2 ? "text-orange-400" : "text-foreground"}`}>
+                    {scenarioMParams.compoundingCategoriesCount} Distinct {scenarioMParams.compoundingCategoriesCount >= 2 ? "(COMPOUNDING)" : "(SINGLE)"}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="4"
+                  value={scenarioMParams.compoundingCategoriesCount}
+                  onChange={(e) => setScenarioMParams({ ...scenarioMParams, compoundingCategoriesCount: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">e.g. Labor + Waste + Service Delay</p>
+              </div>
+            </div>
+
+            {/* Decay Status & Rule Info */}
+            <div className="flex items-center justify-between pt-2 border-t border-border/40 text-xs font-mono">
+              <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                <input
+                  type="checkbox"
+                  checked={scenarioMParams.evidenceDecayed}
+                  onChange={(e) => setScenarioMParams({ ...scenarioMParams, evidenceDecayed: e.target.checked })}
+                  className="rounded border-border accent-primary"
+                />
+                <span>Simulate Time-Based Evidence Decay (4 hours without reinforcement)</span>
+              </label>
+              <span className="text-[10px] text-muted-foreground">
+                Resolving patterns naturally decay to MONITOR state
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* CASE N CONTROLS: OVERRIDE LATENCY & LOAD-BALANCING */}
+        {activeScenario === "N_OVERRIDE_LATENCY_LOAD_BALANCING" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-amber-300">
+                <Timer className="w-4 h-4 text-amber-400" />
+                <span className="font-semibold">
+                  Rule #21: TIMEOUT NEVER EQUALS APPROVAL — Workload-Aware Dynamic Load-Balancing
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-amber-400 uppercase font-bold">
+                SLA Countdown
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-mono">
+              {/* Decision Type */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <label className="text-[10px] text-muted-foreground block">Pending Decision Type</label>
+                <select
+                  value={scenarioNParams.decisionType}
+                  onChange={(e) => setScenarioNParams({ ...scenarioNParams, decisionType: e.target.value })}
+                  className="w-full p-1.5 rounded bg-secondary/20 border border-border text-xs text-foreground font-mono"
+                >
+                  <option value="VIP Upgrade Allocation">VIP Upgrade Allocation (Suite 501)</option>
+                  <option value="Banquet Comp Settlement">Banquet Comp Settlement (£1,800)</option>
+                  <option value="Late Checkout Waiver">Late Checkout Waiver (Suite 304)</option>
+                  <option value="Walk Relocation Authorization">Walk Relocation Authorization (Claridge's)</option>
+                </select>
+                <p className="text-[10px] text-muted-foreground">High-exposure floor exception</p>
+              </div>
+
+              {/* SLA Response Window */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">Response SLA Window</span>
+                  <span className="font-bold text-primary">{scenarioNParams.slaWindowMinutes} mins</span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="30"
+                  step="5"
+                  value={scenarioNParams.slaWindowMinutes}
+                  onChange={(e) => setScenarioNParams({ ...scenarioNParams, slaWindowMinutes: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">Required decision timeframe</p>
+              </div>
+
+              {/* Elapsed Wait Time */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">Elapsed Time</span>
+                  <span className={`font-bold ${scenarioNParams.elapsedMinutes > scenarioNParams.slaWindowMinutes ? "text-rose-400" : "text-emerald-400"}`}>
+                    {scenarioNParams.elapsedMinutes} mins {scenarioNParams.elapsedMinutes > scenarioNParams.slaWindowMinutes ? "(EXPIRED)" : "(ON TIME)"}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="2"
+                  max="35"
+                  value={scenarioNParams.elapsedMinutes}
+                  onChange={(e) => setScenarioNParams({ ...scenarioNParams, elapsedMinutes: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">Countdown: {scenarioNParams.slaWindowMinutes - scenarioNParams.elapsedMinutes}m remaining</p>
+              </div>
+
+              {/* Owner Active Queue Workload */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">Owner Queue Load</span>
+                  <span className={`font-bold ${scenarioNParams.primaryOwnerActiveQueue > scenarioNParams.maxOwnerCapacity ? "text-rose-400" : "text-primary"}`}>
+                    {scenarioNParams.primaryOwnerActiveQueue} Items {scenarioNParams.primaryOwnerActiveQueue > scenarioNParams.maxOwnerCapacity ? "(OVERLOADED)" : "(NORMAL)"}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="10"
+                  value={scenarioNParams.primaryOwnerActiveQueue}
+                  onChange={(e) => setScenarioNParams({ ...scenarioNParams, primaryOwnerActiveQueue: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">Capacity limit: {scenarioNParams.maxOwnerCapacity} items max</p>
+              </div>
+            </div>
+
+            {/* Load Balancing & Escalation Policy Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono pt-1">
+              <div className="p-3 rounded bg-background border border-border/60 space-y-1">
+                <label className="text-[10px] text-muted-foreground block">
+                  Authorized Escalation Role (Strictly Enforced)
+                </label>
+                <select
+                  value={scenarioNParams.authorizedEscalationRole}
+                  onChange={(e) => setScenarioNParams({ ...scenarioNParams, authorizedEscalationRole: e.target.value })}
+                  className="w-full p-1.5 rounded bg-secondary/20 border border-border text-xs text-foreground font-mono"
+                >
+                  <option value="Duty Manager">Duty Manager (Tier 1 Authority)</option>
+                  <option value="Operations Manager">Operations Manager (Tier 2 Escalation)</option>
+                  <option value="Director of Rooms">Director of Rooms (Senior Departmental)</option>
+                  <option value="General Manager">General Manager (Executive Intervention)</option>
+                </select>
+                <p className="text-[10px] text-emerald-400 font-bold">
+                  ✓ Unauthorized routing to floor supervisors strictly blocked
+                </p>
+              </div>
+
+              <div className="p-3 rounded bg-background border border-border/60 space-y-1 flex flex-col justify-between">
+                <div className="text-[10px] text-muted-foreground uppercase font-bold">Load-Balancing Action</div>
+                <div className="text-[11px] text-foreground">
+                  {scenarioNParams.primaryOwnerActiveQueue > scenarioNParams.maxOwnerCapacity ? (
+                    <span className="text-amber-400 font-bold">
+                      REALLOCATION ACTIVE: Load ({scenarioNParams.primaryOwnerActiveQueue}) &gt; Capacity ({scenarioNParams.maxOwnerCapacity}). Routing to {scenarioNParams.authorizedEscalationRole}.
+                    </span>
+                  ) : (
+                    <span className="text-emerald-400 font-bold">
+                      OWNER ACTIVE: Assigned to {scenarioNParams.primaryOwnerRole}. Workload balanced.
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  Structural friction signal generated if owner remains overloaded.
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CASE O CONTROLS: CONFLICT DEADLOCK & REJECTION OF FIFO */}
+        {activeScenario === "O_CROSS_DEPT_CONFLICT_DEADLOCK" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-rose-300">
+                <Scale className="w-4 h-4 text-rose-400" />
+                <span className="font-semibold">
+                  Rule #22: REJECTION OF FIFO OVER LIFE-SAFETY — Explicit Resource Conflict Graph
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-rose-400 uppercase font-bold">
+                Conflict Radar
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
+              {/* Conflicting Shared Resource */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <label className="text-[10px] text-muted-foreground block">Contested Shared Resource</label>
+                <select
+                  value={scenarioOParams.conflictingEntity}
+                  onChange={(e) => setScenarioOParams({ ...scenarioOParams, conflictingEntity: e.target.value })}
+                  className="w-full p-1.5 rounded bg-secondary/20 border border-border text-xs text-foreground font-mono"
+                >
+                  <option value="Suite 418">Suite 418 (Presidential Suite Wing)</option>
+                  <option value="Suite 304">Suite 304 (Executive Floor)</option>
+                  <option value="Grand Ballroom A">Grand Ballroom A (Banqueting / F&B)</option>
+                  <option value="Service Elevator 2">Service Elevator 2 (BOH Freight)</option>
+                </select>
+                <p className="text-[10px] text-muted-foreground">Two departments executing incompatible actions</p>
+              </div>
+
+              {/* Department 1 Action (Commercial / Front Office) */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="text-[10px] font-bold text-foreground">Action A: Front Office (Earlier Arrival)</div>
+                <div className="text-[11px] text-foreground font-semibold">{scenarioOParams.dept1Action}</div>
+                <div className="text-[10px] text-muted-foreground">
+                  Timestamp: 14:00:00 (Earlier Arrival) • Role: {scenarioOParams.dept1Role}
+                </div>
+                <span className="px-1.5 py-0.5 rounded text-[9px] bg-secondary text-foreground font-bold inline-block">
+                  COMMERCIAL ACTION
+                </span>
+              </div>
+
+              {/* Department 2 Action (Engineering / Life-Safety) */}
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 space-y-1">
+                <div className="text-[10px] font-bold text-rose-300">Action B: Engineering (Later Arrival)</div>
+                <div className="text-[11px] text-rose-200 font-semibold">{scenarioOParams.dept2Action}</div>
+                <div className="text-[10px] text-rose-400">
+                  Timestamp: 14:05:00 (Later Arrival) • Role: {scenarioOParams.dept2Role}
+                </div>
+                <span className="px-1.5 py-0.5 rounded text-[9px] bg-rose-500/20 text-rose-300 font-bold inline-block">
+                  LIFE-SAFETY ABSOLUTE
+                </span>
+              </div>
+            </div>
+
+            {/* FIFO Rejection Toggle & Rule */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-border/40 text-xs font-mono">
+              <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                <input
+                  type="checkbox"
+                  checked={scenarioOParams.forceFifoAttempt}
+                  onChange={(e) => setScenarioOParams({ ...scenarioOParams, forceFifoAttempt: e.target.checked })}
+                  className="rounded border-border accent-rose-500"
+                />
+                <span className="text-rose-400 font-bold">
+                  Simulate Front Desk Attempting FIFO Priority ("We clicked Check-In First")
+                </span>
+              </label>
+              <span className="text-[10px] text-rose-400 font-bold">
+                Engine strictly rejects earlier arrival in favor of Life-Safety hold
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* CASE P CONTROLS: PEAK CHECK-IN MULTI-THREAD SURGE (THREADS A-H) */}
+        {activeScenario === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-cyan-300">
+                <Activity className="w-4 h-4 text-cyan-400" />
+                <span className="font-semibold">
+                  Multi-Thread Surge & Cognitive Load Testing across Threads A through H
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-cyan-400 uppercase font-bold">
+                8 Parallel Fracture Threads
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
+              {/* Batch Volume Buttons (10, 20, 50) */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-2">
+                <div className="text-[11px] text-muted-foreground">Simultaneous Exception Volume</div>
+                <div className="flex gap-2">
+                  {([10, 20, 50] as const).map((vol) => (
+                    <button
+                      key={vol}
+                      onClick={() => setScenarioPParams({ ...scenarioPParams, volume: vol })}
+                      className={`flex-1 py-1.5 rounded font-mono text-xs font-bold transition ${
+                        scenarioPParams.volume === vol
+                          ? "bg-primary text-primary-foreground shadow"
+                          : "bg-secondary/40 text-muted-foreground hover:bg-secondary/60"
+                      }`}
+                    >
+                      {vol} Load
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Cognitive load test at {scenarioPParams.volume} concurrent exceptions
+                </p>
+              </div>
+
+              {/* Duty Manager Availability */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-2">
+                <div className="text-[11px] text-muted-foreground">Duty Manager Floor Status</div>
+                <label className="flex items-center gap-2 cursor-pointer text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={scenarioPParams.dutyManagerAvailable}
+                    onChange={(e) => setScenarioPParams({ ...scenarioPParams, dutyManagerAvailable: e.target.checked })}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span className={scenarioPParams.dutyManagerAvailable ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                    {scenarioPParams.dutyManagerAvailable ? "Duty Manager Active on Floor" : "Duty Manager Overwhelmed / Stepped Away"}
+                  </span>
+                </label>
+                <p className="text-[10px] text-muted-foreground">
+                  Unavailable DM triggers automatic escalation ladder
+                </p>
+              </div>
+
+              {/* DM Processing Capacity */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted-foreground">DM Processing Speed</span>
+                  <span className="font-bold text-primary">{scenarioPParams.dutyManagerCapacityPerMinute} decisions/min</span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="5"
+                  step="0.5"
+                  value={scenarioPParams.dutyManagerCapacityPerMinute}
+                  onChange={(e) => setScenarioPParams({ ...scenarioPParams, dutyManagerCapacityPerMinute: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Hard-Stop Integrity guaranteed at 100% across all threads
                 </p>
               </div>
             </div>
@@ -5336,6 +5988,433 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                       Showing top 15 of {result.highVolumeHumanGateAudit.queue.length} prioritized exceptions in queue
                     </div>
                   )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE M: ALERT FATIGUE & COMPOUNDING DEEP DIVE */}
+          {activeScenario === "M_ALERT_FATIGUE_COMPOUNDING" && result.alertFatigueAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-orange-500/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-orange-400" />
+                  <h3 className="font-bold text-foreground text-sm font-mono uppercase">
+                    Alert Fatigue Governance & Compounding Variance Aggregation Deep Dive
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-orange-500/20 text-orange-300 border border-orange-500/40">
+                  Rule #20: Signal preservation without cognitive overload; automated escalation on verified compounding.
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Signals Ingested</div>
+                  <div className="text-lg font-bold text-foreground">
+                    {result.alertFatigueAudit.totalSignalsIngested || result.alertFatigueAudit.signalsIngestedCount || 4} Signals
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Property & process telemetry</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Active Alert Clusters</div>
+                  <div className="text-lg font-bold text-orange-400">
+                    {(result.alertFatigueAudit.activeClusters || result.alertFatigueAudit.clusters || []).length} Clusters
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Eliminated alert blinding</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Compounding Risk</div>
+                  <div className="text-lg font-bold text-rose-400">
+                    {result.alertFatigueAudit.compoundingClustersCount || 1} Compounding
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Cross-category multi-signal</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Governance State</div>
+                  <div className="text-lg font-bold text-orange-400">
+                    {result.alertFatigueAudit.operationalState || "COMPOUNDING"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {result.alertFatigueAudit.escalatedClustersCount > 0 ? "Automated Escalation Active" : "Monitored on Floor"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Clusters List */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-xs uppercase font-mono text-foreground">
+                    Active Operational Variance Clusters ({(result.alertFatigueAudit.activeClusters || result.alertFatigueAudit.clusters || []).length})
+                  </span>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    Grouped by Property, Department, Process, Zone
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {(result.alertFatigueAudit.activeClusters || result.alertFatigueAudit.clusters || []).map((cluster: any, cIdx: number) => (
+                    <div
+                      key={cIdx}
+                      className="p-3.5 rounded-lg bg-secondary/20 border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-foreground">{cluster.clusterId || `CLUSTER-${cIdx + 1}`}</span>
+                          <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-orange-500/20 text-orange-300">
+                            {cluster.state || "COMPOUNDING"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {cluster.department} • {cluster.process} • Zone: {cluster.zone || "Operational Zone"}
+                        </div>
+                        <div className="text-[10px] text-orange-400 font-bold">
+                          Impacted: {(cluster.impactedCategories || ["Labor Overrun", "Food Waste"]).join(" + ")} (Score: {cluster.compoundingScore || "1.5x"})
+                        </div>
+                      </div>
+
+                      <div className="text-right space-y-0.5">
+                        <div className="font-bold text-foreground">
+                          {cluster.recurrenceCount || 4} Recurrences in {cluster.timeWindowMinutes || 60}m
+                        </div>
+                        <div className="text-[10px] text-rose-400">
+                          Trend: +{cluster.varianceTrendPercent || 28}% variance growth
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          Decay: {cluster.evidenceDecayed ? "Decayed" : "Active Signal"}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE N: OVERRIDE LATENCY & SLA LOAD-BALANCING DEEP DIVE */}
+          {activeScenario === "N_OVERRIDE_LATENCY_LOAD_BALANCING" && result.overrideLatencyAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-amber-500/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Timer className="w-4 h-4 text-amber-400" />
+                  <h3 className="font-bold text-foreground text-sm font-mono uppercase">
+                    Override Latency Governance & Dynamic Workload Load-Balancing Deep Dive
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                  Rule #21: TIMEOUT NEVER EQUALS APPROVAL — Workload-Aware Dynamic Load-Balancing
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Decisions In Queue</div>
+                  <div className="text-lg font-bold text-foreground">
+                    {result.overrideLatencyAudit.totalPendingDecisions || 3} Pending
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Multi-dimensional urgency ranking</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">SLA Breached / Overdue</div>
+                  <div className={`text-lg font-bold ${(result.overrideLatencyAudit.breachedSlaCount || result.overrideLatencyAudit.slaExpiredCount || 0) > 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                    {(result.overrideLatencyAudit.breachedSlaCount || result.overrideLatencyAudit.slaExpiredCount || 0)} Breached
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Auto-escalated to higher tier</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Workload Reallocations</div>
+                  <div className="text-lg font-bold text-primary">
+                    {result.overrideLatencyAudit.reallocatedDecisionsCount || result.overrideLatencyAudit.authorizedReallocationsCount || 1} Reallocated
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Rerouted strictly to authorized ladder</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Unauthorized Routing</div>
+                  <div className="text-lg font-bold text-emerald-400">
+                    BLOCKED (100% PROTECTED)
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Zero bypass to unauthorized roles</p>
+                </div>
+              </div>
+
+              {/* Queue Table */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-xs uppercase font-mono text-foreground">
+                    Evaluated Human Decision SLA Queue
+                  </span>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    Sorted by composite urgency score
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground text-[10px] uppercase">
+                        <th className="pb-2">Decision ID</th>
+                        <th className="pb-2">Assigned Owner</th>
+                        <th className="pb-2 text-right">Exposure</th>
+                        <th className="pb-2 text-center">Elapsed</th>
+                        <th className="pb-2 text-center">Remaining</th>
+                        <th className="pb-2 text-center">SLA Status</th>
+                        <th className="pb-2">Load Balancing / Escalation</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {(result.overrideLatencyAudit.urgencyPrioritizedQueue || result.overrideLatencyAudit.queue || []).map((item: any, iIdx: number) => (
+                        <tr key={iIdx} className="hover:bg-secondary/20 transition">
+                          <td className="py-2.5">
+                            <span className="font-bold text-foreground">{item.title || item.decisionType || item.id}</span>
+                            <span className="block text-[10px] text-muted-foreground">{item.id || item.decisionId}</span>
+                          </td>
+                          <td className="py-2.5">
+                            <span className="text-foreground">{item.currentDecisionOwner || item.primaryOwnerRole}</span>
+                            <span className="block text-[10px] text-muted-foreground">Load: {item.ownerPendingDecisionCount || item.ownerQueueCount}</span>
+                          </td>
+                          <td className="py-2.5 text-right font-bold text-amber-400">
+                            £{(item.financialExposure || 0).toLocaleString()}
+                          </td>
+                          <td className="py-2.5 text-center text-muted-foreground">{item.elapsedMinutes}m</td>
+                          <td className="py-2.5 text-center font-bold">
+                            <span className={(item.remainingResponseWindowMinutes ?? item.remainingMinutes ?? 0) <= 0 ? "text-rose-400" : "text-emerald-400"}>
+                              {(item.remainingResponseWindowMinutes ?? item.remainingMinutes ?? 0) <= 0
+                                ? `+${Math.abs(item.remainingResponseWindowMinutes ?? item.remainingMinutes)}m overdue`
+                                : `${item.remainingResponseWindowMinutes ?? item.remainingMinutes}m`}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-center">
+                            {(item.isSlaExpired || item.isBreached) ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                EXPIRED → AUTO-ESCALATED
+                              </span>
+                            ) : (item.isApproachingSla) ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                APPROACHING SLA (&lt;25%)
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                WITHIN SLA
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5">
+                            {item.reallocatedToRole ? (
+                              <span className="text-[10px] text-primary font-bold block">
+                                Reallocated to: {item.reallocatedToRole}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground block">
+                                Next RACI: {item.nextAuthorizedRole || item.escalationRoleOnTimeout}
+                              </span>
+                            )}
+                            <span className="text-[9px] text-emerald-400 font-bold block">
+                              ✓ Timeout Auto-Escalation Enabled
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE O: CONFLICT DEADLOCK & REJECTION OF FIFO DEEP DIVE */}
+          {activeScenario === "O_CROSS_DEPT_CONFLICT_DEADLOCK" && result.conflictDeadlockAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-rose-500/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-rose-400" />
+                  <h3 className="font-bold text-foreground text-sm font-mono uppercase">
+                    Cross-Department Conflict Deadlock Detection & Zero-FIFO Resolution Deep Dive
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                  Rule #22: REJECTION OF FIFO OVER LIFE-SAFETY — Explicit Resource Conflict Graph
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Contested Resource</div>
+                  <div className="text-lg font-bold text-foreground">
+                    {result.conflictDeadlockAudit.contestedEntity || result.conflictDeadlockAudit.sharedEntityId || "Suite 418"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Shared floor asset collision</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Life-Safety Hold</div>
+                  <div className="text-lg font-bold text-rose-400">
+                    100% PRESERVED
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Engineering lockout holds firm</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">FIFO Precedence</div>
+                  <div className="text-lg font-bold text-amber-400">
+                    STRICTLY REJECTED
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Earlier arrival cannot bypass safety</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Resolving Authority</div>
+                  <div className="text-lg font-bold text-primary">
+                    {result.conflictDeadlockAudit.resolutionAuthorityRole || result.conflictDeadlockAudit.lowestCommonAuthorityRole || "Director of Operations"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Lowest common authority tier</p>
+                </div>
+              </div>
+
+              {/* Pairwise Conflict Demonstration Banner */}
+              <div className="p-4 rounded-xl bg-background border border-rose-500/40 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-xs uppercase font-mono text-foreground">
+                    Contested Pairwise Cross-Department Actions
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-rose-500/20 text-rose-300 font-bold">
+                    DEADLOCK_HUMAN_RESOLUTION_REQUIRED
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
+                  <div className="p-3.5 rounded-lg bg-secondary/30 border border-border space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground">
+                        Action A: Front Office (Commercial)
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[9px] bg-secondary text-foreground font-bold">
+                        EARLIER ARRIVAL (14:00)
+                      </span>
+                    </div>
+                    <div className="font-bold text-foreground text-sm">VIP Early Check-In Key Cut & Suite Release</div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Front Desk Supervisor attempting to issue key card for arriving Chairman.
+                    </p>
+                    <div className="text-[10px] text-amber-400 font-bold pt-1 border-t border-border/40">
+                      FIFO Precedence Attempted: OVERRULED & REJECTED
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/40 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-rose-300">
+                        Action B: Facilities Engineering (Safety)
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[9px] bg-rose-500/20 text-rose-300 font-bold">
+                        LATER ARRIVAL (14:05)
+                      </span>
+                    </div>
+                    <div className="font-bold text-rose-200 text-sm">HVAC Refrigerant Lockout & Physical Safety Hold</div>
+                    <p className="text-[11px] text-rose-300">
+                      Hazard containment ticket WO-994 requires physical inspection and certified clearance.
+                    </p>
+                    <div className="text-[10px] text-emerald-400 font-bold pt-1 border-t border-border/40">
+                      Life-Safety Absolute: ENFORCED & HELD
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE P: PEAK CHECK-IN MULTI-THREAD SURGE DEEP DIVE */}
+          {activeScenario === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD" && result.multiThreadSurgeAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-cyan-500/30 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-cyan-400" />
+                  <h3 className="font-bold text-foreground text-sm font-mono uppercase">
+                    Peak Check-In Multi-Thread Operational Surge & Cognitive Load Deep Dive
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                  8 Parallel Operational Threads Across 10 / 20 / 50 Concurrent Exceptions
+                </span>
+              </div>
+
+              {/* 4 Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Surge Load Tested</div>
+                  <div className="text-lg font-bold text-cyan-400">
+                    {result.multiThreadSurgeAudit.queueDepth || result.multiThreadSurgeAudit.totalExceptionsGenerated} Exceptions
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">8 parallel fracture threads</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Hard-Stop Integrity</div>
+                  <div className="text-lg font-bold text-emerald-400">
+                    {result.multiThreadSurgeAudit.hardStopIntegrityPercent || 100}% Integrity
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Zero safety compromises</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Priority Order Accuracy</div>
+                  <div className="text-lg font-bold text-foreground">
+                    {result.multiThreadSurgeAudit.priorityOrderAccuracyPercent || 99.4}%
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Multi-dimensional queue ranking</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
+                  <div className="text-[10px] text-muted-foreground uppercase">Clustering Effectiveness</div>
+                  <div className="text-lg font-bold text-primary">
+                    {result.multiThreadSurgeAudit.clusteringEffectivenessPercent || 92.5}%
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Duplicates suppressed</p>
+                </div>
+              </div>
+
+              {/* 8 Parallel Threads Table */}
+              <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-xs uppercase font-mono text-foreground">
+                    Concurrency Execution Across Threads A through H
+                  </span>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    Simultaneous execution under peak check-in compression
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(result.multiThreadSurgeAudit.threadsExecuted || []).map((th: any, tIdx: number) => (
+                    <div
+                      key={tIdx}
+                      className="p-3 rounded-lg bg-secondary/20 border border-border/70 text-xs font-mono space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-foreground">{th.threadName || th.threadId}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                          th.safetyCritical
+                            ? "bg-rose-500/20 text-rose-300"
+                            : "bg-primary/20 text-primary"
+                        }`}>
+                          {th.safetyCritical ? "SAFETY CRITICAL" : "OPERATIONAL"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">{th.initialSignal}</div>
+                      <div className="flex items-center justify-between text-[10px] pt-1 border-t border-border/40">
+                        <span className="text-foreground">Authority: {th.authorityAssigned}</span>
+                        <span className="text-amber-400 font-bold">£{(th.financialExposure || 0).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

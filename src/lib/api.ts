@@ -138,6 +138,25 @@ export const updateDecisionLedgerOutcome = async (data: {
   organizationalLearning?: string;
 }) => (fn.updateDecisionLedgerOutcome as any)({ data });
 
+export const getHospitalityAlertClusters = async () =>
+  (fn.getHospitalityAlertClusters as any)();
+
+export const getHospitalityOverrideLatencyQueue = async () =>
+  (fn.getHospitalityOverrideLatencyQueue as any)();
+
+export const getHospitalityConflictDeadlocks = async () =>
+  (fn.getHospitalityConflictDeadlocks as any)();
+
+export const resolveHospitalityConflictDeadlock = async (data: {
+  conflictId?: string;
+  deadlockId?: string;
+  resolutionAction?: string;
+  chosenActionId?: string;
+  resolvedByRole: string;
+  notes?: string;
+  rationale?: string;
+}) => (fn.resolveHospitalityConflictDeadlock as any)({ data });
+
 
 
 

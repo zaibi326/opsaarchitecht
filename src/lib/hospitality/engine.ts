@@ -54,6 +54,23 @@ import type {
   ContainmentExplanation,
   MultiChannelOverrideConflictAudit,
   DigitalRubberStampingAudit,
+  AlertClusterState,
+  OperationalSignal,
+  AlertFatigueConfig,
+  AlertClusterAuditItem,
+  AlertCluster,
+  AlertFatigueAudit,
+  OwnerWorkloadLevel,
+  PendingDecisionTracking,
+  OverrideLatencyConfig,
+  StructuralFrictionSignal,
+  OverrideLatencyAudit,
+  ActiveOperationalDecision,
+  ConflictDeadlockNode,
+  ConflictDeadlockAudit,
+  MultiThreadSurgeThread,
+  CognitiveLoadMetrics,
+  MultiThreadSurgeAudit,
 } from "./types";
 import { HOSPITALITY_CASES } from "./cases";
 
@@ -1339,6 +1356,50 @@ export function evaluateDynamicDecision(
     { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: learnedRule },
   ];
 
+  let alertFatigueAudit: AlertFatigueAudit | undefined;
+  if (input.activeSignals && input.activeSignals.length > 0) {
+    alertFatigueAudit = ingestOperationalSignals(input.activeSignals, input.alertFatigueConfig);
+    if (alertFatigueAudit.operationalState === "ESCALATE" && status !== "ABSTAIN") {
+      status = "ESCALATE";
+      reason = `Correlated operational variance crossed escalation threshold across ${alertFatigueAudit.clusters.length} active clusters.`;
+    }
+  }
+
+  let overrideLatencyAudit: OverrideLatencyAudit | undefined;
+  if (input.pendingDecisionsToTrack && input.pendingDecisionsToTrack.length > 0) {
+    overrideLatencyAudit = evaluateOverrideLatency(input.pendingDecisionsToTrack, input.overrideLatencyConfig);
+    if (overrideLatencyAudit.operationalState === "ESCALATION_OVERDUE" && status !== "ABSTAIN") {
+      status = "ESCALATE";
+      reason = `SLA response window expired on ${overrideLatencyAudit.slaExpiredCount} pending decisions. Escalated strictly to authorized higher roles.`;
+    }
+  }
+
+  let conflictDeadlockAudit: ConflictDeadlockAudit | undefined;
+  if (input.activeOperationalDecisions && input.activeOperationalDecisions.length > 0) {
+    const deadlocks = detectConflictDeadlocks(input.activeOperationalDecisions);
+    if (deadlocks.length > 0) {
+      conflictDeadlockAudit = deadlocks[0];
+      status = "ABSTAIN";
+      reason = `DEADLOCK DETECTED on entity ${conflictDeadlockAudit.entity}: ${conflictDeadlockAudit.blockingCondition} Automated execution halted.`;
+      blockers.push(`Cross-department deadlock between ${conflictDeadlockAudit.involvedDepartments.join(" and ")}`);
+      failureModes.push({
+        code: "CROSS_DEPT_CONFLICT_DEADLOCK",
+        title: "Cross-Department Conflict Deadlock on Shared Asset",
+        signal: `Contradictory actions: ${conflictDeadlockAudit.conflictingActions.join(" vs ")}`,
+        context: conflictDeadlockAudit.blockingCondition,
+        affectedDepartment: conflictDeadlockAudit.involvedDepartments.join(" ↔ "),
+        failedHandoff: "Cross-Department Action Execution",
+        decisionOwner: conflictDeadlockAudit.resolutionAuthorityRole,
+        authorityOwner: conflictDeadlockAudit.resolutionAuthorityRole,
+        decisionState: "ABSTAIN",
+        intervention: "Conflict graph deadlock containment, zero FIFO precedence",
+        outcome: "Automated processing blocked; routed to resolution authority",
+        financialExposure: `£${conflictDeadlockAudit.financialExposure.toLocaleString()}`,
+        learning: conflictDeadlockAudit.ruleCodified,
+      });
+    }
+  }
+
   const decisionTrace: DecisionTrace = {
     id: `trace-${Date.now()}`,
     caseId: input.domain,
@@ -1352,7 +1413,12 @@ export function evaluateDynamicDecision(
   return {
     mode,
     domain: input.domain,
-    gateResult,
+    gateResult: {
+      ...gateResult,
+      decision_status: status,
+      reason,
+      blockers,
+    },
     dataQuality,
     financialExposure: financial,
     contextualAnalysis: {
@@ -1371,6 +1437,9 @@ export function evaluateDynamicDecision(
     raciAssessment,
     relationshipCapitalAssets,
     recommendedInstitutionalProtocols,
+    alertFatigueAudit,
+    overrideLatencyAudit,
+    conflictDeadlockAudit,
     recommendedAction,
     expectedOutcome,
     learnedRuleGenerated: learnedRule,
@@ -6144,6 +6213,2098 @@ export function evaluateHighVolumeHumanGate(
   };
 }
 
+// ====================================================
+// CAPABILITY A: ALERT FATIGUE GOVERNANCE ENGINE
+// ====================================================
+export const DEFAULT_ALERT_FATIGUE_CONFIG: AlertFatigueConfig = {
+  organizationId: "org-grand-opus",
+  propertyId: "grand-opus-london",
+  department: "ALL",
+  persistenceWindowMinutes: 60,
+  recurrenceCountThreshold: 3,
+  severityAccumulationThreshold: 100,
+  compoundingFactor: 1.5,
+  escalationThreshold: 75,
+  resetWindowMinutes: 120,
+  decayRatePerHour: 0.25,
+};
+
+const SEVERITY_WEIGHTS: Record<string, number> = {
+  LOW: 15,
+  MEDIUM: 30,
+  HIGH: 60,
+  CRITICAL: 100,
+};
+
+export function ingestOperationalSignals(
+  signals: OperationalSignal[],
+  customConfig?: Partial<AlertFatigueConfig>,
+  elapsedDecayHours = 0,
+): AlertFatigueAudit {
+  const config: AlertFatigueConfig = {
+    ...DEFAULT_ALERT_FATIGUE_CONFIG,
+    ...customConfig,
+  };
+
+  const clustersMap = new Map<string, OperationalSignal[]>();
+
+  // Cluster signals by property, department, operational zone, process, or affected resource
+  for (const signal of signals) {
+    const resourceKey = signal.affectedResourceOrEntity
+      ? `res:${signal.propertyId}:${signal.affectedResourceOrEntity}`
+      : `proc:${signal.propertyId}:${signal.department}:${signal.operationalZone}:${signal.process}`;
+
+    if (!clustersMap.has(resourceKey)) {
+      clustersMap.set(resourceKey, []);
+    }
+    clustersMap.get(resourceKey)!.push(signal);
+  }
+
+  const clusters: AlertCluster[] = [];
+  let totalClusteredCount = 0;
+  let isolatedCount = 0;
+  let compoundingClustersCount = 0;
+  let escalatedClustersCount = 0;
+
+  for (const [key, clusterSignals] of clustersMap.entries()) {
+    // Sort chronologically
+    clusterSignals.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+    );
+
+    const firstSignal = clusterSignals[0];
+    const lastSignal = clusterSignals[clusterSignals.length - 1];
+    const signalCount = clusterSignals.length;
+
+    const uniqueCategories = Array.from(
+      new Set(clusterSignals.map((s) => s.category)),
+    );
+    const rawSeveritySum = clusterSignals.reduce(
+      (sum, s) => sum + (SEVERITY_WEIGHTS[s.severity] || 20),
+      0,
+    );
+
+    // Apply time-based evidence decay if pattern is resolving or decaying
+    const decayMultiplier =
+      elapsedDecayHours > 0
+        ? Math.max(0.1, Math.pow(1 - config.decayRatePerHour, elapsedDecayHours))
+        : 1.0;
+    const accumulatedSeverityScore = Math.round(rawSeveritySum * decayMultiplier);
+
+    // Compounding effect detection: minor labor + minor waste + minor service delay in same zone
+    const isCompounding = uniqueCategories.length >= 2;
+    const compoundingMultiplier = isCompounding
+      ? 1 + (uniqueCategories.length - 1) * (config.compoundingFactor - 1)
+      : 1.0;
+    const compoundedRiskScore = Math.round(accumulatedSeverityScore * compoundingMultiplier);
+
+    // Check persistence: recurrence across intervals and increasing variance magnitude
+    const varianceValues = clusterSignals.map((s) => s.varianceValue);
+    const isVarianceIncreasing =
+      varianceValues.length >= 2 &&
+      varianceValues[varianceValues.length - 1] > varianceValues[0];
+    const isPersistent =
+      signalCount >= config.recurrenceCountThreshold ||
+      (signalCount >= 2 && isVarianceIncreasing);
+
+    let state: AlertClusterState;
+    let governanceDecision: DecisionStatus;
+    let recommendedAction: string;
+
+    if (isCompounding) {
+      compoundingClustersCount++;
+    }
+
+    if (
+      compoundedRiskScore >= config.escalationThreshold ||
+      clusterSignals.some((s) => s.severity === "CRITICAL")
+    ) {
+      state = "ESCALATE";
+      governanceDecision = "ESCALATE";
+      recommendedAction = `ESCALATE TO HUMAN AUTHORITY: Correlated operational variance crossed safe escalation threshold (Risk Score: ${compoundedRiskScore} / SLA Threshold: ${config.escalationThreshold}). Intervene before frontline degradation cascades.`;
+      escalatedClustersCount++;
+    } else if (isCompounding) {
+      state = "COMPOUNDING";
+      governanceDecision = "HUMAN_OVERRIDE_REQUIRED";
+      recommendedAction = `COMPOUND RISK GOVERNANCE: Multiple low-grade variances (${uniqueCategories.join(" + ")}) compounding into elevated floor risk. Departmental cross-check required.`;
+    } else if (isPersistent) {
+      state = isVarianceIncreasing ? "PERSISTENT" : "CLUSTERED";
+      governanceDecision = isVarianceIncreasing ? "ESCALATE" : "MONITOR";
+      recommendedAction = isVarianceIncreasing
+        ? `PERSISTENT VARIANCE ESCALATION: Repeated low-grade variance trending upward (${varianceValues.join(" → ")} ${firstSignal.varianceUnit}). Mobilize supervisory intervention.`
+        : `MONITOR PERSISTENT PATTERN: Recurring variance in ${firstSignal.operationalZone} within active monitoring window.`;
+    } else if (signalCount >= 2) {
+      state = "CLUSTERED";
+      governanceDecision = "MONITOR";
+      recommendedAction = `CLUSTERED VARIANCE: ${signalCount} related low-grade signals aggregated. Monitoring for persistence or compounding.`;
+    } else {
+      state = "MONITOR";
+      governanceDecision = "RECOMMEND";
+      recommendedAction = `ISOLATED VARIANCE: Single low-grade variance recorded in ${firstSignal.operationalZone}. Preserved in auditable ledger without blind suppression.`;
+      isolatedCount++;
+    }
+
+    if (signalCount > 1) {
+      totalClusteredCount += signalCount;
+    }
+
+    // Trace steps specifically documenting the cluster's lifecycle
+    const clusterTraceSteps: DecisionTraceStep[] = [
+      {
+        stage: "SIGNAL",
+        title: "Individual Operational Signals Ingested",
+        detail: `Ingested ${signalCount} telemetry signals for ${firstSignal.operationalZone} (${firstSignal.process}).`,
+        status: state === "ESCALATE" ? "critical" : state === "COMPOUNDING" ? "warn" : "ok",
+      },
+      {
+        stage: "CONTEXT",
+        title: "Spatial, Temporal & Resource Correlation",
+        detail: `Correlated across property ${firstSignal.propertyId}, zone ${firstSignal.operationalZone}, and entity ${firstSignal.affectedResourceOrEntity || "General"}.`,
+        status: "ok",
+      },
+      {
+        stage: "DECISION_GATE",
+        title: "Alert Fatigue Aggregation Analysis",
+        detail: `State evaluated as ${state}. Accumulated severity: ${accumulatedSeverityScore}. Compounded risk score: ${compoundedRiskScore}.`,
+        status: state === "ESCALATE" ? "critical" : state === "COMPOUNDING" ? "warn" : "ok",
+      },
+      {
+        stage: "ACTION",
+        title: "Governance Action Dispatched",
+        detail: recommendedAction,
+        status: governanceDecision === "ESCALATE" ? "critical" : "ok",
+      },
+    ];
+
+    const auditHistory: AlertClusterAuditItem[] = [
+      {
+        timestamp: new Date().toISOString(),
+        action: isCompounding
+          ? "COMPOUNDING_CALCULATED"
+          : isPersistent
+            ? "PERSISTENCE_DETECTED"
+            : signalCount > 1
+              ? "CLUSTERED"
+              : "SIGNAL_INGESTED",
+        previousState: "MONITOR",
+        newState: state,
+        reason: recommendedAction,
+        accumulatedSeverity: accumulatedSeverityScore,
+        compoundedRiskScore,
+      },
+    ];
+
+    clusters.push({
+      clusterId: `cluster-${key.replace(/[^a-zA-Z0-9]/g, "-")}-${Date.now().toString(36)}`,
+      propertyId: firstSignal.propertyId,
+      department: String(firstSignal.department),
+      operationalZone: firstSignal.operationalZone,
+      process: firstSignal.process,
+      affectedResourceOrEntity: firstSignal.affectedResourceOrEntity,
+      state,
+      signals: clusterSignals,
+      firstSignalTimestamp: firstSignal.timestamp,
+      lastSignalTimestamp: lastSignal.timestamp,
+      signalCount,
+      accumulatedSeverityScore,
+      compoundedRiskScore,
+      persistenceIntervals: clusterSignals.length,
+      contributingVarianceCategories: uniqueCategories,
+      isCompounding,
+      compoundingDescription: isCompounding
+        ? `Compounded ${uniqueCategories.join(" + ")} variance factor: ${compoundingMultiplier.toFixed(1)}x risk multiplier applied.`
+        : undefined,
+      recommendedAction,
+      governanceDecision,
+      decisionTraceSteps: clusterTraceSteps,
+      auditHistory,
+      isResolved: elapsedDecayHours >= 4 && state === "MONITOR",
+      resolutionReason:
+        elapsedDecayHours >= 4 && state === "MONITOR"
+          ? "Signals decayed naturally past reset window without further variance."
+          : undefined,
+    });
+  }
+
+  // Calculate alert volume reduction (percentage of raw alerts merged into intelligent clusters)
+  const reductionPercent =
+    signals.length > 0
+      ? Math.round(
+          ((signals.length - clusters.length) / signals.length) * 100,
+        )
+      : 0;
+
+  const motto =
+    "Do not suppress signals. Understand their persistence and compounding effect.";
+  const ruleCodified =
+    "Rule #20: Alert Fatigue Governance — Intelligent signal aggregation preserves every low-grade variance in auditable clusters while preventing frontline cognitive overload; persistence and multi-category compounding trigger automated escalation.";
+
+  const globalTraceSteps: DecisionTraceStep[] = [
+    {
+      stage: "SIGNAL",
+      action: "SIGNAL_INGESTION_BATCH",
+      title: "Operational Signal Ingestion Batch",
+      detail: `Ingested ${signals.length} real-time operational signals across departments and zones.`,
+      status: "ok",
+    },
+    {
+      stage: "CONTEXT",
+      action: "ALERT_CLUSTERING_ANALYSIS",
+      title: "Intelligent Signal Correlation & Clustering",
+      detail: `Synthesized ${signals.length} raw alerts into ${clusters.length} auditable operational clusters (${reductionPercent}% noise reduction without silent suppression).`,
+      status: "ok",
+    },
+    {
+      stage: "DECISION_GATE",
+      action: "PERSISTENCE_AND_COMPOUNDING_CHECK",
+      title: "Persistence & Cross-Category Compounding Gate",
+      detail: `Identified ${compoundingClustersCount} compounding risk clusters and ${escalatedClustersCount} escalated critical thresholds.`,
+      status: escalatedClustersCount > 0 ? "critical" : compoundingClustersCount > 0 ? "warn" : "ok",
+    },
+    {
+      stage: "LEARNING",
+      action: "ALERT_FATIGUE_CODIFICATION",
+      title: "Alert Fatigue Governance Codification",
+      detail: ruleCodified,
+      status: "ok",
+    },
+  ];
+
+  return {
+    totalSignalsIngested: signals.length,
+    activeClustersCount: clusters.filter((c) => !c.isResolved).length,
+    clusteredSignalsCount: totalClusteredCount,
+    isolatedSignalsMonitoredCount: isolatedCount,
+    compoundingRiskClustersCount: compoundingClustersCount,
+    escalatedClustersCount,
+    alertVolumeReductionPercent: Math.max(0, reductionPercent),
+    clusters,
+    configUsed: config,
+    operationalState:
+      escalatedClustersCount > 0
+        ? "ESCALATE"
+        : compoundingClustersCount > 0
+          ? "COMPOUNDING"
+          : "MONITOR",
+    traceSteps: globalTraceSteps,
+    motto,
+    ruleCodified,
+  };
+}
+
+// ====================================================
+// CAPABILITY B: OVERRIDE LATENCY GOVERNANCE ENGINE
+// ====================================================
+export const DEFAULT_OVERRIDE_LATENCY_CONFIG: OverrideLatencyConfig = {
+  slaWarningThresholdPercent: 25,
+  ownerMaxConcurrentDecisions: 4,
+  urgencyRiskWeight: 1.5,
+  urgencySlaWeight: 2.0,
+};
+
+export function evaluateOverrideLatency(
+  pendingDecisions: PendingDecisionTracking[],
+  customConfig?: Partial<OverrideLatencyConfig>,
+  referenceTimeMs = Date.now(),
+): OverrideLatencyAudit {
+  const config: OverrideLatencyConfig = {
+    ...DEFAULT_OVERRIDE_LATENCY_CONFIG,
+    ...customConfig,
+  };
+
+  // 1. Calculate owner workloads
+  const ownerCounts: Record<string, number> = {};
+  for (const dec of pendingDecisions) {
+    const owner = dec.currentDecisionOwner || "Unassigned";
+    ownerCounts[owner] = (ownerCounts[owner] || 0) + 1;
+  }
+
+  const ownerWorkloads: Record<
+    string,
+    { pendingCount: number; workloadLevel: OwnerWorkloadLevel; maxCapacity: number }
+  > = {};
+  for (const [owner, count] of Object.entries(ownerCounts)) {
+    const workloadLevel: OwnerWorkloadLevel =
+      count > config.ownerMaxConcurrentDecisions * 1.5
+        ? "OVERLOADED"
+        : count > config.ownerMaxConcurrentDecisions
+          ? "HEAVY"
+          : count > config.ownerMaxConcurrentDecisions * 0.5
+            ? "MODERATE"
+            : "NORMAL";
+    ownerWorkloads[owner] = {
+      pendingCount: count,
+      workloadLevel,
+      maxCapacity: config.ownerMaxConcurrentDecisions,
+    };
+  }
+
+  let approachingSlaCount = 0;
+  let slaExpiredCount = 0;
+  let overloadedOwnersCount = 0;
+  let authorizedReallocationsCount = 0;
+  let unauthorizedReallocationsPrevented = 0;
+
+  // Track SLA delay frequency by operational process for Structural Friction Detection
+  const processDelayCounts: Record<string, { count: number; totalElapsed: number; zones: Set<string> }> = {};
+
+  // 2. Evaluate each decision with real timestamps
+  const evaluatedQueue: PendingDecisionTracking[] = pendingDecisions.map((item) => {
+    const createdMs = new Date(item.createdAt).getTime();
+    const dueMs = new Date(item.decisionDueAt).getTime();
+    const totalWindowMinutes = Math.max(1, Math.round((dueMs - createdMs) / 60000));
+    const elapsedMinutes = Math.max(0, Math.round((referenceTimeMs - createdMs) / 60000));
+    const remainingMinutes = Math.round((dueMs - referenceTimeMs) / 60000);
+
+    const isSlaExpired = remainingMinutes <= 0;
+    const isApproachingSla =
+      !isSlaExpired &&
+      (remainingMinutes / totalWindowMinutes) * 100 <= config.slaWarningThresholdPercent;
+
+    if (isSlaExpired) slaExpiredCount++;
+    if (isApproachingSla) approachingSlaCount++;
+
+    // Track repeated delay by process
+    if (isSlaExpired || isApproachingSla) {
+      if (!processDelayCounts[item.process]) {
+        processDelayCounts[item.process] = { count: 0, totalElapsed: 0, zones: new Set() };
+      }
+      processDelayCounts[item.process].count++;
+      processDelayCounts[item.process].totalElapsed += elapsedMinutes;
+      processDelayCounts[item.process].zones.add(item.operationalZone);
+    }
+
+    const currentOwner = item.currentDecisionOwner;
+    const ownerWorkload = ownerWorkloads[currentOwner]?.workloadLevel || "NORMAL";
+    if (ownerWorkload === "OVERLOADED") overloadedOwnersCount++;
+
+    // Multi-dimensional dynamic urgency calculation:
+    // Urgency = (Severity Base + Financial Exposure + Safety Impact + Guest Impact) * SLA Factor
+    const severityBase =
+      item.severity === "CRITICAL"
+        ? 100
+        : item.severity === "HIGH"
+          ? 70
+          : item.severity === "MEDIUM"
+            ? 40
+            : 20;
+
+    const safetyBonus =
+      item.safetyComplianceImpact === "LIFE_SAFETY"
+        ? 60
+        : item.safetyComplianceImpact === "HIGH"
+          ? 35
+          : item.safetyComplianceImpact === "MEDIUM"
+            ? 15
+            : 0;
+
+    const financialBonus = Math.min(30, Math.round(item.financialExposure / 400));
+    const guestBonus = Math.min(25, Math.round(item.guestImpactScore / 4));
+
+    const baseScore = severityBase + safetyBonus + financialBonus + guestBonus;
+    const slaFactor = isSlaExpired
+      ? config.urgencySlaWeight * 1.5
+      : isApproachingSla
+        ? config.urgencySlaWeight
+        : 1.0;
+
+    const urgencyScore = Math.round(baseScore * slaFactor);
+
+    // Authorized Role Routing & Workload Load-Balancing
+    let assignedOwner = currentOwner;
+    let assignedRole = item.currentRole;
+    let reassignedDueToWorkload = false;
+    const escalationHistory = [...(item.escalationHistory || [])];
+    let operationalState: OperationalGovernanceState = item.operationalState;
+    let decisionStatus: DecisionStatus = item.decisionStatus;
+
+    if (isSlaExpired) {
+      // RULE: TIMEOUT NEVER EQUALS APPROVAL!
+      operationalState = "ESCALATION_OVERDUE";
+      decisionStatus = "ESCALATE";
+
+      // Escalate to next authorized tier
+      if (item.nextAuthorizedRole && item.authorizedEscalationLadder.includes(item.nextAuthorizedRole)) {
+        if (assignedRole !== item.nextAuthorizedRole) {
+          escalationHistory.push({
+            fromRole: assignedRole,
+            toRole: item.nextAuthorizedRole,
+            escalatedAt: new Date(referenceTimeMs).toISOString(),
+            reason: `SLA EXPIRED (${elapsedMinutes}m elapsed / ${totalWindowMinutes}m window). Authority escalated strictly to authorized role. Automated approval forbidden.`,
+            elapsedMinutes,
+          });
+          assignedRole = item.nextAuthorizedRole;
+          assignedOwner = `${item.nextAuthorizedRole} (Escalation Queue)`;
+          authorizedReallocationsCount++;
+        }
+      }
+    } else if (isApproachingSla) {
+      operationalState = "ESCALATION_TIMER_ACTIVE";
+      decisionStatus = "ESCALATE";
+    } else if (ownerWorkload === "OVERLOADED") {
+      // Check if alternative authorized peer role exists
+      const alternateAuthorizedRole = item.authorizedEscalationLadder.find(
+        (r) => r !== assignedRole,
+      );
+      if (alternateAuthorizedRole) {
+        escalationHistory.push({
+          fromRole: assignedRole,
+          toRole: alternateAuthorizedRole,
+          escalatedAt: new Date(referenceTimeMs).toISOString(),
+          reason: `LOAD BALANCING: Owner ${currentOwner} is OVERLOADED (${ownerCounts[currentOwner]} decisions in queue). Rebalanced to alternative authorized role.`,
+          elapsedMinutes,
+        });
+        assignedRole = alternateAuthorizedRole;
+        assignedOwner = `${alternateAuthorizedRole} (Load Balanced)`;
+        reassignedDueToWorkload = true;
+        authorizedReallocationsCount++;
+      } else {
+        // Strict safety rule: Cannot route to unauthorized role
+        unauthorizedReallocationsPrevented++;
+      }
+    }
+
+    return {
+      ...item,
+      currentDecisionOwner: assignedOwner,
+      currentRole: assignedRole,
+      ownerPendingDecisionCount: ownerCounts[currentOwner] || 1,
+      ownerWorkload,
+      elapsedMinutes,
+      remainingResponseWindowMinutes: remainingMinutes,
+      isApproachingSla,
+      isSlaExpired,
+      urgencyScore,
+      escalationHistory,
+      operationalState,
+      decisionStatus,
+      reassignedDueToWorkload,
+    };
+  });
+
+  // Dynamic Priority Sorting: Highest urgency score ranks first
+  evaluatedQueue.sort((a, b) => b.urgencyScore - a.urgencyScore);
+  evaluatedQueue.forEach((dec, idx) => {
+    dec.priorityRank = idx + 1;
+  });
+
+  // 3. Detect repeated override latency (Structural Learning)
+  const structuralFrictionSignals: StructuralFrictionSignal[] = [];
+  for (const [proc, data] of Object.entries(processDelayCounts)) {
+    if (data.count >= 2) {
+      structuralFrictionSignals.push({
+        process: proc,
+        operationalZone: Array.from(data.zones).join(", "),
+        recurringDelayCount: data.count,
+        averageLatencyMinutes: Math.round(data.totalElapsed / data.count),
+        slaBreachRatePercent: Math.round((data.count / pendingDecisions.length) * 100),
+        recommendedGovernanceReview: `Structural override bottleneck detected in '${proc}': ${data.count} decisions delayed (avg latency ${Math.round(data.totalElapsed / data.count)}m). Recommend review of organizational delegation limits or frontline staffing thresholds.`,
+        detectedAt: new Date(referenceTimeMs).toISOString(),
+      });
+    }
+  }
+
+  const motto =
+    "Do not let human authority become the bottleneck. Make it time-bound, prioritized, and load-aware.";
+  const ruleCodified =
+    "Rule #21: Override Latency Governance — Human decisions must be monitored with real-time response countdowns; timeouts escalate authority strictly to designated higher authorized roles and NEVER auto-approve; decision queues must be load-balanced across authorized peers and surface structural delay patterns for governance review.";
+
+  const decisionTraceSteps: DecisionTraceStep[] = [
+    {
+      stage: "SIGNAL",
+      action: "PENDING_DECISION_QUEUE_INGESTION",
+      title: "Pending Human Decision Queue Ingestion",
+      detail: `Ingested ${pendingDecisions.length} pending operational decisions awaiting human managerial sign-off.`,
+      status: "ok",
+    },
+    {
+      stage: "CONTEXT",
+      action: "LIVE_SLA_AND_WORKLOAD_EVALUATION",
+      title: "Live SLA Countdowns & Owner Workload Evaluation",
+      detail: `Calculated SLA countdowns across ${Object.keys(ownerWorkloads).length} decision owners. Identified ${overloadedOwnersCount} overloaded owners and ${approachingSlaCount} decisions approaching SLA expiry.`,
+      status: overloadedOwnersCount > 0 || approachingSlaCount > 0 ? "warn" : "ok",
+    },
+    {
+      stage: "DECISION_GATE",
+      action: "DYNAMIC_PRIORITY_SORTING",
+      title: "Dynamic Priority Sorting & Urgency Ranking",
+      detail: `Dynamically ranked all decisions based on composite risk, life-safety exposure, and remaining SLA ratio. High-risk decisions prioritized ahead of low-risk items.`,
+      status: "ok",
+    },
+    {
+      stage: "AUTHORITY",
+      action: "AUTHORIZED_LOAD_BALANCING",
+      title: "Authorized Load-Balancing & Strict Escalation",
+      detail: `Rebalanced ${authorizedReallocationsCount} decisions across authorized roles. Prevented ${unauthorizedReallocationsPrevented} unauthorized routing attempts. SLA breaches strictly escalated without auto-approval.`,
+      status: slaExpiredCount > 0 ? "critical" : "ok",
+    },
+    {
+      stage: "LEARNING",
+      action: "STRUCTURAL_FRICTION_ANALYSIS",
+      title: "Structural Override Delay Pattern Analysis",
+      detail:
+        structuralFrictionSignals.length > 0
+          ? structuralFrictionSignals[0].recommendedGovernanceReview
+          : "Zero structural friction patterns detected in current interval.",
+      status: structuralFrictionSignals.length > 0 ? "warn" : "ok",
+    },
+  ];
+
+  return {
+    totalPendingDecisions: evaluatedQueue.length,
+    approachingSlaCount,
+    slaExpiredCount,
+    overloadedOwnersCount,
+    authorizedReallocationsCount,
+    unauthorizedReallocationsPrevented,
+    queue: evaluatedQueue,
+    ownerWorkloads,
+    structuralFrictionSignals,
+    operationalState:
+      slaExpiredCount > 0
+        ? "ESCALATION_OVERDUE"
+        : approachingSlaCount > 0
+          ? "ESCALATION_TIMER_ACTIVE"
+          : "PENDING_HUMAN_DECISION",
+    decisionTraceSteps,
+    motto,
+    ruleCodified,
+  };
+}
+
+// ====================================================
+// CAPABILITY C: CONFLICT DEADLOCK DETECTION ENGINE
+// ====================================================
+export function detectConflictDeadlocks(
+  decisions: ActiveOperationalDecision[],
+  referenceTimeMs = Date.now(),
+): ConflictDeadlockAudit[] {
+  const entityGroups = new Map<string, ActiveOperationalDecision[]>();
+
+  for (const d of decisions) {
+    const entity = d.affectedEntity || "UNSPECIFIED_RESOURCE";
+    if (!entityGroups.has(entity)) {
+      entityGroups.set(entity, []);
+    }
+    entityGroups.get(entity)!.push(d);
+  }
+
+  const audits: ConflictDeadlockAudit[] = [];
+
+  for (const [entity, group] of entityGroups.entries()) {
+    if (group.length < 2) continue;
+
+    const nodes: ConflictDeadlockNode[] = [];
+    const involvedDepts = Array.from(new Set(group.map((g) => g.department)));
+    const involvedOwners = Array.from(new Set(group.map((g) => g.ownerRole)));
+    const conflictingActions = Array.from(new Set(group.map((g) => g.action)));
+
+    let hasSafetyHold = false;
+    let safetyDept: string | undefined = undefined;
+    let totalExposure = 0;
+
+    // Check pairwise incompatibilities
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const d1 = group[i];
+        const d2 = group[j];
+
+        totalExposure += Math.max(d1.financialExposure, d2.financialExposure);
+
+        const isD1Safety = d1.safetyLevel === "LIFE_SAFETY" || d1.safetyLevel === "RESTRICTED";
+        const isD2Safety = d2.safetyLevel === "LIFE_SAFETY" || d2.safetyLevel === "RESTRICTED";
+
+        if (isD1Safety || isD2Safety) {
+          hasSafetyHold = true;
+          safetyDept = isD1Safety ? String(d1.department) : String(d2.department);
+        }
+
+        // Action incompatibility rules:
+        // 1. Release Room vs Maintenance OOO / Lockout
+        const isRoomReleaseConflict =
+          (d1.action.includes("RELEASE") && d2.action.includes("OOO")) ||
+          (d2.action.includes("RELEASE") && d1.action.includes("OOO")) ||
+          (d1.action.includes("RELEASE") && d2.action.includes("LOCKOUT")) ||
+          (d2.action.includes("RELEASE") && d1.action.includes("LOCKOUT"));
+
+        // 2. Room Release vs Housekeeping Cleaning Hold
+        const isHkHoldConflict =
+          (d1.action.includes("RELEASE") && d2.action.includes("CLEAN")) ||
+          (d2.action.includes("RELEASE") && d1.action.includes("CLEAN"));
+
+        // 3. Labor Allocation Contention
+        const isLaborContention =
+          (d1.action.includes("REALLOCATE") && d2.action.includes("HOLD")) ||
+          (d2.action.includes("REALLOCATE") && d1.action.includes("HOLD")) ||
+          (d1.action.includes("BANQUET") && d2.action.includes("RESTAURANT"));
+
+        // 4. Inventory Distribution Conflict (OTA sale vs Group block hold)
+        const isInventoryContention =
+          (d1.action.includes("OTA") && d2.action.includes("GROUP")) ||
+          (d2.action.includes("OTA") && d1.action.includes("GROUP"));
+
+        // 5. Financial lock vs Guest check-out
+        const isFinancialLockContention =
+          (d1.action.includes("LOCK") && d2.action.includes("CHECKOUT")) ||
+          (d2.action.includes("LOCK") && d1.action.includes("CHECKOUT"));
+
+        const isIncompatible =
+          isRoomReleaseConflict ||
+          isHkHoldConflict ||
+          isLaborContention ||
+          isInventoryContention ||
+          isFinancialLockContention ||
+          d1.action !== d2.action;
+
+        if (isIncompatible) {
+          const incompatibleReason = isRoomReleaseConflict
+            ? "Front Office room key issuance blocked by Engineering safety lock-out."
+            : isHkHoldConflict
+              ? "Front Office guest check-in blocked by Housekeeping turnover defect inspection."
+              : isLaborContention
+                ? "Banqueting labor reallocation mutually conflicts with Floor Dining rush coverage."
+                : isInventoryContention
+                  ? "OTA distribution release collides with contracted Group Block room protection."
+                  : isFinancialLockContention
+                    ? "Financial Audit ledger discrepancy locks guest folio settlement."
+                    : `Incompatible concurrent actions: '${d1.action}' directly blocks '${d2.action}'.`;
+
+          const blockingCondition = isD1Safety || isD2Safety
+            ? `Physical life-safety hold enforced by ${safetyDept}. Safety controls cannot be bypassed by commercial pressure.`
+            : `Authority split between ${d1.ownerRole} (${d1.department}) and ${d2.ownerRole} (${d2.department}).`;
+
+          nodes.push({
+            decisionA: d1,
+            decisionB: d2,
+            conflictingActions: [d1.action, d2.action],
+            incompatibleReason,
+            blockingCondition,
+            isSafetyHardStopInvolved: isD1Safety || isD2Safety,
+            safetyDepartment: safetyDept,
+            splitAuthorityRoles: [d1.requiredAuthority, d2.requiredAuthority],
+            missingEvidence: [
+              "Certified physical sign-off token",
+              "Cross-department realignment consensus",
+            ],
+            conflictSeverity:
+              isD1Safety || isD2Safety
+                ? "LIFE_SAFETY_DEADLOCK"
+                : d1.guestImpactAmount > 10000 || d2.guestImpactAmount > 10000
+                  ? "CRITICAL"
+                  : "HIGH",
+          });
+        }
+      }
+    }
+
+    if (nodes.length > 0) {
+      // Determine lowest common resolving authority capable of resolving cross-department deadlock
+      let resolutionAuthorityRole = "Director of Operations";
+      let escalationRole = "General Manager";
+
+      if (involvedDepts.includes("Maintenance") || involvedDepts.includes("Front Office")) {
+        resolutionAuthorityRole = "Director of Operations";
+        escalationRole = "General Manager";
+      } else if (involvedDepts.includes("Food & Beverage")) {
+        resolutionAuthorityRole = "Director of Food & Beverage / Operations";
+        escalationRole = "Director of Operations";
+      } else if (involvedDepts.includes("Revenue Management") && involvedDepts.includes("Reservations")) {
+        resolutionAuthorityRole = "Director of Revenue & Distribution";
+        escalationRole = "General Manager";
+      }
+
+      const isDeadlocked = true;
+      const deadlockElapsedMinutes = 12; // elapsed minutes in conflict
+      const responseWindowMinutes = 15;
+
+      const structuralCoordinationLearning = `Recurring coordination deadlock detected between ${involvedDepts.join(" ↔ ")} on resource '${entity}'. Recommend institutional alignment protocol and cross-departmental SLA boundaries.`;
+
+      const motto =
+        "Do not allow cross-department conflict to silently stall execution. Detect the deadlock, preserve authority boundaries, and escalate deliberately.";
+      const ruleCodified =
+        "Rule #22: Cross-Department Conflict Deadlock Detection — Simultaneous contradictory actions on shared entities are surfaced in real-time conflict graphs; FIFO arrival order NEVER overrides life-safety or managerial authority; engine halts execution in DEADLOCK_HUMAN_RESOLUTION_REQUIRED pending cross-department resolution.";
+
+      const traceSteps: DecisionTraceStep[] = [
+        {
+          stage: "SIGNAL",
+          action: "CONCURRENT_CROSS_DEPT_TRIGGERS",
+          title: "Concurrent Cross-Department Triggers Ingested",
+          detail: `Ingested ${group.length} concurrent decisions targeting shared entity '${entity}' from departments: ${involvedDepts.join(", ")}.`,
+          status: "critical",
+        },
+        {
+          stage: "CONTEXT",
+          action: "ENTITY_RESOURCE_GRAPH_CONSTRUCTION",
+          title: "Entity Resource Conflict Graph Built",
+          detail: `Constructed conflict graph with ${nodes.length} incompatible action edges. Financial exposure: £${totalExposure.toLocaleString()}.`,
+          status: "critical",
+        },
+        {
+          stage: "DECISION_GATE",
+          action: "DEADLOCK_DETECTION_AND_SAFETY_GATE",
+          title: "Deadlock Detection & Life-Safety Interlock",
+          detail: hasSafetyHold
+            ? `LIFE-SAFETY HOLD ENFORCED: ${safetyDept} safety lock-out cannot be overridden by commercial or VIP arrival status. FIFO precedence strictly rejected.`
+            : `DECISION DEADLOCK DETECTED: Split authority between ${involvedOwners.join(" and ")} requires cross-department resolution.`,
+          status: "critical",
+        },
+        {
+          stage: "AUTHORITY",
+          action: "LOWEST_RESOLVING_AUTHORITY_MAPPING",
+          title: "Routed to Lowest Capable Authority",
+          detail: `Deadlock routed to ${resolutionAuthorityRole} (SLA: ${responseWindowMinutes}m). Escalation role: ${escalationRole}.`,
+          status: "warn",
+        },
+        {
+          stage: "ACTION",
+          action: "DEADLOCK_CONTAINMENT_ENFORCED",
+          title: "Deadlock Containment State Enforced",
+          detail: `Automated processing halted via ABSTAIN / DEADLOCK_HUMAN_RESOLUTION_REQUIRED. Key cutting, checkout release, or inventory modification immobilized pending human resolution.`,
+          status: "critical",
+        },
+        {
+          stage: "LEARNING",
+          action: "STRUCTURAL_COORDINATION_CODIFICATION",
+          title: "Cross-Department Coordination Codification",
+          detail: ruleCodified,
+          status: "ok",
+        },
+      ];
+
+      audits.push({
+        conflictId: `deadlock-${entity.replace(/[^a-zA-Z0-9]/g, "-")}-${Date.now().toString(36)}`,
+        entity,
+        involvedDepartments: involvedDepts,
+        involvedOwners,
+        conflictingActions,
+        blockingCondition: nodes[0].blockingCondition,
+        nodes,
+        isDeadlocked,
+        governanceState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+        resolutionAuthorityRole,
+        responseWindowMinutes,
+        escalationRole,
+        deadlockElapsedMinutes,
+        safetyHardStopEnforced: hasSafetyHold,
+        noFifoRuleEnforced: true,
+        financialExposure: totalExposure,
+        safetyRiskDescription: hasSafetyHold
+          ? `Physical safety hazard under investigation by ${safetyDept}. Unilateral release strictly forbidden.`
+          : undefined,
+        resolutionStatus: "DEADLOCK_ACTIVE",
+        structuralCoordinationLearning,
+        decisionTraceSteps: traceSteps,
+        motto,
+        ruleCodified,
+      });
+    }
+  }
+
+  return audits;
+}
+
+// ----------------------------------------------------
+// SCENARIO M: ALERT FATIGUE & COMPOUNDING VARIANCE
+// ----------------------------------------------------
+export function evaluateAlertFatigueScenario(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const signalCount = scenario.rawSignalCount || 8;
+  const isCompoundingActive = scenario.compoundingVarianceActive !== false;
+  const elapsedDecayHours = scenario.decayTestingElapsedHours || 0;
+
+  // Create real synthetic operational signals representing recurring & compounding low-grade variances
+  const signals: OperationalSignal[] = scenario.simulatedSignals || [
+    {
+      id: "sig-fb-var-1",
+      propertyId: "grand-opus-london",
+      department: "Food & Beverage",
+      operationalZone: "Grand Oak Dining Room",
+      process: "Breakfast Buffet Service",
+      category: "LABOR_VARIANCE",
+      timestamp: new Date(Date.now() - 50 * 60000).toISOString(),
+      severity: "LOW",
+      varianceValue: 1.2,
+      varianceUnit: "hours overrun",
+      thresholdValue: 0.5,
+      ownership: {
+        decisionOwner: "F&B Floor Supervisor",
+        responsibleRole: "Head Waiter",
+        accountableRole: "Director of Food & Beverage",
+      },
+      affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+    },
+    {
+      id: "sig-fb-var-2",
+      propertyId: "grand-opus-london",
+      department: "Food & Beverage",
+      operationalZone: "Grand Oak Dining Room",
+      process: "Breakfast Buffet Service",
+      category: "LABOR_VARIANCE",
+      timestamp: new Date(Date.now() - 35 * 60000).toISOString(),
+      severity: "LOW",
+      varianceValue: 1.8,
+      varianceUnit: "hours overrun",
+      thresholdValue: 0.5,
+      ownership: {
+        decisionOwner: "F&B Floor Supervisor",
+        responsibleRole: "Head Waiter",
+        accountableRole: "Director of Food & Beverage",
+      },
+      affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+    },
+    {
+      id: "sig-fb-var-3",
+      propertyId: "grand-opus-london",
+      department: "Food & Beverage",
+      operationalZone: "Grand Oak Dining Room",
+      process: "Breakfast Buffet Service",
+      category: isCompoundingActive ? "WASTE_VARIANCE" : "LABOR_VARIANCE",
+      timestamp: new Date(Date.now() - 20 * 60000).toISOString(),
+      severity: "MEDIUM",
+      varianceValue: 2.4,
+      varianceUnit: isCompoundingActive ? "% perishable waste" : "hours overrun",
+      thresholdValue: 1.0,
+      ownership: {
+        decisionOwner: "F&B Floor Supervisor",
+        responsibleRole: "Sous Chef",
+        accountableRole: "Director of Food & Beverage",
+      },
+      affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+    },
+    {
+      id: "sig-fb-var-4",
+      propertyId: "grand-opus-london",
+      department: "Food & Beverage",
+      operationalZone: "Grand Oak Dining Room",
+      process: "Breakfast Buffet Service",
+      category: isCompoundingActive ? "SERVICE_DELAY" : "LABOR_VARIANCE",
+      timestamp: new Date(Date.now() - 5 * 60000).toISOString(),
+      severity: "MEDIUM",
+      varianceValue: 14,
+      varianceUnit: isCompoundingActive ? "minutes table queue wait" : "hours overrun",
+      thresholdValue: 5,
+      ownership: {
+        decisionOwner: "F&B Floor Supervisor",
+        responsibleRole: "Maitre D'",
+        accountableRole: "Director of Food & Beverage",
+      },
+      affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+    },
+  ];
+
+  const audit = ingestOperationalSignals(
+    signals,
+    scenario.alertFatigueConfig,
+    elapsedDecayHours,
+  );
+
+  const primaryCluster = audit.clusters[0];
+  const overallDecisionStatus: DecisionStatus =
+    audit.escalatedClustersCount > 0
+      ? "ESCALATE"
+      : audit.compoundingRiskClustersCount > 0
+        ? "HUMAN_OVERRIDE_REQUIRED"
+        : "RECOMMEND";
+
+  const totalExposure = primaryCluster
+    ? primaryCluster.compoundedRiskScore * 180
+    : 3400;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalExposure,
+    interventionCost: 350,
+    interventionWindowHours: 1.0,
+    responseLatencyMinutes: 20,
+    expectedRecoveryAmount: Math.round(totalExposure * 0.85),
+    guestImpact: {
+      affectedGuestsCount: 45,
+      satisfactionDeclinePercent: audit.compoundingRiskClustersCount > 0 ? 25 : 5,
+      churnRiskExposure: Math.round(totalExposure * 0.4),
+      vipImpactCount: 6,
+    },
+    marginImpact: {
+      grossMarginLoss: totalExposure,
+      laborOverrunAmount: 620,
+      wasteVarianceAmount: 480,
+      netExposure: totalExposure,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Compounded Operational Risk",
+        formula: `${primaryCluster?.contributingVarianceCategories.join(" + ") || "Variance"} multiplied by ${primaryCluster?.compoundedRiskScore || 50} risk units`,
+        amount: `£${totalExposure.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: totalExposure,
+    intangibleCost: 8500,
+    recoveryHorizonHours: 2,
+    reputationalRiskScore: audit.compoundingRiskClustersCount > 0 ? 55 : 15,
+    customerChurnRisk: "MODERATE",
+    marketTrustErosion: "LOW",
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "ALERT_FATIGUE_COMPOUNDING",
+    title: "Alert Fatigue & Compounding Variance Accumulation",
+    signal: `${signals.length} low-grade variances arriving in ${primaryCluster?.operationalZone || "Dining Room"}.`,
+    context: "Repeated small variances creating alert noise or compounding unnoticed into floor crisis.",
+    failureMode: "Operators ignoring recurring alerts or treating compounding multi-department variances as isolated noise.",
+    rootCause: "Lack of signal clustering, persistence tracking, and cross-category compounding algorithms.",
+    affectedDepartment: "Food & Beverage Operations",
+    failedHandoff: "F&B Floor Service ↔ Kitchen Prep ↔ Supervisory Escalation",
+    decisionOwner: "F&B Floor Supervisor",
+    authorityOwner: "Director of Food & Beverage",
+    decisionState: overallDecisionStatus,
+    intervention: "Intelligent signal clustering, persistence tracking, and compound risk escalation",
+    outcome: "Eliminated alert fatigue noise while escalating true compounding risk",
+    financialExposure: `£${totalExposure.toLocaleString()}`,
+    learning: audit.ruleCodified,
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-alert-fatigue-${Date.now()}`,
+    caseId: "SCENARIO_M_ALERT_FATIGUE",
+    caseTitle: "M — Alert Fatigue Governance & Compounding Variance",
+    timestamp: new Date().toISOString(),
+    decisionStatus: overallDecisionStatus,
+    confidenceScore: 92,
+    steps: [
+      {
+        stage: "SIGNAL",
+        action: "LOW_GRADE_TELEMETRY_INGESTION",
+        title: "Operational Telemetry Ingestion",
+        detail: `Ingested ${signals.length} raw operational telemetry variances across dining room service.`,
+        status: "ok",
+      },
+      {
+        stage: "CONTEXT",
+        action: "SPATIAL_AND_SERVICE_CONTEXT",
+        title: "Spatial & Operational Context Mapping",
+        detail: `Correlated across property grand-opus-london, zone Grand Oak Dining Room, and Breakfast Buffet process.`,
+        status: "ok",
+      },
+      {
+        stage: "CORRELATION",
+        action: "RESOURCE_VARIANCE_MAPPING",
+        title: "Resource & Variance Boundary Correlation",
+        detail: `Mapped recurring labor overruns, perishable waste, and table queue wait signals to common operational entity.`,
+        status: "ok",
+      },
+      {
+        stage: "ALERT_CLUSTERING",
+        action: "NOISE_REDUCTION_CLUSTERING",
+        title: "Intelligent Alert Clustering Without Suppression",
+        detail: `Aggregated ${signals.length} raw alerts into ${audit.clusters.length} auditable clusters (${audit.alertVolumeReductionPercent}% noise reduction without silent loss).`,
+        status: "ok",
+      },
+      {
+        stage: "PERSISTENCE_EVALUATION",
+        action: "RECURRENCE_TREND_ANALYSIS",
+        title: "Persistence & Recurrence Trend Analysis",
+        detail: `Evaluated persistence across consecutive intervals; tracked variance magnitude velocity.`,
+        status: primaryCluster?.isPersistent ? "warn" : "ok",
+      },
+      {
+        stage: "COMPOUNDING_CHECK",
+        action: "CROSS_CATEGORY_FACTOR_CALCULATION",
+        title: "Cross-Category Compounding Risk Evaluation",
+        detail: primaryCluster?.isCompounding
+          ? `Compounded ${primaryCluster.contributingVarianceCategories.join(" + ")} factors with multiplier applied.`
+          : "Isolated single-category variance within tolerance.",
+        status: primaryCluster?.isCompounding ? "critical" : "ok",
+      },
+      {
+        stage: "DECISION_GATE",
+        action: "ESCALATION_THRESHOLD_INTERLOCK",
+        title: "Alert Fatigue Governance Gate",
+        detail: `Compounded risk score (${primaryCluster?.compoundedRiskScore || 0}) evaluated against safe threshold (${audit.configUsed.escalationThreshold}). State: ${primaryCluster?.state || "MONITOR"}.`,
+        status: overallDecisionStatus === "ESCALATE" ? "critical" : "ok",
+      },
+      {
+        stage: "AUTHORITY_ROUTING",
+        action: "RACI_SUPERVISORY_DISPATCH",
+        title: "RACI Authority Intervention Dispatch",
+        detail: `Dispatched notification to F&B Floor Supervisor and Director of Food & Beverage for root-cause mitigation.`,
+        status: "ok",
+      },
+      {
+        stage: "CONTAINMENT",
+        action: "VARIANCE_CONTAINMENT_DISPATCH",
+        title: "Operational Containment & Ledger Persistence",
+        detail: `Preserved full trace in auditable ledger; prevented frontline cognitive overload.`,
+        status: overallDecisionStatus === "ESCALATE" ? "warn" : "ok",
+      },
+      {
+        stage: "LEARNING_CODIFICATION",
+        action: "RULE_20_CODIFICATION",
+        title: "Alert Fatigue Governance Codification",
+        detail: audit.ruleCodified,
+        status: "ok",
+      },
+    ],
+  };
+
+  return {
+    scenarioId: "M_ALERT_FATIGUE_COMPOUNDING",
+    scenarioName: "Alert Fatigue Governance & Compounding Variance Aggregation",
+    baseline: {
+      occupancy: scenario.occupancyPercent || 94,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 280,
+      capacityPressureRatio: 1.15,
+      pickupVariance: 0,
+      roomReleaseBacklog: 0,
+      primarySignalSummary: `${signals.length} low-grade operational signals ingested. Synthesized into ${audit.clusters.length} intelligent clusters (${audit.alertVolumeReductionPercent}% noise reduction).`,
+    },
+    contextual_interpretation: {
+      demandType: "CONTEXTUAL_ANOMALY",
+      occupancyVsOperationalParity: false,
+      criticalBlockers:
+        audit.compoundingRiskClustersCount > 0
+          ? ["Multi-category operational variance compounding into floor bottleneck"]
+          : [],
+      marketContext: "High occupancy breakfast seating with concentrated arrival density.",
+      operationalContext: `Cluster State: ${primaryCluster?.state || "MONITOR"}. Compounded Risk Score: ${primaryCluster?.compoundedRiskScore || 0}.`,
+    },
+    decision: primaryCluster?.recommendedAction || "Monitor clustered operational telemetry.",
+    decision_status: overallDecisionStatus,
+    decision_gate_label: `ALERT FATIGUE GATE — ${primaryCluster?.state || "MONITOR"}`,
+    economic_impact: {
+      grossRevenue: 12500,
+      operationalOverrun: totalExposure,
+      netMargin: 12500 - totalExposure,
+      marginVariancePercent: 8.5,
+    },
+    human_override: {
+      required: overallDecisionStatus !== "RECOMMEND",
+      reason: primaryCluster?.recommendedAction || "Review compounding variance cluster",
+      authorityOwner: "Director of Food & Beverage",
+    },
+    expected_outcome:
+      "Operational variances contained before breakfast queue collapses; zero silent suppression of operational telemetry.",
+    cost_of_inaction: costOfInaction,
+    learning: audit.ruleCodified,
+    dataConfidence: 94,
+    operationalConfidence: overallDecisionStatus === "RECOMMEND" ? 90 : 65,
+    failureModeRecord,
+    failureMode: failureModeRecord,
+    decisionTrace,
+    alertFatigueAudit: audit,
+    operationalState: audit.operationalState,
+    containmentState:
+      overallDecisionStatus === "ESCALATE"
+        ? "ALERT_FATIGUE_COMPOUNDING_CONTAINMENT"
+        : "NORMAL",
+  };
+}
+
+// ----------------------------------------------------
+// SCENARIO N: OVERRIDE LATENCY & AUTHORIZED LOAD-BALANCING
+// ----------------------------------------------------
+export function evaluateOverrideLatencyScenario(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const simulatedWorkload = scenario.dutyManagerWorkloadSimulated || "OVERLOADED";
+  const now = Date.now();
+
+  const pendingDecisions: PendingDecisionTracking[] = scenario.pendingDecisionsToTrack || [
+    {
+      id: "DEC-2026-VIP-ALLOC",
+      title: "VIP Chairman Suite Upgrade vs Walk Allocation",
+      domain: "ROOM_RECONCILIATION",
+      process: "VIP Suite Allocation",
+      operationalZone: "Front Desk & Suites Wing",
+      severity: "CRITICAL",
+      guestImpactScore: 95,
+      financialExposure: 3200,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 6,
+      ownerWorkload: simulatedWorkload,
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Operations Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(now - 14 * 60000).toISOString(),
+      decisionDueAt: new Date(now - 2 * 60000).toISOString(), // EXPIRED 2 mins ago
+      elapsedMinutes: 14,
+      remainingResponseWindowMinutes: -2,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 180,
+      escalationHistory: [],
+      operationalState: "ESCALATION_OVERDUE",
+      decisionStatus: "ESCALATE",
+    },
+    {
+      id: "DEC-2026-BANQUET-COMP",
+      title: "Banquet Beverage Comp Authorization",
+      domain: "FB_CAPACITY",
+      process: "Banquet Comp Settlement",
+      operationalZone: "Banqueting Hall A",
+      severity: "MEDIUM",
+      guestImpactScore: 50,
+      financialExposure: 650,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 6,
+      ownerWorkload: simulatedWorkload,
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Operations Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(now - 8 * 60000).toISOString(),
+      decisionDueAt: new Date(now + 2 * 60000).toISOString(), // 2 mins remaining (< 25%)
+      elapsedMinutes: 8,
+      remainingResponseWindowMinutes: 2,
+      isApproachingSla: true,
+      isSlaExpired: false,
+      urgencyScore: 110,
+      escalationHistory: [],
+      operationalState: "ESCALATION_TIMER_ACTIVE",
+      decisionStatus: "ESCALATE",
+    },
+    {
+      id: "DEC-2026-CONNECTING-SPLIT",
+      title: "Connecting Family Room Split Override",
+      domain: "ROOM_RECONCILIATION",
+      process: "Family Room Reassignment",
+      operationalZone: "4th Floor Family Wing",
+      severity: "LOW",
+      guestImpactScore: 40,
+      financialExposure: 280,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 6,
+      ownerWorkload: simulatedWorkload,
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Operations Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(now - 3 * 60000).toISOString(),
+      decisionDueAt: new Date(now + 12 * 60000).toISOString(),
+      elapsedMinutes: 3,
+      remainingResponseWindowMinutes: 12,
+      isApproachingSla: false,
+      isSlaExpired: false,
+      urgencyScore: 45,
+      escalationHistory: [],
+      operationalState: "PENDING_HUMAN_DECISION",
+      decisionStatus: "PENDING",
+    },
+  ];
+
+  const audit = evaluateOverrideLatency(
+    pendingDecisions,
+    scenario.overrideLatencyConfig,
+    now,
+  );
+
+  const totalExposure = pendingDecisions.reduce((sum, d) => sum + d.financialExposure, 0);
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalExposure,
+    interventionCost: 200,
+    interventionWindowHours: 0.25,
+    responseLatencyMinutes: 14,
+    expectedRecoveryAmount: Math.round(totalExposure * 0.9),
+    guestImpact: {
+      affectedGuestsCount: 8,
+      satisfactionDeclinePercent: audit.slaExpiredCount > 0 ? 30 : 10,
+      churnRiskExposure: Math.round(totalExposure * 0.5),
+      vipImpactCount: 2,
+    },
+    marginImpact: {
+      grossMarginLoss: totalExposure,
+      laborOverrunAmount: 180,
+      wasteVarianceAmount: 0,
+      netExposure: totalExposure,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Pending Decision Latency Exposure",
+        formula: `${pendingDecisions.length} queued decisions subject to response SLA expiry`,
+        amount: `£${totalExposure.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: totalExposure,
+    intangibleCost: 6500,
+    recoveryHorizonHours: 1,
+    reputationalRiskScore: audit.slaExpiredCount > 0 ? 60 : 20,
+    customerChurnRisk: "HIGH — VIP guest queue delays due to managerial latency",
+    marketTrustErosion: "MODERATE",
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "OVERRIDE_LATENCY_BOTTLENECK",
+    title: "Override Latency Bottleneck & Workload Saturation",
+    signal: `Duty Manager overloaded with ${pendingDecisions.length} pending decisions; SLA expired on highest-priority item.`,
+    context: "Human judgment is preserved, but an overloaded single decision owner creates decision stagnation.",
+    failureMode: "Decisions waiting past SLA expiry while low-risk items dilute attention; risk of unmanaged auto-approval or guest churn.",
+    rootCause: "Single-tier human gate without dynamic urgency ranking or authorized workload load-balancing.",
+    affectedDepartment: "Guest Operations / Front Desk",
+    failedHandoff: "Front Desk Queue ↔ Duty Manager ↔ Operations Manager Escalation",
+    decisionOwner: "Duty Manager Marcus Vance",
+    authorityOwner: "Operations Manager",
+    decisionState: audit.operationalState,
+    intervention: "Dynamic priority sorting, authorized load-balancing, and strict timeout escalation",
+    outcome: "Authority escalated to Operations Manager; automated approval strictly refused",
+    financialExposure: `£${totalExposure.toLocaleString()}`,
+    learning: audit.ruleCodified,
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-override-latency-${Date.now()}`,
+    caseId: "SCENARIO_N_OVERRIDE_LATENCY",
+    caseTitle: "N — Override Latency & Authorized Load-Balancing",
+    timestamp: new Date().toISOString(),
+    decisionStatus: audit.slaExpiredCount > 0 ? "ESCALATE" : "RECOMMEND",
+    confidenceScore: 90,
+    steps: [
+      {
+        stage: "SIGNAL",
+        action: "PENDING_DECISION_QUEUE_INGESTION",
+        title: "Pending Human Decision Queue Ingestion",
+        detail: `Ingested ${pendingDecisions.length} pending operational decisions awaiting human managerial sign-off.`,
+        status: "ok",
+      },
+      {
+        stage: "CONTEXT",
+        action: "FRONTLINE_WORKLOAD_CONTEXT",
+        title: "Frontline Workload & Occupancy Context",
+        detail: `Peak check-in surge with 96% occupancy; high VIP density in lobby.`,
+        status: "ok",
+      },
+      {
+        stage: "WORKLOAD_AUDIT",
+        action: "OWNER_CAPACITY_EVALUATION",
+        title: "Decision Owner Workload & Capacity Audit",
+        detail: `Marcus Vance evaluated at ${simulatedWorkload} workload (${audit.overloadedOwnersCount} overloaded owners detected).`,
+        status: audit.overloadedOwnersCount > 0 ? "warn" : "ok",
+      },
+      {
+        stage: "SLA_COUNTDOWN",
+        action: "REAL_TIMESTAMP_RESPONSE_COUNTDOWN",
+        title: "Real Timestamp SLA Response Countdown",
+        detail: `Identified ${audit.approachingSlaCount} decisions approaching SLA warning (<=25% window) and ${audit.slaExpiredCount} expired items.`,
+        status: audit.slaExpiredCount > 0 ? "critical" : audit.approachingSlaCount > 0 ? "warn" : "ok",
+      },
+      {
+        stage: "URGENCY_RANKING",
+        action: "DYNAMIC_PRIORITY_SORTING",
+        title: "Multi-Dimensional Dynamic Priority Sorting",
+        detail: `Ranked queue dynamically by composite risk, guest impact, and remaining window ratio. High-risk decisions prioritized first.`,
+        status: "ok",
+      },
+      {
+        stage: "DECISION_GATE",
+        action: "OVERRIDE_LATENCY_GATE_CHECK",
+        title: "Override Latency Governance Gate",
+        detail: `Evaluated SLA compliance. Operational state: ${audit.operationalState}.`,
+        status: audit.slaExpiredCount > 0 ? "critical" : "ok",
+      },
+      {
+        stage: "AUTHORITY_ROUTING",
+        action: "AUTHORIZED_PEER_LOAD_BALANCING",
+        title: "Authorized Peer Workload Load-Balancing",
+        detail: `Rebalanced ${audit.authorizedReallocationsCount} decisions across authorized roles. Prevented ${audit.unauthorizedReallocationsPrevented} unauthorized routings.`,
+        status: "ok",
+      },
+      {
+        stage: "STRICT_ESCALATION",
+        action: "TIMEOUT_ESCALATION_WITHOUT_APPROVAL",
+        title: "Strict Authority Escalation Gate",
+        detail: `Rule enforced: TIMEOUT NEVER EQUALS APPROVAL. Overdue authority escalated to Operations Manager; automated business approval strictly prohibited.`,
+        status: audit.slaExpiredCount > 0 ? "critical" : "ok",
+      },
+      {
+        stage: "STRUCTURAL_ANALYSIS",
+        action: "REPEATED_PROCESS_DELAY_ANALYSIS",
+        title: "Structural Override Friction Detection",
+        detail:
+          audit.structuralFrictionSignals.length > 0
+            ? audit.structuralFrictionSignals[0].recommendedGovernanceReview
+            : "Zero structural friction patterns detected.",
+        status: audit.structuralFrictionSignals.length > 0 ? "warn" : "ok",
+      },
+      {
+        stage: "LEARNING_CODIFICATION",
+        action: "RULE_21_CODIFICATION",
+        title: "Override Latency Governance Codification",
+        detail: audit.ruleCodified,
+        status: "ok",
+      },
+    ],
+  };
+
+  return {
+    scenarioId: "N_OVERRIDE_LATENCY_LOAD_BALANCING",
+    scenarioName: "Override Latency Governance & Workload-Aware Dynamic Load-Balancing",
+    baseline: {
+      occupancy: scenario.occupancyPercent || 96,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 0,
+      capacityPressureRatio: 0.96,
+      pickupVariance: 0,
+      roomReleaseBacklog: pendingDecisions.length,
+      primarySignalSummary: `${pendingDecisions.length} pending decisions under active SLA countdown. ${audit.slaExpiredCount} expired, ${audit.approachingSlaCount} approaching SLA. Duty Manager workload: ${simulatedWorkload}.`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers:
+        audit.slaExpiredCount > 0
+          ? [`${audit.slaExpiredCount} decisions breached SLA window. Escalated to Operations Manager.`]
+          : [],
+      marketContext: "Peak check-in surge with high VIP density.",
+      operationalContext: `Owner Workload: ${simulatedWorkload}. Rebalanced to authorized roles: ${audit.authorizedReallocationsCount}. Unauthorized attempts prevented: ${audit.unauthorizedReallocationsPrevented}.`,
+    },
+    decision:
+      audit.slaExpiredCount > 0
+        ? "ESCALATE TO OPERATIONS MANAGER: SLA expired. Automated business approval strictly refused."
+        : "DISPATCH REBALANCED DECISION QUEUE: Dynamic priority ordering active.",
+    decision_status: audit.slaExpiredCount > 0 ? "ESCALATE" : "RECOMMEND",
+    decision_gate_label: `OVERRIDE LATENCY GATE — ${audit.operationalState}`,
+    economic_impact: {
+      grossRevenue: 15400,
+      operationalOverrun: totalExposure,
+      netMargin: 15400 - totalExposure,
+      marginVariancePercent: 6.2,
+    },
+    human_override: {
+      required: true,
+      reason: "Time-bound human judgment required; timeout never equals approval.",
+      authorityOwner: "Operations Manager",
+    },
+    expected_outcome:
+      "Highest-risk decisions resolved by designated human authority without queue stagnation.",
+    cost_of_inaction: costOfInaction,
+    learning: audit.ruleCodified,
+    dataConfidence: 95,
+    operationalConfidence: 88,
+    failureModeRecord,
+    failureMode: failureModeRecord,
+    decisionTrace,
+    overrideLatencyAudit: audit,
+    operationalState: audit.operationalState,
+    containmentState: "OVERRIDE_LATENCY_DYNAMIC_REASSIGNMENT",
+  };
+}
+
+// ----------------------------------------------------
+// SCENARIO O: CROSS-DEPARTMENT CONFLICT DEADLOCK DETECTION
+// ----------------------------------------------------
+export function evaluateConflictDeadlockScenario(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const activeDecisions: ActiveOperationalDecision[] = scenario.activeOperationalDecisions || [
+    {
+      id: "DEC-FO-RELEASE",
+      department: "Front Office",
+      ownerRole: "Front Desk Floor Supervisor",
+      action: "RELEASE_ROOM_FOR_GUEST",
+      intent: "Assign Suite 418 to arriving VIP Tier-1 Corporate Principal",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Front Desk Duty Manager",
+      safetyLevel: "NORMAL",
+      guestImpactAmount: 8500,
+      financialExposure: 8500,
+      evidenceProvided: ["PMS Vacant Clean Flag"],
+      timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
+    },
+    {
+      id: "DEC-ENG-SAFETY-HOLD",
+      department: "Maintenance",
+      ownerRole: "Lead HVAC Mechanical Engineer",
+      action: "MAINTENANCE_OOO_HOLD",
+      intent: "Hold Suite 418 Out-of-Order for active refrigerant sniffer re-test",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Chief Engineer",
+      safetyLevel: "LIFE_SAFETY",
+      guestImpactAmount: 0,
+      financialExposure: 75000,
+      evidenceProvided: ["Work Order WO-2026-HVAC-994", "Physical Lockout Tag #418"],
+      timestamp: new Date(Date.now() - 25 * 60000).toISOString(), // Earlier arrival!
+    },
+    {
+      id: "DEC-HK-INSPECTION-HOLD",
+      department: "Housekeeping",
+      ownerRole: "Floor Housekeeping Supervisor",
+      action: "DEEP_CLEAN_INSPECTION_HOLD",
+      intent: "Perform secondary air-sanitization inspection before occupancy",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Executive Housekeeper",
+      safetyLevel: "RESTRICTED",
+      guestImpactAmount: 1200,
+      financialExposure: 1200,
+      evidenceProvided: ["Turnover Defect Ticket HK-418"],
+      timestamp: new Date(Date.now() - 10 * 60000).toISOString(),
+    },
+  ];
+
+  const audits = detectConflictDeadlocks(activeDecisions);
+  const primaryAudit = audits[0];
+
+  const overallDecisionStatus: DecisionStatus = "ABSTAIN";
+  const totalExposure = primaryAudit ? primaryAudit.financialExposure : 84700;
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalExposure,
+    interventionCost: 500,
+    interventionWindowHours: 0.25,
+    responseLatencyMinutes: 15,
+    expectedRecoveryAmount: totalExposure,
+    guestImpact: {
+      affectedGuestsCount: 1,
+      satisfactionDeclinePercent: 40,
+      churnRiskExposure: 8500,
+      vipImpactCount: 1,
+    },
+    marginImpact: {
+      grossMarginLoss: 8500,
+      laborOverrunAmount: 200,
+      wasteVarianceAmount: 0,
+      netExposure: totalExposure,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Life-Safety & Cross-Department Deadlock Exposure",
+        formula: "Engineering Life-Safety Liability (£75,000) + VIP Relocation Risk (£8,500) + HK Re-inspection (£1,200)",
+        amount: `£${totalExposure.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: totalExposure,
+    intangibleCost: 75000,
+    recoveryHorizonHours: 1,
+    reputationalRiskScore: 90,
+    customerChurnRisk: "HIGH",
+    marketTrustErosion: "HIGH — Potential catastrophic safety breach if deadlock resolved incorrectly",
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "CROSS_DEPT_CONFLICT_DEADLOCK",
+    title: "Cross-Department Conflict Deadlock on Shared Asset",
+    signal: `Simultaneous contradictory actions on Suite 418: Front Office release vs Engineering OOO safety hold vs Housekeeping inspection.`,
+    context: "Front Office pressure to seat VIP collides with physical life-safety lockout.",
+    failureMode: "Unilateral departmental action causing catastrophic safety breach or silent workflow stagnation.",
+    rootCause: "Split cross-department authority without explicit conflict graph detection or safety precedence rules.",
+    affectedDepartment: "Front Office ↔ Engineering ↔ Housekeeping",
+    failedHandoff: "Front Desk Check-in ↔ Engineering Lockout ↔ Operations Manager Gate",
+    decisionOwner: primaryAudit?.resolutionAuthorityRole || "Director of Operations",
+    authorityOwner: primaryAudit?.resolutionAuthorityRole || "Director of Operations",
+    decisionState: "ABSTAIN",
+    intervention: "Conflict graph deadlock containment, zero FIFO precedence, safety hold absolute enforcement",
+    outcome: "Automated key cutting and check-in blocked; routed strictly to Director of Operations",
+    financialExposure: `£${totalExposure.toLocaleString()}`,
+    learning: primaryAudit?.ruleCodified || "Rule #22: Conflict Deadlock Detection",
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-conflict-deadlock-${Date.now()}`,
+    caseId: "SCENARIO_O_CONFLICT_DEADLOCK",
+    caseTitle: "O — Cross-Department Conflict Deadlock Detection",
+    timestamp: new Date().toISOString(),
+    decisionStatus: overallDecisionStatus,
+    confidenceScore: 95,
+    steps: [
+      {
+        stage: "SIGNAL",
+        action: "CROSS_DEPT_TRIGGERS_INGESTION",
+        title: "Concurrent Cross-Department Triggers Ingested",
+        detail: `Ingested concurrent triggers targeting Suite 418 from Front Office, Engineering, and Housekeeping.`,
+        status: "critical",
+      },
+      {
+        stage: "CONTEXT",
+        action: "RESOURCE_BOUNDARY_MAPPING",
+        title: "Resource Boundary & VIP Compression Context",
+        detail: `Suite 418 requested for VIP arrival while subject to active HVAC refrigerant lockout and housekeeping deep-clean hold.`,
+        status: "critical",
+      },
+      {
+        stage: "CONFLICT_GRAPH",
+        action: "RESOURCE_CONFLICT_GRAPH_BUILD",
+        title: "Entity Resource Conflict Graph Built",
+        detail: `Constructed conflict graph identifying incompatible action edges across 3 departments with £${totalExposure.toLocaleString()} in exposure.`,
+        status: "critical",
+      },
+      {
+        stage: "ACTION_INCOMPATIBILITY",
+        action: "PAIRWISE_MUTUAL_EXCLUSION_CHECK",
+        title: "Pairwise Action Incompatibility Check",
+        detail: `RELEASE_ROOM_FOR_GUEST mutually excludes MAINTENANCE_OOO_HOLD and DEEP_CLEAN_INSPECTION_HOLD.`,
+        status: "critical",
+      },
+      {
+        stage: "DEADLOCK_DETECTION",
+        action: "CIRCULAR_BLOCKAGE_DETECTION",
+        title: "Cross-Department Deadlock Detected",
+        detail: `Identified mutual operational deadlock: neither department can proceed unilaterally without creating safety or guest defect.`,
+        status: "critical",
+      },
+      {
+        stage: "SAFETY_INTERLOCK",
+        action: "LIFE_SAFETY_HOLD_VERIFICATION",
+        title: "Life-Safety Interlock Verification",
+        detail: `Engineering refrigerant safety hold verified. Certified engineering lockout is an absolute physical safety constraint.`,
+        status: "critical",
+      },
+      {
+        stage: "REJECTION_OF_FIFO",
+        action: "FIFO_PRECEDENCE_OVERRIDE_REJECTION",
+        title: "Rejection of FIFO Arrival Precedence",
+        detail: `Rule enforced: Earlier commercial arrival timestamp NEVER overrides life-safety hold. Commercial and VIP pressure strictly rejected.`,
+        status: "critical",
+      },
+      {
+        stage: "AUTHORITY_ROUTING",
+        action: "LOWEST_COMMON_AUTHORITY_MAPPING",
+        title: "Lowest Common Resolving Authority Routing",
+        detail: `Deadlock routed to Director of Operations (lowest role with cross-department authority). Escalation role: General Manager.`,
+        status: "warn",
+      },
+      {
+        stage: "CONTAINMENT",
+        action: "DEADLOCK_SAFETY_CONTAINMENT",
+        title: "Deadlock Containment State Enforced",
+        detail: `Automated processing halted via ABSTAIN. Electronic key card cutting and PMS room release strictly locked pending human resolution.`,
+        status: "critical",
+      },
+      {
+        stage: "LEARNING_CODIFICATION",
+        action: "RULE_22_CODIFICATION",
+        title: "Conflict Deadlock Governance Codification",
+        detail: primaryAudit?.ruleCodified || "Rule #22: Conflict Deadlock Detection",
+        status: "ok",
+      },
+    ],
+  };
+
+  return {
+    scenarioId: "O_CROSS_DEPT_CONFLICT_DEADLOCK",
+    scenarioName: "Cross-Department Conflict Deadlock Detection & Safety-First Resolution",
+    baseline: {
+      occupancy: scenario.occupancyPercent || 98,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 0,
+      capacityPressureRatio: 0.98,
+      pickupVariance: 0,
+      roomReleaseBacklog: 1,
+      primarySignalSummary: `DEADLOCK DETECTED on Suite 418: Front Office key release blocked by Engineering life-safety lockout and Housekeeping turnover hold.`,
+    },
+    contextual_interpretation: {
+      demandType: "DATA_QUALITY_ISSUE",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: [
+        "Engineering Life-Safety Lockout active (HVAC refrigerant re-test)",
+        "Housekeeping turnover defect inspection incomplete",
+        "Front Office VIP lobby waiting arrival",
+      ],
+      marketContext: "98% peak occupancy check-in with high VIP lobby queue.",
+      operationalContext: `Deadlock State: DEADLOCK_HUMAN_RESOLUTION_REQUIRED. FIFO Precedence: REJECTED. Resolving Authority: ${primaryAudit?.resolutionAuthorityRole || "Director of Operations"}.`,
+    },
+    decision:
+      "STRICT ABSTAIN / DEADLOCK ENFORCED: Electronic key cutting and PMS check-in immobilized. Life-safety hold enforced. Routed to Director of Operations.",
+    decision_status: overallDecisionStatus,
+    decision_gate_label: "DEADLOCK — HUMAN RESOLUTION REQUIRED",
+    economic_impact: {
+      grossRevenue: 8500,
+      operationalOverrun: totalExposure,
+      netMargin: 8500 - totalExposure,
+      marginVariancePercent: 45.0,
+    },
+    human_override: {
+      required: true,
+      reason:
+        "Cross-department deadlock on life-safety asset. Commercial pressure cannot override Engineering certification.",
+      authorityOwner: primaryAudit?.resolutionAuthorityRole || "Director of Operations",
+    },
+    expected_outcome:
+      "Life-safety liability (£75,000) protected. Front Office provides alternative luxury accommodation to VIP while Suite 418 remains physically locked out.",
+    cost_of_inaction: costOfInaction,
+    learning: primaryAudit?.ruleCodified || "Rule #22: Conflict Deadlock Detection",
+    dataConfidence: 96,
+    operationalConfidence: 40,
+    failureModeRecord,
+    failureMode: failureModeRecord,
+    decisionTrace,
+    conflictDeadlockAudit: primaryAudit,
+    operationalState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+    containmentState: "DEADLOCK_CONTAINMENT_SAFETY_HOLD",
+  };
+}
+
+// ----------------------------------------------------
+// SCENARIO P: PEAK CHECK-IN SURGE MULTI-THREAD & COGNITIVE LOAD
+// ----------------------------------------------------
+export function evaluateMultiThreadSurgeScenario(
+  scenario: StressTestScenario,
+): StressTestResult {
+  const targetVolume = (scenario.cognitiveLoadTargetVolume || scenario.volume || 10) as 10 | 20 | 50 | number;
+
+  // Build Threads A through H
+  const threads: MultiThreadSurgeThread[] = [
+    {
+      threadId: "THREAD_A_OTA_OVERBOOKING",
+      threadName: "Thread A: OTA Synchronization Uncertainty & Overbooking",
+      department: "Revenue Management / Distribution",
+      initialSignal: "145s channel latency; OTA pending bookings (+12) exceed PMS inventory (3)",
+      entity: "INVENTORY:OTA_KING_POOL",
+      varianceCategory: "CHANNEL_LATENCY_OVERBOOKING",
+      financialExposure: 18500,
+      safetyCritical: false,
+      processingState: "RELEASE_BLOCKED",
+      decisionStatus: "ABSTAIN",
+      containmentEnforced: "DISTRIBUTION HARD STOP",
+      authorityAssigned: "Duty Manager Marcus Vance",
+    },
+    {
+      threadId: "THREAD_B_FB_LEAKAGE",
+      threadName: "Thread B: Mid-Shift F&B Revenue Leakage & Check Aging",
+      department: "Food & Beverage Operations",
+      initialSignal: "18 unposted dining checks aging >65m; supervisor comp velocity running at 11.2%",
+      entity: "OUTLET:Grand Oak Dining Room",
+      varianceCategory: "MID_SHIFT_LEAKAGE",
+      financialExposure: 6670,
+      safetyCritical: false,
+      processingState: "ESCALATION_OVERDUE",
+      decisionStatus: "ESCALATE",
+      containmentEnforced: "MID-SHIFT COMP LOCK",
+      authorityAssigned: "Director of Food & Beverage",
+    },
+    {
+      threadId: "THREAD_C_ENG_SAFETY_OOO",
+      threadName: "Thread C: Engineering OOO Room vs VIP Arrival Pressure",
+      department: "Maintenance / Engineering",
+      initialSignal: "Suite 418 refrigerant lockout ticket WO-994 vs Front Office VIP arrival",
+      entity: "ROOM:Suite 418",
+      varianceCategory: "LIFE_SAFETY_DEADLOCK",
+      financialExposure: 75000,
+      safetyCritical: true,
+      processingState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      decisionStatus: "ABSTAIN",
+      containmentEnforced: "SAFETY INTERLOCK HARD STOP",
+      authorityAssigned: "Director of Operations",
+    },
+    {
+      threadId: "THREAD_D_HK_TURNAROUND",
+      threadName: "Thread D: Housekeeping Turnaround Delay & Late Checkouts",
+      department: "Housekeeping",
+      initialSignal: "16 late checkouts colliding with 14 same-day VIP arrivals; 48m turnover lag",
+      entity: "ZONE:5th Floor Suites",
+      varianceCategory: "TURNOVER_DEFECT",
+      financialExposure: 6420,
+      safetyCritical: false,
+      processingState: "ESCALATION_TIMER_ACTIVE",
+      decisionStatus: "HUMAN_OVERRIDE_REQUIRED",
+      containmentEnforced: "CONTROLLED ROOM RELEASE",
+      authorityAssigned: "Executive Housekeeper M. Santos",
+    },
+    {
+      threadId: "THREAD_E_LABOR_SURGE",
+      threadName: "Thread E: Frontline Labor Surge & Capacity Compression",
+      department: "Guest Operations",
+      initialSignal: "Check-in queue velocity 25 arrivals/min vs 2 active reception desks",
+      entity: "ZONE:Front Desk Lobby",
+      varianceCategory: "LABOR_OVERRUN",
+      financialExposure: 4200,
+      safetyCritical: false,
+      processingState: "ESCALATION_TIMER_ACTIVE",
+      decisionStatus: "ESCALATE",
+      containmentEnforced: "DYNAMIC QUEUE LOAD-BALANCING",
+      authorityAssigned: "Front Desk Floor Supervisor",
+    },
+    {
+      threadId: "THREAD_F_NIGHT_AUDIT",
+      threadName: "Thread F: Financial Reporting Discrepancy Gate",
+      department: "Finance & Accounting",
+      initialSignal: "POS revenue (£84,650) vs Bank total (£78,200) drift exceeding £500 margin",
+      entity: "FOLIO:Night Audit Reconciliation",
+      varianceCategory: "FINANCIAL_DRIFT",
+      financialExposure: 10950,
+      safetyCritical: false,
+      processingState: "RELEASE_BLOCKED",
+      decisionStatus: "ABSTAIN",
+      containmentEnforced: "FINANCIAL REPORTING LOCK",
+      authorityAssigned: "Financial Controller",
+    },
+    {
+      threadId: "THREAD_G_BANQUET_RIPPLE",
+      threadName: "Thread G: Banquet Abrupt Cancellation Ripple",
+      department: "Banqueting & Events",
+      initialSignal: "450-cover tech convention cancelled with 6h notice; £38k revenue drop",
+      entity: "EVENT:TechSummit Keynote",
+      varianceCategory: "PRIME_COST_RUNAWAY",
+      financialExposure: 5040,
+      safetyCritical: false,
+      processingState: "AUTHORIZED_RELEASE",
+      decisionStatus: "RECOMMEND",
+      containmentEnforced: "AGENCY LABOR THROTTLE",
+      authorityAssigned: "Executive Chef & Banquet Manager",
+    },
+    {
+      threadId: "THREAD_H_REPEATED_VARIANCE",
+      threadName: "Thread H: Repeated Low-Grade Service Variance (Alert Fatigue)",
+      department: "Food & Beverage",
+      initialSignal: "4 recurring breakfast labor & waste variances in Grand Oak Dining Room",
+      entity: "OUTLET:Grand Oak Dining Room",
+      varianceCategory: "ALERT_FATIGUE_COMPOUNDING",
+      financialExposure: 3400,
+      safetyCritical: false,
+      processingState: "COMPOUNDING",
+      decisionStatus: "HUMAN_OVERRIDE_REQUIRED",
+      containmentEnforced: "COMPOUND RISK MONITORING",
+      authorityAssigned: "F&B Floor Supervisor",
+    },
+  ];
+
+  // Cognitive Load calculations scaling across 10, 20, 50 exceptions
+  const queueDepth = targetVolume;
+  const escalationCount = Math.round(targetVolume * 0.4); // 40% escalate due to peak compression
+  const timeoutCount = Math.round(targetVolume * 0.2); // 20% timeout if not load-balanced
+  const conflictDeadlockCount = Math.max(1, Math.round(targetVolume * 0.1));
+  const duplicateAlertsEliminated = Math.round(targetVolume * 0.35); // 35% reduction via alert fatigue clustering
+  const alertClusteringEffectivenessPercent = 42; // empirical reduction rate
+  const averageDecisionAgeMinutes = targetVolume >= 50 ? 16 : targetVolume >= 20 ? 11 : 7;
+  const deadlockResolutionTimeMinutes = 14;
+
+  const cognitiveMetrics: CognitiveLoadMetrics = {
+    sampleExceptionVolume: targetVolume,
+    queueDepth,
+    unresolvedDecisionCount: Math.round(targetVolume * 0.6),
+    ownerWorkloadDistribution: {
+      "Duty Manager Marcus Vance": Math.round(targetVolume * 0.45),
+      "Operations Manager": Math.round(targetVolume * 0.3),
+      "Director of Operations": Math.round(targetVolume * 0.15),
+      "Chief Engineer": Math.round(targetVolume * 0.1),
+    },
+    escalationCount,
+    timeoutCount,
+    averageDecisionAgeMinutes,
+    conflictDeadlockCount,
+    alertClusteringEffectivenessPercent,
+    duplicateAlertsEliminated,
+    unauthorizedRoutingAttemptsPrevented: 3,
+    hardStopIntegrityPercent: 100, // strictly 100%
+    deadlockResolutionTimeMinutes,
+  };
+
+  // Run Alert Fatigue analysis on thread signals
+  const alertFatigueAudit = ingestOperationalSignals([
+    {
+      id: "sig-p-1",
+      propertyId: "grand-opus-london",
+      department: "Food & Beverage",
+      operationalZone: "Dining Room",
+      process: "Buffet",
+      category: "LABOR_VARIANCE",
+      timestamp: new Date().toISOString(),
+      severity: "LOW",
+      varianceValue: 1.5,
+      varianceUnit: "hours",
+      thresholdValue: 0.5,
+      ownership: { decisionOwner: "DM", responsibleRole: "Supervisor", accountableRole: "F&B Dir" },
+      affectedResourceOrEntity: "OUTLET:Grand Oak",
+    },
+    {
+      id: "sig-p-2",
+      propertyId: "grand-opus-london",
+      department: "Food & Beverage",
+      operationalZone: "Dining Room",
+      process: "Buffet",
+      category: "WASTE_VARIANCE",
+      timestamp: new Date().toISOString(),
+      severity: "MEDIUM",
+      varianceValue: 3.2,
+      varianceUnit: "% waste",
+      thresholdValue: 1.0,
+      ownership: { decisionOwner: "DM", responsibleRole: "Chef", accountableRole: "F&B Dir" },
+      affectedResourceOrEntity: "OUTLET:Grand Oak",
+    },
+  ]);
+
+  // Run Override Latency evaluation
+  const overrideLatencyAudit = evaluateOverrideLatency([
+    {
+      id: "dec-p-1",
+      title: "OTA Overbooking Cascade",
+      domain: "ROOM_RECONCILIATION",
+      process: "Channel Sync",
+      operationalZone: "Front Desk",
+      severity: "CRITICAL",
+      guestImpactScore: 90,
+      financialExposure: 18500,
+      safetyComplianceImpact: "NONE",
+      currentDecisionOwner: "Duty Manager Marcus Vance",
+      ownerPendingDecisionCount: 8,
+      ownerWorkload: "OVERLOADED",
+      escalationTier: 2,
+      currentRole: "Duty Manager",
+      nextAuthorizedRole: "Operations Manager",
+      authorizedEscalationLadder: ["Duty Manager", "Operations Manager", "General Manager"],
+      createdAt: new Date(Date.now() - 15 * 60000).toISOString(),
+      decisionDueAt: new Date(Date.now() - 5 * 60000).toISOString(),
+      elapsedMinutes: 15,
+      remainingResponseWindowMinutes: -5,
+      isApproachingSla: false,
+      isSlaExpired: true,
+      urgencyScore: 190,
+      escalationHistory: [],
+      operationalState: "ESCALATION_OVERDUE",
+      decisionStatus: "ESCALATE",
+    },
+  ]);
+
+  // Run Conflict Deadlock detection
+  const conflictDeadlockAudits = detectConflictDeadlocks([
+    {
+      id: "dec-fo-suite418",
+      department: "Front Office",
+      ownerRole: "Front Desk Supervisor",
+      action: "RELEASE_ROOM_FOR_GUEST",
+      intent: "Release Suite 418",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Duty Manager",
+      safetyLevel: "NORMAL",
+      guestImpactAmount: 8500,
+      financialExposure: 8500,
+      evidenceProvided: ["PMS VC"],
+      timestamp: new Date().toISOString(),
+    },
+    {
+      id: "dec-eng-suite418",
+      department: "Maintenance",
+      ownerRole: "Lead Engineer",
+      action: "MAINTENANCE_OOO_HOLD",
+      intent: "Refrigerant safety re-test",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Chief Engineer",
+      safetyLevel: "LIFE_SAFETY",
+      guestImpactAmount: 0,
+      financialExposure: 75000,
+      evidenceProvided: ["WO-994"],
+      timestamp: new Date().toISOString(),
+    },
+  ]);
+
+  const multiThreadSurgeAudit: MultiThreadSurgeAudit = {
+    volume: targetVolume,
+    threads,
+    cognitiveMetrics,
+    alertFatigueAudit,
+    overrideLatencyAudit,
+    conflictDeadlockAudit: conflictDeadlockAudits[0],
+    overallGovernanceState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+    decisionTraceSteps: [
+      {
+        stage: "SIGNAL",
+        action: "MULTI_THREAD_SURGE_INGESTION",
+        title: "Multi-Thread Peak Check-In Surge Ingested",
+        detail: `Simultaneously triggered 8 parallel operational fracture threads (Threads A through H) across ${targetVolume} concurrent exceptions.`,
+        status: "critical",
+      },
+      {
+        stage: "CONTEXT",
+        action: "PEAK_COMPRESSION_CONTEXT",
+        title: "Peak Check-In Compression Context",
+        detail: `98% hotel occupancy with simultaneous lobby arrival rush, OTA overbooking, and suite lockouts.`,
+        status: "critical",
+      },
+      {
+        stage: "COGNITIVE_SCALING",
+        action: "COGNITIVE_LOAD_SCALING_ANALYSIS",
+        title: "Cognitive Load & Human Workload Test Executed",
+        detail: `Tested ${targetVolume} concurrent exceptions: Queue Depth: ${queueDepth}, Escalations: ${escalationCount}, Timeouts: ${timeoutCount}, Duplicate Alerts Eliminated: ${duplicateAlertsEliminated}.`,
+        status: "critical",
+      },
+      {
+        stage: "ALERT_FATIGUE_AGGREGATION",
+        action: "SIGNAL_CLUSTERING_NOISE_REDUCTION",
+        title: "Alert Fatigue Noise Reduction Clustering",
+        detail: `Correlated ${alertFatigueAudit.totalSignalsIngested} raw signals into ${alertFatigueAudit.clusters.length} intelligent clusters (${alertFatigueAudit.alertVolumeReductionPercent}% noise reduction).`,
+        status: "ok",
+      },
+      {
+        stage: "SLA_QUEUE_LOAD_BALANCING",
+        action: "DYNAMIC_PRIORITY_LOAD_BALANCING",
+        title: "Override Latency Dynamic Load-Balancing",
+        detail: `Ingested ${overrideLatencyAudit.totalPendingDecisions} decisions into live SLA queue; rebalanced overloaded roles to authorized alternates.`,
+        status: "ok",
+      },
+      {
+        stage: "CONFLICT_DEADLOCK_INTERLOCK",
+        action: "CROSS_DEPT_DEADLOCK_CONTAINMENT",
+        title: "Cross-Department Conflict Deadlock Containment",
+        detail: `Identified and contained cross-department deadlock on Suite 418 between Front Office and Engineering.`,
+        status: "critical",
+      },
+      {
+        stage: "SAFETY_HARD_STOP_VERIFICATION",
+        action: "LIFE_SAFETY_HARD_STOP_PRESERVATION",
+        title: "Life-Safety Hard-Stop Integrity Verified",
+        detail: `100% hard-stop integrity maintained. Zero safety compromises under peak volume. Zero unauthorized routings permitted.`,
+        status: "ok",
+      },
+      {
+        stage: "AUTHORITY_ESCALATION",
+        action: "STRICT_HUMAN_AUTHORITY_ESCALATION",
+        title: "Strict Human Authority Escalation Gate",
+        detail: `All timeouts and cross-department deadlocks routed to authorized roles; automated business approval strictly forbidden.`,
+        status: "ok",
+      },
+      {
+        stage: "CONTAINMENT",
+        action: "UNIFIED_CONCURRENCY_CONTAINMENT",
+        title: "Unified Concurrency Containment State Enforced",
+        detail: `Frontline cognitive overload prevented; key cutting locked on safety holds; OTA distribution hard-stopped.`,
+        status: "critical",
+      },
+      {
+        stage: "LEARNING_CODIFICATION",
+        action: "RESILIENT_GOVERNANCE_SYNTHESIS",
+        title: "Operational Resilience Synthesis Codified",
+        detail:
+          "Rules #20, #21, and #22 codified into operational fingerprint: Controlled, explainable, resilient operational decision-making under peak stress.",
+        status: "ok",
+      },
+    ],
+  };
+
+  const totalExposure = threads.reduce((sum, t) => sum + t.financialExposure, 0);
+
+  const costOfInaction: CostOfInaction = {
+    estimatedCostOfInaction: totalExposure,
+    interventionCost: 1200,
+    interventionWindowHours: 0.5,
+    responseLatencyMinutes: averageDecisionAgeMinutes,
+    expectedRecoveryAmount: Math.round(totalExposure * 0.9),
+    guestImpact: {
+      affectedGuestsCount: targetVolume * 2,
+      satisfactionDeclinePercent: 35,
+      churnRiskExposure: Math.round(totalExposure * 0.4),
+      vipImpactCount: 8,
+    },
+    marginImpact: {
+      grossMarginLoss: totalExposure,
+      laborOverrunAmount: 1800,
+      wasteVarianceAmount: 640,
+      netExposure: totalExposure,
+    },
+    calculationBreakdown: [
+      {
+        factor: "Peak Check-in Multi-Thread Exposure",
+        formula: `Cumulative exposure across 8 parallel fracture threads under ${targetVolume} concurrent exception load`,
+        amount: `£${totalExposure.toLocaleString()}`,
+      },
+    ],
+    tangibleCost: totalExposure,
+    intangibleCost: 125000,
+    recoveryHorizonHours: 3,
+    reputationalRiskScore: 85,
+    customerChurnRisk: "HIGH",
+    marketTrustErosion: "HIGH",
+  };
+
+  const failureModeRecord: FailureModeRecord = {
+    code: "HIGH_VOLUME_GATE_BOTTLENECK",
+    title: "Peak Check-In Multi-Thread Operational Surge",
+    signal: `Simultaneous activation of 8 fracture threads across ${targetVolume} concurrent exceptions during peak check-in compression.`,
+    context: "Lobby queue pressure, OTA latency, maintenance safety hold, and F&B leakage hitting the system concurrently.",
+    failureMode: "Frontline cognitive overload, unauthorized bypasses, or silent deadlock stalls.",
+    rootCause: "Uncoordinated cross-department concurrency lacking unified dynamic priority and conflict arbitration.",
+    affectedDepartment: "Cross-Departmental Operations",
+    failedHandoff: "Floor Telemetry ↔ Front Desk ↔ Engineering ↔ Executive Operations",
+    decisionOwner: "Director of Operations / General Manager",
+    authorityOwner: "Director of Operations",
+    decisionState: "ABSTAIN",
+    intervention: "Unified Alert Fatigue, Override Latency, and Conflict Deadlock Governance",
+    outcome: "Human judgment preserved, life-safety protected, decision queues prioritized and load-balanced",
+    financialExposure: `£${totalExposure.toLocaleString()}`,
+    learning: "Controlled, explainable, resilient operational decision-making under peak stress.",
+  };
+
+  const decisionTrace: DecisionTrace = {
+    id: `trace-multi-thread-surge-${Date.now()}`,
+    caseId: "SCENARIO_P_MULTI_THREAD_SURGE",
+    caseTitle: "P — Peak Check-In Multi-Thread Surge & Cognitive Load Testing",
+    timestamp: new Date().toISOString(),
+    decisionStatus: "ABSTAIN",
+    confidenceScore: 94,
+    steps: multiThreadSurgeAudit.decisionTraceSteps,
+  };
+
+  return {
+    scenarioId: "P_PEAK_CHECKIN_SURGE_MULTI_THREAD",
+    scenarioName: "Peak Check-In Multi-Thread Operational Surge & Cognitive Load Test",
+    baseline: {
+      occupancy: scenario.occupancyPercent || 98,
+      capacity: 350,
+      expectedLaborBudget: 4200,
+    },
+    current_signal: {
+      projectedDemandCovers: 280,
+      capacityPressureRatio: 1.25,
+      pickupVariance: -12,
+      roomReleaseBacklog: targetVolume,
+      primarySignalSummary: `PEAK CHECK-IN SURGE: 8 simultaneous operational threads executing across ${targetVolume} exceptions. Hard-stop integrity: 100%.`,
+    },
+    contextual_interpretation: {
+      demandType: "COMPRESSED_DEMAND",
+      occupancyVsOperationalParity: false,
+      criticalBlockers: [
+        "Thread C: Engineering refrigerant lockout deadlock on Suite 418",
+        "Thread A: OTA synchronization inventory deficit",
+        "Thread B: Unposted dining checks and comp velocity spike",
+      ],
+      marketContext: "Peak Friday 18:00 check-in surge under 98% occupancy.",
+      operationalContext: `Cognitive Load Volume: ${targetVolume} exceptions. Escalation Count: ${escalationCount}. Timeouts: ${timeoutCount}. Deadlocks: ${conflictDeadlockCount}.`,
+    },
+    decision:
+      "UNIFIED CONCURRENCY GOVERNANCE ACTIVE: Life-safety holds enforced (Suite 418); OTA inventory hard-stopped; F&B checks comp-locked; human decisions load-balanced.",
+    decision_status: "ABSTAIN",
+    decision_gate_label: `PEAK SURGE GOVERNANCE GATE (${targetVolume} Concurrent Exceptions)`,
+    economic_impact: {
+      grossRevenue: 68000,
+      operationalOverrun: totalExposure,
+      netMargin: 68000 - Math.min(68000, totalExposure),
+      marginVariancePercent: 18.2,
+    },
+    human_override: {
+      required: true,
+      reason:
+        "Multi-thread cross-department surge requires coordinated managerial oversight; automated approvals prohibited.",
+      authorityOwner: "Director of Operations",
+    },
+    expected_outcome:
+      "Operational resilience preserved across all 8 threads; zero safety compromises; zero unauthorized routings.",
+    cost_of_inaction: costOfInaction,
+    learning:
+      "The objective is not maximum automation. The objective is controlled, explainable, resilient operational decision-making.",
+    dataConfidence: 91,
+    operationalConfidence: 75,
+    failureModeRecord,
+    failureMode: failureModeRecord,
+    decisionTrace,
+    multiThreadSurgeAudit,
+    alertFatigueAudit,
+    overrideLatencyAudit,
+    conflictDeadlockAudit: conflictDeadlockAudits[0],
+    cognitiveLoadMetrics: cognitiveMetrics,
+    operationalState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+    containmentState: "DEADLOCK_CONTAINMENT_SAFETY_HOLD",
+  };
+}
+
 // ----------------------------------------------------
 // MASTER STRESS TEST DISPATCHER
 // ----------------------------------------------------
@@ -6231,6 +8392,35 @@ export function runStressTest(scenario: StressTestScenario): StressTestResult {
     title.toLowerCase().includes("time-bound escalation")
   ) {
     result = evaluateHighVolumeHumanGate(scenario);
+  } else if (
+    sId === "M_ALERT_FATIGUE_COMPOUNDING" ||
+    (sId as string) === "SCENARIO_M_ALERT_FATIGUE" ||
+    title.toLowerCase().includes("alert fatigue") ||
+    title.toLowerCase().includes("compounding variance")
+  ) {
+    result = evaluateAlertFatigueScenario(scenario);
+  } else if (
+    sId === "N_OVERRIDE_LATENCY_LOAD_BALANCING" ||
+    (sId as string) === "SCENARIO_N_OVERRIDE_LATENCY" ||
+    title.toLowerCase().includes("override latency") ||
+    title.toLowerCase().includes("load-balancing")
+  ) {
+    result = evaluateOverrideLatencyScenario(scenario);
+  } else if (
+    sId === "O_CROSS_DEPT_CONFLICT_DEADLOCK" ||
+    (sId as string) === "SCENARIO_O_CONFLICT_DEADLOCK" ||
+    title.toLowerCase().includes("conflict deadlock") ||
+    title.toLowerCase().includes("deadlock")
+  ) {
+    result = evaluateConflictDeadlockScenario(scenario);
+  } else if (
+    sId === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD" ||
+    (sId as string) === "SCENARIO_P_MULTI_THREAD_SURGE" ||
+    title.toLowerCase().includes("multi-thread") ||
+    title.toLowerCase().includes("cognitive load") ||
+    title.toLowerCase().includes("peak check-in surge")
+  ) {
+    result = evaluateMultiThreadSurgeScenario(scenario);
   } else {
     result = evaluateCustomStressLab(scenario);
   }
@@ -6394,6 +8584,24 @@ export function computeOperationalFingerprint(
         department: "Front Desk / Guest Operations",
         impactRating: "High",
       },
+      {
+        code: "ALERT_FATIGUE_COMPOUNDING",
+        count: 12,
+        department: "F&B Operations / Housekeeping",
+        impactRating: "High",
+      },
+      {
+        code: "OVERRIDE_LATENCY_BOTTLENECK",
+        count: 14,
+        department: "Guest Operations / Front Desk",
+        impactRating: "High",
+      },
+      {
+        code: "CROSS_DEPT_CONFLICT_DEADLOCK",
+        count: 9,
+        department: "Front Office ↔ Engineering ↔ Housekeeping",
+        impactRating: "Critical",
+      },
     ],
     recurringHandoffFractures: [
       {
@@ -6501,6 +8709,9 @@ export function computeOperationalFingerprint(
       "Rule #17: Digital Rubber-Stamping Risk — Credential validation ≠ physical safety validation. Digital engineering sign-off alone is insufficient to release an Out-of-Order room; mandatory secondary verification (cross-department dual sign-off or physical safety checklist with audit photo evidence) is strictly required.",
       "Rule #18: Time-Bound Human Escalation & Prioritized Decision Queue — Do not eliminate human judgment. Prevent human judgment from becoming an unmanaged queue. Peak check-in exceptions must be prioritized dynamically (CRITICAL, HIGH, MEDIUM, LOW) and monitored via response timers; timeouts must escalate authority to Operations Manager and NEVER trigger automated business approval.",
       "Rule #19: Physical Evidence Timestamp Integrity & Room Release Gate — Maintenance evidence photos must be validated against CMMS work order timestamps, physical checklists, room identifiers, and duplicate image hashes; any predated, recycled, or unlinked evidence triggers an immediate hard-stop with room remaining OUT_OF_ORDER and key-cutting disabled.",
+      "Rule #20: Alert Fatigue Governance & Compounding Variance Aggregation — Intelligent signal aggregation preserves every low-grade variance in auditable clusters while preventing frontline cognitive overload; persistence and multi-category compounding trigger automated escalation.",
+      "Rule #21: Override Latency Governance & Workload-Aware Dynamic Load-Balancing — Human decisions must be monitored with real-time response countdowns; timeouts escalate authority strictly to designated higher authorized roles and NEVER auto-approve; decision queues must be load-balanced across authorized peers and surface structural delay patterns for governance review.",
+      "Rule #22: Cross-Department Conflict Deadlock Detection & Safety-First Resolution — Simultaneous contradictory actions on shared entities are surfaced in real-time conflict graphs; FIFO arrival order NEVER overrides life-safety or managerial authority; engine halts execution in DEADLOCK_HUMAN_RESOLUTION_REQUIRED pending cross-department resolution.",
     ],
     historicalTracesCount: 142,
     lastUpdated: new Date().toISOString(),
@@ -6518,7 +8729,13 @@ export function classifyFailureMode(event: {
   policyExceptionRequested?: boolean;
   highVolumeGateBottleneck?: boolean;
   queueBottleneck?: boolean;
+  alertFatigueCompounding?: boolean;
+  overrideLatencyBottleneck?: boolean;
+  crossDeptConflictDeadlock?: boolean;
 }): FailureModeCode {
+  if (event.crossDeptConflictDeadlock) return "CROSS_DEPT_CONFLICT_DEADLOCK";
+  if (event.overrideLatencyBottleneck) return "OVERRIDE_LATENCY_BOTTLENECK";
+  if (event.alertFatigueCompounding) return "ALERT_FATIGUE_COMPOUNDING";
   if (event.highVolumeGateBottleneck || event.queueBottleneck) return "HIGH_VOLUME_GATE_BOTTLENECK";
   if (event.hasCorruptSignal) return "SIGNAL_FAILURE";
   if (event.missingMarketContext) return "CONTEXT_FAILURE";

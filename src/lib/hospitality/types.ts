@@ -34,7 +34,10 @@ export type FailureModeCode =
   | "MID_SHIFT_REVENUE_LEAKAGE"
   | "MULTI_CHANNEL_OVERRIDE_CONFLICT"
   | "DIGITAL_RUBBER_STAMPING_RISK"
-  | "HIGH_VOLUME_GATE_BOTTLENECK";
+  | "HIGH_VOLUME_GATE_BOTTLENECK"
+  | "ALERT_FATIGUE_COMPOUNDING"
+  | "OVERRIDE_LATENCY_BOTTLENECK"
+  | "CROSS_DEPT_CONFLICT_DEADLOCK";
 
 export type OperationalGovernanceState =
   | "RECOMMEND"
@@ -46,7 +49,13 @@ export type OperationalGovernanceState =
   | "ESCALATION_OVERDUE"
   | "RELEASE_BLOCKED"
   | "EVIDENCE_INVALID"
-  | "AUTHORIZED_RELEASE";
+  | "AUTHORIZED_RELEASE"
+  | "MONITOR"
+  | "CLUSTERED"
+  | "PERSISTENT"
+  | "COMPOUNDING"
+  | "CONFLICT_DETECTED"
+  | "DEADLOCK_HUMAN_RESOLUTION_REQUIRED";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -308,6 +317,10 @@ export type StressScenarioId =
   | "J_MULTI_CHANNEL_CONFLICT"
   | "K_DIGITAL_RUBBER_STAMPING"
   | "L_HIGH_VOLUME_HUMAN_GATE"
+  | "M_ALERT_FATIGUE_COMPOUNDING"
+  | "N_OVERRIDE_LATENCY_LOAD_BALANCING"
+  | "O_CROSS_DEPT_CONFLICT_DEADLOCK"
+  | "P_PEAK_CHECKIN_SURGE_MULTI_THREAD"
   | "CUSTOM";
 
 export type VipExceptionType =
@@ -879,6 +892,284 @@ export interface HighVolumeHumanGateAudit {
   accountableRole?: string;
 }
 
+// ==========================================
+// CAPABILITY A: ALERT FATIGUE GOVERNANCE TYPES
+// ==========================================
+export type AlertClusterState =
+  | "MONITOR"
+  | "CLUSTERED"
+  | "PERSISTENT"
+  | "COMPOUNDING"
+  | "ESCALATE"
+  | "CRITICAL";
+
+export interface OperationalSignal {
+  id: string;
+  propertyId: string;
+  department: DepartmentName | string;
+  operationalZone: string;
+  process: string;
+  category: string; // e.g. "LABOR_VARIANCE", "WASTE_VARIANCE", "SERVICE_DELAY", "EQUIPMENT_DRIFT", "GUEST_COMPLAINT"
+  timestamp: string; // ISO timestamp
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  varianceValue: number;
+  varianceUnit: string;
+  thresholdValue: number;
+  ownership: {
+    decisionOwner: string;
+    responsibleRole: string;
+    accountableRole: string;
+  };
+  affectedResourceOrEntity: string;
+  context?: Record<string, any>;
+  isSuppressed?: boolean;
+}
+
+export interface AlertFatigueConfig {
+  organizationId: string;
+  propertyId: string;
+  department?: string;
+  persistenceWindowMinutes: number; // e.g. 60
+  recurrenceCountThreshold: number; // e.g. 3
+  severityAccumulationThreshold: number; // e.g. 100
+  compoundingFactor: number; // e.g. 1.5
+  escalationThreshold: number; // e.g. 75
+  resetWindowMinutes: number; // e.g. 120
+  decayRatePerHour: number; // e.g. 0.25
+}
+
+export interface AlertClusterAuditItem {
+  timestamp: string;
+  action: "SIGNAL_INGESTED" | "CLUSTERED" | "PERSISTENCE_DETECTED" | "COMPOUNDING_CALCULATED" | "ESCALATED" | "DECAYED" | "RESOLVED" | "AUDIT_REVIEWED";
+  signalId?: string;
+  previousState: AlertClusterState;
+  newState: AlertClusterState;
+  reason: string;
+  accumulatedSeverity: number;
+  compoundedRiskScore: number;
+}
+
+export interface AlertCluster {
+  clusterId: string;
+  propertyId: string;
+  department: string;
+  operationalZone: string;
+  process: string;
+  affectedResourceOrEntity: string;
+  state: AlertClusterState;
+  signals: OperationalSignal[];
+  firstSignalTimestamp: string;
+  lastSignalTimestamp: string;
+  signalCount: number;
+  accumulatedSeverityScore: number;
+  compoundedRiskScore: number;
+  persistenceIntervals: number;
+  contributingVarianceCategories: string[];
+  isCompounding: boolean;
+  compoundingDescription?: string;
+  recommendedAction: string;
+  governanceDecision: DecisionStatus;
+  decisionTraceSteps: DecisionTraceStep[];
+  auditHistory: AlertClusterAuditItem[];
+  isResolved: boolean;
+  resolutionReason?: string;
+}
+
+export interface AlertFatigueAudit {
+  totalSignalsIngested: number;
+  activeClustersCount: number;
+  clusteredSignalsCount: number;
+  isolatedSignalsMonitoredCount: number;
+  compoundingRiskClustersCount: number;
+  escalatedClustersCount: number;
+  alertVolumeReductionPercent: number; // % reduction in raw alert noise through intelligent clustering
+  clusters: AlertCluster[];
+  configUsed: AlertFatigueConfig;
+  operationalState: OperationalGovernanceState;
+  traceSteps: DecisionTraceStep[];
+  motto: string;
+  ruleCodified: string;
+}
+
+// ==========================================
+// CAPABILITY B: OVERRIDE LATENCY GOVERNANCE TYPES
+// ==========================================
+export type OwnerWorkloadLevel = "NORMAL" | "MODERATE" | "HEAVY" | "OVERLOADED";
+
+export interface PendingDecisionTracking {
+  id: string;
+  title: string;
+  domain: string;
+  process: string;
+  operationalZone: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  guestImpactScore: number; // 0-100
+  financialExposure: number; // £
+  safetyComplianceImpact: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "LIFE_SAFETY";
+  currentDecisionOwner: string;
+  ownerPendingDecisionCount: number;
+  ownerWorkload: OwnerWorkloadLevel;
+  escalationTier: number; // 1 = Supervisor, 2 = Duty Manager, 3 = Ops Manager, 4 = GM
+  currentRole: string;
+  nextAuthorizedRole: string;
+  authorizedEscalationLadder: string[];
+  createdAt: string; // ISO
+  decisionDueAt: string; // ISO
+  elapsedMinutes: number;
+  remainingResponseWindowMinutes: number;
+  isApproachingSla: boolean; // <25% remaining
+  isSlaExpired: boolean;
+  urgencyScore: number; // Dynamic priority score
+  priorityRank?: number;
+  escalationHistory: Array<{
+    fromRole: string;
+    toRole: string;
+    escalatedAt: string;
+    reason: string;
+    elapsedMinutes: number;
+  }>;
+  operationalState: OperationalGovernanceState;
+  decisionStatus: DecisionStatus;
+  reassignedDueToWorkload?: boolean;
+}
+
+export interface OverrideLatencyConfig {
+  slaWarningThresholdPercent: number; // e.g. 25% window remaining
+  ownerMaxConcurrentDecisions: number; // e.g. 5
+  urgencyRiskWeight: number;
+  urgencySlaWeight: number;
+}
+
+export interface StructuralFrictionSignal {
+  process: string;
+  operationalZone: string;
+  recurringDelayCount: number;
+  averageLatencyMinutes: number;
+  slaBreachRatePercent: number;
+  recommendedGovernanceReview: string;
+  detectedAt: string;
+}
+
+export interface OverrideLatencyAudit {
+  totalPendingDecisions: number;
+  approachingSlaCount: number;
+  slaExpiredCount: number;
+  overloadedOwnersCount: number;
+  authorizedReallocationsCount: number;
+  unauthorizedReallocationsPrevented: number; // always 0 allowed
+  queue: PendingDecisionTracking[];
+  ownerWorkloads: Record<string, { pendingCount: number; workloadLevel: OwnerWorkloadLevel; maxCapacity: number }>;
+  structuralFrictionSignals: StructuralFrictionSignal[];
+  operationalState: OperationalGovernanceState;
+  decisionTraceSteps: DecisionTraceStep[];
+  motto: string;
+  ruleCodified: string;
+}
+
+// ==========================================
+// CAPABILITY C: CONFLICT DEADLOCK DETECTION TYPES
+// ==========================================
+export interface ActiveOperationalDecision {
+  id: string;
+  department: DepartmentName | string;
+  ownerRole: string;
+  action: string;
+  intent: string;
+  affectedEntity: string; // e.g. "ROOM:418", "LABOR:BANQUET_STAFF", "TABLE:MAIN_DINING", "INVENTORY:OTA_KING_POOL"
+  requiredAuthority: string;
+  safetyLevel: "NORMAL" | "RESTRICTED" | "LIFE_SAFETY";
+  guestImpactAmount: number;
+  financialExposure: number;
+  evidenceProvided: string[];
+  timestamp: string;
+}
+
+export interface ConflictDeadlockNode {
+  decisionA: ActiveOperationalDecision;
+  decisionB: ActiveOperationalDecision;
+  conflictingActions: [string, string];
+  incompatibleReason: string;
+  blockingCondition: string;
+  isSafetyHardStopInvolved: boolean;
+  safetyDepartment?: string;
+  splitAuthorityRoles: string[];
+  missingEvidence: string[];
+  conflictSeverity: "HIGH" | "CRITICAL" | "LIFE_SAFETY_DEADLOCK";
+}
+
+export interface ConflictDeadlockAudit {
+  conflictId: string;
+  entity: string;
+  involvedDepartments: (DepartmentName | string)[];
+  involvedOwners: string[];
+  conflictingActions: string[];
+  blockingCondition: string;
+  nodes: ConflictDeadlockNode[];
+  isDeadlocked: boolean;
+  governanceState: OperationalGovernanceState;
+  resolutionAuthorityRole: string; // lowest appropriate authorized role
+  responseWindowMinutes: number;
+  escalationRole: string;
+  deadlockElapsedMinutes: number;
+  safetyHardStopEnforced: boolean;
+  noFifoRuleEnforced: boolean;
+  financialExposure: number;
+  safetyRiskDescription?: string;
+  resolutionStatus: "DEADLOCK_ACTIVE" | "ESCALATED_TO_HIGHER_AUTHORITY" | "RESOLVED_BY_AUTHORITY";
+  resolutionAction?: string;
+  resolutionRecordedBy?: string;
+  resolutionTimestamp?: string;
+  structuralCoordinationLearning?: string;
+  decisionTraceSteps: DecisionTraceStep[];
+  motto: string;
+  ruleCodified: string;
+}
+
+// ==========================================
+// MULTI-THREAD SURGE & COGNITIVE LOAD TYPES
+// ==========================================
+export interface MultiThreadSurgeThread {
+  threadId: "THREAD_A_OTA_OVERBOOKING" | "THREAD_B_FB_LEAKAGE" | "THREAD_C_ENG_SAFETY_OOO" | "THREAD_D_HK_TURNAROUND" | "THREAD_E_LABOR_SURGE" | "THREAD_F_NIGHT_AUDIT" | "THREAD_G_BANQUET_RIPPLE" | "THREAD_H_REPEATED_VARIANCE" | string;
+  threadName: string;
+  department: string;
+  initialSignal: string;
+  entity: string;
+  varianceCategory: string;
+  financialExposure: number;
+  safetyCritical: boolean;
+  processingState: OperationalGovernanceState;
+  decisionStatus: DecisionStatus;
+  containmentEnforced: string;
+  authorityAssigned: string;
+}
+
+export interface CognitiveLoadMetrics {
+  sampleExceptionVolume: 10 | 20 | 50 | number;
+  queueDepth: number;
+  unresolvedDecisionCount: number;
+  ownerWorkloadDistribution: Record<string, number>;
+  escalationCount: number;
+  timeoutCount: number;
+  averageDecisionAgeMinutes: number;
+  conflictDeadlockCount: number;
+  alertClusteringEffectivenessPercent: number; // % reduction
+  duplicateAlertsEliminated: number;
+  unauthorizedRoutingAttemptsPrevented: number;
+  hardStopIntegrityPercent: number; // strictly 100%
+  deadlockResolutionTimeMinutes: number;
+}
+
+export interface MultiThreadSurgeAudit {
+  volume: number;
+  threads: MultiThreadSurgeThread[];
+  cognitiveMetrics: CognitiveLoadMetrics;
+  alertFatigueAudit: AlertFatigueAudit;
+  overrideLatencyAudit: OverrideLatencyAudit;
+  conflictDeadlockAudit: ConflictDeadlockAudit;
+  overallGovernanceState: OperationalGovernanceState;
+  decisionTraceSteps: DecisionTraceStep[];
+}
+
 export interface GovernanceFlowRecord {
   signal: string;
   context: string;
@@ -1079,6 +1370,30 @@ export interface StressTestScenario {
   escalationLevel?: number;
   customQueueItems?: DecisionQueueItem[];
   simulatedExceptions?: DecisionQueueItem[];
+  // Case M (Alert Fatigue & Compounding Variance) fields
+  simulatedSignals?: OperationalSignal[];
+  alertFatigueConfig?: Partial<AlertFatigueConfig>;
+  rawSignalCount?: number;
+  compoundingVarianceActive?: boolean;
+  decayTestingElapsedHours?: number;
+  // Case N (Override Latency & Dynamic Load-Balancing) fields
+  pendingDecisionsToTrack?: PendingDecisionTracking[];
+  overrideLatencyConfig?: Partial<OverrideLatencyConfig>;
+  dutyManagerWorkloadSimulated?: OwnerWorkloadLevel;
+  dutyManagerPendingCount?: number;
+  alternativeAuthorizedRoleAvailable?: boolean;
+  simulateUnauthorizedRoleRouting?: boolean;
+  // Case O (Cross-Department Conflict Deadlock) fields
+  activeOperationalDecisions?: ActiveOperationalDecision[];
+  forceDeadlock?: boolean;
+  engineeringSafetyHoldActive?: boolean;
+  frontOfficeVipArrivalActive?: boolean;
+  resolvingAuthorityRole?: string;
+  simulateFifoPreemptAttempt?: boolean;
+  // Case P (Peak Check-in Surge Multi-Thread) fields
+  multiThreadSurgeActive?: boolean;
+  cognitiveLoadTargetVolume?: 10 | 20 | 50 | number;
+  threadsToSimulate?: ("THREAD_A" | "THREAD_B" | "THREAD_C" | "THREAD_D" | "THREAD_E" | "THREAD_F" | "THREAD_G" | "THREAD_H" | string)[];
 }
 
 export interface StressTestResult {
@@ -1185,6 +1500,11 @@ export interface StressTestResult {
   highVolumeGateAudit?: HighVolumeHumanGateAudit;
   highVolumeAudit?: HighVolumeHumanGateAudit;
   highVolumeHumanGateAudit?: HighVolumeHumanGateAudit;
+  alertFatigueAudit?: AlertFatigueAudit;
+  overrideLatencyAudit?: OverrideLatencyAudit;
+  conflictDeadlockAudit?: ConflictDeadlockAudit;
+  multiThreadSurgeAudit?: MultiThreadSurgeAudit;
+  cognitiveLoadMetrics?: CognitiveLoadMetrics;
   operationalState?: OperationalGovernanceState;
   containmentState?:
     | "DISTRIBUTION HARD STOP"
@@ -1196,6 +1516,9 @@ export interface StressTestResult {
     | "PHYSICAL SAFETY GATE HARD STOP"
     | "MID-SHIFT COMP LOCK / ACTIVE ESCALATION"
     | "HIGH-VOLUME QUEUE BOTTLENECK / TIMEOUT ESCALATION"
+    | "ALERT_FATIGUE_COMPOUNDING_CONTAINMENT"
+    | "OVERRIDE_LATENCY_DYNAMIC_REASSIGNMENT"
+    | "DEADLOCK_CONTAINMENT_SAFETY_HOLD"
     | "NORMAL"
     | string;
   gateResult?: HumanJudgmentGateResult;
@@ -1495,6 +1818,12 @@ export interface LiveDecisionInput {
   groupBlockReleasedCount?: number;
   dutyManagerEvaluationRecorded?: boolean;
   guestLifetimeValueTier?: "VIP_TIER_1_ULTRA_HIGH" | "VIP_TIER_2_HIGH" | "CORPORATE_KEY_PREFERRED" | "TRANSIENT_STANDARD";
+  // Alert Fatigue, Override Latency & Conflict Deadlock Governance Fields
+  activeSignals?: OperationalSignal[];
+  alertFatigueConfig?: Partial<AlertFatigueConfig>;
+  pendingDecisionsToTrack?: PendingDecisionTracking[];
+  overrideLatencyConfig?: Partial<OverrideLatencyConfig>;
+  activeOperationalDecisions?: ActiveOperationalDecision[];
   // Metadata
   isDemo?: boolean;
 }
@@ -1521,6 +1850,9 @@ export interface LiveDecisionOutput {
   raciAssessment?: RaciRoleAssignment;
   relationshipCapitalAssets?: RelationshipCapitalAsset[];
   recommendedInstitutionalProtocols?: InstitutionalThresholdProtocol[];
+  alertFatigueAudit?: AlertFatigueAudit;
+  overrideLatencyAudit?: OverrideLatencyAudit;
+  conflictDeadlockAudit?: ConflictDeadlockAudit;
   recommendedAction: string;
   expectedOutcome: string;
   learnedRuleGenerated: string;

@@ -16,6 +16,10 @@ import {
   getHospitalityHandoffFractures,
   getRelationshipCapitalAnalysis,
   getDepartmentalSiloReports,
+  getHospitalityAlertClusters,
+  getHospitalityOverrideLatencyQueue,
+  getHospitalityConflictDeadlocks,
+  resolveHospitalityConflictDeadlock,
 } from "@/lib/api";
 import type {
   HospitalityCase,
@@ -30,6 +34,9 @@ import type {
   RaciRoleAssignment,
   RelationshipCapitalAsset,
   InstitutionalThresholdProtocol,
+  AlertCluster,
+  PendingDecisionTracking,
+  ConflictDeadlockNode,
 } from "@/lib/hospitality/types";
 import {
   Building2,
@@ -59,6 +66,13 @@ import {
   Shield,
   Workflow,
   FileCheck,
+  Bell,
+  Scale,
+  Timer,
+  CheckSquare,
+  AlertOctagon,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -84,6 +98,7 @@ export function HospitalityPage() {
   const [activeTab, setActiveTab] = useState<
     | "cases"
     | "live_workbench"
+    | "governance"
     | "handoffs"
     | "relationship_capital"
     | "intake"
@@ -130,6 +145,49 @@ export function HospitalityPage() {
   const { data: departmentalSilosData = [] } = useQuery({
     queryKey: ["departmentalSilos"],
     queryFn: () => getDepartmentalSiloReports(),
+  });
+
+  // Alert Fatigue Clusters Query
+  const { data: alertClusters = [] as AlertCluster[], refetch: refetchAlerts } = useQuery({
+    queryKey: ["hospitalityAlertClusters"],
+    queryFn: () => getHospitalityAlertClusters(),
+  });
+
+  // Override Latency Queue Query
+  const { data: overrideQueue = [] as PendingDecisionTracking[], refetch: refetchOverrideQueue } = useQuery({
+    queryKey: ["hospitalityOverrideLatencyQueue"],
+    queryFn: () => getHospitalityOverrideLatencyQueue(),
+  });
+
+  // Conflict Deadlocks Query
+  const { data: conflictDeadlocks = [] as ConflictDeadlockNode[], refetch: refetchDeadlocks } = useQuery({
+    queryKey: ["hospitalityConflictDeadlocks"],
+    queryFn: () => getHospitalityConflictDeadlocks(),
+  });
+
+  // Human Conflict Deadlock Resolution State
+  const [resolvingDeadlockId, setResolvingDeadlockId] = useState<string | null>(null);
+  const [chosenActionId, setChosenActionId] = useState<string>("");
+  const [resolvedByRole, setResolvedByRole] = useState<string>("Director of Operations");
+  const [resolutionRationale, setResolutionRationale] = useState<string>("");
+
+  const resolveDeadlockMutation = useMutation({
+    mutationFn: (payload: {
+      deadlockId: string;
+      chosenActionId: string;
+      resolvedByRole: string;
+      rationale: string;
+    }) => resolveHospitalityConflictDeadlock(payload),
+    onSuccess: (res: any) => {
+      toast.success(res?.message || "Conflict deadlock resolved successfully");
+      setResolvingDeadlockId(null);
+      setChosenActionId("");
+      setResolutionRationale("");
+      queryClient.invalidateQueries({ queryKey: ["hospitalityConflictDeadlocks"] });
+    },
+    onError: (err: any) => {
+      toast.error("Failed to resolve conflict: " + err.message);
+    },
   });
 
   // Real Operation Live Input State
@@ -295,6 +353,66 @@ export function HospitalityPage() {
     }
   };
 
+  const getGovernanceStateBadge = (state: string) => {
+    switch (state) {
+      case "MONITOR":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-500/20 text-slate-300 border border-slate-500/30">
+            MONITOR
+          </span>
+        );
+      case "CLUSTERED":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+            CLUSTERED
+          </span>
+        );
+      case "PERSISTENT":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            PERSISTENT
+          </span>
+        );
+      case "COMPOUNDING":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30">
+            COMPOUNDING
+          </span>
+        );
+      case "ESCALATE":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+            ESCALATE
+          </span>
+        );
+      case "CRITICAL":
+      case "DEADLOCK_HUMAN_RESOLUTION_REQUIRED":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-600/30 text-red-300 border border-red-500/50">
+            <AlertOctagon className="w-3 h-3 text-red-400" /> CRITICAL
+          </span>
+        );
+      case "CONFLICT_DETECTED":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+            CONFLICT DETECTED
+          </span>
+        );
+      case "RESOLVED_BY_AUTHORITY":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            RESOLVED BY AUTHORITY
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-secondary text-foreground">
+            {state}
+          </span>
+        );
+    }
+  };
+
   return (
     <AppShell>
       <div className="space-y-6 pb-12">
@@ -429,6 +547,20 @@ export function HospitalityPage() {
           >
             <Zap className="w-3.5 h-3.5 text-primary" />
             Live Decision Workbench
+          </button>
+          <button
+            onClick={() => setActiveTab("governance")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
+              activeTab === "governance"
+                ? "bg-primary/15 text-primary border border-primary/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+            Alert Fatigue & Deadlock Radar
+            {(alertClusters.filter((c: AlertCluster) => c.state === "COMPOUNDING" || c.state === "CRITICAL" || c.state === "ESCALATE").length > 0 || conflictDeadlocks.length > 0) && (
+              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+            )}
           </button>
           <button
             onClick={() => setActiveTab("handoffs")}
@@ -1344,6 +1476,68 @@ export function HospitalityPage() {
                           ))}
                         </div>
                       </div>
+
+                      {/* Governance Interlock Signals (Alert Fatigue, Override SLA, Conflict Deadlocks) */}
+                      {(liveResult.alertFatigueAudit || liveResult.overrideLatencyAudit || liveResult.conflictDeadlockAudit) && (
+                        <div className="p-3.5 rounded-lg bg-background border border-border/80 space-y-2.5 text-xs">
+                          <div className="flex items-center justify-between font-mono text-[11px] font-bold border-b border-border/40 pb-1.5">
+                            <span className="flex items-center gap-1.5 text-primary">
+                              <ShieldAlert className="w-3.5 h-3.5" />
+                              Operational Governance Interlock
+                            </span>
+                            <button
+                              onClick={() => setActiveTab("governance")}
+                              className="text-xs text-primary underline font-medium hover:text-primary/80"
+                            >
+                              Open Radar →
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-mono">
+                            {liveResult.alertFatigueAudit && (
+                              <div className="p-2 rounded bg-secondary/30 space-y-1">
+                                <span className="text-muted-foreground block">Alert Clustering</span>
+                                <span className="font-bold text-foreground">
+                                  {liveResult.alertFatigueAudit.activeClusters.length} Clusters
+                                </span>
+                                {liveResult.alertFatigueAudit.compoundingClustersCount > 0 && (
+                                  <span className="text-orange-400 block font-bold">
+                                    {liveResult.alertFatigueAudit.compoundingClustersCount} Compounding
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {liveResult.overrideLatencyAudit && (
+                              <div className="p-2 rounded bg-secondary/30 space-y-1">
+                                <span className="text-muted-foreground block">Override SLA</span>
+                                <span className="font-bold text-foreground">
+                                  {liveResult.overrideLatencyAudit.totalPendingDecisions} in Queue
+                                </span>
+                                {liveResult.overrideLatencyAudit.breachedSlaCount > 0 ? (
+                                  <span className="text-rose-400 block font-bold">
+                                    {liveResult.overrideLatencyAudit.breachedSlaCount} Breached
+                                  </span>
+                                ) : (
+                                  <span className="text-emerald-400 block font-bold">Within SLA</span>
+                                )}
+                              </div>
+                            )}
+
+                            {liveResult.conflictDeadlockAudit && (
+                              <div className="p-2 rounded bg-secondary/30 space-y-1">
+                                <span className="text-muted-foreground block">Conflict Graph</span>
+                                <span className="font-bold text-foreground">
+                                  {liveResult.conflictDeadlockAudit.totalConflictsDetected} Conflicts
+                                </span>
+                                {liveResult.conflictDeadlockAudit.fifoPrecedenceRejected && (
+                                  <span className="text-amber-400 block font-bold">FIFO Overruled</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="flex items-center justify-center p-12 text-xs text-muted-foreground">
@@ -1352,6 +1546,524 @@ export function HospitalityPage() {
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* TAB: OPERATIONAL GOVERNANCE — ALERTS, LATENCY & DEADLOCKS */}
+        {/* ======================================================== */}
+        {activeTab === "governance" && (
+          <div className="space-y-6">
+            {/* Header Strip */}
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/60 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="label-eyebrow text-primary font-mono uppercase">Floor Governance Architecture</span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/10 text-rose-400 border border-rose-500/20 font-bold">
+                      Anti-Fatigue • SLA Interlock • Conflict Graph
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold text-foreground mt-1">
+                    Operational Alert Fatigue, Override Latency & Conflict Deadlock Governance
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-4xl">
+                    Protects property leadership from alarm blinding, human override queues from becoming unmanaged bottlenecks, and concurrent cross-departmental operations on shared entities from deadlocking.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => {
+                      refetchAlerts();
+                      refetchOverrideQueue();
+                      refetchDeadlocks();
+                      toast.success("Operational telemetry refreshed");
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-border bg-secondary/30 hover:bg-secondary/60 text-xs font-mono font-medium flex items-center gap-1.5 transition text-foreground"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Refresh Radar
+                  </button>
+                </div>
+              </div>
+
+              {/* Core Governance Tenet Callouts */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-mono uppercase">
+                    <Bell className="w-3.5 h-3.5 text-primary" />
+                    Alert Compounding Engine
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Aggregates recurrence across property, department, zone, and process. Escalates only upon verified persistence (+15% variance trend) or cross-category compounding.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-mono uppercase">
+                    <Timer className="w-3.5 h-3.5 text-amber-400" />
+                    Strict SLA Response Window
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Tracks real-timestamp response countdowns. <strong>Timeout NEVER equals automated approval</strong>; SLA expiration forces auto-escalation to higher RACI authority.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-mono uppercase">
+                    <Scale className="w-3.5 h-3.5 text-rose-400" />
+                    Zero FIFO Over Safety
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Maintains explicit resource conflict graph. Earlier event arrival NEVER overrides later safety holds or engineering lockouts.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* PANEL 1: ALERT FATIGUE GOVERNANCE & COMPOUNDING MATRIX */}
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-foreground text-sm uppercase tracking-wider font-mono">
+                    1. Alert Fatigue Governance & Cross-Category Compounding
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold">
+                    {alertClusters.length} Active Clusters
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-orange-500/10 text-orange-400 border border-orange-500/20 font-bold">
+                    {alertClusters.filter((c: AlertCluster) => c.state === "COMPOUNDING").length} Compounding
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-bold">
+                    {alertClusters.filter((c: AlertCluster) => c.state === "ESCALATE" || c.state === "CRITICAL").length} Escalated
+                  </span>
+                </div>
+              </div>
+
+              {alertClusters.length === 0 ? (
+                <div className="p-8 text-center bg-secondary/10 border border-dashed border-border/60 rounded-xl text-muted-foreground text-xs">
+                  No active alert fatigue clusters detected. Telemetry streams are operating within single-event thresholds.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {alertClusters.map((cluster: AlertCluster) => (
+                    <div
+                      key={cluster.clusterId}
+                      className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-3 flex flex-col justify-between"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-background border border-border text-foreground font-bold">
+                              {cluster.clusterId}
+                            </span>
+                            <span className="text-xs font-bold text-foreground">
+                              {cluster.department} • {cluster.process}
+                            </span>
+                          </div>
+                          <div>{getGovernanceStateBadge(cluster.state)}</div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono pt-1">
+                          <div className="p-2 rounded bg-background/60 border border-border/40">
+                            <span className="text-muted-foreground block">Recurrence</span>
+                            <span className="font-bold text-foreground">{cluster.recurrenceCount} events</span>
+                          </div>
+                          <div className="p-2 rounded bg-background/60 border border-border/40">
+                            <span className="text-muted-foreground block">Window</span>
+                            <span className="font-bold text-foreground">{cluster.timeWindowMinutes}m span</span>
+                          </div>
+                          <div className="p-2 rounded bg-background/60 border border-border/40">
+                            <span className="text-muted-foreground block">Variance Trend</span>
+                            <span className={`font-bold ${cluster.varianceTrendPercent > 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                              {cluster.varianceTrendPercent > 0 ? `+${cluster.varianceTrendPercent}%` : `${cluster.varianceTrendPercent}%`}
+                            </span>
+                          </div>
+                          <div className="p-2 rounded bg-background/60 border border-border/40">
+                            <span className="text-muted-foreground block">Compounding</span>
+                            <span className={`font-bold ${cluster.compoundingScore > 1 ? "text-orange-400" : "text-muted-foreground"}`}>
+                              {cluster.compoundingScore.toFixed(2)}x
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Impacted Categories */}
+                        {cluster.impactedCategories && cluster.impactedCategories.length > 0 && (
+                          <div className="p-2.5 rounded bg-background/40 border border-border/40 text-[11px] space-y-1">
+                            <span className="text-[10px] font-mono text-muted-foreground uppercase font-bold block">
+                              Cross-Category Compounding Signals:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {cluster.impactedCategories.map((cat, cIdx) => (
+                                <span
+                                  key={cIdx}
+                                  className="px-2 py-0.5 rounded text-[10px] font-mono bg-orange-500/10 text-orange-300 border border-orange-500/20"
+                                >
+                                  {cat}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Decision Audit Trail Snippet */}
+                        {cluster.decisionTrace && cluster.decisionTrace.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            <span className="text-[10px] font-mono text-muted-foreground uppercase font-bold block">
+                              Governance Trace History:
+                            </span>
+                            <div className="space-y-1">
+                              {cluster.decisionTrace.slice(-2).map((trace, tIdx) => (
+                                <div
+                                  key={tIdx}
+                                  className="p-2 rounded bg-background/80 border border-border/60 text-[10px] font-mono flex items-center justify-between"
+                                >
+                                  <span className="text-foreground">{trace.actionTaken}</span>
+                                  <span className="text-muted-foreground">{trace.organizationalRuleApplied}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="text-[10px] font-mono text-muted-foreground pt-2 border-t border-border/40 flex items-center justify-between">
+                        <span>Zone: {cluster.zone || "Property-wide"}</span>
+                        <span>Evidence: {cluster.evidenceDecayed ? "Decayed" : "Active Floor Signal"}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* PANEL 2: OVERRIDE LATENCY GOVERNANCE & SLA LOAD BALANCER */}
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Timer className="w-4 h-4 text-amber-400" />
+                  <h3 className="font-bold text-foreground text-sm uppercase tracking-wider font-mono">
+                    2. Override Latency Live SLA Response-Window Tracking
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold">
+                    {overrideQueue.length} In Queue
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-bold">
+                    {overrideQueue.filter((d: PendingDecisionTracking) => d.isBreached).length} SLA Breached
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">
+                    {overrideQueue.filter((d: PendingDecisionTracking) => d.isApproachingSla).length} Approaching SLA
+                  </span>
+                </div>
+              </div>
+
+              {/* Non-Negotiable Policy Banner */}
+              <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2 text-amber-300">
+                  <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    <strong>Rule #18 & #21: TIMEOUT NEVER EQUALS APPROVAL.</strong> If a response window expires, the system strictly escalates to the next RACI authority tier rather than granting automated silent approval.
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-amber-400 uppercase font-bold shrink-0 ml-2">
+                  Strict Human Gate
+                </span>
+              </div>
+
+              {/* Prioritized Decision Table */}
+              {overrideQueue.length === 0 ? (
+                <div className="p-8 text-center bg-secondary/10 border border-dashed border-border/60 rounded-xl text-muted-foreground text-xs">
+                  Zero pending decisions currently in the human override queue.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground text-[10px] uppercase">
+                        <th className="pb-2">Pos</th>
+                        <th className="pb-2">Decision Type</th>
+                        <th className="pb-2">Target Entity</th>
+                        <th className="pb-2">Assigned Owner</th>
+                        <th className="pb-2 text-right">Exposure</th>
+                        <th className="pb-2 text-center">Elapsed</th>
+                        <th className="pb-2 text-center">Remaining</th>
+                        <th className="pb-2 text-center">SLA Status</th>
+                        <th className="pb-2">Load Balancing / Escalation</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {overrideQueue.map((item: PendingDecisionTracking) => (
+                        <tr key={item.decisionId} className="hover:bg-secondary/20 transition">
+                          <td className="py-2.5 font-bold text-foreground">#{item.currentQueuePosition}</td>
+                          <td className="py-2.5">
+                            <span className="font-semibold text-foreground">{item.decisionType}</span>
+                            <span className="block text-[10px] text-muted-foreground">{item.decisionId}</span>
+                          </td>
+                          <td className="py-2.5 text-muted-foreground font-semibold">{item.entityId}</td>
+                          <td className="py-2.5">
+                            <span className="text-foreground">{item.primaryOwnerRole}</span>
+                            <span className="block text-[10px] text-muted-foreground">Queue Load: {item.ownerQueueCount}</span>
+                          </td>
+                          <td className="py-2.5 text-right font-bold text-amber-400">
+                            £{item.financialExposure.toLocaleString()}
+                          </td>
+                          <td className="py-2.5 text-center text-muted-foreground">{item.elapsedMinutes}m</td>
+                          <td className="py-2.5 text-center font-bold">
+                            <span className={item.remainingMinutes <= 0 ? "text-rose-400" : item.remainingMinutes <= 5 ? "text-amber-400" : "text-emerald-400"}>
+                              {item.remainingMinutes <= 0 ? `+${Math.abs(item.remainingMinutes)}m overdue` : `${item.remainingMinutes}m`}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-center">
+                            {item.isBreached ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                BREACHED → AUTO-ESCALATED
+                              </span>
+                            ) : item.isApproachingSla ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                APPROACHING SLA
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                WITHIN SLA
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5">
+                            {item.reallocatedToRole ? (
+                              <div>
+                                <span className="text-[10px] font-bold text-primary block">
+                                  Reallocated to: {item.reallocatedToRole}
+                                </span>
+                                <span className="text-[9px] text-muted-foreground">{item.reallocationRationale}</span>
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">
+                                Escalation Ladder: {item.escalationRoleOnTimeout}
+                              </span>
+                            )}
+                            {item.unauthorizedRoutingBlocked && (
+                              <span className="block text-[9px] text-emerald-400 font-bold mt-0.5">
+                                ✓ Unauthorized Routing Blocked
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* PANEL 3: CONFLICT DEADLOCK RADAR & REJECTION OF FIFO */}
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-rose-400" />
+                  <h3 className="font-bold text-foreground text-sm uppercase tracking-wider font-mono">
+                    3. Cross-Department Conflict Deadlock Radar & Rejection of FIFO Precedence
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold">
+                    {conflictDeadlocks.length} Deadlock Nodes
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-bold">
+                    {conflictDeadlocks.filter((d: ConflictDeadlockNode) => d.deadlockStatus !== "RESOLVED_BY_AUTHORITY").length} Unresolved
+                  </span>
+                </div>
+              </div>
+
+              {/* Zero-FIFO Safety Principle */}
+              <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2 text-rose-300">
+                  <AlertOctagon className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>
+                    <strong>Rule #22: REJECTION OF FIFO PRECEDENCE OVER LIFE-SAFETY.</strong> Arrival ordering is strictly rejected when an operational or VIP check-in action collides with a safety hold or engineering lockout.
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-rose-400 uppercase font-bold shrink-0 ml-2">
+                  Safety Interlock Active
+                </span>
+              </div>
+
+              {conflictDeadlocks.length === 0 ? (
+                <div className="p-8 text-center bg-secondary/10 border border-dashed border-border/60 rounded-xl text-muted-foreground text-xs">
+                  Zero cross-departmental conflict deadlocks active on floor resources.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {conflictDeadlocks.map((deadlock: ConflictDeadlockNode) => (
+                    <div
+                      key={deadlock.deadlockId}
+                      className="p-4 rounded-xl bg-secondary/20 border border-border/80 space-y-4"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/40 pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-background border border-border text-foreground font-bold">
+                            {deadlock.deadlockId}
+                          </span>
+                          <span className="text-xs font-bold text-foreground">
+                            Shared Resource: {deadlock.sharedEntityId}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {deadlock.safetyHardStopInvolved && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                              SAFETY HARD-STOP INTERLOCK
+                            </span>
+                          )}
+                          {deadlock.fifoAttemptedRejected && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              FIFO REJECTED
+                            </span>
+                          )}
+                          {getGovernanceStateBadge(deadlock.deadlockStatus)}
+                        </div>
+                      </div>
+
+                      {/* Conflicting Actions Comparison Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        {deadlock.conflictingActions.map((action, aIdx) => (
+                          <div
+                            key={action.actionId}
+                            className={`p-3.5 rounded-lg border space-y-2 ${
+                              action.isSafetyHardStop
+                                ? "bg-rose-500/10 border-rose-500/40"
+                                : "bg-background border-border"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono text-[10px] uppercase font-bold text-muted-foreground">
+                                Action {String.fromCharCode(65 + aIdx)} ({action.department})
+                              </span>
+                              {action.isSafetyHardStop ? (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300">
+                                  SAFETY HOLD
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-secondary text-foreground">
+                                  OPERATIONAL
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-bold text-foreground text-sm">{action.actionDescription}</div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Initiated by: <strong className="text-foreground">{action.initiatingRole}</strong>
+                            </div>
+                            <div className="text-[10px] font-mono text-muted-foreground pt-1 border-t border-border/40 flex justify-between">
+                              <span>Timestamp: {new Date(action.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              <span>ID: {action.actionId}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Lowest Common Authority Mapping & Resolution */}
+                      <div className="p-3.5 rounded-lg bg-background/80 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-mono uppercase text-muted-foreground">
+                            Lowest Common Resolving Authority:
+                          </div>
+                          <div className="font-bold text-primary text-sm mt-0.5">
+                            {deadlock.lowestCommonAuthorityRole}
+                          </div>
+                        </div>
+
+                        {deadlock.deadlockStatus !== "RESOLVED_BY_AUTHORITY" ? (
+                          <div className="flex items-center gap-2">
+                            {resolvingDeadlockId === deadlock.deadlockId ? (
+                              <div className="p-3 rounded-lg bg-secondary/40 border border-border space-y-2 w-full max-w-md">
+                                <div className="font-bold text-foreground text-xs">
+                                  Authorize Deadlock Resolution:
+                                </div>
+                                <select
+                                  value={chosenActionId}
+                                  onChange={(e) => setChosenActionId(e.target.value)}
+                                  className="w-full p-1.5 rounded bg-background border border-border text-xs text-foreground font-mono"
+                                >
+                                  <option value="">Select Enforced Action...</option>
+                                  {deadlock.conflictingActions.map((act) => (
+                                    <option key={act.actionId} value={act.actionId}>
+                                      {act.department}: {act.actionDescription} ({act.actionId})
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="text"
+                                  value={resolvedByRole}
+                                  onChange={(e) => setResolvedByRole(e.target.value)}
+                                  placeholder="Authorized role (e.g. Director of Operations)"
+                                  className="w-full p-1.5 rounded bg-background border border-border text-xs text-foreground font-mono"
+                                />
+                                <input
+                                  type="text"
+                                  value={resolutionRationale}
+                                  onChange={(e) => setResolutionRationale(e.target.value)}
+                                  placeholder="Operational rationale for resolution..."
+                                  className="w-full p-1.5 rounded bg-background border border-border text-xs text-foreground"
+                                />
+                                <div className="flex gap-2 justify-end pt-1">
+                                  <button
+                                    onClick={() => setResolvingDeadlockId(null)}
+                                    className="px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      if (!chosenActionId) {
+                                        toast.error("Please select an action to enforce");
+                                        return;
+                                      }
+                                      resolveDeadlockMutation.mutate({
+                                        deadlockId: deadlock.deadlockId,
+                                        chosenActionId,
+                                        resolvedByRole: resolvedByRole || deadlock.lowestCommonAuthorityRole,
+                                        rationale: resolutionRationale || "Authorized resolution by operational leadership",
+                                      });
+                                    }}
+                                    disabled={resolveDeadlockMutation.isPending}
+                                    className="px-3 py-1 rounded bg-primary text-primary-foreground font-bold text-xs hover:bg-primary/90 transition"
+                                  >
+                                    Confirm Resolution
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setResolvingDeadlockId(deadlock.deadlockId);
+                                  setChosenActionId(deadlock.conflictingActions[0]?.actionId || "");
+                                  setResolvedByRole(deadlock.lowestCommonAuthorityRole);
+                                }}
+                                className="px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition shadow-sm"
+                              >
+                                Resolve Deadlock as {deadlock.lowestCommonAuthorityRole}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-right">
+                            <span className="text-[10px] font-mono text-emerald-400 font-bold block">
+                              ✓ Resolved by {deadlock.resolutionAudit?.resolvedByRole}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground italic">
+                              "{deadlock.resolutionAudit?.rationale}"
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

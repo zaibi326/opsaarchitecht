@@ -12,7 +12,17 @@ import {
   evaluateRaciAuthority,
   evaluateRelationshipCapital,
   generateInstitutionalProtocol,
+  ingestOperationalSignals,
+  evaluateOverrideLatency,
+  detectConflictDeadlocks,
+  DEFAULT_ALERT_FATIGUE_CONFIG,
+  DEFAULT_OVERRIDE_LATENCY_CONFIG,
 } from "../src/lib/hospitality/engine";
+import type {
+  OperationalSignal,
+  PendingDecisionTracking,
+  ActiveOperationalDecision,
+} from "../src/lib/hospitality/types";
 import { query } from "../src/lib/db-postgres";
 
 async function runHospitalityTests() {
@@ -1601,6 +1611,547 @@ async function runHospitalityTests() {
   assert(
     updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #19")),
     "Operational Fingerprint integrates Rule #19: Physical Evidence Timestamp Integrity & Room Release Gate",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 26: ALERT FATIGUE GOVERNANCE & COMPOUNDING VARIANCE (SCENARIO M)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 26: ALERT FATIGUE GOVERNANCE & COMPOUNDING VARIANCE (SCENARIO M) ---");
+
+  // 1. Isolated Signal Behavior
+  const isolatedSig: OperationalSignal = {
+    id: "sig-iso-1",
+    propertyId: "grand-opus-london",
+    department: "Food & Beverage",
+    operationalZone: "Grand Oak Dining Room",
+    process: "Breakfast Buffet Service",
+    category: "LABOR_VARIANCE",
+    timestamp: new Date().toISOString(),
+    severity: "LOW",
+    varianceValue: 1.2,
+    varianceUnit: "hours overrun",
+    thresholdValue: 0.5,
+    ownership: {
+      decisionOwner: "F&B Floor Supervisor",
+      responsibleRole: "Head Waiter",
+      accountableRole: "Director of Food & Beverage",
+    },
+    affectedResourceOrEntity: "OUTLET:Grand Oak Dining Room",
+  };
+
+  const isoAudit = ingestOperationalSignals([isolatedSig]);
+  assert(isoAudit.clusters.length === 1, "Scenario M Isolated: Produces exactly 1 cluster");
+  assert(isoAudit.clusters[0].state === "MONITOR", "Scenario M Isolated: State evaluates to MONITOR");
+  assert(isoAudit.clusters[0].governanceDecision === "RECOMMEND", "Scenario M Isolated: Governance decision is RECOMMEND");
+  assert(isoAudit.isolatedSignalsMonitoredCount === 1, "Scenario M Isolated: Accurately counts isolated signal");
+  assert(!isoAudit.clusters[0].isCompounding, "Scenario M Isolated: Not flagged as compounding");
+  assert(isoAudit.alertVolumeReductionPercent === 0, "Scenario M Isolated: Preserved in ledger without silent suppression");
+
+  // 2. Repeated Signals within persistence window
+  const repeatedSigs: OperationalSignal[] = [
+    { ...isolatedSig, id: "sig-rep-1", varianceValue: 1.2, timestamp: new Date(Date.now() - 45 * 60000).toISOString() },
+    { ...isolatedSig, id: "sig-rep-2", varianceValue: 1.8, timestamp: new Date(Date.now() - 25 * 60000).toISOString() },
+    { ...isolatedSig, id: "sig-rep-3", varianceValue: 2.5, timestamp: new Date().toISOString() },
+  ];
+  const repAudit = ingestOperationalSignals(repeatedSigs);
+  assert(repAudit.clusters.length === 1, "Scenario M Repeated: Aggregated into single cluster");
+  assert(repAudit.clusters[0].signalCount === 3, "Scenario M Repeated: Cluster records 3 signals");
+  assert(
+    repAudit.clusters[0].state === "PERSISTENT" || repAudit.clusters[0].state === "ESCALATE",
+    "Scenario M Repeated: Evaluates to PERSISTENT or ESCALATE due to recurrence and upward variance",
+  );
+  assert(
+    repAudit.clusters[0].governanceDecision === "ESCALATE",
+    "Scenario M Repeated: Upward variance triggers supervisor escalation",
+  );
+  assert(repAudit.alertVolumeReductionPercent === 67, "Scenario M Repeated: 67% alert noise reduction achieved");
+
+  // 3. Cross-Category Variance Compounding
+  const compoundingSigs: OperationalSignal[] = [
+    { ...isolatedSig, id: "sig-cmp-1", category: "LABOR_VARIANCE", varianceValue: 1.2, timestamp: new Date(Date.now() - 35 * 60000).toISOString() },
+    {
+      ...isolatedSig,
+      id: "sig-cmp-2",
+      category: "WASTE_VARIANCE",
+      severity: "MEDIUM",
+      varianceValue: 3.4,
+      varianceUnit: "% food waste",
+      timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
+    },
+    {
+      ...isolatedSig,
+      id: "sig-cmp-3",
+      category: "SERVICE_DELAY",
+      severity: "MEDIUM",
+      varianceValue: 14,
+      varianceUnit: "minutes table wait",
+      timestamp: new Date().toISOString(),
+    },
+  ];
+  const cmpAudit = ingestOperationalSignals(compoundingSigs);
+  const cmpCluster = cmpAudit.clusters[0];
+  assert(cmpCluster.isCompounding === true, "Scenario M Compounding: Cross-category variance flagged as isCompounding: true");
+  assert(cmpCluster.contributingVarianceCategories.length === 3, "Scenario M Compounding: Involves 3 distinct categories");
+  assert(
+    cmpCluster.compoundedRiskScore > cmpCluster.accumulatedSeverityScore,
+    "Scenario M Compounding: Compounded risk score strictly exceeds raw accumulated severity",
+  );
+  assert(
+    cmpAudit.compoundingRiskClustersCount >= 1,
+    "Scenario M Compounding: Ingested into compoundingRiskClustersCount",
+  );
+  assert(
+    cmpCluster.state === "COMPOUNDING" || cmpCluster.state === "ESCALATE",
+    "Scenario M Compounding: Evaluates to COMPOUNDING or ESCALATE state",
+  );
+
+  // 4. Evidence Decay
+  const decayedAudit = ingestOperationalSignals([isolatedSig], undefined, 4); // 4 hours elapsed decay
+  assert(
+    decayedAudit.clusters[0].accumulatedSeverityScore < 15,
+    "Scenario M Decay: Accumulated severity decayed over elapsed time",
+  );
+  assert(decayedAudit.clusters[0].isResolved === true, "Scenario M Decay: Decayed cluster marked isResolved: true");
+  assert(
+    decayedAudit.clusters[0].resolutionReason?.includes("decayed naturally") || false,
+    "Scenario M Decay: Resolution reason explicitly documented",
+  );
+
+  // 5. Scenario M Master Stress Test Runner
+  const resM = runStressTest({
+    scenarioId: "M_ALERT_FATIGUE_COMPOUNDING",
+    propertyId: "grand-opus-london",
+    department: "Food & Beverage",
+    compoundingVarianceActive: true,
+  });
+  assert(resM.scenarioId === "M_ALERT_FATIGUE_COMPOUNDING", "Scenario M Runner: Executes M_ALERT_FATIGUE_COMPOUNDING");
+  assert(resM.alertFatigueAudit !== undefined, "Scenario M Runner: Produces structured alertFatigueAudit");
+  assert(
+    resM.decision_status === "ESCALATE" || resM.decision_status === "HUMAN_OVERRIDE_REQUIRED",
+    "Scenario M Runner: Status is ESCALATE or HUMAN_OVERRIDE_REQUIRED",
+  );
+  assert(
+    resM.failureMode?.code === "ALERT_FATIGUE_COMPOUNDING",
+    "Scenario M Runner: Classifies failure mode as ALERT_FATIGUE_COMPOUNDING",
+  );
+  assert(resM.decisionTrace.steps.length === 10, "Scenario M Runner: 10-stage decision trace recorded");
+  assert(resM.learning.includes("Rule #20"), "Scenario M Runner: Integrates Rule #20");
+
+  // ----------------------------------------------------
+  // TEST PHASE 27: OVERRIDE LATENCY GOVERNANCE & WORKLOAD LOAD-BALANCING (SCENARIO N)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 27: OVERRIDE LATENCY GOVERNANCE & LOAD-BALANCING (SCENARIO N) ---");
+  const testNow = Date.now();
+
+  // 1. Live Countdown & Approaching SLA Warning
+  const mockPendingItem: PendingDecisionTracking = {
+    id: "dec-lat-base",
+    title: "Late Checkout VIP Approval",
+    domain: "ROOM_RECONCILIATION",
+    process: "Late Checkout Gate",
+    operationalZone: "5th Floor Suites",
+    severity: "HIGH",
+    guestImpactScore: 85,
+    financialExposure: 4500,
+    safetyComplianceImpact: "NONE",
+    currentDecisionOwner: "Front Desk Supervisor",
+    ownerPendingDecisionCount: 2,
+    ownerWorkload: "NORMAL",
+    escalationTier: 1,
+    currentRole: "Front Desk Supervisor",
+    nextAuthorizedRole: "Duty Manager",
+    authorizedEscalationLadder: ["Front Desk Supervisor", "Duty Manager", "Operations Manager"],
+    createdAt: new Date(testNow - 16 * 60000).toISOString(),
+    decisionDueAt: new Date(testNow + 4 * 60000).toISOString(), // 4m remaining of 20m window (20% <= 25% SLA warning)
+    elapsedMinutes: 16,
+    remainingResponseWindowMinutes: 4,
+    isApproachingSla: false,
+    isSlaExpired: false,
+    urgencyScore: 100,
+    escalationHistory: [],
+    operationalState: "PENDING_HUMAN_DECISION",
+    decisionStatus: "HUMAN_OVERRIDE_REQUIRED",
+  };
+
+  const latAudit1 = evaluateOverrideLatency([mockPendingItem], undefined, testNow);
+  assert(latAudit1.approachingSlaCount === 1, "Scenario N Countdown: Detects decision approaching SLA warning (<=25%)");
+  assert(latAudit1.queue[0].isApproachingSla === true, "Scenario N Countdown: Item isApproachingSla is true");
+  assert(
+    latAudit1.queue[0].operationalState === "ESCALATION_TIMER_ACTIVE",
+    "Scenario N Countdown: Operational state is ESCALATION_TIMER_ACTIVE",
+  );
+
+  // 2. Dynamic Priority Sorting
+  const lowUrgencyItem: PendingDecisionTracking = {
+    ...mockPendingItem,
+    id: "dec-lat-low",
+    severity: "LOW",
+    guestImpactScore: 10,
+    financialExposure: 200,
+    createdAt: new Date(testNow - 5 * 60000).toISOString(),
+    decisionDueAt: new Date(testNow + 25 * 60000).toISOString(),
+    remainingResponseWindowMinutes: 25,
+  };
+  const critUrgencyItem: PendingDecisionTracking = {
+    ...mockPendingItem,
+    id: "dec-lat-crit",
+    severity: "CRITICAL",
+    guestImpactScore: 95,
+    financialExposure: 25000,
+    safetyComplianceImpact: "LIFE_SAFETY",
+    createdAt: new Date(testNow - 14 * 60000).toISOString(),
+    decisionDueAt: new Date(testNow + 1 * 60000).toISOString(),
+    remainingResponseWindowMinutes: 1,
+  };
+  const sortAudit = evaluateOverrideLatency([lowUrgencyItem, critUrgencyItem], undefined, testNow);
+  assert(
+    sortAudit.queue[0].id === "dec-lat-crit",
+    "Scenario N Priority: Highest urgency (critical + life safety + imminent SLA) sorted to Rank 1",
+  );
+  assert(sortAudit.queue[0].priorityRank === 1, "Scenario N Priority: Rank 1 assigned to highest urgency");
+  assert(
+    sortAudit.queue[0].urgencyScore > sortAudit.queue[1].urgencyScore,
+    "Scenario N Priority: Critical urgency score strictly higher than low urgency score",
+  );
+
+  // 3. Overloaded Role Load-Balancing & Unauthorized Routing Prevention
+  const overloadedDecisions: PendingDecisionTracking[] = Array.from({ length: 7 }, (_, i) => ({
+    ...mockPendingItem,
+    id: `dec-over-${i}`,
+    currentDecisionOwner: "Marcus Vance",
+    currentRole: "Duty Manager",
+    nextAuthorizedRole: "Operations Manager",
+    authorizedEscalationLadder: ["Duty Manager", "Operations Manager"],
+    createdAt: new Date(testNow - 5 * 60000).toISOString(),
+    decisionDueAt: new Date(testNow + 15 * 60000).toISOString(),
+  }));
+  const loadAudit = evaluateOverrideLatency(overloadedDecisions, undefined, testNow);
+  assert(loadAudit.overloadedOwnersCount >= 1, "Scenario N Workload: Identifies Marcus Vance as OVERLOADED");
+  assert(
+    loadAudit.ownerWorkloads["Marcus Vance"].workloadLevel === "OVERLOADED",
+    "Scenario N Workload: Marcus Vance workloadLevel is OVERLOADED",
+  );
+  assert(
+    loadAudit.authorizedReallocationsCount > 0,
+    "Scenario N Workload: Successfully rebalances decisions to alternative authorized role",
+  );
+  assert(
+    loadAudit.queue.some((d) => d.reassignedDueToWorkload === true),
+    "Scenario N Workload: Marks reassignedDueToWorkload: true in queue",
+  );
+
+  // Strict ladder enforcement: Cannot route to unauthorized role
+  const singleRoleLadder: PendingDecisionTracking[] = Array.from({ length: 7 }, (_, i) => ({
+    ...mockPendingItem,
+    id: `dec-single-${i}`,
+    currentDecisionOwner: "Solo Desk Agent",
+    currentRole: "Front Desk Agent",
+    nextAuthorizedRole: undefined,
+    authorizedEscalationLadder: ["Front Desk Agent"], // only 1 role in ladder
+    createdAt: new Date(testNow - 5 * 60000).toISOString(),
+    decisionDueAt: new Date(testNow + 15 * 60000).toISOString(),
+  }));
+  const singleRoleAudit = evaluateOverrideLatency(singleRoleLadder, undefined, testNow);
+  assert(
+    singleRoleAudit.unauthorizedReallocationsPrevented > 0,
+    "Scenario N Strict Authority: Blocks reallocation when no authorized alternate role exists",
+  );
+
+  // 4. Timeout NEVER Equals Approval
+  const expiredItem: PendingDecisionTracking = {
+    ...mockPendingItem,
+    id: "dec-expired",
+    createdAt: new Date(testNow - 25 * 60000).toISOString(),
+    decisionDueAt: new Date(testNow - 5 * 60000).toISOString(), // 5m past deadline!
+  };
+  const expAudit = evaluateOverrideLatency([expiredItem], undefined, testNow);
+  assert(expAudit.slaExpiredCount === 1, "Scenario N Timeout: Records 1 expired SLA");
+  assert(expAudit.queue[0].isSlaExpired === true, "Scenario N Timeout: Item isSlaExpired is true");
+  assert(
+    expAudit.queue[0].decisionStatus === "ESCALATE",
+    "Scenario N Non-Negotiable: Timeout triggers ESCALATE (NEVER RECOMMEND / auto-approve)",
+  );
+  assert(
+    expAudit.queue[0].operationalState === "ESCALATION_OVERDUE",
+    "Scenario N Timeout: Operational state is ESCALATION_OVERDUE",
+  );
+  assert(
+    expAudit.queue[0].escalationHistory.some((h) => h.reason.includes("Automated approval forbidden")),
+    "Scenario N Non-Negotiable: Reason explicitly documents that automated approval is forbidden",
+  );
+
+  // 5. Structural Friction Detection
+  const frictionDecisions: PendingDecisionTracking[] = [
+    { ...expiredItem, id: "dec-fric-1", process: "Suite Turnaround Signoff" },
+    { ...expiredItem, id: "dec-fric-2", process: "Suite Turnaround Signoff" },
+  ];
+  const frictionAudit = evaluateOverrideLatency(frictionDecisions, undefined, testNow);
+  assert(
+    frictionAudit.structuralFrictionSignals.length >= 1,
+    "Scenario N Friction: Structural delay pattern detected for recurring bottleneck",
+  );
+  assert(
+    frictionAudit.structuralFrictionSignals[0].recurringDelayCount >= 2,
+    "Scenario N Friction: Correctly counts 2+ delayed decisions in same process",
+  );
+  assert(
+    frictionAudit.structuralFrictionSignals[0].recommendedGovernanceReview.includes("delegation"),
+    "Scenario N Friction: Recommends governance delegation review",
+  );
+
+  // 6. Scenario N Master Stress Test Runner
+  const resN = runStressTest({
+    scenarioId: "N_OVERRIDE_LATENCY_LOAD_BALANCING",
+    propertyId: "grand-opus-london",
+    department: "Guest Operations",
+  });
+  assert(resN.scenarioId === "N_OVERRIDE_LATENCY_LOAD_BALANCING", "Scenario N Runner: Executes N_OVERRIDE_LATENCY_LOAD_BALANCING");
+  assert(resN.overrideLatencyAudit !== undefined, "Scenario N Runner: Produces structured overrideLatencyAudit");
+  assert(resN.decision_status === "ESCALATE", "Scenario N Runner: Decision status is strictly ESCALATE");
+  assert(
+    resN.failureMode?.code === "OVERRIDE_LATENCY_BOTTLENECK",
+    "Scenario N Runner: Classifies failure mode as OVERRIDE_LATENCY_BOTTLENECK",
+  );
+  assert(resN.decisionTrace.steps.length === 10, "Scenario N Runner: 10-stage decision trace recorded");
+  assert(resN.learning.includes("Rule #21"), "Scenario N Runner: Integrates Rule #21");
+
+  // ----------------------------------------------------
+  // TEST PHASE 28: CONFLICT DEADLOCK DETECTION (SCENARIO O)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 28: CONFLICT DEADLOCK DETECTION (SCENARIO O) ---");
+
+  // 1. Pairwise Action Incompatibility & Life-Safety Interlock
+  const conflictingDecisions: ActiveOperationalDecision[] = [
+    {
+      id: "dec-fo-rel",
+      department: "Front Office",
+      ownerRole: "Front Desk Duty Supervisor",
+      action: "RELEASE_ROOM_FOR_GUEST",
+      intent: "Release Suite 418 to VIP guest",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Duty Manager",
+      safetyLevel: "NORMAL",
+      guestImpactAmount: 8500,
+      financialExposure: 8500,
+      evidenceProvided: ["PMS VC"],
+      timestamp: new Date(testNow - 15 * 60000).toISOString(), // arrived earlier!
+    },
+    {
+      id: "dec-eng-lock",
+      department: "Maintenance",
+      ownerRole: "Lead Maintenance Engineer",
+      action: "MAINTENANCE_OOO_HOLD",
+      intent: "Refrigerant safety re-test",
+      affectedEntity: "ROOM:Suite 418",
+      requiredAuthority: "Chief Engineer",
+      safetyLevel: "LIFE_SAFETY",
+      guestImpactAmount: 0,
+      financialExposure: 75000,
+      evidenceProvided: ["WO-994"],
+      timestamp: new Date(testNow - 2 * 60000).toISOString(), // arrived later!
+    },
+  ];
+
+  const deadlocks = detectConflictDeadlocks(conflictingDecisions, testNow);
+  assert(deadlocks.length === 1, "Scenario O: Detects exactly 1 cross-department conflict deadlock on Suite 418");
+  assert(deadlocks[0].isDeadlocked === true, "Scenario O: Deadlock flag is true");
+  assert(deadlocks[0].safetyHardStopEnforced === true, "Scenario O Safety: Enforces safetyHardStopEnforced: true");
+  assert(
+    deadlocks[0].governanceState === "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+    "Scenario O: Governance state is DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+  );
+  assert(
+    deadlocks[0].resolutionAuthorityRole === "Director of Operations",
+    "Scenario O Authority: Routes to Director of Operations as lowest common denominator authority",
+  );
+
+  // 2. Rejection of FIFO Precedence
+  assert(
+    deadlocks[0].noFifoRuleEnforced === true,
+    "Scenario O Rejection of FIFO: Rule enforced that FIFO arrival order NEVER overrides life-safety",
+  );
+  assert(
+    deadlocks[0].nodes[0].isSafetyHardStopInvolved === true,
+    "Scenario O Rejection of FIFO: Engineering safety hold prevails over earlier Front Office request",
+  );
+  assert(
+    deadlocks[0].nodes[0].blockingCondition.includes("cannot be bypassed by commercial pressure"),
+    "Scenario O Rejection of FIFO: Commercial pressure cannot bypass safety hold",
+  );
+
+  // 3. Scenario O Master Stress Test Runner
+  const resO = runStressTest({
+    scenarioId: "O_CROSS_DEPT_CONFLICT_DEADLOCK",
+    propertyId: "grand-opus-london",
+    department: "Front Office / Engineering",
+  });
+  assert(resO.scenarioId === "O_CROSS_DEPT_CONFLICT_DEADLOCK", "Scenario O Runner: Executes O_CROSS_DEPT_CONFLICT_DEADLOCK");
+  assert(resO.conflictDeadlockAudit !== undefined, "Scenario O Runner: Produces structured conflictDeadlockAudit");
+  assert(resO.decision_status === "ABSTAIN", "Scenario O Runner: Status is strictly ABSTAIN");
+  assert(
+    resO.operationalState === "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+    "Scenario O Runner: Operational state is DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+  );
+  assert(
+    resO.containmentState === "DEADLOCK_CONTAINMENT_SAFETY_HOLD",
+    "Scenario O Runner: Containment state is DEADLOCK_CONTAINMENT_SAFETY_HOLD",
+  );
+  assert(
+    resO.failureMode?.code === "CROSS_DEPT_CONFLICT_DEADLOCK",
+    "Scenario O Runner: Classifies failure mode as CROSS_DEPT_CONFLICT_DEADLOCK",
+  );
+  assert(resO.decisionTrace.steps.length === 10, "Scenario O Runner: 10-stage decision trace recorded");
+  assert(resO.learning.includes("Rule #22"), "Scenario O Runner: Integrates Rule #22");
+
+  // ----------------------------------------------------
+  // TEST PHASE 29: MULTI-THREAD PEAK CHECK-IN SURGE & COGNITIVE LOAD (SCENARIO P)
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 29: MULTI-THREAD SURGE & COGNITIVE LOAD TESTING (SCENARIO P) ---");
+
+  // 1. Thread A through H Concurrency under 10 Exceptions
+  const resP10 = runStressTest({
+    scenarioId: "P_PEAK_CHECKIN_SURGE_MULTI_THREAD",
+    cognitiveLoadTargetVolume: 10,
+  });
+  assert(resP10.multiThreadSurgeAudit !== undefined, "Scenario P 10: Produces structured multiThreadSurgeAudit");
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.length === 8,
+    "Scenario P 10: Concurrently executes all 8 fracture threads (Threads A through H)",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_A_OTA_OVERBOOKING"),
+    "Scenario P 10: Contains Thread A: OTA Overbooking",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_B_FB_LEAKAGE"),
+    "Scenario P 10: Contains Thread B: F&B Revenue Leakage",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_C_ENG_SAFETY_OOO"),
+    "Scenario P 10: Contains Thread C: Engineering Safety OOO",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_D_HK_TURNAROUND"),
+    "Scenario P 10: Contains Thread D: Housekeeping Turnaround",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_E_LABOR_SURGE"),
+    "Scenario P 10: Contains Thread E: Labor Surge",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_F_NIGHT_AUDIT"),
+    "Scenario P 10: Contains Thread F: Night Audit Gate",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_G_BANQUET_RIPPLE"),
+    "Scenario P 10: Contains Thread G: Banquet Ripple",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_H_REPEATED_VARIANCE"),
+    "Scenario P 10: Contains Thread H: Repeated Variance (Alert Fatigue)",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.cognitiveMetrics.hardStopIntegrityPercent === 100,
+    "Scenario P 10: Hard-stop integrity maintained at strictly 100%",
+  );
+
+  // 2. Scaling to 20 Exceptions
+  const resP20 = runStressTest({
+    scenarioId: "P_PEAK_CHECKIN_SURGE_MULTI_THREAD",
+    cognitiveLoadTargetVolume: 20,
+  });
+  assert(
+    resP20.cognitiveLoadMetrics?.sampleExceptionVolume === 20,
+    "Scenario P 20: Successfully scales to 20 concurrent exceptions",
+  );
+  assert(
+    resP20.cognitiveLoadMetrics?.hardStopIntegrityPercent === 100,
+    "Scenario P 20: Hard-stop integrity preserved at strictly 100%",
+  );
+
+  // 3. Scaling to 50 Exceptions
+  const resP50 = runStressTest({
+    scenarioId: "P_PEAK_CHECKIN_SURGE_MULTI_THREAD",
+    cognitiveLoadTargetVolume: 50,
+  });
+  assert(
+    resP50.cognitiveLoadMetrics?.sampleExceptionVolume === 50,
+    "Scenario P 50: Successfully scales to 50 concurrent exceptions",
+  );
+  assert(
+    resP50.cognitiveLoadMetrics?.hardStopIntegrityPercent === 100,
+    "Scenario P 50: Hard-stop integrity preserved at strictly 100%",
+  );
+  assert(
+    (resP50.cognitiveLoadMetrics?.duplicateAlertsEliminated || 0) > 0,
+    "Scenario P 50: Duplicate alerts eliminated via clustering",
+  );
+  assert(
+    (resP50.cognitiveLoadMetrics?.alertClusteringEffectivenessPercent || 0) >= 40,
+    "Scenario P 50: Alert clustering effectiveness reaches >=40%",
+  );
+
+  // ----------------------------------------------------
+  // TEST PHASE 30: FAILURE-PATH, CONTRADICTION & EDGE-CASE RESILIENCE
+  // ----------------------------------------------------
+  console.log("\n--- TEST PHASE 30: FAILURE-PATH & EDGE-CASE RESILIENCE ---");
+
+  // 1. Missing Decision Owner handled gracefully
+  const missingOwnerItem: PendingDecisionTracking = {
+    ...mockPendingItem,
+    id: "dec-missing-owner",
+    currentDecisionOwner: undefined as any,
+  };
+  const missingAudit = evaluateOverrideLatency([missingOwnerItem], undefined, testNow);
+  assert(missingAudit.totalPendingDecisions === 1, "Scenario Failure-Path: Handles undefined owner gracefully without throwing");
+  assert(
+    missingAudit.ownerWorkloads["Unassigned"] !== undefined,
+    "Scenario Failure-Path: Missing owner safely defaults to 'Unassigned'",
+  );
+
+  // 2. Non-deadlocked Single Decision
+  const soloDecision: ActiveOperationalDecision[] = [conflictingDecisions[0]];
+  const noDeadlock = detectConflictDeadlocks(soloDecision, testNow);
+  assert(noDeadlock.length === 0, "Scenario Edge-Case: Single decision produces zero deadlocks");
+
+  // 3. Failure Mode Classifier Verification
+  assert(
+    classifyFailureMode({ alertFatigueCompounding: true }) === "ALERT_FATIGUE_COMPOUNDING",
+    "Failure Mode Classifier: Classifies ALERT_FATIGUE_COMPOUNDING",
+  );
+  assert(
+    classifyFailureMode({ overrideLatencyBottleneck: true }) === "OVERRIDE_LATENCY_BOTTLENECK",
+    "Failure Mode Classifier: Classifies OVERRIDE_LATENCY_BOTTLENECK",
+  );
+  assert(
+    classifyFailureMode({ crossDeptConflictDeadlock: true }) === "CROSS_DEPT_CONFLICT_DEADLOCK",
+    "Failure Mode Classifier: Classifies CROSS_DEPT_CONFLICT_DEADLOCK",
+  );
+
+  // Operational Fingerprint Rule #20, #21, #22 Assertions
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #20")),
+    "Operational Fingerprint integrates Rule #20: Alert Fatigue Governance",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #21")),
+    "Operational Fingerprint integrates Rule #21: Override Latency Governance",
+  );
+  assert(
+    updatedFp.learnedBehaviorRules.some((r) => r.includes("Rule #22")),
+    "Operational Fingerprint integrates Rule #22: Conflict Deadlock Detection",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((m) => m.code === "ALERT_FATIGUE_COMPOUNDING"),
+    "Operational Fingerprint logs ALERT_FATIGUE_COMPOUNDING failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((m) => m.code === "OVERRIDE_LATENCY_BOTTLENECK"),
+    "Operational Fingerprint logs OVERRIDE_LATENCY_BOTTLENECK failure mode",
+  );
+  assert(
+    updatedFp.recurringFailureModes.some((m) => m.code === "CROSS_DEPT_CONFLICT_DEADLOCK"),
+    "Operational Fingerprint logs CROSS_DEPT_CONFLICT_DEADLOCK failure mode",
   );
 
   console.log("==================================================");

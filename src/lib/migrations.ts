@@ -283,6 +283,75 @@ export async function runMigrations() {
       )
     `);
 
+    // 19b. Hospitality Alert Fatigue Clusters Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_alert_clusters (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        cluster_id VARCHAR(255) NOT NULL,
+        property_id VARCHAR(100) NOT NULL,
+        department VARCHAR(100) NOT NULL,
+        operational_zone VARCHAR(100) NOT NULL,
+        process VARCHAR(100) NOT NULL,
+        state VARCHAR(50) NOT NULL,
+        signal_count INTEGER NOT NULL DEFAULT 1,
+        accumulated_severity NUMERIC NOT NULL DEFAULT 0,
+        compounded_risk NUMERIC NOT NULL DEFAULT 0,
+        payload JSONB NOT NULL DEFAULT '{}',
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(organization_id, cluster_id)
+      )
+    `);
+
+    // 19c. Hospitality Override Latency Tracking Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_override_tracking (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        decision_id VARCHAR(255) NOT NULL,
+        current_owner VARCHAR(255) NOT NULL,
+        operational_zone VARCHAR(100) NOT NULL,
+        severity VARCHAR(50) NOT NULL,
+        urgency_score NUMERIC NOT NULL DEFAULT 0,
+        elapsed_minutes NUMERIC NOT NULL DEFAULT 0,
+        is_sla_expired BOOLEAN DEFAULT FALSE,
+        escalation_history JSONB NOT NULL DEFAULT '[]',
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(organization_id, decision_id)
+      )
+    `);
+
+    // 19d. Hospitality Conflict Deadlocks Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_conflict_deadlocks (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        conflict_id VARCHAR(255) NOT NULL,
+        entity VARCHAR(255) NOT NULL,
+        state VARCHAR(50) NOT NULL,
+        resolution_authority VARCHAR(100) NOT NULL,
+        safety_hard_stop BOOLEAN DEFAULT FALSE,
+        financial_exposure NUMERIC NOT NULL DEFAULT 0,
+        payload JSONB NOT NULL DEFAULT '{}',
+        resolved_at TIMESTAMP WITH TIME ZONE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(organization_id, conflict_id)
+      )
+    `);
+
+    // 19e. Hospitality Organizational Governance Configs Table
+    await query(`
+      CREATE TABLE IF NOT EXISTS hospitality_governance_configs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+        property_id VARCHAR(100) NOT NULL,
+        config_type VARCHAR(100) NOT NULL,
+        config_payload JSONB NOT NULL DEFAULT '{}',
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(organization_id, property_id, config_type)
+      )
+    `);
+
     // 20. Operational Interventions Table
     await query(`
       CREATE TABLE IF NOT EXISTS operational_interventions (
