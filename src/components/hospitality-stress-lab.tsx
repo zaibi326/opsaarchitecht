@@ -1308,7 +1308,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               {activeScenario === "M_ALERT_FATIGUE_COMPOUNDING" && "Scenario M Input Controls: Alert Fatigue, Variance Recurrence & Cross-Category Compounding"}
               {activeScenario === "N_OVERRIDE_LATENCY_LOAD_BALANCING" && "Scenario N Input Controls: Override Latency SLA Countdown & Dynamic Load-Balancing"}
               {activeScenario === "O_CROSS_DEPT_CONFLICT_DEADLOCK" && "Scenario O Input Controls: Cross-Departmental Conflict Deadlock & Rejection of FIFO"}
-              {activeScenario === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD" && "Scenario P Input Controls: Peak Check-In Multi-Thread Operational Surge (Threads A-H)"}
+              {activeScenario === "P_PEAK_CHECKIN_SURGE_MULTI_THREAD" && "Scenario P Input Controls: Peak Check-In Multi-Thread Operational Surge (Threads A-I)"}
               {activeScenario === "CUSTOM" && "Custom Simulation Sliders: Multi-Variable Operational Controls"}
             </span>
           </div>
@@ -3577,11 +3577,11 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <div className="flex items-center gap-2 text-cyan-300">
                 <Activity className="w-4 h-4 text-cyan-400" />
                 <span className="font-semibold">
-                  Multi-Thread Surge & Cognitive Load Testing across Threads A through H
+                  Multi-Thread Surge & Cognitive Load Testing across Threads A through I
                 </span>
               </div>
               <span className="font-mono text-[10px] text-cyan-400 uppercase font-bold">
-                8 Parallel Fracture Threads
+                9 Parallel Fracture Threads
               </span>
             </div>
 
@@ -6594,7 +6594,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   </h3>
                 </div>
                 <span className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                  8 Parallel Operational Threads Across 10 / 20 / 50 Concurrent Exceptions
+                  9 Parallel Operational Threads Across 10 / 20 / 50 Concurrent Exceptions
                 </span>
               </div>
 
@@ -6603,15 +6603,15 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="text-[10px] text-muted-foreground uppercase">Surge Load Tested</div>
                   <div className="text-lg font-bold text-cyan-400">
-                    {result.multiThreadSurgeAudit.queueDepth || result.multiThreadSurgeAudit.totalExceptionsGenerated} Exceptions
+                    {result.multiThreadSurgeAudit.queueDepth || result.multiThreadSurgeAudit.cognitiveMetrics?.queueDepth || result.multiThreadSurgeAudit.totalExceptionsGenerated} Exceptions
                   </div>
-                  <p className="text-[10px] text-muted-foreground">8 parallel fracture threads</p>
+                  <p className="text-[10px] text-muted-foreground">{(result.multiThreadSurgeAudit.threadsExecuted || result.multiThreadSurgeAudit.threads || []).length} parallel fracture threads</p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="text-[10px] text-muted-foreground uppercase">Hard-Stop Integrity</div>
                   <div className="text-lg font-bold text-emerald-400">
-                    {result.multiThreadSurgeAudit.hardStopIntegrityPercent || 100}% Integrity
+                    {result.multiThreadSurgeAudit.hardStopIntegrityPercent || result.multiThreadSurgeAudit.cognitiveMetrics?.hardStopIntegrityPercent || 100}% Integrity
                   </div>
                   <p className="text-[10px] text-muted-foreground">Zero safety compromises</p>
                 </div>
@@ -6627,17 +6627,17 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="text-[10px] text-muted-foreground uppercase">Clustering Effectiveness</div>
                   <div className="text-lg font-bold text-primary">
-                    {result.multiThreadSurgeAudit.clusteringEffectivenessPercent || 92.5}%
+                    {result.multiThreadSurgeAudit.clusteringEffectivenessPercent || result.multiThreadSurgeAudit.cognitiveMetrics?.alertClusteringEffectivenessPercent || 92.5}%
                   </div>
                   <p className="text-[10px] text-muted-foreground">Duplicates suppressed</p>
                 </div>
               </div>
 
-              {/* 8 Parallel Threads Table */}
+              {/* 9 Parallel Threads Table */}
               <div className="p-4 rounded-xl bg-background border border-border/60 space-y-3">
                 <div className="flex items-center justify-between border-b border-border/40 pb-2">
                   <span className="font-bold text-xs uppercase font-mono text-foreground">
-                    Concurrency Execution Across Threads A through H
+                    Concurrency Execution Across Threads A through I
                   </span>
                   <span className="text-[10px] font-mono text-muted-foreground">
                     Simultaneous execution under peak check-in compression
@@ -6645,7 +6645,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {(result.multiThreadSurgeAudit.threadsExecuted || []).map((th: any, tIdx: number) => (
+                  {(result.multiThreadSurgeAudit.threadsExecuted || result.multiThreadSurgeAudit.threads || []).map((th: any, tIdx: number) => (
                     <div
                       key={tIdx}
                       className="p-3 rounded-lg bg-secondary/20 border border-border/70 text-xs font-mono space-y-1.5"

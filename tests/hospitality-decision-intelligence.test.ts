@@ -2020,8 +2020,8 @@ async function runHospitalityTests() {
   });
   assert(resP10.multiThreadSurgeAudit !== undefined, "Scenario P 10: Produces structured multiThreadSurgeAudit");
   assert(
-    resP10.multiThreadSurgeAudit?.threads.length === 8,
-    "Scenario P 10: Concurrently executes all 8 fracture threads (Threads A through H)",
+    resP10.multiThreadSurgeAudit?.threads.length === 9,
+    "Scenario P 10: Concurrently executes all 9 fracture threads (Threads A through I)",
   );
   assert(
     resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_A_OTA_OVERBOOKING"),
@@ -2054,6 +2054,10 @@ async function runHospitalityTests() {
   assert(
     resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_H_REPEATED_VARIANCE"),
     "Scenario P 10: Contains Thread H: Repeated Variance (Alert Fatigue)",
+  );
+  assert(
+    resP10.multiThreadSurgeAudit?.threads.some((t) => t.threadId === "THREAD_I_CROSS_DEPT_CONFLICT"),
+    "Scenario P 10: Contains Thread I: Cross-Department Conflict",
   );
   assert(
     resP10.multiThreadSurgeAudit?.cognitiveMetrics.hardStopIntegrityPercent === 100,

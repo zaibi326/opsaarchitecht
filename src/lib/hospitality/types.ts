@@ -1005,6 +1005,12 @@ export interface AlertCluster {
   isResolved: boolean;
   resolutionReason?: string;
   rollingWindowAccumulation?: RollingWindowAccumulation;
+  varianceTrendPercent?: number;
+  compoundingScore?: number;
+  impactedCategories?: string[];
+  decisionTrace?: any[];
+  zone?: string;
+  evidenceDecayed?: boolean;
 }
 
 export interface AlertFatigueAudit {
@@ -1168,6 +1174,20 @@ export interface ConflictDeadlockNode {
   splitAuthorityRoles: string[];
   missingEvidence: string[];
   conflictSeverity: "HIGH" | "CRITICAL" | "LIFE_SAFETY_DEADLOCK";
+  deadlockId?: string;
+  deadlockStatus?: string;
+  sharedEntityId?: string;
+  safetyHardStopInvolved?: boolean;
+  fifoAttemptedRejected?: boolean;
+  actionId?: string;
+  isSafetyHardStop?: boolean;
+  department?: string;
+  actionDescription?: string;
+  initiatingRole?: string;
+  timestamp?: string;
+  arbitrationMatrixResult?: ArbitrationMatrixResult;
+  lowestCommonAuthorityRole?: string;
+  resolutionAudit?: any;
 }
 
 export interface ArbitrationDimensions {
@@ -1244,7 +1264,17 @@ export interface ConflictDeadlockAudit {
 // MULTI-THREAD SURGE & COGNITIVE LOAD TYPES
 // ==========================================
 export interface MultiThreadSurgeThread {
-  threadId: "THREAD_A_OTA_OVERBOOKING" | "THREAD_B_FB_LEAKAGE" | "THREAD_C_ENG_SAFETY_OOO" | "THREAD_D_HK_TURNAROUND" | "THREAD_E_LABOR_SURGE" | "THREAD_F_NIGHT_AUDIT" | "THREAD_G_BANQUET_RIPPLE" | "THREAD_H_REPEATED_VARIANCE" | string;
+  threadId:
+    | "THREAD_A_OTA_OVERBOOKING"
+    | "THREAD_B_FB_LEAKAGE"
+    | "THREAD_C_ENG_SAFETY_OOO"
+    | "THREAD_D_HK_TURNAROUND"
+    | "THREAD_E_LABOR_SURGE"
+    | "THREAD_F_NIGHT_AUDIT"
+    | "THREAD_G_BANQUET_RIPPLE"
+    | "THREAD_H_REPEATED_VARIANCE"
+    | "THREAD_I_CROSS_DEPT_CONFLICT"
+    | string;
   threadName: string;
   department: string;
   initialSignal: string;
@@ -1266,17 +1296,33 @@ export interface CognitiveLoadMetrics {
   escalationCount: number;
   timeoutCount: number;
   averageDecisionAgeMinutes: number;
+  highestDecisionAgeMinutes?: number;
   conflictDeadlockCount: number;
+  unresolvedConflictsCount?: number;
   alertClusteringEffectivenessPercent: number; // % reduction
   duplicateAlertsEliminated: number;
   unauthorizedRoutingAttemptsPrevented: number;
   hardStopIntegrityPercent: number; // strictly 100%
   deadlockResolutionTimeMinutes: number;
+  activeExceptionCount?: number;
+  pendingHumanDecisionsCount?: number;
+  overloadedOwnersCount?: number;
+  maxEscalationDepth?: number;
+  alertClustersCount?: number;
+  fallbackExecutionsCount?: number;
+  hardStopsCount?: number;
+  abstentionsCount?: number;
 }
 
 export interface MultiThreadSurgeAudit {
   volume: number;
   threads: MultiThreadSurgeThread[];
+  threadsExecuted?: MultiThreadSurgeThread[];
+  queueDepth?: number;
+  totalExceptionsGenerated?: number;
+  hardStopIntegrityPercent?: number;
+  priorityOrderAccuracyPercent?: number;
+  clusteringEffectivenessPercent?: number;
   cognitiveMetrics: CognitiveLoadMetrics;
   alertFatigueAudit: AlertFatigueAudit;
   overrideLatencyAudit: OverrideLatencyAudit;
