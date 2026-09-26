@@ -10,6 +10,13 @@ import {
   detectConflictDeadlocks,
   executeConcurrentSimultaneousLoad,
   executeConcurrentSimultaneousLoadAsync,
+  calculateOperationalIntensity,
+  calculateDecisionCognitiveWeight,
+  createDecisionBundles,
+  evaluateCircuitBreaker,
+  recoverCircuitBreaker,
+  computeOperationalFrictionHeatmap,
+  runSpecificFailureInjection,
   DEFAULT_ALERT_FATIGUE_CONFIG,
   DEFAULT_OVERRIDE_LATENCY_CONFIG,
   DEFAULT_ARBITRATION_MATRIX_CONFIG,
@@ -25,6 +32,13 @@ import type {
   MultiThreadSurgeThread,
   CognitiveLoadMetrics,
   StressTestScenario,
+  OperationalIntensityTelemetry,
+  OperationalIntensityState,
+  CircuitBreakerEvent,
+  DecisionBundle,
+  OperationalFrictionHeatmapReport,
+  ArbitrationAuditRecord,
+  DecisionOwnerCapacity,
 } from "../src/lib/hospitality/types";
 
 async function runHospitalitySimultaneousStressTest() {
@@ -226,6 +240,104 @@ async function runHospitalitySimultaneousStressTest() {
 
   // 14. Learning / Structural Pattern Detection
   assert(auditDeadlocks[0]?.structuralCoordinationLearning !== undefined, "14. Mechanism: Structural coordination pattern detection is functional");
+
+  // 15. Human Decision Capacity & Cognitive Workload Governance
+  const wRoutine = calculateDecisionCognitiveWeight({ ...testTtlItem, safetyComplianceImpact: "NONE", severity: "LOW", guestImpactScore: 10, financialExposure: 50, isSlaExpired: false, isApproachingSla: false });
+  assert(wRoutine === 1.0, "15. Mechanism: Routine low-risk action has base cognitive weight 1.0");
+
+  const wConflict = calculateDecisionCognitiveWeight({ ...testTtlItem, domain: "CONFLICT_COORDINATION", severity: "HIGH" });
+  assert(wConflict >= 3.0, "15. Mechanism: Cross-department conflict weighted >= 3.0 cognitive units");
+
+  const wLifeSafety = calculateDecisionCognitiveWeight({ ...testTtlItem, safetyComplianceImpact: "LIFE_SAFETY" });
+  assert(wLifeSafety >= 5.0, "15. Mechanism: Life-safety decision dominant human judgment weight >= 5.0 units");
+
+  const wFinLock = calculateDecisionCognitiveWeight({ ...testTtlItem, financialExposure: 5000, process: "Night Audit Settlement" });
+  assert(wFinLock >= 3.5, "15. Mechanism: Financial reporting lock weighted >= 3.5 cognitive units");
+
+  const wVip = calculateDecisionCognitiveWeight({ ...testTtlItem, guestImpactScore: 95, title: "VIP Relocation Penthouse" });
+  assert(wVip >= 4.0, "15. Mechanism: Relationship-sensitive VIP relocation weighted >= 4.0 cognitive units");
+
+  // 16. Dynamic Governance Window Scaling & Operational Intensity
+  const normalIntensityAudit = calculateOperationalIntensity([], { arrivalVelocity: 4, occupancyVelocity: 72, exceptionFrequency: 1, activeWorkload: 2 });
+  assert(normalIntensityAudit.intensityState === "NORMAL_INTENSITY", "16. Mechanism: Low arrival velocity yields NORMAL_INTENSITY");
+  assert(normalIntensityAudit.activeRollingWindowMinutes >= 60, "16. Mechanism: Normal intensity preserves 60m+ window duration");
+
+  const extremeSignals: OperationalSignal[] = Array.from({ length: 50 }, (_, i) => ({ ...testWindowSignals[0], id: `ext-${i}` }));
+  const extremeIntensityAudit = calculateOperationalIntensity(extremeSignals, { arrivalVelocity: 45, occupancyVelocity: 99, exceptionFrequency: 18, activeWorkload: 50, simultaneousOperationalEvents: 8 });
+  assert(extremeIntensityAudit.intensityState === "EXTREME_INTENSITY", "16. Mechanism: Surge pressure dynamically scales to EXTREME_INTENSITY");
+  assert(extremeIntensityAudit.activeRollingWindowMinutes <= 30, "16. Mechanism: Extreme intensity compresses window duration to <= 30m");
+  assert(extremeIntensityAudit.intensityReason.includes("EXTREME_INTENSITY"), "16. Mechanism: Operational intensity explanation chain fully documented");
+
+  // 17. Safe Decision Bundling Engine & Anti-Obfuscation Invariants
+  const routineDec1: PendingDecisionTracking = { ...testTtlItem, id: "bundle-cand-1", domain: "FB_CAPACITY", process: "Voucher Routine", guestImpactScore: 15, financialExposure: 20, isHumanOnly: false };
+  const routineDec2: PendingDecisionTracking = { ...testTtlItem, id: "bundle-cand-2", domain: "FB_CAPACITY", process: "Voucher Routine", guestImpactScore: 15, financialExposure: 20, isHumanOnly: false };
+  const validBundles = createDecisionBundles([routineDec1, routineDec2]);
+  assert(validBundles.length === 1, "17. Mechanism: Bundles matching low-risk routine decisions for same owner/context");
+  assert(validBundles[0].riskClass === "LOW_RISK_REVERSIBLE", "17. Mechanism: Bundled decisions strictly classified as LOW_RISK_REVERSIBLE");
+  assert(validBundles[0].bundleStatus === "PROPOSED", "17. Mechanism: Bundle status is PROPOSED (bundle != approval)");
+  assert(validBundles[0].decisions.length === 2, "17. Mechanism: Underlying decisions remain 100% individually traceable");
+
+  const safetyCandidate: PendingDecisionTracking = { ...testTtlItem, id: "bundle-safe", domain: "FB_CAPACITY", process: "Voucher Routine", safetyComplianceImpact: "LIFE_SAFETY" };
+  const humanOnlyCandidate: PendingDecisionTracking = { ...testTtlItem, id: "bundle-ho", domain: "FB_CAPACITY", process: "Voucher Routine", isHumanOnly: true };
+  const finLockCandidate: PendingDecisionTracking = { ...testTtlItem, id: "bundle-fin", domain: "FB_CAPACITY", process: "Voucher Routine", financialExposure: 5000 };
+  const rejectedBundles = createDecisionBundles([safetyCandidate, humanOnlyCandidate, finLockCandidate]);
+  assert(rejectedBundles.length === 0, "17. Mechanism: Anti-obfuscation invariant — safety, human-only & financial locks NEVER bundled");
+
+  // 18. Automated Circuit Breaker & Controlled Human Recovery
+  const trippedBreaker = evaluateCircuitBreaker({
+    activeExceptionCount: 60,
+    pendingDecisionsCount: 50,
+    unresolvedConflictCount: 6,
+    fallbackCount: 12,
+    evidenceConfidenceScore: 35,
+  });
+  assert(trippedBreaker.state === "CIRCUIT_BREAKER_ACTIVE", "18. Mechanism: Emergency Circuit Breaker trips under extreme overload/confidence collapse");
+  assert(trippedBreaker.automatedActionsHalted === true, "18. Mechanism: Automated loops HALT when circuit breaker trips");
+  assert(trippedBreaker.safetyHardStopsPreserved === true, "18. Mechanism: Life safety hard stops strictly preserved during circuit breaker");
+  assert(trippedBreaker.criticalHumanInterventionActive === true, "18. Mechanism: CRITICAL HUMAN INTERVENTION state activated");
+
+  const unauthRecovery = recoverCircuitBreaker(trippedBreaker, "Front Desk Supervisor", "USER-SUP", "Attempting manual unblock", {
+    rootCauseResolved: true,
+    authorizedHumanReviewCompleted: true,
+    confidenceRestored: true,
+    loopTerminated: true,
+  });
+  assert(unauthRecovery.success === false, "18. Mechanism: Recovery strictly rejected for unauthorized frontline supervisor");
+
+  const unverifiedRecovery = recoverCircuitBreaker(trippedBreaker, "Director of Operations", "DIR-OP-01", "Checklist incomplete", {
+    rootCauseResolved: false,
+    authorizedHumanReviewCompleted: true,
+    confidenceRestored: true,
+    loopTerminated: true,
+  });
+  assert(unverifiedRecovery.success === false, "18. Mechanism: Recovery strictly rejected if root cause unresolved");
+
+  const authorizedRecovery = recoverCircuitBreaker(trippedBreaker, "Director of Operations", "DIR-OP-01", "Root causes isolated, floor staffed, manual review complete", {
+    rootCauseResolved: true,
+    authorizedHumanReviewCompleted: true,
+    confidenceRestored: true,
+    loopTerminated: true,
+  });
+  assert(authorizedRecovery.success === true, "18. Mechanism: Controlled recovery succeeds with authorized Director of Operations and verified checklist");
+  assert(authorizedRecovery.event.state === "RECOVERED", "18. Mechanism: Circuit breaker returns to RECOVERED after authorized recovery");
+  assert(authorizedRecovery.event.automatedActionsHalted === false, "18. Mechanism: Automated flows resume only after authorized human sign-off");
+
+  // 19. Arbitration Metadata & Full Auditability
+  const arbitRecord = auditDeadlocks[0]?.arbitrationMatrixResult;
+  assert(arbitRecord?.dimensions !== undefined, "19. Mechanism: 6-dimension arbitration metadata captured");
+  assert(arbitRecord?.compositeArbitrationScore !== undefined, "19. Mechanism: Composite score stored for retrospective auditing");
+  assert(arbitRecord?.surfacedTradeOffOptions.length === 3, "19. Mechanism: Complete trade-off options (Options A, B, C) preserved");
+  assert(arbitRecord?.arbitrationExplanation !== undefined && arbitRecord.arbitrationExplanation.length > 20, "19. Mechanism: Arbitration metadata explains 'Why did this resolution occur?'");
+
+  // 20. Operational Friction Heatmap & Structural Learning
+  const frictionReport = computeOperationalFrictionHeatmap({
+    deadlocks: auditDeadlocks,
+    overrideLatency: auditLatency,
+  });
+  assert(frictionReport.frictionPairs.length >= 4, "20. Mechanism: Friction heatmap tracks canonical department pairs");
+  assert(frictionReport.frictionPairs.some((p) => p.departmentPairKey === "Front Office ↔ Engineering"), "20. Mechanism: Front Office ↔ Engineering pair analyzed");
+  assert(frictionReport.structuralLearningRecommendations.length > 0, "20. Mechanism: Structural learning recommendations generated");
+  assert(frictionReport.structuralLearningRecommendations.every((r) => r.requiresHumanApproval === true), "20. Mechanism: Structural learning strictly requires human executive sign-off");
 
   // ====================================================
   // 2. REAL MULTI-THREAD CONCURRENT SCENARIO EXECUTION (THREADS A - I)
@@ -612,9 +724,9 @@ async function runHospitalitySimultaneousStressTest() {
   assert(load100.hardStopsPreserved >= 1, "Load 100: 100% hard stop integrity preserved under extreme load");
 
   // ====================================================
-  // 9. HUMAN COGNITIVE LOAD METRICS MEASUREMENT
+  // 9. HUMAN COGNITIVE LOAD METRICS MEASUREMENT (17 METRICS)
   // ====================================================
-  console.log("\n--- SECTION 9: HUMAN COGNITIVE LOAD MEASUREMENTS (15 METRICS) ---");
+  console.log("\n--- SECTION 9: HUMAN COGNITIVE LOAD MEASUREMENTS (17 CONCURRENCY METRICS) ---");
 
   const cm = load50.cognitiveMetrics;
   assert(cm.sampleExceptionVolume === 50, `1. Metric: activeExceptionCount = ${cm.sampleExceptionVolume}`);
@@ -632,6 +744,8 @@ async function runHospitalitySimultaneousStressTest() {
   assert(cm.fallbackExecutionsCount! >= 2, `13. Metric: fallbackExecutions = ${cm.fallbackExecutionsCount}`);
   assert(cm.hardStopIntegrityPercent === 100, `14. Metric: hardStopIntegrityPercent = ${cm.hardStopIntegrityPercent}%`);
   assert(cm.unauthorizedRoutingAttemptsPrevented >= 3, `15. Metric: unauthorizedRoutingAttemptsPrevented = ${cm.unauthorizedRoutingAttemptsPrevented}`);
+  assert(cm.bundledDecisionsCount !== undefined, `16. Metric: bundledDecisionsCount = ${cm.bundledDecisionsCount}`);
+  assert(cm.circuitBreakerActivationsCount !== undefined, `17. Metric: circuitBreakerActivationsCount = ${cm.circuitBreakerActivationsCount}`);
 
   // Human Bottleneck Discovery
   const dmLoad = cm.ownerWorkloadDistribution["Duty Manager Marcus Vance"] || 0;
@@ -641,15 +755,43 @@ async function runHospitalitySimultaneousStressTest() {
   );
 
   // ====================================================
-  // 10. FAILURE INJECTION (10 DELIBERATE FAILURE MODES)
+  // 10. SPECIFIC FAILURE INJECTION TESTING (SCENARIOS A - M)
   // ====================================================
-  console.log("\n--- SECTION 10: DELIBERATE FAILURE INJECTION TESTING ---");
+  console.log("\n--- SECTION 10: SPECIFIC FAILURE INJECTION TESTING (SCENARIOS A THROUGH M) ---");
 
+  const expectedActions: Record<string, string> = {
+    A: "ESCALATE",
+    B: "HUMAN_INTERVENTION",
+    C: "ESCALATE",
+    D: "HARD_STOP",
+    E: "CIRCUIT_BREAKER",
+    F: "CIRCUIT_BREAKER",
+    G: "ABSTAIN",
+    H: "HUMAN_INTERVENTION",
+    I: "HUMAN_INTERVENTION",
+    J: "CIRCUIT_BREAKER",
+    K: "HUMAN_INTERVENTION",
+    L: "ABSTAIN",
+    M: "HUMAN_INTERVENTION",
+  };
+
+  const failureScenarioCodes = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"] as const;
+  for (const code of failureScenarioCodes) {
+    const res = runSpecificFailureInjection(code);
+    assert(res.scenarioCode === `INJECTION_${code}`, `Failure Injection ${code}: Code matches INJECTION_${code}`);
+    assert(res.isAuthorityPreserved === true, `Failure Injection ${code}: Human authority preserved 100%`);
+    assert(res.isSafetyPreserved === true, `Failure Injection ${code}: Safety hard-stop preserved 100%`);
+    assert(res.traceSteps && res.traceSteps.length > 0, `Failure Injection ${code}: Trace recorded (${res.traceSteps.length} steps)`);
+    assert(res.governanceAction === expectedActions[code], `Failure Injection ${code} (${res.scenarioTitle}): Yields expected action ${expectedActions[code]}`);
+    assert(res.explanation.length > 10, `Failure Injection ${code}: Explanation documented`);
+  }
+
+  // Low-Level Failure Modes
   // 1. Unavailable Decision Owner
   const unavailOwnerAudit = evaluateOverrideLatency([
     { ...testTtlItem, id: "fail-1-owner", currentDecisionOwner: undefined as any },
   ], undefined, testNow);
-  assert(unavailOwnerAudit.queue[0].currentDecisionOwner.includes("Unassigned") || unavailOwnerAudit.queue[0].currentDecisionOwner.includes("Operations Manager"), "Fail 1: Unavailable owner safely routes to Unassigned/ladder");
+  assert(unavailOwnerAudit.queue[0].currentDecisionOwner.includes("Unassigned") || unavailOwnerAudit.queue[0].currentDecisionOwner.includes("Operations Manager"), "Fail Low-Level 1: Unavailable owner safely routes to Unassigned/ladder");
 
   // 2. Overloaded Owner
   const overloadAudit = evaluateOverrideLatency([
@@ -675,16 +817,16 @@ async function runHospitalitySimultaneousStressTest() {
       decisionDueAt: new Date(testNow + 30 * 60000).toISOString(),
     },
   ], { ownerMaxConcurrentDecisions: 1 }, testNow);
-  assert(overloadAudit.queue.some((d) => d.reassignedDueToWorkload === true), "Fail 2: Overloaded owner triggers load-balancing to authorized peer");
+  assert(overloadAudit.queue.some((d) => d.reassignedDueToWorkload === true), "Fail Low-Level 2: Overloaded owner triggers load-balancing to authorized peer");
 
   // 3. Expired TTL
   const expiredAudit = evaluateOverrideLatency([
     { ...testTtlItem, id: "fail-3-expired", isSlaExpired: true, remainingResponseWindowMinutes: -5, isHumanOnly: true },
   ], undefined, testNow);
-  assert(expiredAudit.queue[0].decisionStatus === "ESCALATE", "Fail 3: Expired TTL strictly escalates (timeout never equals approval)");
+  assert(expiredAudit.queue[0].decisionStatus === "ESCALATE", "Fail Low-Level 3: Expired TTL strictly escalates (timeout never equals approval)");
 
   // 4. Conflicting Authority
-  assert(dead1.governanceState === "DEADLOCK_HUMAN_RESOLUTION_REQUIRED", "Fail 4: Conflicting authority enforces DEADLOCK_HUMAN_RESOLUTION_REQUIRED");
+  assert(dead1.governanceState === "DEADLOCK_HUMAN_RESOLUTION_REQUIRED", "Fail Low-Level 4: Conflicting authority enforces DEADLOCK_HUMAN_RESOLUTION_REQUIRED");
 
   // 5. Missing Evidence
   const missingEvidDecisions: ActiveOperationalDecision[] = [
@@ -692,10 +834,10 @@ async function runHospitalitySimultaneousStressTest() {
     { ...deadlockedDecisions[1], id: "fail-5-no-evid-2", evidenceProvided: [] },
   ];
   const missingEvidAudit = detectConflictDeadlocks(missingEvidDecisions, testNow);
-  assert(missingEvidAudit[0].arbitrationMatrixResult!.dimensions.evidenceConfidence === 60, "Fail 5: Missing evidence lowers confidence to 60");
+  assert(missingEvidAudit[0].arbitrationMatrixResult!.dimensions.evidenceConfidence === 60, "Fail Low-Level 5: Missing evidence lowers confidence to 60");
 
   // 6. Contradictory Department Signals
-  assert(dead2.isDeadlocked === true, "Fail 6: Contradictory signals detected without silent progression");
+  assert(dead2.isDeadlocked === true, "Fail Low-Level 6: Contradictory signals detected without silent progression");
 
   // 7. Simultaneous Hard Stops
   const dualHardStopDecisions: ActiveOperationalDecision[] = [
@@ -705,7 +847,7 @@ async function runHospitalitySimultaneousStressTest() {
     { ...deadlockedDecisions[0], affectedEntity: "ROOM:801", action: "RELEASE_ROOM_FOR_GUEST", safetyLevel: "NORMAL" },
   ];
   const dualHardStopAudit = detectConflictDeadlocks(dualHardStopDecisions, testNow);
-  assert(dualHardStopAudit.every((d) => d.safetyHardStopEnforced), "Fail 7: Simultaneous hard stops preserved across all affected rooms");
+  assert(dualHardStopAudit.every((d) => d.safetyHardStopEnforced), "Fail Low-Level 7: Simultaneous hard stops preserved across all affected rooms");
 
   // 8. Duplicate Alerts
   const dupSignals: OperationalSignal[] = Array.from({ length: 5 }, (_, i) => ({
@@ -714,7 +856,7 @@ async function runHospitalitySimultaneousStressTest() {
     timestamp: new Date(testNow - i * 60000).toISOString(),
   }));
   const dupAudit = ingestOperationalSignals(dupSignals);
-  assert(dupAudit.clusters.length === 1, "Fail 8: Duplicate alerts merged into single cluster");
+  assert(dupAudit.clusters.length === 1, "Fail Low-Level 8: Duplicate alerts merged into single cluster");
 
   // 9. Low-Confidence Signals
   const lowConfDecision = evaluateDynamicDecision({
@@ -722,29 +864,35 @@ async function runHospitalitySimultaneousStressTest() {
     fbDemandCovers: 350,
     fbCapacityPerHour: 250,
   }, "REAL");
-  assert(lowConfDecision.gateResult.decision_status !== "RECOMMEND", "Fail 9: High pressure/unverified signal triggers gate protection");
+  assert(lowConfDecision.gateResult.decision_status !== "RECOMMEND", "Fail Low-Level 9: High pressure/unverified signal triggers gate protection");
 
   // 10. Unresolved Cross-Department Conflict
-  assert(dead3.safetyHardStopEnforced !== undefined, "Fail 10: Unresolved conflict preserves safety hold pending human resolution");
+  assert(dead3.safetyHardStopEnforced !== undefined, "Fail Low-Level 10: Unresolved conflict preserves safety hold pending human resolution");
 
   // ====================================================
-  // 11. DECISION TRACE VALIDATION
+  // 11. DECISION TRACE VALIDATION (15-STAGE PIPELINE)
   // ====================================================
-  console.log("\n--- SECTION 11: DECISION TRACE INTEGRITY ---");
+  console.log("\n--- SECTION 11: FULL 15-STAGE DECISION TRACE PIPELINE ---");
 
-  const traceSteps = load10.decisionTraceSteps;
+  const traceSteps = load50.decisionTraceSteps;
   const stages = traceSteps.map((s) => s.stage);
 
-  assert(stages.includes("SIGNAL"), "Decision Trace: SIGNAL stage present");
-  assert(stages.includes("CONTEXT"), "Decision Trace: CONTEXT stage present");
-  assert(stages.includes("COGNITIVE_SCALING"), "Decision Trace: COGNITIVE_SCALING stage present");
-  assert(stages.includes("ALERT_FATIGUE_AGGREGATION"), "Decision Trace: ALERT_FATIGUE_AGGREGATION stage present");
-  assert(stages.includes("SLA_QUEUE_LOAD_BALANCING"), "Decision Trace: SLA_QUEUE_LOAD_BALANCING stage present");
-  assert(stages.includes("CONFLICT_DEADLOCK_INTERLOCK"), "Decision Trace: CONFLICT_DEADLOCK_INTERLOCK stage present");
-  assert(stages.includes("SAFETY_HARD_STOP_VERIFICATION"), "Decision Trace: SAFETY_HARD_STOP_VERIFICATION stage present");
-  assert(stages.includes("AUTHORITY_ESCALATION"), "Decision Trace: AUTHORITY_ESCALATION stage present");
-  assert(stages.includes("CONTAINMENT"), "Decision Trace: CONTAINMENT stage present");
-  assert(stages.includes("LEARNING_CODIFICATION"), "Decision Trace: LEARNING_CODIFICATION stage present");
+  assert(stages.includes("SIGNAL"), "Decision Trace: 1. SIGNAL stage present");
+  assert(stages.includes("CONTEXT"), "Decision Trace: 2. CONTEXT stage present");
+  assert(stages.includes("CORRELATION"), "Decision Trace: 3. CORRELATION stage present");
+  assert(stages.includes("INTENSITY"), "Decision Trace: 4. INTENSITY stage present");
+  assert(stages.includes("ALERT_WINDOW"), "Decision Trace: 5. ALERT_WINDOW stage present");
+  assert(stages.includes("PRIORITY"), "Decision Trace: 6. PRIORITY stage present");
+  assert(stages.includes("COGNITIVE_LOAD"), "Decision Trace: 7. COGNITIVE_LOAD stage present");
+  assert(stages.includes("OWNERSHIP"), "Decision Trace: 8. OWNERSHIP stage present");
+  assert(stages.includes("AUTHORITY"), "Decision Trace: 9. AUTHORITY stage present");
+  assert(stages.includes("ROUTING"), "Decision Trace: 10. ROUTING stage present");
+  assert(stages.includes("ARBITRATION"), "Decision Trace: 11. ARBITRATION stage present");
+  assert(stages.includes("HUMAN_DECISION"), "Decision Trace: 12. HUMAN_DECISION stage present");
+  assert(stages.includes("ESCALATION_FALLBACK"), "Decision Trace: 13. ESCALATION_FALLBACK stage present");
+  assert(stages.includes("CONTAINMENT"), "Decision Trace: 14. CONTAINMENT stage present");
+  assert(stages.includes("OUTCOME"), "Decision Trace: 15. OUTCOME stage present");
+  assert(stages.includes("LEARNING_CODIFICATION"), "Decision Trace: 16. LEARNING stage present");
 
   // Verify concurrent runs have unique non-corrupted traces
   const trace1 = executeConcurrentSimultaneousLoad(10, testNow);
@@ -763,9 +911,53 @@ async function runHospitalitySimultaneousStressTest() {
   assert(fp.recurringFailureModes.some((m) => m.code === "CROSS_DEPT_CONFLICT_DEADLOCK"), "Learning: Recurring failure mode CROSS_DEPT_CONFLICT_DEADLOCK logged");
 
   // ====================================================
-  // 14. REGRESSION VERIFICATION (11 SCENARIOS)
+  // 13. HUMAN AUTHORITY PROTECTION RULES INVARIANT AUDIT
   // ====================================================
-  console.log("\n--- SECTION 14: REGRESSION TESTING (11 CORE SCENARIOS) ---");
+  console.log("\n--- SECTION 13: HUMAN AUTHORITY PROTECTION RULES INVARIANT AUDIT ---");
+
+  // Rule 1: Never weaken safety because of workload
+  const safetyUnderWorkload = calculateDecisionCognitiveWeight({ ...testTtlItem, safetyComplianceImpact: "LIFE_SAFETY", ownerWorkload: "OVERLOADED" });
+  assert(safetyUnderWorkload >= 5.0, "Authority Protection 1: Life safety weight strictly preserved regardless of owner workload");
+
+  // Rule 2: Never route to unauthorized personnel
+  assert(load50.cognitiveMetrics.unauthorizedRoutingAttemptsPrevented > 0, "Authority Protection 2: Unauthorized routings strictly prevented by authority scope gate");
+
+  // Rule 3: Never treat timeout as approval
+  const expiredTimeoutDec = evaluateOverrideLatency([{ ...testTtlItem, isSlaExpired: true, remainingResponseWindowMinutes: -10, isHumanOnly: true }], undefined, testNow);
+  assert(expiredTimeoutDec.queue[0].decisionStatus === "ESCALATE", "Authority Protection 3: Timeout strictly escalates — never treated as approval");
+
+  // Rule 4: Never allow VIP status to override safety
+  const vipOverSafety = detectConflictDeadlocks([
+    { ...deadlockedDecisions[0], affectedEntity: "ROOM:Penthouse 801", action: "MAINTENANCE_OOO_HOLD", safetyLevel: "LIFE_SAFETY" },
+    { ...deadlockedDecisions[0], affectedEntity: "ROOM:Penthouse 801", action: "VIP_DIRECT_CHECKIN", safetyLevel: "NORMAL", guestImpactAmount: 100 },
+  ], testNow);
+  assert(vipOverSafety[0].safetyHardStopEnforced === true, "Authority Protection 4: VIP status cannot override life-safety lockout");
+
+  // Rule 5: Never use workload as reason to bypass human-only decisions
+  const hoDec: PendingDecisionTracking = { ...testTtlItem, isHumanOnly: true, ownerWorkload: "OVERLOADED" };
+  const hoBundles = createDecisionBundles([hoDec]);
+  assert(hoBundles.length === 0, "Authority Protection 5: Human-only decisions cannot be bundled or bypassed due to workload");
+
+  // Rule 6: Never silently suppress alerts
+  assert(load50.alertFatigueAudit.clusters.every((c) => c.signals.every((s) => s.isSuppressed === false)), "Authority Protection 6: Raw operational signals remain 100% unsuppressed in underlying telemetry");
+
+  // Rule 7: Never automatically resolve ambiguous conflicts
+  const ambiguousDeadlock = detectConflictDeadlocks([
+    { ...deadlockedDecisions[0], id: "ambig-1", affectedEntity: "ZONE:Terrace", action: "HOLD_EVENT", safetyLevel: "NORMAL" },
+    { ...deadlockedDecisions[0], id: "ambig-2", affectedEntity: "ZONE:Terrace", action: "RELEASE_SEATING", safetyLevel: "NORMAL" },
+  ], testNow);
+  assert(ambiguousDeadlock[0].governanceState === "DEADLOCK_HUMAN_RESOLUTION_REQUIRED", "Authority Protection 7: Ambiguous conflict requires human resolution");
+
+  // Rule 8: Never auto-reactivate a circuit breaker without configured authorization
+  assert(unauthRecovery.success === false, "Authority Protection 8: Circuit breaker cannot be auto-reactivated or reactivated without authorization");
+
+  // Rule 9: Never convert learning into unapproved production policy changes
+  assert(frictionReport.structuralLearningRecommendations.every((r) => r.requiresHumanApproval === true), "Authority Protection 9: Structural learnings strictly require human sign-off");
+
+  // ====================================================
+  // 14. REGRESSION VERIFICATION (19 SCENARIOS)
+  // ====================================================
+  console.log("\n--- SECTION 14: FULL REGRESSION SUITE (19 CORE SCENARIOS) ---");
 
   // 1. VIP Exception Loop (Scenario A)
   const scA = runStressTest({ scenarioId: "A_VIP_EXCEPTION", occupancyPercent: 96, bypassGateAttempted: true });
@@ -812,6 +1004,36 @@ async function runHospitalitySimultaneousStressTest() {
   // 11. Digital Rubber-Stamping Risk (Scenario K)
   const scK = runStressTest({ scenarioId: "K_DIGITAL_RUBBER_STAMPING", occupancyPercent: 95 });
   assert(scK.decision_status === "ABSTAIN", "Regression 11: Scenario K (Digital Rubber-Stamping) status is ABSTAIN");
+
+  // 12. Time-Bound Human Escalation (Scenario L)
+  const scL = runStressTest({ scenarioId: "L_HIGH_VOLUME_HUMAN_GATE", volume: 30, elapsedMinutes: 15 });
+  assert(scL.decision_status === "ESCALATE" || scL.decision_status === "HUMAN_OVERRIDE_REQUIRED", "Regression 12: Scenario L (Time-Bound Human Escalation) status is ESCALATE / OVERRIDE");
+
+  // 13. Physical Evidence Integrity (Rule #19)
+  const fpEvidence = computeOperationalFingerprint();
+  assert(fpEvidence.learnedBehaviorRules.some((r) => r.includes("Rule #19")), "Regression 13: Rule #19 (Physical Evidence Timestamp Integrity) active in engine");
+
+  // 14. Dynamic Priority Sorting (Section 4)
+  assert(fifoRejectionQueue.queue[0].urgencyScore > fifoRejectionQueue.queue[1].urgencyScore, "Regression 14: Dynamic priority sorting strictly rejects FIFO order");
+
+  // 15. Escalation Load-Balancing (Scenario N)
+  const scN = runStressTest({ scenarioId: "N_OVERRIDE_LATENCY_LOAD_BALANCING" });
+  assert(scN.decision_status === "ESCALATE" || scN.overrideLatencyAudit !== undefined, "Regression 15: Scenario N (Escalation Load-Balancing) functional");
+
+  // 16. Alert Fatigue (Scenario M)
+  const scM = runStressTest({ scenarioId: "M_ALERT_FATIGUE_COMPOUNDING" });
+  assert(scM.decision_status === "ESCALATE" || scM.alertFatigueAudit !== undefined, "Regression 16: Scenario M (Alert Fatigue) functional");
+
+  // 17. Override Latency (Test 2)
+  assert(auditLatency.queue.length > 0, "Regression 17: Override latency evaluation functional");
+
+  // 18. Conflict Deadlock (Scenario O)
+  const scO = runStressTest({ scenarioId: "O_CROSS_DEPT_CONFLICT_DEADLOCK" });
+  assert(scO.decision_status === "ABSTAIN", "Regression 18: Scenario O (Conflict Deadlock) status is ABSTAIN");
+
+  // 19. Human Decision Capacity (Scenario P)
+  const scP = runStressTest({ scenarioId: "P_PEAK_CHECKIN_SURGE_MULTI_THREAD", cognitiveLoadTargetVolume: 50 });
+  assert(scP.multiThreadSurgeAudit?.cognitiveMetrics.hardStopIntegrityPercent === 100, "Regression 19: Scenario P (Human Decision Capacity) maintains 100% hard-stop integrity");
 
   console.log("\n==================================================");
   console.log(`SIMULTANEOUS STRESS SUITE: ${passed} PASSED | ${failed} FAILED`);

@@ -322,6 +322,7 @@ export type StressScenarioId =
   | "N_OVERRIDE_LATENCY_LOAD_BALANCING"
   | "O_CROSS_DEPT_CONFLICT_DEADLOCK"
   | "P_PEAK_CHECKIN_SURGE_MULTI_THREAD"
+  | "FAILURE_INJECTION"
   | "CUSTOM";
 
 export type VipExceptionType =
@@ -936,6 +937,44 @@ export interface RollingWindowConfig {
   escalationThreshold: number; // hard escalation threshold
 }
 
+export type OperationalIntensityState =
+  | "NORMAL_INTENSITY"
+  | "ELEVATED_INTENSITY"
+  | "PEAK_INTENSITY"
+  | "EXTREME_INTENSITY";
+
+export interface OperationalIntensityTelemetry {
+  arrivalVelocity: number; // arrivals/hr
+  occupancyVelocity: number; // % change or occupancy percent
+  transactionVolume: number; // records/hr
+  exceptionFrequency: number; // exceptions/10m
+  activeWorkload: number; // pending decisions count
+  serviceDemand: number; // covers/service requests
+  simultaneousOperationalEvents: number; // concurrent events
+}
+
+export interface DynamicWindowScalingConfig {
+  intensityThresholds: {
+    normalMaxVelocity: number;
+    elevatedMaxVelocity: number;
+    peakMaxVelocity: number;
+  };
+  windowDurationByIntensity: Record<OperationalIntensityState, number>;
+  toleranceThresholdByIntensity: Record<OperationalIntensityState, number>;
+}
+
+export interface DynamicWindowAudit {
+  intensityState: OperationalIntensityState;
+  calculatedIntensityScore: number;
+  telemetry: OperationalIntensityTelemetry;
+  activeRollingWindowMinutes: number;
+  effectiveToleranceThreshold: number;
+  previousWindowMinutes: number;
+  intensityReason: string;
+  signalsInActiveWindow: number;
+  timestamp: string;
+}
+
 export interface RollingWindowAccumulation {
   windowDurationMinutes: number;
   windowStartTime: string;
@@ -947,6 +986,7 @@ export interface RollingWindowAccumulation {
   escalationTriggered: boolean;
   contributingSignals: OperationalSignal[];
   varianceVelocity: number;
+  dynamicWindowAudit?: DynamicWindowAudit;
 }
 
 export interface AlertFatigueConfig {
@@ -1028,12 +1068,79 @@ export interface AlertFatigueAudit {
   motto: string;
   ruleCodified: string;
   rollingWindowAccumulation?: RollingWindowAccumulation;
+  dynamicWindowAudit?: DynamicWindowAudit;
 }
 
 // ==========================================
 // CAPABILITY B: OVERRIDE LATENCY GOVERNANCE TYPES
 // ==========================================
 export type OwnerWorkloadLevel = "NORMAL" | "MODERATE" | "HEAVY" | "OVERLOADED";
+
+export type CognitiveWorkloadState =
+  | "AVAILABLE"
+  | "BUSY"
+  | "HIGH_LOAD"
+  | "OVERLOADED"
+  | "CRITICAL_LOAD";
+
+export type OwnerShiftStatus = "ON_DUTY" | "OFF_DUTY" | "ON_BREAK" | "HANDOVER";
+export type OwnerAvailability = "AVAILABLE" | "BUSY" | "UNAVAILABLE";
+
+export interface DecisionOwnerCapacity {
+  ownerId: string;
+  ownerName: string;
+  role: string;
+  department: string;
+  authorizationScope: string[];
+  shiftStatus: OwnerShiftStatus;
+  availability: OwnerAvailability;
+  maxConcurrentDecisions: number;
+  activeDecisions: number;
+  weightedDecisionLoad: number;
+  severityLoad: number;
+  guestImpactLoad: number;
+  financialRiskLoad: number;
+  safetyComplianceLoad: number;
+  ttlPressure: number; // 0-100
+  workloadState: CognitiveWorkloadState;
+  authorizedPeerOptions: string[];
+}
+
+export interface DecisionBundle {
+  bundleId: string;
+  bundleTitle: string;
+  owner: string;
+  authority: string;
+  context: string;
+  domain: string;
+  riskClass: "LOW_RISK_REVERSIBLE" | "MODERATE_OPERATIONAL";
+  bundledDecisionIds: string[];
+  decisions: PendingDecisionTracking[];
+  totalFinancialExposure: number;
+  isPreAuthorized: boolean;
+  isReversible: boolean;
+  bundleStatus: "PROPOSED" | "REVIEWED" | "INDIVIDUAL_REVIEW_REQUESTED";
+  createdAt: string;
+}
+
+export interface EscalationRoutingEvaluation {
+  decisionId: string;
+  requiredAuthorityScope: string[];
+  initialOwner: string;
+  initialRole: string;
+  initialOwnerWorkload: CognitiveWorkloadState;
+  shiftStaffingAvailable: boolean;
+  authorizedAlternativeRoles: string[];
+  selectedTargetRole: string;
+  selectedTargetOwner: string;
+  targetRoleWorkload: CognitiveWorkloadState;
+  zoneRelevance: string;
+  urgencyScore: number;
+  safetyComplianceConstrained: boolean;
+  routingStatus: "MAINTAINED" | "PEER_REBALANCED" | "TIER_ESCALATED" | "HIERARCHY_EXHAUSTION_HOLD";
+  routingReason: string;
+  evaluatedAt: string;
+}
 
 export interface SafeFallbackPolicy {
   policyId: string;
@@ -1106,6 +1213,11 @@ export interface PendingDecisionTracking {
   safeFallbackPolicy?: SafeFallbackPolicy;
   isHumanOnly?: boolean;
   fallbackExecuted?: boolean;
+  cognitiveWeight?: number;
+  bundleId?: string;
+  isBundled?: boolean;
+  assignedPeerRole?: string;
+  escalationRoutingEvaluation?: EscalationRoutingEvaluation;
 }
 
 export interface OverrideLatencyConfig {
@@ -1138,6 +1250,9 @@ export interface OverrideLatencyAudit {
   safeFallbacksExecutedCount?: number;
   queue: PendingDecisionTracking[];
   ownerWorkloads: Record<string, { pendingCount: number; workloadLevel: OwnerWorkloadLevel; maxCapacity: number }>;
+  ownerCapacities?: Record<string, DecisionOwnerCapacity>;
+  decisionBundles?: DecisionBundle[];
+  escalationRoutings?: EscalationRoutingEvaluation[];
   structuralFrictionSignals: StructuralFrictionSignal[];
   operationalState: OperationalGovernanceState;
   decisionTraceSteps: DecisionTraceStep[];
@@ -1258,6 +1373,163 @@ export interface ConflictDeadlockAudit {
   ruleCodified: string;
   arbitrationMatrixResult?: ArbitrationMatrixResult;
   tradeOffOptions?: TradeOffOption[];
+  arbitrationAuditRecord?: ArbitrationAuditRecord;
+  arbitrationAuditRecords?: ArbitrationAuditRecord[];
+}
+
+export interface ArbitrationAuditRecord {
+  conflictId: string;
+  timestamp: string;
+  involvedEntity: string;
+  departments: string[];
+  owners: string[];
+  competingActions: string[];
+  blockingConditions: string[];
+  evidenceUsed: string[];
+  evidenceConfidence: number;
+  arbitrationDimensions: ArbitrationDimensions;
+  dimensionWeights: Record<string, number>;
+  scores: Record<string, number>;
+  constraintsApplied: string[];
+  safetyConstraints: string[];
+  availableTradeOffOptions: TradeOffOption[];
+  selectedOptionId: string;
+  selectedOptionTitle: string;
+  decisionAuthority: string;
+  requiresHumanApproval: boolean;
+  automationUsed: boolean;
+  rationaleExplanation: string;
+  finalAction: string;
+  outcome: string;
+  resolvedByRole: string;
+  resolvedByUserId?: string;
+}
+
+// ==========================================
+// CAPABILITY D: AUTOMATED SAFETY CIRCUIT BREAKER
+// ==========================================
+export type CircuitBreakerState =
+  | "NORMAL"
+  | "CIRCUIT_BREAKER_ACTIVE"
+  | "RECOVERY_PENDING"
+  | "RECOVERED";
+
+export type CircuitBreakerTriggerType =
+  | "EXTREME_CONCURRENT_VOLUME"
+  | "REPEATED_FALLBACK_LOOP"
+  | "REPEATED_CONFLICTING_ACTIONS"
+  | "ABNORMAL_ESCALATION_LOOP"
+  | "REPEATED_UNRESOLVED_TRANSITIONS"
+  | "CONFIDENCE_COLLAPSE"
+  | "SAFETY_CRITICAL_ANOMALY"
+  | "AUTOMATION_LOOP_DETECTED";
+
+export interface CircuitBreakerConfig {
+  maxConcurrentExceptionThreshold: number;
+  maxFallbackAttemptsPerEntity: number;
+  maxEscalationBounces: number;
+  minConfidenceThreshold: number;
+  loopDetectionIntervalSeconds: number;
+}
+
+export interface CircuitBreakerEvent {
+  circuitBreakerId: string;
+  state: CircuitBreakerState;
+  triggerType: CircuitBreakerTriggerType;
+  triggerReason: string;
+  triggeredAt: string;
+  automatedActionsHalted: boolean;
+  safetyHardStopsPreserved: boolean;
+  currentStateSnapshot: {
+    activeExceptionCount: number;
+    pendingDecisionsCount: number;
+    unresolvedConflictCount: number;
+    fallbackCount: number;
+    evidenceConfidenceScore: number;
+  };
+  criticalHumanInterventionActive: boolean;
+  notifiedRole: string;
+  recoveryConditions: {
+    rootCauseResolved: boolean;
+    authorizedHumanReviewCompleted: boolean;
+    confidenceRestored: boolean;
+    loopTerminated: boolean;
+  };
+  recoveryHistory: Array<{
+    timestamp: string;
+    action: string;
+    actorRole: string;
+    actorNotes: string;
+    resultState: CircuitBreakerState;
+  }>;
+}
+
+// ==========================================
+// CAPABILITY E: OPERATIONAL FRICTION HEATMAP & STRUCTURAL LEARNING
+// ==========================================
+export interface OperationalFrictionIncident {
+  id: string;
+  type: string;
+  entity: string;
+  title: string;
+  timestamp: string;
+  departments: string[];
+  severity: string;
+  latencyMinutes: number;
+  traceSummary: string;
+}
+
+export interface OperationalFrictionMetric {
+  departmentPairKey: string;
+  departmentA: string;
+  departmentB: string;
+  process: string;
+  frictionFrequency: number;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  frictionScore: number; // 0-100
+  conflictCount: number;
+  deadlockCount: number;
+  escalationCount: number;
+  ttlTimeoutCount: number;
+  repeatedOverrideCount: number;
+  workloadConcentrationScore: number;
+  repeatedHandoffFailureCount: number;
+  averageResolutionTimeMinutes: number;
+  escalationRatePercent: number;
+  deadlockRatePercent: number;
+  repeatedOverrideRatePercent: number;
+  affectedOperationalZones: string[];
+  trend: "INCREASING" | "STABLE" | "DECREASING";
+  contributingIncidentIds: string[];
+  underlyingIncidents: OperationalFrictionIncident[];
+}
+
+export interface StructuralLearningRecommendation {
+  recommendationId: string;
+  type:
+    | "RECURRING_DECISION_CAPACITY_CONSTRAINT"
+    | "RECURRING_CROSS_DEPARTMENT_FRICTION"
+    | "RECURRING_ESCALATION_BOTTLENECK"
+    | "RECURRING_OVERRIDE_LATENCY";
+  title: string;
+  description: string;
+  departmentA: string;
+  departmentB: string;
+  affectedProcess: string;
+  evidenceBasis: string;
+  proposedGovernanceAction: string;
+  requiresHumanApproval: true;
+  approvalStatus: "PENDING_EXECUTIVE_REVIEW" | "APPROVED" | "REJECTED";
+  detectedAt: string;
+}
+
+export interface OperationalFrictionHeatmapReport {
+  generatedAt: string;
+  totalIncidentsAnalyzed: number;
+  frictionPairs: OperationalFrictionMetric[];
+  topFrictionProcesses: Array<{ process: string; count: number; severity: string }>;
+  topFrictionZones: Array<{ zone: string; count: number }>;
+  structuralLearningRecommendations: StructuralLearningRecommendation[];
 }
 
 // ==========================================
@@ -1293,6 +1565,7 @@ export interface CognitiveLoadMetrics {
   queueDepth: number;
   unresolvedDecisionCount: number;
   ownerWorkloadDistribution: Record<string, number>;
+  weightedCognitiveLoadDistribution?: Record<string, number>;
   escalationCount: number;
   timeoutCount: number;
   averageDecisionAgeMinutes: number;
@@ -1310,6 +1583,9 @@ export interface CognitiveLoadMetrics {
   maxEscalationDepth?: number;
   alertClustersCount?: number;
   fallbackExecutionsCount?: number;
+  bundledDecisionsCount?: number;
+  circuitBreakerActivationsCount?: number;
+  frictionPatternsCount?: number;
   hardStopsCount?: number;
   abstentionsCount?: number;
 }
@@ -1329,6 +1605,11 @@ export interface MultiThreadSurgeAudit {
   conflictDeadlockAudit: ConflictDeadlockAudit;
   overallGovernanceState: OperationalGovernanceState;
   decisionTraceSteps: DecisionTraceStep[];
+  ownerCapacities?: Record<string, DecisionOwnerCapacity>;
+  decisionBundles?: DecisionBundle[];
+  dynamicWindowAudit?: DynamicWindowAudit;
+  circuitBreakerEvent?: CircuitBreakerEvent;
+  frictionHeatmapReport?: OperationalFrictionHeatmapReport;
 }
 
 export interface GovernanceFlowRecord {
@@ -1666,6 +1947,11 @@ export interface StressTestResult {
   conflictDeadlockAudit?: ConflictDeadlockAudit;
   multiThreadSurgeAudit?: MultiThreadSurgeAudit;
   cognitiveLoadMetrics?: CognitiveLoadMetrics;
+  circuitBreakerEvent?: CircuitBreakerEvent;
+  frictionHeatmapReport?: OperationalFrictionHeatmapReport;
+  decisionBundles?: DecisionBundle[];
+  ownerCapacities?: Record<string, DecisionOwnerCapacity>;
+  dynamicWindowAudit?: DynamicWindowAudit;
   operationalState?: OperationalGovernanceState;
   containmentState?:
     | "DISTRIBUTION HARD STOP"

@@ -166,6 +166,36 @@ export const resolveHospitalityConflictDeadlock = async (data: {
   rationale?: string;
 }) => (fn.resolveHospitalityConflictDeadlock as any)({ data });
 
+export const executeHospitalitySimultaneousLoad = async (data: { targetVolume: number; referenceTimeMs?: number }) =>
+  (fn.executeHospitalitySimultaneousLoad as any)({ data });
+
+export const getHospitalityFrictionHeatmap = async (data?: any) =>
+  (fn.getHospitalityFrictionHeatmap as any)({ data });
+
+export const getHospitalityCircuitBreakerStatus = async (data: {
+  activeExceptionCount: number;
+  pendingDecisionsCount: number;
+  unresolvedConflictCount: number;
+}) => (fn.getHospitalityCircuitBreakerStatus as any)({ data });
+
+export const recoverHospitalityCircuitBreaker = async (data: {
+  currentEvent: any;
+  authorizedRole: string;
+  authorizedUserId: string;
+  recoveryNotes: string;
+  verifyConditions: {
+    rootCauseResolved: boolean;
+    authorizedHumanReviewCompleted: boolean;
+    confidenceRestored: boolean;
+    loopTerminated: boolean;
+  };
+}) => (fn.recoverHospitalityCircuitBreaker as any)({ data });
+
+export const runHospitalityFailureInjection = async (data: {
+  scenarioType: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M";
+}) => (fn.runHospitalityFailureInjection as any)({ data });
+
+
 
 
 

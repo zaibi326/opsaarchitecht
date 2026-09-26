@@ -1859,6 +1859,58 @@ export const resolveHospitalityConflictDeadlock = createServerFn({ method: "POST
     };
   });
 
+export const executeHospitalitySimultaneousLoad = createServerFn({ method: "POST" })
+  .validator((d: { targetVolume: number; referenceTimeMs?: number }) => d)
+  .handler(async ({ data }) => {
+    const { executeConcurrentSimultaneousLoad } = await import("./hospitality/engine");
+    return executeConcurrentSimultaneousLoad(data.targetVolume, data.referenceTimeMs);
+  });
+
+export const getHospitalityFrictionHeatmap = createServerFn({ method: "POST" })
+  .validator((d?: { deadlocks?: any[]; overrideLatency?: any; surgeThreads?: any[]; customIncidents?: any[] }) => d)
+  .handler(async ({ data }) => {
+    const { computeOperationalFrictionHeatmap } = await import("./hospitality/engine");
+    return computeOperationalFrictionHeatmap(data || {});
+  });
+
+export const getHospitalityCircuitBreakerStatus = createServerFn({ method: "POST" })
+  .validator((d: { activeExceptionCount: number; pendingDecisionsCount: number; unresolvedConflictCount: number }) => d)
+  .handler(async ({ data }) => {
+    const { evaluateCircuitBreaker } = await import("./hospitality/engine");
+    return evaluateCircuitBreaker(data);
+  });
+
+export const recoverHospitalityCircuitBreaker = createServerFn({ method: "POST" })
+  .validator((d: {
+    currentEvent: any;
+    authorizedRole: string;
+    authorizedUserId: string;
+    recoveryNotes: string;
+    verifyConditions: {
+      rootCauseResolved: boolean;
+      authorizedHumanReviewCompleted: boolean;
+      confidenceRestored: boolean;
+      loopTerminated: boolean;
+    };
+  }) => d)
+  .handler(async ({ data }) => {
+    const { recoverCircuitBreaker } = await import("./hospitality/engine");
+    return recoverCircuitBreaker(
+      data.currentEvent,
+      data.authorizedRole,
+      data.authorizedUserId,
+      data.recoveryNotes,
+      data.verifyConditions,
+    );
+  });
+
+export const runHospitalityFailureInjection = createServerFn({ method: "POST" })
+  .validator((d: { scenarioType: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" }) => d)
+  .handler(async ({ data }) => {
+    const { runSpecificFailureInjection } = await import("./hospitality/engine");
+    return runSpecificFailureInjection(data.scenarioType);
+  });
+
 // ==========================================
 // OPERATIONAL VALIDATION & EVIDENCE SERVER FUNCTIONS
 // ==========================================
