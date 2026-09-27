@@ -1911,6 +1911,60 @@ export const runHospitalityFailureInjection = createServerFn({ method: "POST" })
     return runSpecificFailureInjection(data.scenarioType);
   });
 
+// COMMERCIAL BOUNDARY HARDENING SERVER FUNCTIONS
+export const getHospitalityMasterQueue = createServerFn({ method: "POST" })
+  .validator((d?: { decisions?: any[]; ownerCapacities?: any; referenceTimeMs?: number; trigger?: string }) => d)
+  .handler(async ({ data }) => {
+    const { buildSeverityWeightedMasterQueue } = await import("./hospitality/engine");
+    return buildSeverityWeightedMasterQueue({
+      decisions: data?.decisions || [],
+      ownerCapacities: data?.ownerCapacities,
+      referenceTimeMs: data?.referenceTimeMs,
+      recalculationTrigger: data?.trigger || "SERVER_QUERY",
+    });
+  });
+
+export const evaluateYieldToCostArbitrationFn = createServerFn({ method: "POST" })
+  .validator((d: any) => d)
+  .handler(async ({ data }) => {
+    const { evaluateYieldToCostArbitration } = await import("./hospitality/engine");
+    return evaluateYieldToCostArbitration(data);
+  });
+
+export const evaluateGhostPickupThrottleFn = createServerFn({ method: "POST" })
+  .validator((d: any) => d)
+  .handler(async ({ data }) => {
+    const { evaluateGhostPickupThrottle } = await import("./hospitality/engine");
+    return evaluateGhostPickupThrottle(data);
+  });
+
+export const evaluateTtlContainmentFlowFn = createServerFn({ method: "POST" })
+  .validator((d: any) => d)
+  .handler(async ({ data }) => {
+    const { evaluateTtlContainmentFlow } = await import("./hospitality/engine");
+    return evaluateTtlContainmentFlow(data);
+  });
+
+export const executeCommercialBoundaryExtremeLoadFn = createServerFn({ method: "POST" })
+  .validator((d: { volume: 100 | 250 | 500 | 1000 }) => d)
+  .handler(async ({ data }) => {
+    const { executeCommercialBoundaryExtremeLoad } = await import("./hospitality/engine");
+    return executeCommercialBoundaryExtremeLoad(data.volume);
+  });
+
+export const runCommercialBoundaryFailureInjectionsFn = createServerFn({ method: "POST" })
+  .handler(async () => {
+    const { runCommercialBoundaryFailureInjections } = await import("./hospitality/engine");
+    return runCommercialBoundaryFailureInjections();
+  });
+
+export const getDistributedConcurrencyAuditFn = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const { getDistributedConcurrencyAudit } = await import("./hospitality/engine");
+    return getDistributedConcurrencyAudit();
+  });
+
+
 // ==========================================
 // OPERATIONAL VALIDATION & EVIDENCE SERVER FUNCTIONS
 // ==========================================

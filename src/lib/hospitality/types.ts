@@ -2304,3 +2304,274 @@ export interface LiveDecisionOutput {
   expectedOutcome: string;
   learnedRuleGenerated: string;
 }
+
+// ==========================================
+// COMMERCIAL BOUNDARY HARDENING TYPES
+// ==========================================
+
+export interface PreAuthorizedContainmentPolicy {
+  policyId: string;
+  policyVersion: string;
+  actionName: string;
+  description: string;
+  isPreAuthorized: boolean;
+  isLowRisk: boolean;
+  isReversible: boolean;
+  operationallyBounded: boolean;
+  allowedDomains: string[];
+  requiredAuthorityRole: string;
+  minEvidenceConfidence: number;
+  parametersConfig?: Record<string, any>;
+  reversibilitySteps: string[];
+  fallbackOutcomeDescription: string;
+}
+
+export type DecisionResolutionMechanism =
+  | "HUMAN_APPROVAL"
+  | "HUMAN_TIMEOUT"
+  | "AUTHORIZED_FALLBACK"
+  | "AUTOMATED_CONTAINMENT"
+  | "HARD_STOP"
+  | "ABSTENTION";
+
+export interface TimeoutContainmentAudit {
+  decisionId: string;
+  entity: string;
+  signal: string;
+  context: string;
+  ttlDurationSeconds: number;
+  startTimestamp: string;
+  expiryTimestamp: string;
+  intendedHumanOwner: string;
+  ownerAuthority: string;
+  ownerWorkload: OwnerWorkloadLevel | string;
+  escalationPath: string[];
+  fallbackEligibility: boolean;
+  fallbackPolicyId?: string;
+  fallbackPolicyVersion?: string;
+  selectedContainment?: string;
+  containmentReason: string;
+  evidenceConfidence: number;
+  automationTimestamp?: string;
+  resultingState: OperationalGovernanceState;
+  resolutionMechanism: DecisionResolutionMechanism;
+  outcome: string;
+  laterHumanReviewRequired: boolean;
+  humanReviewState: "PENDING_REVIEW" | "RATIFIED" | "REVERSED" | "EXEMPT";
+  reversibilityGuaranteed: boolean;
+  isIdempotent: boolean;
+  idempotencyKey: string;
+}
+
+// Yield-to-Cost Arbitration Types
+export interface YieldBenefitBreakdown {
+  lateCheckoutRevenue: number;
+  relationshipGuestValue: number;
+  fnbSpaSpendAnticipated: number;
+  otherBusinessValue: number;
+  totalGrossBenefit: number;
+}
+
+export interface OperationalCostBreakdown {
+  incrementalLaborCost: number;
+  overtimeExposure: number;
+  roomTurnaroundImpactMinutes: number;
+  turnaroundDelayCost: number;
+  expectedGuestRelocationFriction: number;
+  downstreamAvailabilityRisk: number;
+  serviceRecoveryExposure: number;
+  otherOperationalCost: number;
+  totalCostExposure: number;
+}
+
+export interface GmEscalationDecisionBrief {
+  briefId: string;
+  timestamp: string;
+  requestedException: string;
+  affectedRoomOrEntity: string;
+  expectedRevenueBenefit: number;
+  laborCost: number;
+  relocationFrictionExposure: number;
+  operationalImpact: string;
+  netFinancialExposure: number;
+  decisionConfidence: number;
+  competingDepartmentConstraints: {
+    departmentA: string;
+    constraintA: string;
+    departmentB: string;
+    constraintB: string;
+  };
+  recommendedGovernanceState: OperationalGovernanceState;
+  requiredAuthority: string;
+  safetyHardStopActive: boolean;
+  humanAuthorityPreserved: true;
+}
+
+export interface YieldToCostArbitrationResult {
+  arbitrationId: string;
+  entity: string;
+  benefit: YieldBenefitBreakdown;
+  cost: OperationalCostBreakdown;
+  grossBenefit: number;
+  costExposure: number;
+  netImpact: number;
+  decisionConfidence: number;
+  authorityRequired: string;
+  governanceAction: "APPROVE_EXCEPTION" | "HARD_STOP" | "AUTO_ESCALATE_TO_GM" | "REJECT_LATE_CHECKOUT";
+  reasoning: string;
+  gmDecisionBrief?: GmEscalationDecisionBrief;
+  safetyOrHumanOnlyProtected: boolean;
+}
+
+export interface YieldToCostArbitrationConfig {
+  netDownsideHardStopThreshold: number;
+  minConfidenceThreshold: number;
+  vipRelationshipMultiplier: number;
+  overtimeLaborHourlyRate: number;
+  standardTurnaroundBufferMinutes: number;
+}
+
+// Ghost Pickup Confidence & Room-Release Throttle Types
+export interface GhostPickupIndicators {
+  unconfirmedGroupPickupVariancePercent: number;
+  historicalNoShowRatePercent: number;
+  lateBlockReleaseDaysToArrival: number;
+  historicalPickupVariancePercent: number;
+  unverifiedVoucherRatioPercent?: number;
+  compositeGhostPickupRiskPercent: number;
+}
+
+export type ReleaseThrottleState =
+  | "NORMAL_RELEASE"
+  | "CONSERVATIVE_THROTTLED"
+  | "HUMAN_CONFIRMATION_REQUIRED"
+  | "HARD_STOP_RELEASE_BLOCKED";
+
+export interface GhostPickupThrottleResult {
+  analysisId: string;
+  entityOrBlock: string;
+  clientOrSegment: string;
+  indicators: GhostPickupIndicators;
+  configuredThresholdPercent: number;
+  isThresholdBreached: boolean;
+  confidenceScore: number;
+  throttleState: ReleaseThrottleState;
+  governanceReason: string;
+  explanation: string;
+  recommendedReleaseRatePercent: number;
+  humanReviewRequired: boolean;
+  isSyntheticData: boolean;
+}
+
+export interface GhostPickupThrottleConfig {
+  defaultRiskThresholdPercent: number;
+  weightUnconfirmedPickup: number;
+  weightHistoricalNoShow: number;
+  weightLateBlockRelease: number;
+  weightHistoricalVariance: number;
+  requireManagerSignoffAboveRiskPercent: number;
+}
+
+// Severity-Weighted Master Queue Types
+export interface MasterQueueDimensionScores {
+  safetyComplianceRisk: number;
+  guestImpact: number;
+  financialExposure: number;
+  operationalContinuity: number;
+  timeSensitivity: number;
+  evidenceConfidence: number;
+  decisionUrgency: number;
+  humanWorkload: number;
+  authorityAvailability: number;
+  downstreamCascadeRisk: number;
+}
+
+export interface MasterQueueItem {
+  id: string;
+  rank: number;
+  isTopThree: boolean;
+  title: string;
+  domain: string;
+  process: string;
+  entity: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  priorityScore: number;
+  dimensionScores: MasterQueueDimensionScores;
+  guestImpactAmount: number;
+  financialExposure: number;
+  urgencyScore: number;
+  evidenceConfidence: number;
+  currentOwner: string;
+  ownerWorkload: OwnerWorkloadLevel | string;
+  ttlRemainingSeconds: number;
+  escalationState: OperationalGovernanceState;
+  authorityRequired: string;
+  rankReason: string;
+  isSafetyCritical: boolean;
+  safetyPinnedVisible: boolean;
+  status: DecisionStatus;
+  fallbackEligible: boolean;
+  preAuthorizedContainmentName?: string;
+  createdAt: string;
+}
+
+export interface SeverityWeightedMasterQueueAudit {
+  generatedAt: string;
+  totalActiveInterventions: number;
+  topThreeInterventions: MasterQueueItem[];
+  safetyPinnedInterventions: MasterQueueItem[];
+  fullQueue: MasterQueueItem[];
+  clusteredOrDeferredCount: number;
+  averageTtlRemainingSeconds: number;
+  recalculationTrigger: string;
+  rankingExplanations: Array<{
+    itemId: string;
+    rank: number;
+    title: string;
+    whyRankedHere: string;
+    whyNotLowerOrHigher: string;
+  }>;
+}
+
+// Distributed Concurrency Safety & Idempotency Types
+export interface EntityConcurrencyLock {
+  lockKey: string;
+  entityId: string;
+  heldByDecisionId: string;
+  actionIntent: string;
+  acquiredAt: string;
+  expiresAt: string;
+  leaseDurationMs: number;
+  isReleased: boolean;
+}
+
+export interface IdempotencyAuditRecord {
+  idempotencyKey: string;
+  entityId: string;
+  decisionId: string;
+  actionExecuted: string;
+  executionTimestamp: string;
+  executionOutcome: string;
+  duplicateAttemptsBlocked: number;
+  lastDuplicateAttemptTimestamp?: string;
+}
+
+export interface DistributedConcurrencyAudit {
+  distributedMode: "IN_MEMORY_SIMULATION" | "POSTGRES_ADVISORY_LOCK_READY" | "REDIS_DISTRIBUTED_LOCK_READY";
+  activeLocksCount: number;
+  locks: EntityConcurrencyLock[];
+  idempotentExecutions: IdempotencyAuditRecord[];
+  conflictingAttemptsPrevented: number;
+  concurrencyInvariantMaintained: boolean;
+  distributedInfrastructureDocumentation: string;
+}
+
+// Decision Trace Comprehensive Explanations
+export interface TraceQuestionAnswers {
+  whyDidSystemAct?: string;
+  whyDidSystemEscalate?: string;
+  whyDidSystemStop?: string;
+  whyIsThisInterventionTopRanked?: string;
+  whyDidAutomationStop?: string;
+}
+

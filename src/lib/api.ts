@@ -195,6 +195,28 @@ export const runHospitalityFailureInjection = async (data: {
   scenarioType: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M";
 }) => (fn.runHospitalityFailureInjection as any)({ data });
 
+export const getHospitalityMasterQueue = async (data?: any) =>
+  (fn.getHospitalityMasterQueue as any)({ data });
+
+export const evaluateYieldToCostArbitration = async (data: any) =>
+  (fn.evaluateYieldToCostArbitrationFn as any)({ data });
+
+export const evaluateGhostPickupThrottle = async (data: any) =>
+  (fn.evaluateGhostPickupThrottleFn as any)({ data });
+
+export const evaluateTtlContainmentFlow = async (data: any) =>
+  (fn.evaluateTtlContainmentFlowFn as any)({ data });
+
+export const executeCommercialBoundaryExtremeLoad = async (data: { volume: 100 | 250 | 500 | 1000 }) =>
+  (fn.executeCommercialBoundaryExtremeLoadFn as any)({ data });
+
+export const runCommercialBoundaryFailureInjections = async () =>
+  (fn.runCommercialBoundaryFailureInjectionsFn as any)();
+
+export const getDistributedConcurrencyAudit = async () =>
+  (fn.getDistributedConcurrencyAuditFn as any)();
+
+
 
 
 

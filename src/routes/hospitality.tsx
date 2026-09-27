@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { HospitalityStressLab } from "@/components/hospitality-stress-lab";
+import { HospitalityMasterQueue } from "@/components/hospitality-master-queue";
 import {
   getHospitalityCases,
   runHospitalityStressTest,
@@ -136,6 +137,7 @@ export function HospitalityPage() {
   const queryClient = useQueryClient();
   const [operationMode, setOperationMode] = useState<OperationMode>("REAL");
   const [activeTab, setActiveTab] = useState<
+    | "master_queue"
     | "cases"
     | "live_workbench"
     | "governance"
@@ -147,7 +149,7 @@ export function HospitalityPage() {
     | "stress"
     | "failures"
     | "fingerprint"
-  >("cases");
+  >("master_queue");
 
   const [selectedCaseIndex, setSelectedCaseIndex] = useState(0);
   const [institutionalizedIds, setInstitutionalizedIds] = useState<string[]>([]);
@@ -753,6 +755,20 @@ export function HospitalityPage() {
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
           <button
+            onClick={() => setActiveTab("master_queue")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
+              activeTab === "master_queue"
+                ? "bg-primary/15 text-primary border border-primary/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            }`}
+          >
+            <CheckSquare className="w-3.5 h-3.5 text-primary" />
+            Master Queue & Commercial Boundaries
+            <span className="px-1.5 py-0.5 text-[9px] bg-primary/20 text-primary rounded-full font-mono font-bold">
+              NEW 2.0
+            </span>
+          </button>
+          <button
             onClick={() => setActiveTab("cases")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 ${
               activeTab === "cases"
@@ -872,6 +888,17 @@ export function HospitalityPage() {
             Operational Fingerprint & Learning
           </button>
         </div>
+
+        {/* ========================================== */}
+        {/* TAB 0: MASTER QUEUE & COMMERCIAL BOUNDARIES */}
+        {/* ========================================== */}
+        {activeTab === "master_queue" && (
+          <HospitalityMasterQueue
+            getStatusBadge={getStatusBadge}
+            circuitBreakerStatus={circuitBreakerStatus}
+            onOpenCircuitBreakerModal={() => setShowCircuitBreakerModal(true)}
+          />
+        )}
 
         {/* ========================================== */}
         {/* TAB 1: HOSPITALITY DECISION CASES          */}
