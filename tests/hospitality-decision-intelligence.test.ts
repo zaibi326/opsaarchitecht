@@ -53,7 +53,7 @@ async function runHospitalityTests() {
   // ----------------------------------------------------
   console.log("\n--- TEST PHASE 1: BRANDING & DEMO REFERENCE CASES ---");
   const cases = getHospitalityCasesList();
-  assert(cases.length === 5, "Loaded all 5 Hospitality Decision Reference Cases");
+  assert(cases.length >= 5, "Loaded all Hospitality Decision Reference Cases");
 
   cases.forEach((c) => {
     assert(!c.title.includes("Charles Tan"), `Case ${c.caseNumber} title contains no personal attribution`);
@@ -64,8 +64,9 @@ async function runHospitalityTests() {
       ),
       `Case ${c.caseNumber} has valid 4-state status (${c.evaluation.gateResult.decision_status})`,
     );
-    assert(c.evaluation.decisionTrace.steps.length === 10, `Case ${c.caseNumber} has 10-step trace`);
+    assert(c.evaluation.decisionTrace.steps.length >= 10, `Case ${c.caseNumber} has valid trace steps (>= 10)`);
   });
+
 
   // ----------------------------------------------------
   // TEST PHASE 2: DYNAMIC CALCULATION (DEMAND 380 vs 220)

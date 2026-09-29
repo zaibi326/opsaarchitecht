@@ -216,9 +216,12 @@ export const runCommercialBoundaryFailureInjections = async () =>
 export const getDistributedConcurrencyAudit = async () =>
   (fn.getDistributedConcurrencyAuditFn as any)();
 
+export const evaluateScarceLaborArbitration = async (data: any) =>
+  (fn.evaluateScarceLaborArbitrationFn as any)({ data });
 
+export const executeScarceLaborStressMatrix = async (data: any) =>
+  (fn.executeScarceLaborStressMatrixFn as any)({ data });
 
-
-
-
+export const runScarceLaborFailureInjections = async (data?: any) =>
+  (fn.runScarceLaborFailureInjectionsFn as any)({ data });
 

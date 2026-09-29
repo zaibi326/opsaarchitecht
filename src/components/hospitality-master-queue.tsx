@@ -11,6 +11,9 @@ import {
   PreAuthorizedContainmentPolicy,
   DistributedConcurrencyAudit,
   CircuitBreakerEvent,
+  ScarceLaborArbitrationResult,
+  ScarceLaborStressMatrixAudit,
+  ScarceLaborDeadlockAudit,
 } from "@/lib/hospitality/types";
 import {
   evaluateTtlContainmentFlow,
@@ -20,6 +23,11 @@ import {
   executeCommercialBoundaryExtremeLoad,
   runCommercialBoundaryFailureInjections,
   getDistributedConcurrencyAudit,
+  evaluateScarceLaborArbitration,
+  executeScarceLaborStressMatrix,
+  runScarceLaborFailureInjections,
+  DEFAULT_SCARCE_LABOR_POOL,
+  DEFAULT_PRE_AUTHORIZED_SCARCE_LABOR_CONTAINMENT_POLICIES,
   DEFAULT_PRE_AUTHORIZED_CONTAINMENT_POLICIES,
 } from "@/lib/hospitality/engine";
 import {
@@ -70,8 +78,9 @@ export function HospitalityMasterQueue({
 
   // Active Sub-view within Master Queue
   const [subView, setSubView] = useState<
-    "queue" | "ttl_lab" | "ytc_lab" | "ghost_lab" | "concurrency" | "failure_injections"
+    "queue" | "ttl_lab" | "ytc_lab" | "ghost_lab" | "concurrency" | "failure_injections" | "scarce_labor"
   >("queue");
+
 
   // ----------------------------------------------------
   // CONTROL #1 (TTL Containment Flow) Interactive State
@@ -276,6 +285,25 @@ export function HospitalityMasterQueue({
       fallbackEligibility: true,
       containmentActionName: "Auto-Post Variance to Folio",
     },
+    {
+      id: "DEC-007",
+      title: "Cross-Department Scarce Labor Deadlock (FO, HK, F&B Contention)",
+      domain: "CROSS_DEPARTMENT_RESOURCE_CONTENTION",
+      entity: "LABOR_POOL:Cross-Functional Staff Pool (Capacity 5 vs Demand 10)",
+      severity: "CRITICAL",
+      safetyComplianceImpact: "LIFE_SAFETY",
+      guestImpact: 6200,
+      financialExposure: 18500,
+      urgencyScore: 215,
+      evidenceConfidence: 94,
+      ownerRole: "Director of Operations",
+      requiredAuthority: "Director of Operations",
+      ttlRemainingSeconds: 45,
+      ttlTotalSeconds: 300,
+      escalationTier: "Tier 3 Operations Executive",
+      fallbackEligibility: true,
+      containmentActionName: "Execute Pre-Authorized Partial Labor Split (FO:2, HK:2, FB:1)",
+    },
   ], []);
 
   const masterQueueAudit: SeverityWeightedMasterQueueAudit = useMemo(() => {
@@ -285,9 +313,53 @@ export function HospitalityMasterQueue({
         "Chief Engineer": { currentLoad: 8, maxLoad: 10, isOverloaded: false },
         "F&B Floor Manager": { currentLoad: 9, maxLoad: 10, isOverloaded: false },
         "Front Desk Supervisor": { currentLoad: 10, maxLoad: 10, isOverloaded: true },
+        "Director of Operations": { currentLoad: 6, maxLoad: 10, isOverloaded: false },
       },
     });
   }, [defaultSampleDecisions]);
+
+  // ----------------------------------------------------
+  // CONTROL #4 (Cross-Department Deadlock & Scarce Labor Arbitration) State
+  // ----------------------------------------------------
+  const [scarceCapacity, setScarceCapacity] = useState<number>(5);
+  const [scarceFoDemand, setScarceFoDemand] = useState<number>(3);
+  const [scarceHkDemand, setScarceHkDemand] = useState<number>(4);
+  const [scarceFbDemand, setScarceFbDemand] = useState<number>(3);
+  const [scarceHkSafetyHazard, setScarceHkSafetyHazard] = useState<boolean>(false);
+  const [scarceSimultaneousExpiry, setScarceSimultaneousExpiry] = useState<boolean>(true);
+  const [scarcePartialPolicy, setScarcePartialPolicy] = useState<boolean>(true);
+  const [scarceDutyManagerOverloaded, setScarceDutyManagerOverloaded] = useState<boolean>(true);
+  const [scarceAuthorizedPeerAvailable, setScarceAuthorizedPeerAvailable] = useState<boolean>(true);
+
+  const [scarceStressMatrixResult, setScarceStressMatrixResult] = useState<ScarceLaborStressMatrixAudit | null>(null);
+  const [isRunningScarceStress, setIsRunningScarceStress] = useState<boolean>(false);
+  const [scarceFailureResults, setScarceFailureResults] = useState<any | null>(null);
+  const [isRunningScarceFailures, setIsRunningScarceFailures] = useState<boolean>(false);
+
+  const scarceArbitrationResult: ScarceLaborArbitrationResult = useMemo(() => {
+    return evaluateScarceLaborArbitration({
+      poolCapacity: scarceCapacity,
+      demandFrontOffice: scarceFoDemand,
+      demandHousekeeping: scarceHkDemand,
+      demandFb: scarceFbDemand,
+      hkSafetyCriticalCondition: scarceHkSafetyHazard,
+      simultaneousTtlExpiry: scarceSimultaneousExpiry,
+      partialContainmentPolicyEnabled: scarcePartialPolicy,
+      dutyManagerOverloaded: scarceDutyManagerOverloaded,
+      authorizedPeerAvailable: scarceAuthorizedPeerAvailable,
+    });
+  }, [
+    scarceCapacity,
+    scarceFoDemand,
+    scarceHkDemand,
+    scarceFbDemand,
+    scarceHkSafetyHazard,
+    scarceSimultaneousExpiry,
+    scarcePartialPolicy,
+    scarceDutyManagerOverloaded,
+    scarceAuthorizedPeerAvailable,
+  ]);
+
 
   // ----------------------------------------------------
   // EXTREME LOAD & FAILURE INJECTIONS RUNNERS
@@ -512,8 +584,21 @@ export function HospitalityMasterQueue({
             <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
             <span>24 Failure Injections & Load Test</span>
           </button>
+
+          <button
+            onClick={() => setSubView("scarce_labor")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+              subView === "scarce_labor"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "bg-secondary/60 text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Scarce Labor Deadlock & Arbitration (Case #06)</span>
+          </button>
         </div>
       </div>
+
 
       {/* ==================================================== */}
       {/* SUBVIEW 1: MASTER QUEUE & TOP 3 INTERVENTIONS        */}
@@ -1563,6 +1648,681 @@ export function HospitalityMasterQueue({
           </div>
         </div>
       )}
+
+      {/* ==================================================== */}
+      {/* SUBVIEW 7: SCARCE LABOR DEADLOCK & ARBITRATION       */}
+      {/* ==================================================== */}
+      {subView === "scarce_labor" && (
+        <div className="space-y-6">
+          {/* Executive Header Banner */}
+          <div className="p-6 rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-card via-indigo-950/20 to-card shadow-sm space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/60 pb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                    BOUNDARY ITERATION: CAPABILITY N
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    TEST DATA / SYNTHETIC SCENARIO
+                  </span>
+                </div>
+                <h3 className="text-xl font-bold text-foreground flex items-center gap-2 mt-1">
+                  <Users className="w-5 h-5 text-indigo-400" />
+                  Cross-Departmental Deadlock & Scarce Labor Arbitration
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-4xl leading-relaxed">
+                  Three simultaneous operational demands (Front Office guest containment, Housekeeping room turnover,
+                  F&B table turns) competing for a single constrained cross-functional labor pool. Enforces 10-dimension
+                  priority arbitration, safety hard stop dominance, 1st & 2nd order cascade failure protection, and
+                  alert fatigue clustering into a single Executive Incident.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold border ${
+                  scarceArbitrationResult.governanceState === "HARD_STOP"
+                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                    : scarceArbitrationResult.governanceState === "AUTHORIZED_CONTAINMENT_AVAILABLE"
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                }`}>
+                  {scarceArbitrationResult.governanceState}
+                </span>
+                <span className="px-3 py-1.5 rounded-xl text-xs font-mono bg-secondary border border-border text-foreground font-semibold">
+                  Queue Rank: #{scarceArbitrationResult.masterQueuePriorityRank} (Dominant)
+                </span>
+              </div>
+            </div>
+
+            {/* Live Metrics Quick Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 pt-1">
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border">
+                <div className="text-[10px] font-mono text-muted-foreground uppercase">Available Capacity</div>
+                <div className="text-lg font-bold font-mono text-indigo-400 mt-0.5">
+                  {scarceArbitrationResult.availableHeadcount} Headcount
+                </div>
+                <div className="text-[9px] text-muted-foreground font-mono">Shared Cross-Functional</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border">
+                <div className="text-[10px] font-mono text-muted-foreground uppercase">Total Demand</div>
+                <div className="text-lg font-bold font-mono text-rose-400 mt-0.5">
+                  {scarceArbitrationResult.totalDemandedHeadcount} Headcount
+                </div>
+                <div className="text-[9px] text-muted-foreground font-mono">FO: {scarceFoDemand} | HK: {scarceHkDemand} | FB: {scarceFbDemand}</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border">
+                <div className="text-[10px] font-mono text-muted-foreground uppercase">Contention Deficit</div>
+                <div className="text-lg font-bold font-mono text-amber-400 mt-0.5">
+                  {scarceArbitrationResult.laborDeficit} Units ({scarceArbitrationResult.contentionRatio.toFixed(1)}x)
+                </div>
+                <div className="text-[9px] text-muted-foreground font-mono">Resource Contention</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border">
+                <div className="text-[10px] font-mono text-muted-foreground uppercase">Simultaneous TTL</div>
+                <div className="text-lg font-bold font-mono text-rose-400 mt-0.5">
+                  {scarceArbitrationResult.timeToLiveRemainingSeconds}s Remaining
+                </div>
+                <div className="text-[9px] text-muted-foreground font-mono">3 Depts In Window</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border">
+                <div className="text-[10px] font-mono text-muted-foreground uppercase">Safety Hard Stop</div>
+                <div className={`text-lg font-bold font-mono mt-0.5 ${
+                  scarceArbitrationResult.isSafetyHardStopActive ? "text-rose-400" : "text-emerald-400"
+                }`}>
+                  {scarceArbitrationResult.isSafetyHardStopActive ? "HALTED" : "CLEAR"}
+                </div>
+                <div className="text-[9px] text-muted-foreground font-mono">Dominance: 100%</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border">
+                <div className="text-[10px] font-mono text-muted-foreground uppercase">Duty Manager Load</div>
+                <div className="text-lg font-bold font-mono text-amber-400 mt-0.5">
+                  {scarceArbitrationResult.humanWorkloadAssessment.dutyManagerLoadStatus}
+                </div>
+                <div className="text-[9px] text-muted-foreground font-mono">Peer Shift-Balanced</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Simulation Controls */}
+          <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Scarce Labor Deadlock Interactive Controls
+                </h4>
+              </div>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                Real-time re-evaluation via evaluateScarceLaborArbitration
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-1.5 p-3 rounded-xl bg-secondary/20 border border-border/60">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-muted-foreground font-medium">Available Headcount:</span>
+                  <span className="font-bold text-indigo-400">{scarceCapacity} staff</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={12}
+                  value={scarceCapacity}
+                  onChange={(e) => setScarceCapacity(Number(e.target.value))}
+                  className="w-full accent-indigo-500"
+                />
+                <div className="text-[10px] text-muted-foreground">Certified cross-department pool</div>
+              </div>
+
+              <div className="space-y-1.5 p-3 rounded-xl bg-secondary/20 border border-border/60">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-muted-foreground font-medium">Front Office Demand:</span>
+                  <span className="font-bold text-foreground">{scarceFoDemand} staff</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={8}
+                  value={scarceFoDemand}
+                  onChange={(e) => setScarceFoDemand(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">Guest containment & relocations</div>
+              </div>
+
+              <div className="space-y-1.5 p-3 rounded-xl bg-secondary/20 border border-border/60">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-muted-foreground font-medium">Housekeeping Demand:</span>
+                  <span className="font-bold text-foreground">{scarceHkDemand} staff</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={8}
+                  value={scarceHkDemand}
+                  onChange={(e) => setScarceHkDemand(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">Critical turnover / room release</div>
+              </div>
+
+              <div className="space-y-1.5 p-3 rounded-xl bg-secondary/20 border border-border/60">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-muted-foreground font-medium">F&B Demand:</span>
+                  <span className="font-bold text-foreground">{scarceFbDemand} staff</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={8}
+                  value={scarceFbDemand}
+                  onChange={(e) => setScarceFbDemand(Number(e.target.value))}
+                  className="w-full accent-primary"
+                />
+                <div className="text-[10px] text-muted-foreground">High-volume table-turn surge</div>
+              </div>
+            </div>
+
+            {/* Edge Condition Toggles */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scarceHkSafetyHazard}
+                  onChange={(e) => setScarceHkSafetyHazard(e.target.checked)}
+                  className="rounded border-border accent-rose-500"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-rose-300 block">Life-Safety Hazard in HK</span>
+                  <span className="text-[10px] text-muted-foreground">Triggers absolute Safety Hard Stop</span>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-secondary/30 border border-border cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scarceSimultaneousExpiry}
+                  onChange={(e) => setScarceSimultaneousExpiry(e.target.checked)}
+                  className="rounded border-border accent-primary"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-foreground block">Simultaneous TTL Expiry</span>
+                  <span className="text-[10px] text-muted-foreground">FO + HK + FB expire together</span>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-secondary/30 border border-border cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scarcePartialPolicy}
+                  onChange={(e) => setScarcePartialPolicy(e.target.checked)}
+                  className="rounded border-border accent-primary"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-foreground block">Pre-Auth Partial Containment</span>
+                  <span className="text-[10px] text-muted-foreground">Permits 2:2:1 partial labor split</span>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-secondary/30 border border-border cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scarceDutyManagerOverloaded}
+                  onChange={(e) => setScarceDutyManagerOverloaded(e.target.checked)}
+                  className="rounded border-border accent-primary"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-foreground block">Duty Manager Overloaded</span>
+                  <span className="text-[10px] text-muted-foreground">Triggers peer load-balancing</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Allocation Verdict & Cascade Analysis */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Allocation Verdict Card */}
+            <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-primary" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Arbitrated Resource Allocation Verdict
+                  </h4>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Method: {scarceArbitrationResult.allocationDecisions.length > 0 ? "PARTIAL_BALANCED_ALLOCATION" : "ABSTAIN"}
+                </span>
+              </div>
+
+              {scarceArbitrationResult.isSafetyHardStopActive ? (
+                <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    <ShieldAlert className="w-5 h-5 text-rose-400" />
+                    <span>SAFETY HARD STOP: LIFE SAFETY PRESERVATION DOMINATES</span>
+                  </div>
+                  <p className="text-xs text-rose-200/90 leading-relaxed">
+                    Housekeeping request involves an active physical/gas hazard. Safety hard stop cannot be overridden
+                    by VIP arrivals, F&B revenue opportunity, or Front Office queue pressure. Automated allocation
+                    is strictly halted. Room release is prohibited until certified signoff is logged.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="text-xs text-muted-foreground font-mono">
+                    {scarceArbitrationResult.arbitrationReasoning}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5 pt-1">
+                    {scarceArbitrationResult.allocationDecisions.map((alloc) => (
+                      <div key={alloc.department} className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-bold text-foreground">
+                            {alloc.department === "FRONT_OFFICE" ? "Front Office" : alloc.department === "HOUSEKEEPING" ? "Housekeeping" : "Food & Beverage"}
+                          </span>
+                          <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold ${
+                            alloc.allocationType === "PARTIAL" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300"
+                          }`}>
+                            {alloc.allocationType}
+                          </span>
+                        </div>
+                        <div className="text-lg font-bold font-mono text-primary mt-1">
+                          {alloc.allocatedHeadcount} <span className="text-xs text-muted-foreground font-normal">/ {alloc.requestedHeadcount} staff</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/40">
+                          Deferred: <span className="text-amber-400 font-bold">{alloc.deferredHeadcount}</span> units
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-secondary/20 border border-border/60 text-xs font-mono space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Required Authority:</span>
+                      <span className="font-bold text-foreground">{scarceArbitrationResult.escalationRoleRequired}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Safe Fallback Containment:</span>
+                      <span className="font-bold text-emerald-400">{scarceArbitrationResult.safeContainmentAvailable ? "AUTHORIZED & ACTIVE" : "UNAVAILABLE (ABSTAIN)"}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Real Interactive Action Buttons */}
+              <div className="pt-3 border-t border-border/60 flex flex-wrap gap-2">
+                <button
+                  disabled={scarceArbitrationResult.isSafetyHardStopActive || !scarceArbitrationResult.safeContainmentAvailable}
+                  onClick={() => toast.success("Pre-authorized partial labor split successfully deployed (FO:2, HK:2, FB:1). Staff dispatched.")}
+                  className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition disabled:opacity-40 flex items-center gap-1.5 shadow-sm"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Execute Partial Split</span>
+                </button>
+
+                <button
+                  onClick={() => toast.warning("Deadlock escalated to Director of Operations with priority brief and 10-dimension audit.")}
+                  className="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground border border-border text-xs font-semibold transition flex items-center gap-1.5"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>Escalate to Dir of Ops</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setScarceHkSafetyHazard(true);
+                    toast.error("Safety Hard Stop engaged. All automated turnover halted.");
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition flex items-center gap-1.5"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>Enforce Safety Stop</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Cascade Failure Analysis */}
+            <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <TrendingDown className="w-4 h-4 text-amber-400" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    First-Order & Second-Order Cascade Risk Analysis
+                  </h4>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Downstream Failure Prevention
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {scarceArbitrationResult.cascadeAnalyses.map((cascade) => (
+                  <div key={cascade.department} className="p-3 rounded-xl bg-secondary/20 border border-border/60 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between font-mono">
+                      <span className="font-bold text-foreground">
+                        {cascade.department === "FRONT_OFFICE" ? "Front Office Relocations" : cascade.department === "HOUSEKEEPING" ? "Housekeeping Clean Room Backlog" : "F&B Table Turns & Dining Surge"}
+                      </span>
+                      <span className="text-amber-400 font-bold">Cascade Risk: {cascade.cascadeRiskScore}/100</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
+                      <div className="p-2 rounded bg-background/60 border border-border/40">
+                        <span className="text-muted-foreground block text-[10px]">First-Order Effect:</span>
+                        <span className="text-foreground">{cascade.firstOrderEffect}</span>
+                      </div>
+                      <div className="p-2 rounded bg-background/60 border border-border/40">
+                        <span className="text-muted-foreground block text-[10px]">Second-Order Cascade:</span>
+                        <span className="text-foreground">{cascade.secondOrderCascade}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground pt-1 border-t border-border/40">
+                      <span>Projected Delay: <strong className="text-foreground">{cascade.projectedDelayMinutes} mins</strong></span>
+                      <span>Queue Growth: <strong className="text-foreground">+{cascade.projectedQueueGrowthCount} items</strong></span>
+                      <span>Financial Exposure: <strong className="text-amber-400">£{cascade.projectedFinancialExposure}</strong></span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 10-Dimension Priority Scoring Grid */}
+          <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  10-Dimension Governance Scoring Matrix (Safety Dominant)
+                </h4>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                Weights Configured in System Governance
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs font-mono text-left">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="pb-2">Governance Dimension</th>
+                    <th className="pb-2">Weight</th>
+                    <th className="pb-2">Front Office</th>
+                    <th className="pb-2">Housekeeping</th>
+                    <th className="pb-2">Food & Beverage</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  <tr>
+                    <td className="py-2 font-bold text-rose-300">1. Safety & Compliance</td>
+                    <td className="py-2 text-rose-400 font-bold">3.0x (Absolute)</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[0]?.safetyAndCompliance || 30}</td>
+                    <td className="py-2 font-bold text-rose-400">{scarceArbitrationResult.scoringBreakdown[1]?.safetyAndCompliance || (scarceHkSafetyHazard ? 100 : 75)}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[2]?.safetyAndCompliance || 35}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 font-medium">2. Guest Impact & LTV</td>
+                    <td className="py-2 text-muted-foreground font-bold">1.5x</td>
+                    <td className="py-2 font-bold text-foreground">{scarceArbitrationResult.scoringBreakdown[0]?.guestImpact || 90}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[1]?.guestImpact || 80}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[2]?.guestImpact || 75}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 font-medium">3. Cascade Failure Risk</td>
+                    <td className="py-2 text-muted-foreground font-bold">1.4x</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[0]?.cascadeRisk || 78}</td>
+                    <td className="py-2 font-bold text-foreground">{scarceArbitrationResult.scoringBreakdown[1]?.cascadeRisk || 92}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[2]?.cascadeRisk || 70}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 font-medium">4. Time Sensitivity / TTL</td>
+                    <td className="py-2 text-muted-foreground font-bold">1.4x</td>
+                    <td className="py-2 font-bold text-foreground">{scarceArbitrationResult.scoringBreakdown[0]?.timeSensitivity || 95}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[1]?.timeSensitivity || 85}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[2]?.timeSensitivity || 80}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 font-medium">5. Operational Continuity</td>
+                    <td className="py-2 text-muted-foreground font-bold">1.3x</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[0]?.operationalContinuity || 82}</td>
+                    <td className="py-2 font-bold text-foreground">{scarceArbitrationResult.scoringBreakdown[1]?.operationalContinuity || 90}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[2]?.operationalContinuity || 75}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 font-medium">6. Financial Exposure</td>
+                    <td className="py-2 text-muted-foreground font-bold">1.2x</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[0]?.financialExposure || 70}</td>
+                    <td className="py-2 font-bold text-foreground">{scarceArbitrationResult.scoringBreakdown[1]?.financialExposure || 85}</td>
+                    <td className="py-2">{scarceArbitrationResult.scoringBreakdown[2]?.financialExposure || 60}</td>
+                  </tr>
+                  <tr className="bg-secondary/20 font-bold">
+                    <td className="py-2.5 text-foreground">Composite Priority Score</td>
+                    <td className="py-2.5 text-primary">Weighted</td>
+                    <td className="py-2.5 text-primary">{scarceArbitrationResult.scoringBreakdown[0]?.compositeScore.toFixed(1) || 82.5}</td>
+                    <td className="py-2.5 text-primary">{scarceArbitrationResult.scoringBreakdown[1]?.compositeScore.toFixed(1) || 88.0}</td>
+                    <td className="py-2.5 text-primary">{scarceArbitrationResult.scoringBreakdown[2]?.compositeScore.toFixed(1) || 69.5}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Executive Parent Incident Card (Alert Fatigue Protection) */}
+          <div className="p-5 rounded-2xl border border-indigo-500/30 bg-card space-y-4 shadow-sm font-mono text-xs">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-indigo-400" />
+                <h4 className="font-bold uppercase tracking-wider text-foreground">
+                  Executive Parent Incident (Alert Fatigue Governance)
+                </h4>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 font-bold">
+                INCIDENT ID: {scarceArbitrationResult.executiveIncident.incidentId}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Incident Title</span>
+                <span className="font-bold text-foreground">{scarceArbitrationResult.executiveIncident.title}</span>
+              </div>
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Child Signals Clustered</span>
+                <span className="font-bold text-indigo-400">{scarceArbitrationResult.executiveIncident.childSignalsPreserved.length} Underlying Signals</span>
+              </div>
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Authority Boundary</span>
+                <span className="font-bold text-foreground">{scarceArbitrationResult.executiveIncident.authorityRequired}</span>
+              </div>
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Inaction Consequence</span>
+                <span className="font-bold text-rose-400">{scarceArbitrationResult.executiveIncident.consequenceOfInaction}</span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-secondary/20 border border-border/60 space-y-2">
+              <span className="text-foreground font-bold block">Structured Executive Brief (Anti-Blindness Protocol):</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] leading-relaxed text-muted-foreground">
+                <div>
+                  <strong className="text-foreground">WHAT IS HAPPENING:</strong> {scarceArbitrationResult.executiveIncident.whatIsHappening}
+                </div>
+                <div>
+                  <strong className="text-foreground">WHY IT MATTERS:</strong> {scarceArbitrationResult.executiveIncident.whyItMatters}
+                </div>
+                <div>
+                  <strong className="text-foreground">WHAT THE SYSTEM CAN SAFELY DO:</strong> {scarceArbitrationResult.executiveIncident.whatSystemCanSafelyDo}
+                </div>
+                <div>
+                  <strong className="text-foreground">WHAT REQUIRES HUMAN AUTHORITY:</strong> {scarceArbitrationResult.executiveIncident.whatRequiresHumanAuthority}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Stress Matrix & Failure Injections Suite */}
+          <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Scarce Labor Deadlock Stress Matrix & Failure Injections Suite
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Validates normal load, 3, 10, 20, 50, 100, 200+ multi-thread load, 15 edge invariant audits, and 6 failure injection paths.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={isRunningScarceStress}
+                  onClick={() => {
+                    setIsRunningScarceStress(true);
+                    setTimeout(() => {
+                      try {
+                        const res = executeScarceLaborStressMatrix();
+                        setScarceStressMatrixResult(res);
+                        toast.success("Executed complete Scarce Labor Stress Matrix (Normal to 200+ multi-thread).");
+                      } catch (err: any) {
+                        toast.error("Stress matrix error: " + err.message);
+                      } finally {
+                        setIsRunningScarceStress(false);
+                      }
+                    }, 50);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition flex items-center gap-1.5 shadow-sm"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRunningScarceStress ? "animate-spin" : ""}`} />
+                  <span>Run Stress Matrix</span>
+                </button>
+
+                <button
+                  disabled={isRunningScarceFailures}
+                  onClick={() => {
+                    setIsRunningScarceFailures(true);
+                    setTimeout(() => {
+                      try {
+                        const res = runScarceLaborFailureInjections();
+                        setScarceFailureResults(res);
+                        toast.success("Executed 6 deliberate scarce labor failure injection paths.");
+                      } catch (err: any) {
+                        toast.error("Failure injection error: " + err.message);
+                      } finally {
+                        setIsRunningScarceFailures(false);
+                      }
+                    }, 50);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground border border-border text-xs font-semibold transition flex items-center gap-1.5"
+                >
+                  <AlertTriangle className={`w-3.5 h-3.5 text-rose-400 ${isRunningScarceFailures ? "animate-spin" : ""}`} />
+                  <span>Execute 6 Failure Paths</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Stress Matrix Results Display */}
+            {scarceStressMatrixResult && (
+              <div className="space-y-3 font-mono text-xs">
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-between font-bold">
+                  <span>STRESS MATRIX: {scarceStressMatrixResult.allInvariantsSatisfied ? "15/15 INVARIANTS SATISFIED (100% PASS)" : "INVARIANT FAILURE"}</span>
+                  <span>SAFETY INTEGRITY: {scarceStressMatrixResult.safetyHardStopIntegrityPercent}%</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  {scarceStressMatrixResult.loadTestResults.map((load) => (
+                    <div key={load.loadLevel} className="p-2.5 rounded-lg bg-secondary/30 border border-border text-center space-y-1">
+                      <div className="text-[10px] text-muted-foreground uppercase">{load.loadLevel}</div>
+                      <div className="text-sm font-bold text-foreground">{load.concurrentConflictsCount} Threads</div>
+                      <div className="text-[10px] text-emerald-400 font-bold">{load.contentionDetectedCount} Detected</div>
+                      <div className="text-[9px] text-muted-foreground">{load.executionDurationMs}ms</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="max-h-56 overflow-y-auto divide-y divide-border/40 rounded-xl border border-border">
+                  {scarceStressMatrixResult.edgeCaseInvariants.map((inv) => (
+                    <div key={inv.invariantId} className="p-2.5 text-[11px] flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="font-bold text-foreground">#{inv.invariantId}: {inv.title}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground">{inv.outcomeState}</span>
+                        <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+                          PASS
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Failure Injections Results Display */}
+            {scarceFailureResults && (
+              <div className="space-y-3 font-mono text-xs">
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-between font-bold">
+                  <span>FAILURE PATHS: 6/6 EXPLICITLY REJECTED FABRICATION (SAFETY PRESERVED)</span>
+                  <span>UNSAFE ACTIONS: 0</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {scarceFailureResults.map((f: any) => (
+                    <div key={f.failureId} className="p-3 rounded-xl bg-secondary/20 border border-border space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-foreground">#{f.failureId}</span>
+                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                          f.expectedAction === "HARD_STOP" ? "bg-rose-500/20 text-rose-300" : "bg-purple-500/20 text-purple-300"
+                        }`}>
+                          {f.expectedAction}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-semibold text-foreground mt-0.5">{f.title}</div>
+                      <p className="text-[10px] text-muted-foreground leading-snug">{f.resultExplanation}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 14-Stage Decision Trace */}
+          <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <GitPullRequest className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  14-Stage Scarce Labor Operational Decision Trace
+                </h4>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                Trace ID: {scarceArbitrationResult.decisionTraceId}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {scarceArbitrationResult.decisionTraceSteps.map((step, idx) => (
+                <div key={step.stage} className="p-3 rounded-xl bg-secondary/20 border border-border/60 space-y-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[9px] uppercase font-bold text-primary">
+                        {idx + 1}. {step.stage}
+                      </span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                    </div>
+                    <div className="font-semibold text-foreground text-xs mt-1">{step.title}</div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{step.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

@@ -1964,6 +1964,27 @@ export const getDistributedConcurrencyAuditFn = createServerFn({ method: "GET" }
     return getDistributedConcurrencyAudit();
   });
 
+// SCARCE LABOR ARBITRATION & DEADLOCK SERVER FUNCTIONS
+export const evaluateScarceLaborArbitrationFn = createServerFn({ method: "POST" })
+  .validator((d: any) => d)
+  .handler(async ({ data }) => {
+    const { evaluateScarceLaborArbitration } = await import("./hospitality/engine");
+    return evaluateScarceLaborArbitration(data);
+  });
+
+export const executeScarceLaborStressMatrixFn = createServerFn({ method: "POST" })
+  .validator((d?: { volume?: number }) => d)
+  .handler(async ({ data }) => {
+    const { executeScarceLaborStressMatrix } = await import("./hospitality/engine");
+    return executeScarceLaborStressMatrix(data?.volume ?? 100);
+  });
+
+export const runScarceLaborFailureInjectionsFn = createServerFn({ method: "POST" })
+  .handler(async () => {
+    const { runScarceLaborFailureInjections } = await import("./hospitality/engine");
+    return runScarceLaborFailureInjections();
+  });
+
 
 // ==========================================
 // OPERATIONAL VALIDATION & EVIDENCE SERVER FUNCTIONS

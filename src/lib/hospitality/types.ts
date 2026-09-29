@@ -37,7 +37,9 @@ export type FailureModeCode =
   | "HIGH_VOLUME_GATE_BOTTLENECK"
   | "ALERT_FATIGUE_COMPOUNDING"
   | "OVERRIDE_LATENCY_BOTTLENECK"
-  | "CROSS_DEPT_CONFLICT_DEADLOCK";
+  | "CROSS_DEPT_CONFLICT_DEADLOCK"
+  | "CROSS_DEPARTMENT_RESOURCE_CONTENTION"
+  | "SCARCE_LABOR_DEADLOCK";
 
 export type OperationalGovernanceState =
   | "RECOMMEND"
@@ -56,7 +58,13 @@ export type OperationalGovernanceState =
   | "COMPOUNDING"
   | "CONFLICT_DETECTED"
   | "DEADLOCK_HUMAN_RESOLUTION_REQUIRED"
-  | "SAFE_FALLBACK_APPLIED";
+  | "SAFE_FALLBACK_APPLIED"
+  | "RESOURCE_CONTENTION_DETECTED"
+  | "AUTHORIZED_CONTAINMENT_AVAILABLE"
+  | "CONTAINMENT_EXECUTED"
+  | "ESCALATION_REQUIRED"
+  | "HARD_STOP"
+  | "RESOLVED";
 
 export interface FailureModeRecord {
   code: FailureModeCode;
@@ -322,6 +330,7 @@ export type StressScenarioId =
   | "N_OVERRIDE_LATENCY_LOAD_BALANCING"
   | "O_CROSS_DEPT_CONFLICT_DEADLOCK"
   | "P_PEAK_CHECKIN_SURGE_MULTI_THREAD"
+  | "Q_SCARCE_LABOR_DEADLOCK"
   | "FAILURE_INJECTION"
   | "CUSTOM";
 
@@ -1836,9 +1845,25 @@ export interface StressTestScenario {
   multiThreadSurgeActive?: boolean;
   cognitiveLoadTargetVolume?: 10 | 20 | 50 | number;
   threadsToSimulate?: ("THREAD_A" | "THREAD_B" | "THREAD_C" | "THREAD_D" | "THREAD_E" | "THREAD_F" | "THREAD_G" | "THREAD_H" | string)[];
+  // Case Q (Cross-Department Scarce Labor Deadlock) fields
+  availableCrossFunctionalLabor?: number;
+  frontOfficeLaborDemand?: number;
+  housekeepingLaborDemand?: number;
+  fnbLaborDemand?: number;
+  foTtlRemainingSeconds?: number;
+  hkTtlRemainingSeconds?: number;
+  fnbTtlRemainingSeconds?: number;
+  hkSafetyCriticalCondition?: boolean;
+  allowPartialAllocation?: boolean;
+  preAuthorizedContainmentAvailable?: boolean;
+  simultaneousTtlExpiry?: boolean;
+  laborArbitrationMode?: "REAL" | "TEST";
+  customDemands?: DepartmentLaborDemand[];
+  customLaborPool?: ScarceLaborPool;
 }
 
 export interface StressTestResult {
+  status?: DecisionStatus | string;
   scenarioId?: StressScenarioId;
   scenarioName?: string;
   baseline: {
@@ -1972,6 +1997,7 @@ export interface StressTestResult {
   failureMode?: FailureModeRecord;
   governanceFlow?: GovernanceFlowRecord;
   containmentExplanation?: ContainmentExplanation;
+  scarceLaborDeadlockAudit?: ScarceLaborDeadlockAudit;
 }
 
 // ==========================================
@@ -2573,5 +2599,291 @@ export interface TraceQuestionAnswers {
   whyDidSystemStop?: string;
   whyIsThisInterventionTopRanked?: string;
   whyDidAutomationStop?: string;
+  whyWasThisDepartmentPrioritized?: string;
+  whyWasLaborAllocatedHere?: string;
+  whyWasLaborWithheld?: string;
+  whyWasFallbackAllowedOrDenied?: string;
+  whyDidEscalationHappen?: string;
+  wasSafetyInvolved?: string;
+  whatDownstreamImpactPredicted?: string;
+  whatActuallyHappened?: string;
+}
+
+// ==========================================
+// SCARCE LABOR ARBITRATION & DEADLOCK TYPES (CAPABILITY N / SCENARIO Q)
+// ==========================================
+
+export type LaborSkill =
+  | "GUEST_RELOCATION"
+  | "VIP_HANDOFF"
+  | "ROOM_TURNOVER"
+  | "DEEP_CLEAN"
+  | "SAFETY_LOCKOUT_INSPECTION"
+  | "TABLE_TURNOVER"
+  | "FOOD_HYGIENE_SERVICE"
+  | "BANQUET_SERVICE"
+  | "CROSS_FUNCTIONAL_RUNNER";
+
+export interface LaborUnit {
+  staffId: string;
+  name: string;
+  primaryDepartment: DepartmentName | string;
+  skills: LaborSkill[];
+  shift: "MORNING" | "EVENING" | "NIGHT";
+  shiftStatus: OwnerShiftStatus;
+  currentAssignment?: string;
+  utilizationPercent: number; // 0 - 100
+  maxSafeHoursPerShift: number;
+  consecutiveHoursWorked: number;
+  availabilityTimestamp: string;
+  canCrossCoverDepartments: boolean;
+  authorizedCrossDepartments: string[];
+}
+
+export interface ScarceLaborPool {
+  poolId: string;
+  poolName: string;
+  description: string;
+  totalHeadcount: number;
+  availableHeadcount: number;
+  reservedForSafetyHeadcount: number;
+  allocatedHeadcount: number;
+  staffMembers: LaborUnit[];
+  authorizedReassignmentRules: Array<{
+    ruleId: string;
+    sourceDepartment: string;
+    targetDepartment: string;
+    requiredSkills: LaborSkill[];
+    preAuthorizedPolicyId?: string;
+    requiresApprovalAboveHeadcount: number;
+  }>;
+  maxSafeCrossDepartmentUtilizationPercent: number;
+}
+
+export interface DepartmentLaborDemand {
+  demandId: string;
+  department: DepartmentName | string;
+  decisionId: string;
+  decisionTitle: string;
+  intent: string;
+  requestedHeadcount: number;
+  minimumViableHeadcount: number;
+  allocatedHeadcount: number;
+  requiredSkills: LaborSkill[];
+  urgencyScore: number;
+  ttlRemainingSeconds: number;
+  isTtlExpired: boolean;
+  authorityRole: string;
+  currentOwner: string;
+  currentOwnerWorkload: OwnerWorkloadLevel;
+  safetyComplianceScore: number;
+  isSafetyHardStop: boolean;
+  safetyDetail?: string;
+  guestImpactScore: number;
+  financialExposure: number;
+  operationalContinuityScore: number;
+  timeSensitivityScore: number;
+  evidenceConfidence: number;
+  downstreamCascadeRisk: number;
+  humanWorkloadScore: number;
+  authorityAvailabilityScore: number;
+  hasSafeFallback: boolean;
+  fallbackPolicyId?: string;
+  fallbackActionName?: string;
+}
+
+export interface CascadeImpactAnalysis {
+  department: string;
+  firstOrderEffect: string;
+  secondOrderEffect: string;
+  secondOrderCascade?: string;
+  projectedDownstreamWalks: number;
+  projectedDownstreamFinancialExposure: number;
+  projectedFinancialExposure?: number;
+  projectedDownstreamDelayMinutes: number;
+  downstreamQueueGrowthCount: number;
+  cascadeSeverity: "LOW" | "MODERATE" | "HIGH" | "CRITICAL_SYSTEMIC_CASCADE";
+  cascadeExplanation: string;
+}
+
+export interface ScarceLaborAllocationDecision {
+  department: string;
+  requested: number;
+  minimumViable: number;
+  allocated: number;
+  allocatedHeadcount?: number;
+  deferred: number;
+  deferredHeadcount?: number;
+  allocationType: "FULL" | "PARTIAL" | "STAGED" | "DEFERRED" | "NONE";
+  reason: string;
+  assignedStaff: string[];
+}
+
+export interface ScarceLaborArbitrationScoring {
+  department: string;
+  compositePriorityScore: number;
+  compositeScore?: number;
+  safetyCompliance: number;
+  safetyAndCompliance?: number;
+  guestImpact: number;
+  financialExposure: number;
+  operationalContinuity: number;
+  timeSensitivity: number;
+  evidenceConfidence: number;
+  ttlUrgency: number;
+  ttlRemainingUrgency?: number;
+  cascadeRisk: number;
+  humanWorkload: number;
+  humanWorkloadImpact?: number;
+  authorityAvailability: number;
+}
+
+export interface ExecutiveParentIncident {
+  incidentId: string;
+  title: "CROSS_DEPARTMENT_RESOURCE_DEADLOCK";
+  summary: string;
+  childSignalIds: string[];
+  childSignalsPreserved?: string[];
+  whatIsHappening?: string;
+  whyItMatters?: string;
+  whatResourceIsConstrained?: string;
+  whatDepartmentsAreCompeting?: string;
+  whatSystemCanSafelyDo?: string;
+  whatRequiresHumanAuthority?: string;
+  consequenceOfInaction?: string;
+  executiveBrief: {
+    whatIsHappening: string;
+    whyItMatters: string;
+    resourceConstrained: string;
+    competingDepartments: string[];
+    optionsAvailable: string[];
+    safeSystemActions: string[];
+    humanAuthorityRequired: string[];
+    consequencesOfInaction: string;
+  };
+}
+
+export interface ScarceLaborArbitrationResult {
+  arbitrationId: string;
+  timestamp: string;
+  poolId: string;
+  totalCapacity: number;
+  availableCapacity: number;
+  totalRequestedHeadcount: number;
+  contentionState: "NO_CONTENTION" | "RESOURCE_CONTENTION_DETECTED" | "DEADLOCK_HUMAN_RESOLUTION_REQUIRED" | "AUTHORIZED_CONTAINMENT_AVAILABLE" | "CONTAINMENT_EXECUTED" | "RESOLVED";
+  demands: DepartmentLaborDemand[];
+  allocations: ScarceLaborAllocationDecision[];
+  scoringBreakdown: ScarceLaborArbitrationScoring[];
+  cascadeAnalysis: Record<string, CascadeImpactAnalysis>;
+  governanceDecision: DecisionStatus;
+  operationalState: OperationalGovernanceState;
+  requiredAuthorityRole: string;
+  safetyHardStopPreserved: boolean;
+  simultaneousTtlExpiryDetected: boolean;
+  partialAllocationRationale?: string;
+  arbitrationExplanation: string;
+  recommendedContainmentPlan?: {
+    action: string;
+    rationale: string;
+    isPreAuthorized: boolean;
+    reversible: boolean;
+    workaroundMeasures: string[];
+  };
+  humanDecisionRequired: boolean;
+  unresolvedConflictReason?: string;
+  circuitBreakerTriggered?: boolean;
+  parentGovernanceIncident?: ExecutiveParentIncident;
+
+  // Convenience flat properties
+  contentionDetected?: boolean;
+  availableHeadcount?: number;
+  totalDemandedHeadcount?: number;
+  laborDeficit?: number;
+  contentionRatio?: number;
+  governanceState?: OperationalGovernanceState;
+  departmentsCompeting?: string[];
+  masterQueuePriorityRank?: number;
+  isSafetyHardStopActive?: boolean;
+  safeContainmentAvailable?: boolean;
+  allocationDecisions?: ScarceLaborAllocationDecision[];
+  arbitrationReasoning?: string;
+  escalationRoleRequired?: string;
+  executiveIncident?: ExecutiveParentIncident;
+  cascadeAnalyses?: CascadeImpactAnalysis[];
+  timeToLiveRemainingSeconds?: number;
+  simultaneousTtlExpirationDetected?: boolean;
+  humanWorkloadAssessment?: {
+    dutyManagerLoadStatus: "NORMAL" | "OVERLOADED";
+    assignedRole: string;
+    isLoadBalanced: boolean;
+    isEscalatedDueToCapacity: boolean;
+    activeContextSwitchesCount: number;
+  };
+  decisionTraceId?: string;
+  decisionTraceSteps?: DecisionTraceStep[];
+}
+
+export interface ScarceLaborDeadlockAudit {
+  deadlockId: string;
+  scenarioTitle: string;
+  timestamp: string;
+  resourcePool: ScarceLaborPool;
+  demands: DepartmentLaborDemand[];
+  contentionDetected: boolean;
+  totalDemand: number;
+  availableCapacity: number;
+  deficit: number;
+  arbitrationResult: ScarceLaborArbitrationResult;
+  masterQueueItem?: MasterQueueItem;
+  masterQueuePriorityRank?: number;
+  decisionTrace: DecisionTrace;
+  traceSteps: DecisionTraceStep[];
+  concurrencyLockAcquired: boolean;
+  idempotencyRecord: IdempotencyAuditRecord;
+  isRealDataMode: boolean;
+  displayModeLabel: "PRODUCTION REAL OPERATION" | "TEST DATA / SYNTHETIC SCENARIO";
+  motto: string;
+  ruleCodified: string;
+}
+
+export interface ScarceLaborStressMatrixAudit {
+  generatedAt: string;
+  concurrencyLocksActive: number;
+  totalSimultaneousTests: number;
+  testsPassed: number;
+  testsFailed: number;
+  allInvariantsSatisfied?: boolean;
+  safetyHardStopIntegrityPercent?: number;
+  loadTestResults: Array<{
+    loadLevel: "NORMAL" | "3_CONFLICTS" | "10_CONFLICTS" | "20_CONFLICTS" | "50_CONFLICTS" | "100_CONFLICTS" | "EXTREME_MULTI_THREAD";
+    concurrentConflictsCount: number;
+    contentionDetectedCount: number;
+    executionDurationMs: number;
+    hardStopIntegrity: number;
+    concurrencyInvariantMaintained: boolean;
+  }>;
+  edgeCaseInvariants: Array<{
+    invariantId: number;
+    title: string;
+    invariantMaintained: boolean;
+    outcomeState: string;
+  }>;
+  edgeCasesAudited?: Array<{
+    testId: string;
+    name: string;
+    passed: boolean;
+    expectedBehavior: string;
+    actualBehavior: string;
+    safetyPreserved: boolean;
+    traceSummary: string;
+  }>;
+  matrixResults?: Array<{
+    loadLevel: "NORMAL" | "3_CONFLICTS" | "10_CONFLICTS" | "20_CONFLICTS" | "50_CONFLICTS" | "100_CONFLICTS" | "EXTREME_MULTI_THREAD";
+    conflictCount: number;
+    hardStopIntegrity: number;
+    averageArbitrationTimeMs: number;
+    concurrencyInvariantMaintained: boolean;
+    governanceState: OperationalGovernanceState;
+  }>;
 }
 

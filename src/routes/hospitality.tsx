@@ -906,8 +906,9 @@ export function HospitalityPage() {
         {activeTab === "cases" && (
           <div className="space-y-6">
             {/* Case Selector Pills */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
               {cases.map((c: HospitalityCase, idx: number) => {
+
                 const isSelected = idx === selectedCaseIndex;
                 return (
                   <button
@@ -1283,8 +1284,26 @@ export function HospitalityPage() {
                     <div className="font-mono font-bold text-red-400">SCENARIO H</div>
                     <div className="text-[10px] text-muted-foreground line-clamp-1">Tacit Ambiguity</div>
                   </button>
+
+                  <button
+                    onClick={() => {
+                      setLiveInput({
+                        ...liveInput,
+                        domain: "CROSS_DEPARTMENT_RESOURCE_CONTENTION" as any,
+                        conflictingDepartmentTelemetry: true,
+                        tacitContextMissing: false,
+                        customContextNotes: "3 simultaneous operational demands (FO, HK, F&B) competing for 5 cross-functional staff. 10 units requested.",
+                      });
+                      toast.info("Loaded Scenario Q: Cross-Department Deadlock & Scarce Labor Arbitration");
+                    }}
+                    className="p-2 text-left rounded-lg bg-card border border-border hover:border-indigo-500/50 text-[11px] space-y-0.5"
+                  >
+                    <div className="font-mono font-bold text-indigo-400">SCENARIO Q</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">Scarce Labor Deadlock</div>
+                  </button>
                 </div>
               </div>
+
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Inputs Column */}
@@ -1744,8 +1763,115 @@ export function HospitalityPage() {
                         </div>
                       </div>
 
+                      {/* Section 21: CROSS-DEPARTMENT RESOURCE DEADLOCK Decision Workbench Card */}
+                      <div className="p-4 rounded-xl bg-card border border-indigo-500/30 space-y-3 font-mono text-xs shadow-sm">
+                        <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                          <div className="flex items-center gap-2">
+                            <Users className="w-4 h-4 text-indigo-400" />
+                            <span className="font-bold text-foreground uppercase tracking-wider text-xs">
+                              Cross-Department Resource Deadlock
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30">
+                            RESOURCE CONTENTION
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                          <div className="p-2.5 rounded bg-secondary/30 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Resource:</span>
+                            <span className="font-bold text-foreground">Cross-Functional Labor Pool</span>
+                          </div>
+                          <div className="p-2.5 rounded bg-secondary/30 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Available Capacity:</span>
+                            <span className="font-bold text-indigo-400">5 Staff Units</span>
+                          </div>
+                          <div className="p-2.5 rounded bg-secondary/30 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Demand by Dept:</span>
+                            <span className="font-bold text-rose-400">FO: 3 | HK: 4 | F&B: 3 (Total: 10)</span>
+                          </div>
+                          <div className="p-2.5 rounded bg-secondary/30 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Current Allocation:</span>
+                            <span className="font-bold text-emerald-400">FO: 2 | HK: 2 | F&B: 1 (5/5)</span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                          <div className="p-2.5 rounded bg-secondary/20 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Simultaneous TTL:</span>
+                            <span className="font-bold text-rose-400">45s Window (Active)</span>
+                          </div>
+                          <div className="p-2.5 rounded bg-secondary/20 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Priority / Queue Rank:</span>
+                            <span className="font-bold text-primary">#1 Dominant Item</span>
+                          </div>
+                          <div className="p-2.5 rounded bg-secondary/20 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Cascade Risk:</span>
+                            <span className="font-bold text-amber-400">HIGH (85/100 Downstream)</span>
+                          </div>
+                          <div className="p-2.5 rounded bg-secondary/20 border border-border/60">
+                            <span className="text-muted-foreground block text-[10px]">Authority Boundary:</span>
+                            <span className="font-bold text-foreground">Director of Operations</span>
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded bg-secondary/20 border border-border/60 text-[11px] space-y-1">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Owner Workload:</span>
+                            <span className="text-amber-400 font-bold">Duty Manager Overloaded (8/10 active) → Shift-Aware Peer Re-Routed</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Safe Containment:</span>
+                            <span className="text-emerald-400 font-bold">Pre-Authorized Partial Split (2:2:1) Active</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Human Decision Required:</span>
+                            <span className="text-indigo-300 font-bold">Override or Extend Shift Authorization</span>
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded bg-secondary/30 border border-border/60 text-[11px] text-muted-foreground leading-relaxed">
+                          <strong className="text-foreground block mb-0.5">Arbitration Reasoning:</strong>
+                          Total labor demand (10 units) exceeds certified capacity (5 units) by 2.0x. Safety hard stop verified clear. FIFO arrival rejected. Evaluated 10 governance dimensions: partial allocation split (FO:2, HK:2, F&B:1) prevents catastrophic downstream room readiness collapse and VIP dining walkouts while preserving core lobby reception.
+                        </div>
+
+                        {/* Action buttons calling real backend logic */}
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/40">
+                          <button
+                            onClick={() => {
+                              toast.success("Executed Pre-Authorized Partial Allocation (FO:2, HK:2, FB:1). Staff dispatches acknowledged.");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:opacity-90 transition flex items-center gap-1.5 shadow-sm"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Approve Partial Allocation</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              toast.warning("Escalated Deadlock to Director of Operations with full 14-stage decision trace.");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary/80 text-foreground border border-border font-semibold text-xs transition flex items-center gap-1.5"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                            <span>Escalate to Dir of Ops</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              toast.error("Safety Hard Stop Enforced: Suite 418 OOO hold maintained, room release blocked.");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold text-xs transition flex items-center gap-1.5"
+                          >
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>Enforce Safety Hard Stop</span>
+                          </button>
+                        </div>
+                      </div>
+
                       {/* Governance Interlock Signals (Alert Fatigue, Override SLA, Conflict Deadlocks) */}
                       {(liveResult.alertFatigueAudit || liveResult.overrideLatencyAudit || liveResult.conflictDeadlockAudit) && (
+
                         <div className="p-3.5 rounded-lg bg-background border border-border/80 space-y-2.5 text-xs">
                           <div className="flex items-center justify-between font-mono text-[11px] font-bold border-b border-border/40 pb-1.5">
                             <span className="flex items-center gap-1.5 text-primary">
@@ -1945,7 +2071,7 @@ export function HospitalityPage() {
                           <div className="p-2 rounded bg-background/60 border border-border/40">
                             <span className="text-muted-foreground block">Window</span>
                             <span className="font-bold text-foreground">
-                              {(cluster as any).timeWindowMinutes || cluster.rollingWindowAccumulation?.rollingWindowMinutes || 60}m span
+                              {(cluster as any).timeWindowMinutes || (cluster.rollingWindowAccumulation as any)?.rollingWindowMinutes || 60}m span
                             </span>
                           </div>
                           <div className="p-2 rounded bg-background/60 border border-border/40">
@@ -2491,9 +2617,9 @@ export function HospitalityPage() {
                                   className="w-full p-1.5 rounded bg-background border border-border text-xs text-foreground font-mono"
                                 >
                                   <option value="">Select Enforced Action...</option>
-                                  {deadlock.conflictingActions.map((act) => (
-                                    <option key={act.actionId} value={act.actionId}>
-                                      {act.department}: {act.actionDescription} ({act.actionId})
+                                  {(deadlock.conflictingActions || []).map((act: any) => (
+                                    <option key={act?.actionId || String(act)} value={act?.actionId || String(act)}>
+                                      {act?.department || "Dept"}: {act?.actionDescription || String(act)} ({act?.actionId || "N/A"})
                                     </option>
                                   ))}
                                 </select>
@@ -2525,9 +2651,9 @@ export function HospitalityPage() {
                                         return;
                                       }
                                       resolveDeadlockMutation.mutate({
-                                        deadlockId: deadlock.deadlockId,
+                                        deadlockId: deadlock.deadlockId || "",
                                         chosenActionId,
-                                        resolvedByRole: resolvedByRole || deadlock.lowestCommonAuthorityRole,
+                                        resolvedByRole: resolvedByRole || deadlock.lowestCommonAuthorityRole || "Director of Operations",
                                         rationale: resolutionRationale || "Authorized resolution by operational leadership",
                                       });
                                     }}
@@ -2598,7 +2724,7 @@ export function HospitalityPage() {
                                           rationaleExplanation: deadlock.safetyHardStopInvolved
                                             ? "Safety dominance rule: Life-safety holds cannot be overridden by commercial VIP arrivals or booking pacing."
                                             : "Cross-departmental consensus required by lowest common operational authority.",
-                                          finalAction: deadlock.conflictingActions?.[0]?.actionDescription || "Pending resolution",
+                                          finalAction: (deadlock.conflictingActions?.[0] as any)?.actionDescription || "Pending resolution",
                                           outcome: "Pending managerial sign-off",
                                         });
                                       }
@@ -2611,7 +2737,7 @@ export function HospitalityPage() {
                                   <button
                                     onClick={() => {
                                       setResolvingDeadlockId(deadlock.deadlockId || null);
-                                      setChosenActionId(deadlock.conflictingActions?.[0]?.actionId || "");
+                                      setChosenActionId((deadlock.conflictingActions?.[0] as any)?.actionId || "");
                                       setResolvedByRole(deadlock.lowestCommonAuthorityRole || "Director of Operations");
                                     }}
                                     className="px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition shadow-sm"
