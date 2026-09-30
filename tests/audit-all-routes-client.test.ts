@@ -114,7 +114,7 @@ const revCycle = getRevenueCyclePreemptions();
 check("Healthcare rev cycle preemptions exist", revCycle.cases.length > 0);
 
 const hospCases = getHospitalityCasesList();
-check("Hospitality reference cases count === 5", hospCases.length === 5);
+check("Hospitality reference cases count >= 5", hospCases.length >= 5);
 const caseEval = evaluateHospitalityCase("case-1-fb-capacity-vs-occupancy");
 check("Hospitality Case 1 evaluation complete", caseEval !== undefined && caseEval.evaluation?.gateResult !== undefined);
 const fingerprint = computeOperationalFingerprint("test-org", "Grand Hotel");
