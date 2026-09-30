@@ -39,7 +39,8 @@ export type FailureModeCode =
   | "OVERRIDE_LATENCY_BOTTLENECK"
   | "CROSS_DEPT_CONFLICT_DEADLOCK"
   | "CROSS_DEPARTMENT_RESOURCE_CONTENTION"
-  | "SCARCE_LABOR_DEADLOCK";
+  | "SCARCE_LABOR_DEADLOCK"
+  | "SIMULTANEOUS_CRITICAL_TTL_COLLISION";
 
 export type OperationalGovernanceState =
   | "RECOMMEND"
@@ -331,6 +332,7 @@ export type StressScenarioId =
   | "O_CROSS_DEPT_CONFLICT_DEADLOCK"
   | "P_PEAK_CHECKIN_SURGE_MULTI_THREAD"
   | "Q_SCARCE_LABOR_DEADLOCK"
+  | "R_SIMULTANEOUS_CRITICAL_TTL_COLLISION"
   | "FAILURE_INJECTION"
   | "CUSTOM";
 
@@ -1860,6 +1862,24 @@ export interface StressTestScenario {
   laborArbitrationMode?: "REAL" | "TEST";
   customDemands?: DepartmentLaborDemand[];
   customLaborPool?: ScarceLaborPool;
+  // Case R (Simultaneous Critical TTL Collision & Alert Noise Governance) fields
+  collisionScenarioActive?: boolean;
+  simultaneousExceptionsCount?: 10 | 20 | 50 | 100 | number;
+  collisionWindowMinutes?: number;
+  collisionWindowElapsedMinutes?: number;
+  fbContainmentAvailable?: boolean;
+  foContainmentAvailable?: boolean;
+  hkSupervisorAvailable?: boolean;
+  hkSupervisorOverloaded?: boolean;
+  hasCriticalSafetyEvent?: boolean;
+  hasExecutiveEscalationRequired?: boolean;
+  hasTtlExpiryNoFallback?: boolean;
+  hasContradictorySignals?: boolean;
+  hasUnresolvedDeadlock?: boolean;
+  hasDuplicateAlerts?: boolean;
+  hasStaleEvidence?: boolean;
+  nonCriticalRoomMovesRequested?: number;
+  customCollisionConfig?: Partial<SimultaneousCollisionConfig>;
 }
 
 export interface StressTestResult {
@@ -1998,6 +2018,7 @@ export interface StressTestResult {
   governanceFlow?: GovernanceFlowRecord;
   containmentExplanation?: ContainmentExplanation;
   scarceLaborDeadlockAudit?: ScarceLaborDeadlockAudit;
+  simultaneousCollisionAudit?: SimultaneousCriticalCollisionAudit;
 }
 
 // ==========================================
@@ -2886,4 +2907,238 @@ export interface ScarceLaborStressMatrixAudit {
     governanceState: OperationalGovernanceState;
   }>;
 }
+
+// ==========================================
+// SIMULTANEOUS CRITICAL TTL COLLISION & ALERT NOISE GOVERNANCE (RULE #28)
+// ==========================================
+
+export interface SimultaneousCollisionConfig {
+  organizationId: string;
+  propertyId: string;
+  collisionWindowMinutes: number; // default: 10
+  capacityThresholds: {
+    fbMaxCoversPerHour: number; // default: 250
+    fbCriticalCoversThreshold: number; // default: 350
+    walkInThrottleRatio: number; // default: 0.5 (throttle 50%)
+    maxWaitlistQueueLength: number; // default: 15
+  };
+  tablePacing: {
+    pacingIntervalMinutes: number; // default: 20
+    kitchenTicketInjectionCapPerMinute: number; // default: 8
+    vipBufferTablesReserved: number; // default: 4
+  };
+  roomMoveRules: {
+    suppressNonCriticalRoomMoves: boolean; // default: true
+    lockInventoryDistribution: boolean; // default: true
+    vipTiersExemptFromSuppression: string[]; // ["VIP_TIER_1", "VIP_TIER_2"]
+    safetyCategoriesExemptFromSuppression: string[]; // ["LIFE_SAFETY", "MEDICAL_ACCOMMODATION", "ENGINEERING_LOCKOUT"]
+  };
+  housekeepingSafetyBufferMinutes: number; // default: 30
+  housekeepingConsolidationThreshold: number; // default: 2
+  escalationRoles: {
+    housekeepingSupervisor: string; // "Executive Housekeeper"
+    housekeepingPeer: string; // "Assistant Executive Housekeeper"
+    frontOfficeDirector: string; // "Front Office Director"
+    fnbDirector: string; // "Director of Food & Beverage"
+    operationsDirector: string; // "Director of Operations"
+    generalManager: string; // "General Manager"
+  };
+  executiveNotificationRules: {
+    suppressLowTierDuringWindow: boolean; // default: true
+    suppressMidTierDuringWindow: boolean; // default: true
+    reassessPostWindowMinutes: number; // default: 10
+    neverSuppressSeverities: ("CRITICAL" | "LIFE_SAFETY")[];
+    neverSuppressCategories: string[];
+  };
+}
+
+export interface CollisionDepartmentStatus {
+  department: "FRONT_OFFICE" | "FOOD_AND_BEVERAGE" | "HOUSEKEEPING";
+  ttlRemainingSeconds: number;
+  isCriticalTtl: boolean;
+  demandLoad: number;
+  capacityConstraint: string;
+  containmentActionApplied: string;
+  containmentType: "HARD_AUTOMATION" | "NON_CRITICAL_CONTAINMENT" | "CONSOLIDATED_HUMAN_ESCALATION" | "ABSTAIN";
+  isPreAuthorized: boolean;
+  auditDetail: string;
+}
+
+export interface FbHardAutomationAudit {
+  walkInIntakeThrottled: boolean;
+  walkInReductionPercent: number;
+  tablePacingAdjusted: boolean;
+  tablePacingIntervalMinutes: number;
+  seatingPaceState: "NORMAL" | "THROTTLED_PACED" | "QUEUE_HELD" | "HALTED";
+  kitchenThroughputProtected: boolean;
+  ticketInjectionCapPerMinute: number;
+  activeCapacityConstraintPrevented: boolean;
+  preAuthorizedPolicyApplied: string;
+  automatedActionTrace: string;
+  isAutonomousExecution: boolean;
+  decisionTraceSteps: DecisionTraceStep[];
+}
+
+export interface FrontOfficeContainmentAudit {
+  nonCriticalRoomMovesSuppressed: boolean;
+  suppressedRoomMoveRequestsCount: number;
+  inventoryDistributionLocked: boolean;
+  preventedRoomMoveChurn: boolean;
+  preservedVipCasesCount: number;
+  preservedSafetyComplianceCasesCount: number;
+  criticalCasesEscalatedCount: number;
+  containmentClassification: "NON_CRITICAL_SUPPRESSED" | "CRITICAL_ESCALATED" | "SAFETY_GOVERNED";
+  unnecessaryReallocationsBlocked: boolean;
+  traceDetail: string;
+  decisionTraceSteps: DecisionTraceStep[];
+}
+
+export interface HousekeepingConsolidatedEscalationAudit {
+  consolidatedEscalationCreated: boolean;
+  individualAlertsSuppressedCount: number;
+  affectedRoomsCount: number;
+  affectedRooms: string[];
+  assignedSupervisorRole: string;
+  isSupervisorOverloaded: boolean;
+  loadBalancedToRole?: string;
+  reassignedDueToWorkload: boolean;
+  remainingTtlSeconds: number;
+  urgencyLevel: "CRITICAL" | "HIGH" | "URGENT";
+  laborConstraintDescription: string;
+  guestImpactSummary: string;
+  requiredSupervisorAction: string;
+  escalationTimerActive: boolean;
+  traceDetail: string;
+  decisionTraceSteps: DecisionTraceStep[];
+}
+
+export interface AuditableAlertLedgerItem {
+  alertId: string;
+  signalName: string;
+  department: string;
+  category: string;
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  status: "MONITOR" | "CLUSTERED" | "DEFERRED" | "SUPPRESSED" | "RELEASED" | "ESCALATED";
+  reason: string;
+  timestamp: string;
+  isLifeSafetyOrCompliance: boolean;
+  isDeferredPostWindow: boolean;
+}
+
+export interface ExecutiveAlertCollisionControlAudit {
+  collisionWindowMinutes: number;
+  windowElapsedMinutes: number;
+  windowActive: boolean;
+  totalAlertsReceived: number;
+  lowMidTierAlertsClusteredOrDeferredCount: number;
+  alertsSuppressedCount: number;
+  alertsDeferredCount: number;
+  alertsIntentionallyNotSuppressedCount: number;
+  unsuppressedAlerts: Array<{
+    alertId: string;
+    title: string;
+    category: string;
+    severity: string;
+    reasonNotSuppressed: string;
+  }>;
+  auditableAlertLedger: AuditableAlertLedgerItem[];
+  reassessmentPostWindow: {
+    reassessed: boolean;
+    reassessedAt?: string;
+    unresolvedConditionsCount: number;
+    releasedCount: number;
+    escalatedCount: number;
+  };
+  silentDiscardCount: number; // Strictly 0
+  noiseReductionPercent: number;
+  decisionTraceSteps: DecisionTraceStep[];
+}
+
+export interface SimultaneousCriticalCollisionAudit {
+  collisionId: string;
+  scenarioTitle: string;
+  timestamp: string;
+  collisionDetected: boolean;
+  departmentsInvolved: ("FRONT_OFFICE" | "FOOD_AND_BEVERAGE" | "HOUSEKEEPING")[];
+  resourcesUnderContention: string[];
+  departmentStatuses: CollisionDepartmentStatus[];
+  operationalImpactScore: number;
+  calculatedGrossExposure: number;
+  fbHardAutomation: FbHardAutomationAudit;
+  frontOfficeContainment: FrontOfficeContainmentAudit;
+  housekeepingConsolidatedEscalation: HousekeepingConsolidatedEscalationAudit;
+  executiveAlertControl: ExecutiveAlertCollisionControlAudit;
+  alertFatigueIntegration: AlertFatigueAudit;
+  governanceDecision: DecisionStatus;
+  operationalState: OperationalGovernanceState;
+  hardStopIntegrityPercent: number; // 100%
+  duplicateAlertsPrevented: number;
+  humanAuthorityPreserved: boolean;
+  currentAuthorityRole: string;
+  remainingTtlSeconds: number;
+  decisionTrace: DecisionTrace;
+  traceSteps: DecisionTraceStep[];
+  motto: string;
+  ruleCodified: string;
+  isRealDataMode: boolean;
+}
+
+export interface SimultaneousCollisionParams {
+  exceptionsCount?: number;
+  collisionWindowMinutes?: number;
+  collisionWindowElapsedMinutes?: number;
+  fbCapacityPerHour?: number;
+  fbDemandCovers?: number;
+  fbContainmentAvailable?: boolean;
+  foRoomMoveRequestsCount?: number;
+  foContainmentAvailable?: boolean;
+  foHasCriticalVipMove?: boolean;
+  hkTurnoverDeficitCount?: number;
+  hkSupervisorAvailable?: boolean;
+  hkSupervisorOverloaded?: boolean;
+  hkSafetyBufferMinutes?: number;
+  hasCriticalSafetyEvent?: boolean;
+  hasExecutiveEscalationRequired?: boolean;
+  hasTtlExpiryNoFallback?: boolean;
+  hasContradictorySignals?: boolean;
+  hasUnresolvedDeadlock?: boolean;
+  hasDuplicateAlerts?: boolean;
+  hasStaleEvidence?: boolean;
+  customConfig?: Partial<SimultaneousCollisionConfig>;
+  rawAlertsList?: AuditableAlertLedgerItem[];
+  isRealDataMode?: boolean;
+}
+
+export interface SimultaneousCollisionStressMatrixAudit {
+  generatedAt: string;
+  scenarioTitle: string;
+  totalSimultaneousTests: number;
+  testsPassed: number;
+  testsFailed: number;
+  allInvariantsSatisfied: boolean;
+  safetyHardStopIntegrityPercent: number; // Strictly 100%
+  loadTestResults: Array<{
+    loadLevel: "10_EXCEPTIONS" | "20_EXCEPTIONS" | "50_EXCEPTIONS" | "100_EXCEPTIONS";
+    concurrentExceptionsCount: number;
+    hardStopIntegrity: number;
+    alertNoiseReductionPercent: number;
+    fbAutomationPacingActive: boolean;
+    foInventoryLockActive: boolean;
+    hkConsolidatedEscalationActive: boolean;
+    criticalAlertsPreservedCount: number;
+    traceStepsCount: number;
+    executionDurationMs: number;
+    governanceDecision: DecisionStatus;
+  }>;
+  failurePathResults: Array<{
+    pathId: number;
+    name: string;
+    passed: boolean;
+    expectedAction: string;
+    actualAction: string;
+    safetyPreserved: boolean;
+    explanation: string;
+  }>;
+}
+
 
