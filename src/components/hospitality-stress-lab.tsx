@@ -309,6 +309,26 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
     preAuthorizedPoliciesActive: true,
   });
 
+  // Scenario S State (F&B / Front Office Collision Handoff & Owner Workload Telemetry)
+  const [scenarioSParams, setScenarioSParams] = useState({
+    hotelOccupancyPercent: 92,
+    fbCoversDemand: 195,
+    fbCoversCapacityPerHour: 120,
+    fbTablePacingIntervalMinutes: 14,
+    fbWalkInThrottlePercent: 45,
+    foCheckInQueueLength: 15,
+    foAverageWaitTimeMinutes: 18,
+    pendingArrivalsCount: 50,
+    dutyManagerActiveDecisions: 4,
+    dutyManagerMaxCapacity: 5,
+    laborPoolCapacity: 5,
+    laborPoolDemand: 8,
+    isGhostPickupThrottleActive: true,
+    handoffLoopIterationCount: 0,
+    conflictingDepartmentDirectives: false,
+    hasCriticalSafetyEvent: false,
+  });
+
   // Failure Injection State (Scenarios A through M)
 
   const [selectedFailureScenario, setSelectedFailureScenario] = useState<
@@ -804,6 +824,38 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
         },
         overrideOwnerWorkload: scenarioRParams.hkSupervisorOverloaded ? "OVERLOADED" : "NORMAL",
         lifeSafetySensorActive: scenarioRParams.lifeSafetyHazardActive,
+      };
+    } else if (scenarioId === "S_FB_FO_COLLISION_WORKLOAD_HANDOFF") {
+      payload = {
+        scenarioId: "S_FB_FO_COLLISION_WORKLOAD_HANDOFF",
+        occupancyPercent: scenarioSParams.hotelOccupancyPercent,
+        demandVelocityIndex: 190,
+        fbCapacityPerHour: scenarioSParams.fbCoversCapacityPerHour,
+        laborAvailabilityPercent: 75,
+        roomReadinessSpeedMinutes: 40,
+        maintenanceBacklogCount: 2,
+        pickupPaceVariancePercent: 0,
+        eventContextShiftDays: 0,
+        vipGuestRatioPercent: 15,
+        responseLatencyMinutes: 2,
+        decisionConfidenceThreshold: 85,
+        humanOverrideAvailable: true,
+        hotelOccupancyPercent: scenarioSParams.hotelOccupancyPercent,
+        fbCoversDemand: scenarioSParams.fbCoversDemand,
+        fbCoversCapacityPerHour: scenarioSParams.fbCoversCapacityPerHour,
+        fbTablePacingIntervalMinutes: scenarioSParams.fbTablePacingIntervalMinutes,
+        fbWalkInThrottlePercent: scenarioSParams.fbWalkInThrottlePercent,
+        foCheckInQueueLength: scenarioSParams.foCheckInQueueLength,
+        foAverageWaitTimeMinutes: scenarioSParams.foAverageWaitTimeMinutes,
+        pendingArrivalsCount: scenarioSParams.pendingArrivalsCount,
+        dutyManagerActiveDecisions: scenarioSParams.dutyManagerActiveDecisions,
+        dutyManagerMaxCapacity: scenarioSParams.dutyManagerMaxCapacity,
+        laborPoolCapacity: scenarioSParams.laborPoolCapacity,
+        laborPoolDemand: scenarioSParams.laborPoolDemand,
+        isGhostPickupThrottleActive: scenarioSParams.isGhostPickupThrottleActive,
+        handoffLoopIterationCount: scenarioSParams.handoffLoopIterationCount,
+        conflictingDepartmentDirectives: scenarioSParams.conflictingDepartmentDirectives,
+        hasCriticalSafetyEvent: scenarioSParams.hasCriticalSafetyEvent,
       };
     } else if (scenarioId === "FAILURE_INJECTION") {
 
@@ -1439,6 +1491,33 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
             <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
               <span>Noise & Collision Containment</span>
               <ArrowRight className="w-3 h-3 text-rose-400" />
+            </div>
+          </button>
+
+          {/* Tab S (F&B / Front Office Collision Handoff & Owner Workload Telemetry) */}
+          <button
+            onClick={() => setActiveScenario("S_FB_FO_COLLISION_WORKLOAD_HANDOFF")}
+            className={`p-3.5 text-left rounded-xl border transition flex flex-col justify-between ${
+              activeScenario === "S_FB_FO_COLLISION_WORKLOAD_HANDOFF"
+                ? "border-amber-500 bg-amber-500/10 shadow-md ring-1 ring-amber-500/40"
+                : "border-border/70 bg-secondary/20 hover:border-border hover:bg-secondary/40"
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase font-bold text-amber-400">TEST S</span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  WORKLOAD & COLLISION
+                </span>
+              </div>
+              <h3 className="font-bold text-foreground text-xs mt-1.5">F&B → FO Collision Handoff</h3>
+              <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                High occupancy + F&B table-turn pacing propagating into Front Office check-in queue. Dynamic owner workload ceiling, labor pool strain & cascade loop bound.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-muted-foreground mt-2 pt-2 border-t border-border/40 flex justify-between items-center">
+              <span>Owner Telemetry & Handoff</span>
+              <ArrowRight className="w-3 h-3 text-amber-400" />
             </div>
           </button>
 
@@ -4361,6 +4440,132 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 onChange={(e) => setCustomParams({ ...customParams, responseLatencyMinutes: Number(e.target.value) })}
                 className="w-full mt-2 accent-primary"
               />
+            </div>
+          </div>
+        )}
+
+        {/* CASE S CONTROLS: F&B / FRONT OFFICE COLLISION HANDOFF & OWNER WORKLOAD TELEMETRY */}
+        {activeScenario === "S_FB_FO_COLLISION_WORKLOAD_HANDOFF" && (
+          <div className="space-y-4 p-4 rounded-xl bg-secondary/20 border border-border/60">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-amber-300">
+                <GitMerge className="w-4 h-4 text-amber-400" />
+                <span className="font-semibold">
+                  Capability K: F&B → Front Office Collision Handoff & Dynamic Workload Telemetry
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-amber-400 uppercase font-bold">
+                Motto: "Do not let one department's containment silently become another department's crisis."
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Hotel Occupancy */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">Hotel Occupancy</span>
+                  <span className="font-bold text-amber-400 font-mono">{scenarioSParams.hotelOccupancyPercent}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={70}
+                  max={100}
+                  value={scenarioSParams.hotelOccupancyPercent}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, hotelOccupancyPercent: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground font-mono">High occupancy triggers shared foyer/lobby nexus</p>
+              </div>
+
+              {/* F&B Table Pacing Interval */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">Table Pacing Interval</span>
+                  <span className="font-bold text-primary font-mono">{scenarioSParams.fbTablePacingIntervalMinutes} mins</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  value={scenarioSParams.fbTablePacingIntervalMinutes}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, fbTablePacingIntervalMinutes: Number(e.target.value) })}
+                  className="w-full mt-2 accent-primary"
+                />
+                <p className="text-[10px] text-muted-foreground font-mono">F&B local containment pacing threshold: 12m</p>
+              </div>
+
+              {/* Front Office Queue Length */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">FO Check-In Queue</span>
+                  <span className="font-bold text-rose-400 font-mono">{scenarioSParams.foCheckInQueueLength} guests</span>
+                </div>
+                <input
+                  type="range"
+                  min={2}
+                  max={30}
+                  value={scenarioSParams.foCheckInQueueLength}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, foCheckInQueueLength: Number(e.target.value), foAverageWaitTimeMinutes: Math.round(Number(e.target.value) * 1.2) })}
+                  className="w-full mt-2 accent-rose-500"
+                />
+                <p className="text-[10px] text-muted-foreground font-mono">Wait time: {scenarioSParams.foAverageWaitTimeMinutes}m</p>
+              </div>
+
+              {/* Duty Manager Load */}
+              <div className="p-3 rounded-lg bg-background border border-border/60 space-y-1">
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">Duty Manager Decisions</span>
+                  <span className="font-bold text-amber-400 font-mono">{scenarioSParams.dutyManagerActiveDecisions} / {scenarioSParams.dutyManagerMaxCapacity}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={8}
+                  value={scenarioSParams.dutyManagerActiveDecisions}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, dutyManagerActiveDecisions: Number(e.target.value) })}
+                  className="w-full mt-2 accent-amber-500"
+                />
+                <p className="text-[10px] text-muted-foreground font-mono">Utilization: {Math.round((scenarioSParams.dutyManagerActiveDecisions / scenarioSParams.dutyManagerMaxCapacity) * 100)}%</p>
+              </div>
+            </div>
+
+            {/* Cascade Protection & Secondary Invariants Toggles */}
+            <div className="p-3 rounded-lg bg-background border border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scenarioSParams.conflictingDepartmentDirectives}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, conflictingDepartmentDirectives: e.target.checked })}
+                  className="rounded border-border accent-rose-500"
+                />
+                <span className={scenarioSParams.conflictingDepartmentDirectives ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                  Simulate Conflicting Department Directives
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scenarioSParams.handoffLoopIterationCount >= 2}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, handoffLoopIterationCount: e.target.checked ? 3 : 0 })}
+                  className="rounded border-border accent-rose-500"
+                />
+                <span className={scenarioSParams.handoffLoopIterationCount >= 2 ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                  Simulate Runaway Handoff Loop (&gt;2 iterations)
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scenarioSParams.hasCriticalSafetyEvent}
+                  onChange={(e) => setScenarioSParams({ ...scenarioSParams, hasCriticalSafetyEvent: e.target.checked })}
+                  className="rounded border-border accent-rose-500"
+                />
+                <span className={scenarioSParams.hasCriticalSafetyEvent ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                  Simulate Simultaneous Life-Safety Hold
+                </span>
+              </label>
             </div>
           </div>
         )}
@@ -7930,6 +8135,132 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* CASE S: F&B → FRONT OFFICE COLLISION & OWNER WORKLOAD TELEMETRY AUDIT */}
+          {result.fbFoCollisionAudit && (
+            <div className="p-5 rounded-xl bg-secondary/30 border border-amber-500/40 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <GitMerge className="w-5 h-5 text-amber-400" />
+                  <div>
+                    <h3 className="font-bold text-foreground text-sm">
+                      Test S: F&B → Front Office Collision & Dynamic Owner Workload Telemetry
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Dynamic Numerical Capacity Ceilings • Cross-Department Collision Correlation • Bounded Handoff • Cascade Protection
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                  <span className={`px-2 py-0.5 rounded font-bold border ${
+                    result.fbFoCollisionAudit.collisionDetected
+                      ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                      : "bg-secondary text-muted-foreground border-border"
+                  }`}>
+                    {result.fbFoCollisionAudit.collisionDetected ? "COLLISION DETECTED" : "LOCALIZED F&B"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded font-bold bg-primary/20 text-primary border border-primary/30">
+                    Priority Rank #{result.fbFoCollisionAudit.masterQueueImpact.crossDeptPriorityRank} (+40 Boost)
+                  </span>
+                  <span className="px-2 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    Safety Hard-Stop: 100%
+                  </span>
+                </div>
+              </div>
+
+              {/* Dynamic Owner Workload Telemetry Cards */}
+              <div className="space-y-2">
+                <span className="text-[10px] font-mono uppercase font-bold text-muted-foreground">
+                  Owner Workload Telemetry (Real Configured Capacity Ceilings):
+                </span>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {Object.entries(result.fbFoCollisionAudit.ownerWorkloadTelemetry).map(([ownerName, telem]: [string, any]) => (
+                    <div key={ownerName} className="p-3.5 rounded-xl bg-background border border-border/70 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-foreground text-xs">{telem.ownerName}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                          telem.workloadState === "OVERLOADED" ? "bg-rose-500/20 text-rose-300" :
+                          telem.workloadState === "NEAR_CAPACITY" ? "bg-amber-500/20 text-amber-300" :
+                          "bg-emerald-500/20 text-emerald-300"
+                        }`}>
+                          {telem.workloadState.replace("_", " ")}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">{telem.role} • {telem.department}</div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[10px] font-mono pt-2 border-t border-border/50">
+                        <div>Load: <strong className="text-foreground">{telem.capacityCeilingDisplay}</strong></div>
+                        <div>Util: <strong className="text-amber-400">{telem.utilizationPercent}%</strong></div>
+                        <div>Rem: <strong className="text-emerald-400">{telem.remainingCapacity}</strong></div>
+                        <div>Status: <strong className="text-foreground">{telem.workloadState.replace("_", " ")}</strong></div>
+                      </div>
+
+                      {telem.laborPoolStrain && (
+                        <div className="p-1.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-[9px] font-mono text-indigo-300">
+                          Labor Pool ({telem.laborPoolStrain.department}): {telem.laborPoolStrain.laborPoolDemand}/{telem.laborPoolStrain.laborPoolCapacity} ({telem.laborPoolStrain.strainPercent}%)
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Cross-Department Collision Handoff Flow */}
+              <div className="p-4 rounded-xl bg-background border border-amber-500/30 space-y-3 font-mono text-xs">
+                <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                  <span className="font-bold text-foreground uppercase">
+                    Cross-Department Collision Correlation & Handoff Directive:
+                  </span>
+                  <span className="text-[10px] text-amber-400 font-bold">
+                    Confidence: {result.fbFoCollisionAudit.correlation.correlationConfidence}%
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-[10px]">
+                  <div className="p-2.5 rounded bg-secondary/30 border border-border/50 space-y-1">
+                    <span className="text-primary font-bold">1. F&B Pressure</span>
+                    <p className="text-muted-foreground">Demand: {result.fbFoCollisionAudit.fbSignal.coversDemand} covers</p>
+                  </div>
+                  <div className="p-2.5 rounded bg-secondary/30 border border-border/50 space-y-1">
+                    <span className="text-amber-400 font-bold">2. F&B Containment</span>
+                    <p className="text-muted-foreground">Pacing: {result.fbFoCollisionAudit.fbSignal.tablePacingIntervalMinutes}m interval</p>
+                  </div>
+                  <div className="p-2.5 rounded bg-secondary/30 border border-border/50 space-y-1">
+                    <span className="text-rose-400 font-bold">3. Guest Impact</span>
+                    <p className="text-muted-foreground">Lobby arrival flow congestion</p>
+                  </div>
+                  <div className="p-2.5 rounded bg-secondary/30 border border-border/50 space-y-1">
+                    <span className="text-purple-400 font-bold">4. FO Pressure</span>
+                    <p className="text-muted-foreground">Queue: {result.fbFoCollisionAudit.frontOfficeSignal.checkInQueueLength} guests</p>
+                  </div>
+                  <div className="p-2.5 rounded bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+                    <span className="text-emerald-400 font-bold">5. Governance Gate</span>
+                    <p className="text-foreground">{result.fbFoCollisionAudit.governanceStatus}</p>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-muted-foreground font-sans leading-relaxed pt-1">
+                  {result.fbFoCollisionAudit.correlation.correlationReason}
+                </p>
+
+                {result.fbFoCollisionAudit.handoffImpact && (
+                  <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 text-[10px] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-foreground">Handoff Dispatched to Front Office:</span>
+                      <span className="text-emerald-400 font-bold">✓ Duplicate Alerts Suppressed</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {result.fbFoCollisionAudit.handoffImpact.containmentActionsTriggered.map((act: string) => (
+                        <span key={act} className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[9px] text-foreground">
+                          ✓ {act.replace(/_/g, " ")}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

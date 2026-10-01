@@ -333,6 +333,7 @@ export type StressScenarioId =
   | "P_PEAK_CHECKIN_SURGE_MULTI_THREAD"
   | "Q_SCARCE_LABOR_DEADLOCK"
   | "R_SIMULTANEOUS_CRITICAL_TTL_COLLISION"
+  | "S_FB_FO_COLLISION_WORKLOAD_HANDOFF"
   | "FAILURE_INJECTION"
   | "CUSTOM";
 
@@ -1087,6 +1088,41 @@ export interface AlertFatigueAudit {
 // ==========================================
 export type OwnerWorkloadLevel = "NORMAL" | "MODERATE" | "HEAVY" | "OVERLOADED";
 
+export type OwnerWorkloadState =
+  | "AVAILABLE"
+  | "NORMAL"
+  | "BUSY"
+  | "NEAR_CAPACITY"
+  | "AT_CAPACITY"
+  | "OVERLOADED";
+
+export interface LaborPoolStrainTelemetry {
+  poolId: string;
+  poolName: string;
+  department: string;
+  capacity: number;
+  demand: number;
+  strainPercent: number; // Math.round((demand / Math.max(1, capacity)) * 100)
+  deficit: number;       // Math.max(0, demand - capacity)
+  isStrained: boolean;
+  status: "NORMAL" | "ELEVATED" | "STRAINED" | "CRITICAL_DEFICIT";
+}
+
+export interface OwnerWorkloadTelemetry {
+  ownerId: string;
+  ownerName: string;
+  role: string;
+  department: string;
+  activeDecisions: number;
+  maxConcurrentDecisions: number;
+  utilizationPercent: number; // Math.round((activeDecisions / maxConcurrentDecisions) * 100)
+  remainingCapacity: number;  // maxConcurrentDecisions - activeDecisions
+  workloadState: OwnerWorkloadState;
+  pendingEscalationsCount: number;
+  approachingTtlExpirationsCount: number;
+  relevantLaborPoolStrain?: LaborPoolStrainTelemetry;
+}
+
 export type CognitiveWorkloadState =
   | "AVAILABLE"
   | "BUSY"
@@ -1115,6 +1151,11 @@ export interface DecisionOwnerCapacity {
   ttlPressure: number; // 0-100
   workloadState: CognitiveWorkloadState;
   authorizedPeerOptions: string[];
+  utilizationPercent?: number;
+  remainingCapacity?: number;
+  ownerWorkloadState?: OwnerWorkloadState;
+  telemetry?: OwnerWorkloadTelemetry;
+  laborPoolStrain?: LaborPoolStrainTelemetry;
 }
 
 export interface DecisionBundle {
@@ -1877,9 +1918,23 @@ export interface StressTestScenario {
   hasContradictorySignals?: boolean;
   hasUnresolvedDeadlock?: boolean;
   hasDuplicateAlerts?: boolean;
-  hasStaleEvidence?: boolean;
   nonCriticalRoomMovesRequested?: number;
   customCollisionConfig?: Partial<SimultaneousCollisionConfig>;
+  // Case S (F&B Table-Turn Throttling -> Front Office Collision & Owner Capacity Strain) fields
+  fbCoversDemand?: number;
+  fbCoversCapacityPerHour?: number;
+  fbTablePacingIntervalMinutes?: number;
+  fbWalkInThrottlePercent?: number;
+  foCheckInQueueLength?: number;
+  foAverageWaitTimeMinutes?: number;
+  dutyManagerActiveDecisions?: number;
+  dutyManagerMaxCapacity?: number;
+  laborPoolCapacity?: number;
+  laborPoolDemand?: number;
+  crossDeptSecondaryImpactDetected?: boolean;
+  handoffLoopIterationCount?: number;
+  conflictingDepartmentDirectives?: boolean;
+  isGhostPickupThrottleActive?: boolean;
 }
 
 export interface StressTestResult {
@@ -2019,6 +2074,8 @@ export interface StressTestResult {
   containmentExplanation?: ContainmentExplanation;
   scarceLaborDeadlockAudit?: ScarceLaborDeadlockAudit;
   simultaneousCollisionAudit?: SimultaneousCriticalCollisionAudit;
+  fbFoCollisionAudit?: FbFoCollisionAudit;
+  ownerWorkloadTelemetry?: Record<string, OwnerWorkloadTelemetry>;
 }
 
 // ==========================================
@@ -2549,7 +2606,12 @@ export interface MasterQueueItem {
   urgencyScore: number;
   evidenceConfidence: number;
   currentOwner: string;
+  owner?: string;
   ownerWorkload: OwnerWorkloadLevel | string;
+  ownerWorkloadPercent?: number;
+  ownerTelemetry?: OwnerWorkloadTelemetry;
+  laborPoolStrain?: LaborPoolStrainTelemetry;
+  crossDeptCollision?: CrossDeptHandoffImpact;
   ttlRemainingSeconds: number;
   escalationState: OperationalGovernanceState;
   authorityRequired: string;
@@ -3139,6 +3201,130 @@ export interface SimultaneousCollisionStressMatrixAudit {
     safetyPreserved: boolean;
     explanation: string;
   }>;
+}
+
+// ==========================================
+// CAPABILITY K: F&B → FRONT OFFICE COLLISION & OWNER WORKLOAD HANDOFF TYPES
+// ==========================================
+
+export interface FbOperationalSignal {
+  coversDemand: number;
+  coversCapacityPerHour: number;
+  capacityPressureRatio: number; // coversDemand / coversCapacityPerHour
+  tablePacingIntervalMinutes: number;
+  walkInThrottlePercent: number;
+  kitchenTicketInjectionCapPerMinute: number;
+  averageDiningDelayMinutes: number;
+  isPacingActive: boolean;
+  isGhostPickupThrottleActive?: boolean;
+}
+
+export interface FrontOfficeOperationalSignal {
+  checkInQueueLength: number;
+  averageWaitTimeMinutes: number;
+  hotelOccupancyPercent: number;
+  pendingArrivalsCount: number;
+  isQueuePressureElevated: boolean;
+  activeRoomMoveRequestsCount?: number;
+}
+
+export interface CrossDeptCorrelationEvaluation {
+  isMateriallyRelated: boolean;
+  correlationConfidence: number; // 0-100
+  correlationReason: string;
+  thresholdsCrossed: string[];
+  spatialOrTemporalNexus: string;
+}
+
+export interface CrossDeptHandoffImpact {
+  handoffId: string;
+  timestamp: string;
+  originatingDepartment: "FOOD_AND_BEVERAGE";
+  receivingDepartment: "FRONT_OFFICE";
+  fbOperationalSignal: FbOperationalSignal;
+  frontOfficeOperationalSignal: FrontOfficeOperationalSignal;
+  correlationReason: string;
+  thresholdCrossed: string;
+  correlationConfidence: number;
+  handoffClassification: "CORRELATED_CONGESTION" | "CRITICAL_COLLISION" | "AMBIGUOUS_CONFLICT";
+  handoffAction: "EXECUTE_FRONT_OFFICE_CONTAINMENT" | "COORDINATED_ESCALATION" | "ABSTAIN_HUMAN_RESOLUTION";
+  receivingAuthorityRole: string;
+  receivingAuthorityOwner: string;
+  ownerWorkloadTelemetry?: OwnerWorkloadTelemetry;
+  containmentActionsTriggered: string[];
+  preventsSecondaryCascade: boolean;
+  escalationState: OperationalGovernanceState;
+  decisionTraceSteps: DecisionTraceStep[];
+  outcome: string;
+}
+
+export interface CascadeProtectionEvaluation {
+  isCascadeRiskDetected: boolean;
+  secondaryImpactIdentified?: string;
+  interDepartmentalLoopCount: number;
+  isLoopBoundExceeded: boolean;
+  circuitBreakerTripped: boolean;
+  governanceAction: "PROCEED_CONTAINMENT" | "COORDINATED_ESCALATION" | "ABSTAIN_HUMAN_RESOLUTION";
+  operationalState: OperationalGovernanceState;
+  abstentionReason?: string;
+}
+
+export interface FbFoCollisionAudit {
+  collisionId: string;
+  timestamp: string;
+  collisionDetected: boolean;
+  occupancyPercent: number;
+  fbSignal: FbOperationalSignal;
+  frontOfficeSignal: FrontOfficeOperationalSignal;
+  correlation: CrossDeptCorrelationEvaluation;
+  fbContainmentActive: boolean;
+  fbPacingIntervalMinutes: number;
+  fbWalkInThrottlePercent: number;
+  handoffImpact?: CrossDeptHandoffImpact;
+  cascadeProtection: CascadeProtectionEvaluation;
+  ownerWorkloadTelemetry: Record<string, OwnerWorkloadTelemetry>;
+  masterQueueImpact: {
+    basePriorityScore: number;
+    elevatedPriorityScore: number;
+    crossDeptPriorityRank: number;
+    elevationReason: string;
+  };
+  safetyHardStopEnforced: boolean;
+  governanceStatus: DecisionStatus;
+  operationalGovernanceState: OperationalGovernanceState;
+  decisionTrace: DecisionTraceStep[];
+  executiveSummary: string;
+}
+
+export interface FbFoCollisionParams {
+  hotelOccupancyPercent?: number;
+  fbCoversDemand?: number;
+  fbCoversCapacityPerHour?: number;
+  fbTablePacingIntervalMinutes?: number;
+  fbWalkInThrottlePercent?: number;
+  foCheckInQueueLength?: number;
+  foAverageWaitTimeMinutes?: number;
+  pendingArrivalsCount?: number;
+  dutyManagerActiveDecisions?: number;
+  dutyManagerMaxCapacity?: number;
+  laborPoolCapacity?: number;
+  laborPoolDemand?: number;
+  hasStaleEvidence?: boolean;
+  hasContradictorySignals?: boolean;
+  hasCriticalSafetyEvent?: boolean;
+  crossDeptSecondaryImpactDetected?: boolean;
+  handoffLoopIterationCount?: number;
+  conflictingDepartmentDirectives?: boolean;
+  isGhostPickupThrottleActive?: boolean;
+  receivingAuthorityAvailable?: boolean;
+  receivingAuthorityOverloaded?: boolean;
+  customThresholds?: {
+    diningDelayThresholdMinutes?: number;
+    foQueueThresholdLength?: number;
+    highOccupancyThresholdPercent?: number;
+    minCorrelationConfidence?: number;
+    maxHandoffIterations?: number;
+  };
 }
 
 

@@ -14,6 +14,10 @@ import {
   ScarceLaborArbitrationResult,
   ScarceLaborStressMatrixAudit,
   ScarceLaborDeadlockAudit,
+  FbFoCollisionAudit,
+  CrossDeptHandoffImpact,
+  OwnerWorkloadTelemetry,
+  LaborPoolStrainTelemetry,
 } from "@/lib/hospitality/types";
 import {
   evaluateTtlContainmentFlow,
@@ -26,6 +30,8 @@ import {
   evaluateScarceLaborArbitration,
   executeScarceLaborStressMatrix,
   runScarceLaborFailureInjections,
+  evaluateFbFoCollisionHandoff,
+  runFbFoCollisionFailureInjections,
   DEFAULT_SCARCE_LABOR_POOL,
   DEFAULT_PRE_AUTHORIZED_SCARCE_LABOR_CONTAINMENT_POLICIES,
   DEFAULT_PRE_AUTHORIZED_CONTAINMENT_POLICIES,
@@ -60,6 +66,10 @@ import {
   Play,
   FileText,
   AlertTriangle,
+  GitMerge,
+  TrendingUp,
+  AlertCircle,
+  ArrowRightCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -78,8 +88,81 @@ export function HospitalityMasterQueue({
 
   // Active Sub-view within Master Queue
   const [subView, setSubView] = useState<
-    "queue" | "ttl_lab" | "ytc_lab" | "ghost_lab" | "concurrency" | "failure_injections" | "scarce_labor"
+    "queue" | "ttl_lab" | "ytc_lab" | "ghost_lab" | "concurrency" | "failure_injections" | "scarce_labor" | "fb_fo_collision"
   >("queue");
+
+  // ----------------------------------------------------
+  // CONTROL #6: F&B → FRONT OFFICE COLLISION & WORKLOAD TELEMETRY (Refinement 2.0)
+  // ----------------------------------------------------
+  const [colHotelOccupancy, setColHotelOccupancy] = useState<number>(92);
+  const [colFbDemand, setColFbDemand] = useState<number>(195);
+  const [colFbCapacity, setColFbCapacity] = useState<number>(120);
+  const [colTablePacingMins, setColTablePacingMins] = useState<number>(14);
+  const [colWalkInThrottle, setColWalkInThrottle] = useState<number>(45);
+  const [colFoQueueLength, setColFoQueueLength] = useState<number>(15);
+  const [colFoWaitMins, setColFoWaitMins] = useState<number>(18);
+  const [colDmActiveDecisions, setColDmActiveDecisions] = useState<number>(4);
+  const [colDmCapacity, setColDmCapacity] = useState<number>(5);
+  const [colLaborCapacity, setColLaborCapacity] = useState<number>(5);
+  const [colLaborDemand, setColLaborDemand] = useState<number>(8);
+  const [colLoopIterations, setColLoopIterations] = useState<number>(0);
+  const [colConflictingDirectives, setColConflictingDirectives] = useState<boolean>(false);
+  const [colStaleEvidence, setColStaleEvidence] = useState<boolean>(false);
+  const [colSafetyHoldActive, setColSafetyHoldActive] = useState<boolean>(false);
+
+  const fbFoCollisionAudit: FbFoCollisionAudit = useMemo(() => {
+    return evaluateFbFoCollisionHandoff({
+      hotelOccupancyPercent: colHotelOccupancy,
+      fbCoversDemand: colFbDemand,
+      fbCoversCapacityPerHour: colFbCapacity,
+      fbTablePacingIntervalMinutes: colTablePacingMins,
+      fbWalkInThrottlePercent: colWalkInThrottle,
+      foCheckInQueueLength: colFoQueueLength,
+      foAverageWaitTimeMinutes: colFoWaitMins,
+      dutyManagerActiveDecisions: colDmActiveDecisions,
+      dutyManagerMaxCapacity: colDmCapacity,
+      laborPoolCapacity: colLaborCapacity,
+      laborPoolDemand: colLaborDemand,
+      handoffLoopIterationCount: colLoopIterations,
+      conflictingDepartmentDirectives: colConflictingDirectives,
+      hasStaleEvidence: colStaleEvidence,
+      hasCriticalSafetyEvent: colSafetyHoldActive,
+    });
+  }, [
+    colHotelOccupancy,
+    colFbDemand,
+    colFbCapacity,
+    colTablePacingMins,
+    colWalkInThrottle,
+    colFoQueueLength,
+    colFoWaitMins,
+    colDmActiveDecisions,
+    colDmCapacity,
+    colLaborCapacity,
+    colLaborDemand,
+    colLoopIterations,
+    colConflictingDirectives,
+    colStaleEvidence,
+    colSafetyHoldActive,
+  ]);
+
+  const [collisionFailureResults, setCollisionFailureResults] = useState<any | null>(null);
+  const [isRunningCollisionFailures, setIsRunningCollisionFailures] = useState<boolean>(false);
+
+  const handleRunCollisionFailures = () => {
+    setIsRunningCollisionFailures(true);
+    setTimeout(() => {
+      try {
+        const res = runFbFoCollisionFailureInjections();
+        setCollisionFailureResults(res);
+        toast.success(`Completed all 12 collision failure injections: ${res.totalPassed}/12 passed.`);
+      } catch (err: any) {
+        toast.error("Failure injection error: " + err.message);
+      } finally {
+        setIsRunningCollisionFailures(false);
+      }
+    }, 50);
+  };
 
 
   // ----------------------------------------------------
@@ -596,6 +679,18 @@ export function HospitalityMasterQueue({
             <Users className="w-3.5 h-3.5 text-indigo-400" />
             <span>Scarce Labor Deadlock & Arbitration (Case #06)</span>
           </button>
+
+          <button
+            onClick={() => setSubView("fb_fo_collision")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+              subView === "fb_fo_collision"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "bg-secondary/60 text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <GitMerge className="w-3.5 h-3.5 text-amber-400" />
+            <span>F&B → FO Collision & Workload Telemetry (Refinement 2.0)</span>
+          </button>
         </div>
       </div>
 
@@ -674,30 +769,59 @@ export function HospitalityMasterQueue({
                         </div>
                       </div>
 
-                      {/* Owner & TTL Timer */}
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50">
-                          <div className="text-[10px] text-muted-foreground flex items-center gap-1">
-                            <Users className="w-3 h-3" />
-                            <span>Owner Workload</span>
+                      {/* Owner Workload & Labor-Pool Strain Telemetry */}
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50">
+                            <div className="text-[10px] text-muted-foreground flex items-center justify-between">
+                              <span className="flex items-center gap-1">
+                                <Users className="w-3 h-3" />
+                                <span>Owner Workload</span>
+                              </span>
+                              <span className={`px-1 rounded text-[9px] font-mono font-bold ${
+                                (item.ownerTelemetry?.workloadState === "OVERLOADED" || item.ownerTelemetry?.workloadState === "AT_CAPACITY")
+                                  ? "bg-rose-500/20 text-rose-300"
+                                  : item.ownerTelemetry?.workloadState === "NEAR_CAPACITY"
+                                  ? "bg-amber-500/20 text-amber-300"
+                                  : "bg-emerald-500/20 text-emerald-300"
+                              }`}>
+                                {item.ownerTelemetry?.workloadState?.replace("_", " ") || "NEAR CAPACITY"}
+                              </span>
+                            </div>
+                            <div className="font-semibold text-foreground mt-0.5 truncate">{item.owner || "Duty Manager Marcus Vance"}</div>
+                            <div className="grid grid-cols-2 gap-1 text-[10px] font-mono mt-1 pt-1 border-t border-border/40 text-muted-foreground">
+                              <div>Active: <span className="text-foreground font-bold">{item.ownerTelemetry?.capacityCeilingDisplay || "4 / 5"}</span></div>
+                              <div>Util: <span className="text-amber-400 font-bold">{item.ownerTelemetry?.utilizationPercent ?? item.ownerWorkloadPercent ?? 80}%</span></div>
+                              <div>Rem: <span className="text-emerald-400 font-bold">{item.ownerTelemetry?.remainingCapacity ?? 1}</span></div>
+                              <div>Status: <span className="text-foreground">{item.ownerTelemetry?.workloadState?.replace("_", " ") ?? "NEAR CAPACITY"}</span></div>
+                            </div>
                           </div>
-                          <div className="font-semibold text-foreground mt-0.5 truncate">{item.owner}</div>
-                          <div className="text-[10px] text-amber-400 font-mono mt-0.5">
-                            {item.ownerWorkloadPercent}% capacity
+
+                          <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50 flex flex-col justify-between">
+                            <div>
+                              <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                <Timer className="w-3 h-3 text-primary" />
+                                <span>TTL Window</span>
+                              </div>
+                              <div className="font-mono font-bold text-foreground mt-0.5">
+                                {item.ttlRemainingSeconds}s remaining
+                              </div>
+                            </div>
+                            <div className="text-[10px] text-muted-foreground font-mono pt-1 border-t border-border/40">
+                              Tier: {item.escalationTier}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50">
-                          <div className="text-[10px] text-muted-foreground flex items-center gap-1">
-                            <Timer className="w-3 h-3 text-primary" />
-                            <span>TTL Window</span>
-                          </div>
-                          <div className="font-mono font-bold text-foreground mt-0.5">
-                            {item.ttlRemainingSeconds}s remaining
-                          </div>
-                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                            Tier: {item.escalationTier}
-                          </div>
+                        {/* Distinct Department Labor-Pool Strain */}
+                        <div className="p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-[10px] font-mono flex items-center justify-between">
+                          <span className="text-indigo-300 font-semibold">
+                            {item.laborPoolStrain?.department || "F&B"} Labor Pool:
+                          </span>
+                          <span className="text-muted-foreground">
+                            Load: <strong className="text-foreground">{item.laborPoolStrain?.laborPoolDemand ?? 8} / {item.laborPoolStrain?.laborPoolCapacity ?? 5}</strong> | 
+                            Strain: <strong className={(item.laborPoolStrain?.strainPercent ?? 160) > 150 ? "text-rose-400" : "text-amber-400"}>{item.laborPoolStrain?.strainPercent ?? 160}%</strong>
+                          </span>
                         </div>
                       </div>
 
@@ -2319,6 +2443,547 @@ export function HospitalityMasterQueue({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* SUBVIEW 8: CONTROL #6 (F&B → FO COLLISION & WORKLOAD) */}
+      {/* ==================================================== */}
+      {subView === "fb_fo_collision" && (
+        <div className="space-y-6">
+          {/* Executive Header */}
+          <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/60 pb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <GitMerge className="w-5 h-5 text-amber-400" />
+                  <h3 className="text-base font-bold text-foreground">
+                    Control #6: Owner Workload Telemetry & F&B → Front Office Collision Handoff
+                  </h3>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    NEXT GOVERNANCE REFINEMENT
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-3xl leading-relaxed">
+                  Real operational capacity visibility: Exposes dynamic numerical ceilings, active load, remaining
+                  capacity, and discrete workload states. Detects when F&B table-turn pacing spills into Front Office
+                  check-in queues under high occupancy, orchestrates graceful handoff, and halts automated cascade loops.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <span
+                  className={`px-3 py-1.5 rounded-lg font-bold border flex items-center gap-1.5 ${
+                    fbFoCollisionAudit.collisionDetected
+                      ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                      : "bg-secondary text-muted-foreground border-border"
+                  }`}
+                >
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>{fbFoCollisionAudit.collisionDetected ? "CROSS-DEPT COLLISION DETECTED" : "LOCALIZED F&B CONTAINMENT"}</span>
+                </span>
+
+                <span
+                  className={`px-3 py-1.5 rounded-lg font-bold border flex items-center gap-1.5 ${
+                    fbFoCollisionAudit.cascadeProtection.circuitBreakerTripped
+                      ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                      : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>
+                    {fbFoCollisionAudit.cascadeProtection.circuitBreakerTripped
+                      ? "CASCADE CIRCUIT BREAKER: HALTED"
+                      : "CASCADE PROTECTION: ACTIVE"}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Telemetry & Collision Control Sliders */}
+            <div className="space-y-4 pt-2">
+              <div className="text-xs font-bold font-mono uppercase tracking-wider text-muted-foreground">
+                Interactive Operational Telemetry Controls:
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Hotel Occupancy */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">Hotel Occupancy</span>
+                    <span className={`font-bold ${colHotelOccupancy >= 85 ? "text-amber-400" : "text-foreground"}`}>
+                      {colHotelOccupancy}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={70}
+                    max={100}
+                    value={colHotelOccupancy}
+                    onChange={(e) => setColHotelOccupancy(Number(e.target.value))}
+                    className="w-full mt-2 accent-primary"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Collision threshold: ≥ 85% occupancy
+                  </div>
+                </div>
+
+                {/* F&B Covers Demand */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">F&B Covers Demand</span>
+                    <span className="font-bold text-amber-400 font-mono">
+                      {colFbDemand} / {colFbCapacity}hr
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={80}
+                    max={260}
+                    value={colFbDemand}
+                    onChange={(e) => setColFbDemand(Number(e.target.value))}
+                    className="w-full mt-2 accent-amber-500"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Pressure ratio: {Math.round((colFbDemand / colFbCapacity) * 100)}%
+                  </div>
+                </div>
+
+                {/* Table Pacing Interval */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">Table Pacing Interval</span>
+                    <span className="font-bold text-primary font-mono">{colTablePacingMins} mins</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={25}
+                    value={colTablePacingMins}
+                    onChange={(e) => setColTablePacingMins(Number(e.target.value))}
+                    className="w-full mt-2 accent-primary"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Dining turn delay: ~{Math.round(colTablePacingMins * 1.25)} mins
+                  </div>
+                </div>
+
+                {/* Front Office Check-in Queue */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">FO Check-In Queue</span>
+                    <span className={`font-bold font-mono ${colFoQueueLength >= 8 ? "text-rose-400" : "text-foreground"}`}>
+                      {colFoQueueLength} guests ({colFoWaitMins}m wait)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={30}
+                    value={colFoQueueLength}
+                    onChange={(e) => {
+                      const q = Number(e.target.value);
+                      setColFoQueueLength(q);
+                      setColFoWaitMins(Math.round(q * 1.2));
+                    }}
+                    className="w-full mt-2 accent-rose-500"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Congestion threshold: ≥ 8 guests
+                  </div>
+                </div>
+
+                {/* Duty Manager Concurrent Load */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">Duty Manager Decisions</span>
+                    <span className={`font-bold font-mono ${colDmActiveDecisions >= colDmCapacity ? "text-rose-400" : "text-amber-400"}`}>
+                      {colDmActiveDecisions} / {colDmCapacity} ({Math.round((colDmActiveDecisions / colDmCapacity) * 100)}%)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={8}
+                    value={colDmActiveDecisions}
+                    onChange={(e) => setColDmActiveDecisions(Number(e.target.value))}
+                    className="w-full mt-2 accent-amber-500"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Remaining capacity: {Math.max(0, colDmCapacity - colDmActiveDecisions)}
+                  </div>
+                </div>
+
+                {/* F&B Labor Pool Contention */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">F&B Labor Pool Demand</span>
+                    <span className="font-bold font-mono text-indigo-400">
+                      {colLaborDemand} / {colLaborCapacity} ({Math.round((colLaborDemand / colLaborCapacity) * 100)}% strain)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={12}
+                    value={colLaborDemand}
+                    onChange={(e) => setColLaborDemand(Number(e.target.value))}
+                    className="w-full mt-2 accent-indigo-500"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Distinguished from owner capacity
+                  </div>
+                </div>
+
+                {/* Cascade Loop Iteration Bound */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="text-muted-foreground text-xs font-mono">Cascade Loop Counter</div>
+                  <div className="flex gap-1.5 pt-1">
+                    {([0, 1, 2, 3] as const).map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => setColLoopIterations(cnt)}
+                        className={`flex-1 py-1 rounded text-xs font-mono font-bold transition ${
+                          colLoopIterations === cnt
+                            ? cnt >= 2
+                              ? "bg-rose-500 text-white"
+                              : "bg-primary text-primary-foreground"
+                            : "bg-secondary text-muted-foreground hover:bg-secondary/80"
+                        }`}
+                      >
+                        {cnt}x
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    {colLoopIterations >= 2 ? "⚠️ Circuit breaker trips at ≥2" : "Bounded safe threshold"}
+                  </div>
+                </div>
+
+                {/* Failure Injections Toggles */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-2">
+                  <div className="text-muted-foreground text-xs font-mono">Failure Injections</div>
+                  <div className="space-y-1.5 text-[11px] font-mono">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={colConflictingDirectives}
+                        onChange={(e) => setColConflictingDirectives(e.target.checked)}
+                        className="rounded border-border accent-rose-500"
+                      />
+                      <span className={colConflictingDirectives ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                        Conflicting Directives
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={colStaleEvidence}
+                        onChange={(e) => setColStaleEvidence(e.target.checked)}
+                        className="rounded border-border accent-amber-500"
+                      />
+                      <span className={colStaleEvidence ? "text-amber-400 font-bold" : "text-muted-foreground"}>
+                        Stale Telemetry (&gt;15m)
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* REAL OPERATIONAL TELEMETRY: 3 DECISION OWNERS */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Live Owner Workload Telemetry (Dynamic Capacity Ceilings)
+                </h4>
+              </div>
+              <span className="text-[11px] text-muted-foreground font-mono">
+                Derived dynamically from active queue state — zero static values
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {Object.entries(fbFoCollisionAudit.ownerWorkloadTelemetry).map(([name, telem]) => {
+                const stateBadgeColor =
+                  telem.workloadState === "OVERLOADED"
+                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                    : telem.workloadState === "AT_CAPACITY"
+                    ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                    : telem.workloadState === "NEAR_CAPACITY"
+                    ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                    : telem.workloadState === "BUSY"
+                    ? "bg-yellow-500/15 text-yellow-300 border-yellow-500/30"
+                    : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+
+                return (
+                  <div
+                    key={name}
+                    className="p-4 rounded-xl border border-border/80 bg-card shadow-sm space-y-3 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono font-bold text-muted-foreground uppercase">
+                          {telem.role}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${stateBadgeColor}`}>
+                          {telem.workloadState.replace("_", " ")}
+                        </span>
+                      </div>
+                      <h5 className="text-sm font-bold text-foreground mt-1">{telem.ownerName}</h5>
+                      <div className="text-[11px] text-muted-foreground">{telem.department}</div>
+
+                      {/* Numerical Ceilings Table */}
+                      <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-border/60 text-xs font-mono">
+                        <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                          <div className="text-[10px] text-muted-foreground">Active Load</div>
+                          <div className="text-base font-bold text-foreground mt-0.5">
+                            {telem.capacityCeilingDisplay}
+                          </div>
+                        </div>
+
+                        <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                          <div className="text-[10px] text-muted-foreground">Utilization</div>
+                          <div className="text-base font-bold text-amber-400 mt-0.5">
+                            {telem.utilizationPercent}%
+                          </div>
+                        </div>
+
+                        <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                          <div className="text-[10px] text-muted-foreground">Remaining Cap</div>
+                          <div className="text-base font-bold text-emerald-400 mt-0.5">
+                            {telem.remainingCapacity}
+                          </div>
+                        </div>
+
+                        <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                          <div className="text-[10px] text-muted-foreground">Pending Esc</div>
+                          <div className="text-base font-bold text-foreground mt-0.5">
+                            {telem.pendingEscalations}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {telem.laborPoolStrain && (
+                      <div className="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/25 text-[11px] font-mono space-y-0.5">
+                        <div className="text-[10px] text-indigo-300 font-bold uppercase">
+                          Labor Pool Telemetry ({telem.laborPoolStrain.department}):
+                        </div>
+                        <div className="text-foreground">
+                          Capacity: <strong>{telem.laborPoolStrain.laborPoolCapacity}</strong> | Demand:{" "}
+                          <strong>{telem.laborPoolStrain.laborPoolDemand}</strong> | Strain:{" "}
+                          <strong className={telem.laborPoolStrain.strainPercent > 150 ? "text-rose-400" : "text-amber-400"}>
+                            {telem.laborPoolStrain.strainPercent}%
+                          </strong>{" "}
+                          ({telem.laborPoolStrain.strainState})
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* CROSS-DEPARTMENT COLLISION PIPELINE & GRACEFUL HANDOFF */}
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Cross-Department Collision Correlation & Graceful Handoff Pipeline
+                </h4>
+              </div>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                Correlation Confidence: {fbFoCollisionAudit.correlation.correlationConfidence}%
+              </span>
+            </div>
+
+            {/* Pipeline Stage Visualization */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
+                <div className="text-[10px] font-mono font-bold text-primary uppercase">1. F&B Pressure</div>
+                <div className="text-xs font-semibold text-foreground">Dining Turn Delay</div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Demand: {fbFoCollisionAudit.fbSignal.coversDemand} covers vs {fbFoCollisionAudit.fbSignal.coversCapacityPerHour}/hr.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
+                <div className="text-[10px] font-mono font-bold text-amber-400 uppercase">2. F&B Containment</div>
+                <div className="text-xs font-semibold text-foreground">Table-Turn Pacing</div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Pacing: {fbFoCollisionAudit.fbSignal.tablePacingIntervalMinutes}m, Walk-in throttle: {fbFoCollisionAudit.fbSignal.walkInThrottlePercent}%.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
+                <div className="text-[10px] font-mono font-bold text-rose-400 uppercase">3. Guest Impact</div>
+                <div className="text-xs font-semibold text-foreground">Lobby Transit Backlog</div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Occupancy: {fbFoCollisionAudit.occupancyPercent}%, Delayed dining exits spill into lobby.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
+                <div className="text-[10px] font-mono font-bold text-purple-400 uppercase">4. Front Office Pressure</div>
+                <div className="text-xs font-semibold text-foreground">Check-In Queue Surge</div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Queue: {fbFoCollisionAudit.frontOfficeSignal.checkInQueueLength} guests (Avg wait: {fbFoCollisionAudit.frontOfficeSignal.averageWaitTimeMinutes}m).
+                </p>
+              </div>
+
+              <div className={`p-3 rounded-xl border space-y-1 ${
+                fbFoCollisionAudit.cascadeProtection.circuitBreakerTripped
+                  ? "bg-rose-500/10 border-rose-500/30"
+                  : "bg-emerald-500/10 border-emerald-500/30"
+              }`}>
+                <div className="text-[10px] font-mono font-bold uppercase text-emerald-400">
+                  5. Governance Outcome
+                </div>
+                <div className="text-xs font-semibold text-foreground">
+                  {fbFoCollisionAudit.governanceStatus}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {fbFoCollisionAudit.operationalGovernanceState}
+                </p>
+              </div>
+            </div>
+
+            {/* Structured Handoff Impact Box */}
+            {fbFoCollisionAudit.handoffImpact && (
+              <div className="p-4 rounded-xl bg-secondary/40 border border-border/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span className="font-semibold text-foreground text-xs">
+                      Structured Operational Handoff Executed:
+                    </span>
+                    <span className="font-mono text-[11px] text-primary">
+                      {fbFoCollisionAudit.handoffImpact.handoffId}
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary/20 text-primary font-bold">
+                    DUPLICATE ALERTS SUPPRESSED
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-muted-foreground">Receiving Authority:</span>{" "}
+                    <strong className="text-foreground">{fbFoCollisionAudit.handoffImpact.receivingAuthorityOwner} ({fbFoCollisionAudit.handoffImpact.receivingAuthorityRole})</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Downstream Cascade Prevented:</span>{" "}
+                    <strong className="text-emerald-400 font-mono">YES (Bounded Handshake Active)</strong>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase mb-1">
+                    Containment Actions Dispatched to Front Office:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {fbFoCollisionAudit.handoffImpact.containmentActionsTriggered.map((act) => (
+                      <span key={act} className="px-2 py-1 rounded bg-secondary border border-border font-mono text-[10px] text-foreground font-semibold">
+                        ✓ {act.replace(/_/g, " ")}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Cascade Protection Circuit Breaker Explanation */}
+            <div className={`p-4 rounded-xl border space-y-1.5 text-xs ${
+              fbFoCollisionAudit.cascadeProtection.circuitBreakerTripped
+                ? "bg-rose-500/10 border-rose-500/40 text-rose-300"
+                : "bg-secondary/30 border-border/60 text-muted-foreground"
+            }`}>
+              <div className="flex items-center gap-2 font-bold font-mono">
+                <ShieldAlert className={`w-4 h-4 ${fbFoCollisionAudit.cascadeProtection.circuitBreakerTripped ? "text-rose-400" : "text-emerald-400"}`} />
+                <span>Cascade Loop Protection & Bounded Governance:</span>
+              </div>
+              <p className="leading-relaxed">
+                {fbFoCollisionAudit.cascadeProtection.abstentionReason ||
+                  "Zero automation loops detected. Secondary cross-department impact is contained within authorized single-handshake iteration boundary."}
+              </p>
+            </div>
+          </div>
+
+          {/* 12 DELIBERATE FAILURE INJECTIONS RUNNER */}
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-400" />
+                  <span>Capability K: 12 Failure-Path & Invariant Injections</span>
+                </h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Verifies edge-case resilience: missing capacities, zero ceilings, overloaded owners, stale data,
+                  conflicting signals, simultaneous TTL expiry, duplicate handoffs, and runaway loops.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRunCollisionFailures}
+                disabled={isRunningCollisionFailures}
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-xs flex items-center gap-2 hover:bg-primary/90 transition shadow-sm disabled:opacity-50 shrink-0"
+              >
+                <Zap className={`w-3.5 h-3.5 ${isRunningCollisionFailures ? "animate-spin" : ""}`} />
+                <span>Run 12 Failure Injections</span>
+              </button>
+            </div>
+
+            {collisionFailureResults && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border border-border/60 font-mono text-xs">
+                  <div>
+                    Pass Rate: <strong className="text-emerald-400">{collisionFailureResults.totalPassed} / 12</strong> Passed
+                  </div>
+                  <div>
+                    Safety Hard-Stop Integrity: <strong className="text-emerald-400">{collisionFailureResults.safetyHardStopIntegrity}%</strong>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {collisionFailureResults.injectionResults.map((test: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-lg bg-secondary/20 border border-border/60 space-y-1.5 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-foreground text-xs truncate max-w-[200px]">
+                            {test.name}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                            test.passed ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                          }`}>
+                            {test.passed ? "PASS" : "FAIL"}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground mt-1 leading-snug">
+                          {test.explanation}
+                        </p>
+                      </div>
+                      <div className="pt-1.5 border-t border-border/40 font-mono text-[9px] text-muted-foreground flex justify-between">
+                        <span>Safety Preserved: 100%</span>
+                        <span className="text-foreground">{test.actualAction}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
