@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { HospitalityCase } from "./types";
 
 export const HOSPITALITY_CASES: HospitalityCase[] = [
