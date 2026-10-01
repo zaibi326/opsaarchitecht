@@ -288,7 +288,7 @@ export function HospitalityMasterQueue({
   const [overrideUserId, setOverrideUserId] = useState<string>("USR-MGR-402");
   const [overrideUserName, setOverrideUserName] = useState<string>("Marcus Vance");
   const [overrideAuthorityLevel, setOverrideAuthorityLevel] = useState<number>(2);
-  const [overrideReasonCode, setOverrideReasonCode] = useState<OverrideReasonCode>("FLOOR_SUPERVISOR_JUDGMENT");
+  const [overrideReasonCode, setOverrideReasonCode] = useState<OverrideReasonCode>("STAFFING_UNPLANNED_SHORTAGE");
   const [overrideExplanation, setOverrideExplanation] = useState<string>(
     "Frontline guest volume surge requires immediate expedited room turnover authorization."
   );
@@ -820,18 +820,26 @@ export function HospitalityMasterQueue({
   // Labor Cost Guardrail calculation
   const laborCostGuardrailResult: LaborCostGuardrailResult = useMemo(() => {
     return evaluateLaborCostGuardrails({
+      department: "FOOD_AND_BEVERAGE",
+      actualLaborCost: laborCostCurrentTotal,
+      actualOrForecastCovers: laborCostCurrentCovers,
       config: {
+        maxLaborCostPerCover: laborCostGuardrailMaxPerCover,
+        targetLaborCostPercentOfRevenue: 28,
+        maxAgencyLaborPercent: 20,
         organizationId: "ORG-OPUS-CORP",
         propertyId: "PROP-GRAND-METROPOLITAN",
         department: "FOOD_AND_BEVERAGE",
         operatingPeriod: "DINNER_SHIFT",
-        thresholdCostPerCover: laborCostGuardrailMaxPerCover,
-        maxPermissibleVariancePercent: 15,
-        emergencyLaborAdjustmentPermitted: true,
       },
-      actualOrForecastCovers: laborCostCurrentCovers,
-      totalLaborCost: laborCostCurrentTotal,
-      currentStaffingHours: 380,
+      potentialSavingsAction: {
+        actionType: "THROTTLE_AGENCY_LABOR",
+        amount: 850,
+        noticeHours: 4,
+        contractualThresholdHours: 2,
+        affectsSafety: false,
+        affectsGuestService: false,
+      },
     });
   }, [laborCostGuardrailMaxPerCover, laborCostCurrentCovers, laborCostCurrentTotal]);
 
@@ -952,14 +960,17 @@ export function HospitalityMasterQueue({
     if (!overrideTargetItem) return;
     const req: ManualOverrideRequest = {
       decisionId: overrideTargetItem.id || `DEC-${Date.now()}`,
-      userId: overrideUserId,
-      userName: overrideUserName,
-      authorityLevel: overrideAuthorityLevel,
+      authorizedUser: {
+        userId: overrideUserId,
+        userName: overrideUserName,
+        userRole: overrideAuthorityLevel === 3 ? "General Manager" : overrideAuthorityLevel === 2 ? "Duty Manager" : "Floor Supervisor",
+        authorityLevel: overrideAuthorityLevel,
+      },
       reasonCode: overrideReasonCode,
       explanation: overrideExplanation,
-      originalRecommendation: overrideTargetItem.title || "Automated floor containment",
+      originalSystemRecommendation: "DEFER_TO_HUMAN",
       overriddenAction: `Manual supervisor override authorized for ${overrideTargetItem.title}`,
-      evidenceContext: {
+      availableEvidenceContext: {
         domain: overrideTargetItem.domain,
         severity: overrideTargetItem.severity,
         financialExposure: overrideTargetItem.financialExposure,
@@ -967,13 +978,13 @@ export function HospitalityMasterQueue({
     };
 
     const res = recordManualOverrideAccountability(req);
-    if (res.governanceVerification === "ACCEPTED_AND_AUDITED" && res.auditRecord) {
-      setPersistedOverrides((prev) => [res.auditRecord!, ...prev]);
-      toast.success(`Manual override recorded and permanently audited: ${res.auditRecord.overrideId}`);
+    if (res.governanceVerification === "VERIFIED_AUTHORIZED_OVERRIDE") {
+      setPersistedOverrides((prev) => [res, ...prev]);
+      toast.success(`Manual override recorded and permanently audited: ${res.overrideId}`);
       setOverrideModalOpen(false);
       setOverrideTargetItem(null);
     } else {
-      toast.error(`Override rejected: ${res.rejectionReason || "Missing mandatory reason or authentication"}`);
+      toast.error(`Override rejected: ${res.governanceVerification}`);
     }
   };
 
@@ -4134,11 +4145,15 @@ export function HospitalityMasterQueue({
               </div>
               <div className="p-3 rounded-xl bg-secondary/30 border border-border/50">
                 <div className="text-[10px] text-muted-foreground font-mono">BEO Covers</div>
-                <div className="text-sm font-bold text-foreground mt-0.5">{dynamicLaborDemand.totalExpectedCovers} Guests</div>
+                <div className="text-sm font-bold text-foreground mt-0.5">
+                  {beoList.reduce((acc, b) => acc + (b.expectedCovers || 0), 0)} Guests
+                </div>
               </div>
               <div className="p-3 rounded-xl bg-secondary/30 border border-border/50">
                 <div className="text-[10px] text-muted-foreground font-mono">Labor Cost / Cover</div>
-                <div className="text-sm font-bold text-rose-400 mt-0.5">${laborCostGuardrailResult.actualCostPerCover.toFixed(2)}</div>
+                <div className="text-sm font-bold text-rose-400 mt-0.5">
+                  £{(laborCostGuardrailResult?.laborCostPerCover ?? 0).toFixed(2)}
+                </div>
               </div>
             </div>
           </div>
@@ -4568,20 +4583,20 @@ export function HospitalityMasterQueue({
               <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
                 <span className="font-mono text-muted-foreground">Net Staff Deficit/Surplus</span>
                 <div className="text-lg font-bold font-mono text-amber-400">
-                  {dynamicLaborDemand.staffDeficitOrSurplus} Staff ({dynamicLaborDemand.laborStrainPercent}%)
+                  {dynamicLaborDemand.laborDeficitOrSurplus >= 0 ? `+${dynamicLaborDemand.laborDeficitOrSurplus}` : dynamicLaborDemand.laborDeficitOrSurplus} Staff ({dynamicLaborDemand.varianceStatus})
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Req: {dynamicLaborDemand.totalRequiredStaffHours}h vs Avail: {dynamicLaborDemand.availableStaffHeadcount}
+                  Req: {dynamicLaborDemand.totalStaffRequired} staff ({dynamicLaborDemand.totalLaborHoursRequired}h) vs Cap: {dynamicLaborDemand.currentCapacity}
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
                 <span className="font-mono text-muted-foreground">Governance Decision</span>
                 <div className="text-xs font-bold font-mono text-emerald-400">
-                  {dynamicLaborDemand.recommendedGovernanceDecision.replace(/_/g, " ")}
+                  {dynamicLaborDemand.governanceDecision}
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Risk Level: <strong>{dynamicLaborDemand.riskLevel}</strong>
+                  Risk Level: <strong>{dynamicLaborDemand.riskClassification}</strong> • {dynamicLaborDemand.recommendedAction}
                 </div>
               </div>
             </div>
@@ -4669,20 +4684,20 @@ export function HospitalityMasterQueue({
               <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
                 <span className="font-mono text-muted-foreground">Cost Per Cover</span>
                 <div className="text-lg font-bold font-mono text-rose-400">
-                  ${laborCostGuardrailResult.actualCostPerCover.toFixed(2)}
+                  £{(laborCostGuardrailResult?.laborCostPerCover ?? 0).toFixed(2)}
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Threshold: ${laborCostGuardrailMaxPerCover.toFixed(2)}
+                  Threshold: £{(laborCostGuardrailResult?.configuredMaxCostPerCover ?? laborCostGuardrailMaxPerCover ?? 0).toFixed(2)}
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
                 <span className="font-mono text-muted-foreground">Guardrail Status</span>
-                <div className={`text-xs font-bold font-mono ${laborCostGuardrailResult.isBreached ? "text-rose-400" : "text-emerald-400"}`}>
-                  {laborCostGuardrailResult.guardrailState.replace(/_/g, " ")}
+                <div className={`text-xs font-bold font-mono ${laborCostGuardrailResult?.isGuardrailBreached ? "text-rose-400" : "text-emerald-400"}`}>
+                  {laborCostGuardrailResult?.governanceAction?.replace(/_/g, " ") ?? "MAINTAIN CURRENT ROSTER"}
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Variance: {laborCostGuardrailResult.variancePercent >= 0 ? `+${laborCostGuardrailResult.variancePercent.toFixed(1)}%` : `${laborCostGuardrailResult.variancePercent.toFixed(1)}%`}
+                  Variance: £{laborCostGuardrailResult?.breachVarianceAmount ?? 0}
                 </div>
               </div>
             </div>
@@ -4693,7 +4708,7 @@ export function HospitalityMasterQueue({
               <div>
                 <strong className="text-foreground">Governance Invariant Enforced:</strong>
                 <p className="text-muted-foreground text-[11px] mt-0.5 leading-snug">
-                  Automated contractual agency throttle permitted ({laborCostGuardrailResult.safeContractualAdjustment ? "Engaged" : "Pending"}),
+                  Automated contractual agency throttle permitted ({laborCostGuardrailResult?.safeAutomationIdentified ? "Engaged" : "Protected / Halted"}),
                   but labor will NEVER be automatically cut if it creates safety risk, guest-service failure, regulatory risk, or operational capacity failure.
                 </p>
               </div>
@@ -4757,7 +4772,7 @@ export function HospitalityMasterQueue({
                       </div>
 
                       <div className="text-xs text-muted-foreground">
-                        User: <strong className="text-foreground">{o.userName}</strong> ({o.userId}) • Reason: <strong className="text-primary">{o.reasonCode}</strong>
+                        User: <strong className="text-foreground">{o.authorizedUser.userName}</strong> ({o.authorizedUser.userId}) • Reason: <strong className="text-primary">{o.reasonCode}</strong>
                       </div>
 
                       <p className="text-[11px] text-muted-foreground italic bg-background/50 p-2.5 rounded-lg border border-border/50">
@@ -4765,7 +4780,7 @@ export function HospitalityMasterQueue({
                       </p>
 
                       <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-muted-foreground pt-1 border-t border-border/40">
-                        <div>Original: <span className="text-foreground">{o.originalRecommendation}</span></div>
+                        <div>Original: <span className="text-foreground">{o.originalSystemRecommendation}</span></div>
                         <div>Overridden To: <span className="text-amber-400">{o.overriddenAction}</span></div>
                       </div>
                     </div>
@@ -4847,13 +4862,14 @@ export function HospitalityMasterQueue({
                   onChange={(e: any) => setOverrideReasonCode(e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg bg-secondary border border-border text-foreground font-mono"
                 >
-                  <option value="FLOOR_SUPERVISOR_JUDGMENT">FLOOR_SUPERVISOR_JUDGMENT</option>
-                  <option value="EXCEPTIONAL_GUEST_RECOVERY">EXCEPTIONAL_GUEST_RECOVERY</option>
-                  <option value="EQUIPMENT_SAFETY_EXCEPTION">EQUIPMENT_SAFETY_EXCEPTION</option>
-                  <option value="EMERGENCY_LIFE_SAFETY_CLEARANCE">EMERGENCY_LIFE_SAFETY_CLEARANCE</option>
-                  <option value="SUPPLY_CHAIN_INVENTORY_SHORTAGE">SUPPLY_CHAIN_INVENTORY_SHORTAGE</option>
-                  <option value="CONTRACTUAL_UNION_EXCEPTION">CONTRACTUAL_UNION_EXCEPTION</option>
-                  <option value="OTHER">OTHER</option>
+                  <option value="STAFFING_UNPLANNED_SHORTAGE">STAFFING_UNPLANNED_SHORTAGE</option>
+                  <option value="GUEST_RECOVERY_EXCEPTIONAL">GUEST_RECOVERY_EXCEPTIONAL</option>
+                  <option value="EMERGENCY_LIFE_SAFETY">EMERGENCY_LIFE_SAFETY</option>
+                  <option value="EXECUTIVE_AUTHORITY_DISCRETION">EXECUTIVE_AUTHORITY_DISCRETION</option>
+                  <option value="SUPPLIER_FORCE_MAJEURE">SUPPLIER_FORCE_MAJEURE</option>
+                  <option value="FACILITY_INFRASTRUCTURE_FAILURE">FACILITY_INFRASTRUCTURE_FAILURE</option>
+                  <option value="COMMERCIAL_HIGH_VALUE_RETENTION">COMMERCIAL_HIGH_VALUE_RETENTION</option>
+                  <option value="VIP_PROTOCOL_EXCEPTION">VIP_PROTOCOL_EXCEPTION</option>
                 </select>
               </div>
 
