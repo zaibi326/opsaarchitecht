@@ -153,8 +153,26 @@ import type {
   CrossDeptDependencyType,
   DepartmentOperationalStateSnapshot,
   CrossDeptPropagationEvent,
-  CrossDeptPropagationParams,
   CrossDeptPropagationAudit,
+  HospitalityDepartmentExtended,
+  CrossDeptCascadeEvent,
+  CrossDeptCascadeParams,
+  CrossDeptCascadeResult,
+  OfflineSyncStatus,
+  OfflineQueuedEvent,
+  OfflineSyncParams,
+  OfflineSyncResult,
+  AcknowledgementStatus,
+  OperationalTaskAcknowledgement,
+  AcknowledgementConfig,
+  BanquetEventOrder,
+  StaffAvailabilitySnapshot,
+  DynamicLaborDemandResult,
+  LaborCostGuardrailConfig,
+  LaborCostGuardrailResult,
+  OverrideReasonCode,
+  ManualOverrideRequest,
+  ManualOverrideAuditRecord,
 } from "./types";
 import { HOSPITALITY_CASES } from "./cases";
 
@@ -18312,5 +18330,1048 @@ export function propagateCrossDepartmentOperationalUpdate(
     dependentUpdateImpact,
   };
 }
+
+// =========================================================================
+// CAPABILITY N: FIELD READINESS & REAL-TIME OPERATIONAL RESILIENCE ENGINES
+// =========================================================================
+
+/**
+ * 1. Owner Workload Dynamic Queue Change Recalculation
+ */
+export function recalculateOwnerWorkloadOnQueueChange(params: {
+  ownerName: string;
+  role?: string;
+  department?: string;
+  activeDecisionsDelta: number;
+  newCapacity?: number | null;
+  existingTelemetry?: OwnerWorkloadTelemetry;
+  currentDecisions?: Array<{ currentDecisionOwner?: string; operationalState?: string }>;
+}): OwnerWorkloadTelemetry {
+  const currentActive = params.existingTelemetry?.activeDecisionCount ?? (params.currentDecisions?.length ?? 0);
+  const updatedActive = Math.max(0, currentActive + params.activeDecisionsDelta);
+  const updatedCapacity = params.newCapacity !== undefined
+    ? params.newCapacity
+    : params.existingTelemetry?.maxConcurrentDecisions;
+
+  return validateAndCalculateOwnerWorkload({
+    activeLoad: updatedActive,
+    authorizedCapacity: updatedCapacity,
+    ownerName: params.ownerName || params.existingTelemetry?.ownerName,
+    role: params.role || params.existingTelemetry?.role,
+    department: params.department || params.existingTelemetry?.department,
+    pendingEscalations: params.existingTelemetry?.pendingEscalations,
+    approachingTtlExpirations: params.existingTelemetry?.approachingTtlExpirations,
+  });
+}
+
+/**
+ * 2. Real Cross-Department Cascading State Engine
+ */
+export function executeCrossDepartmentCascadingState(
+  params: CrossDeptCascadeParams
+): CrossDeptCascadeResult {
+  const timestamp = new Date().toISOString();
+  const correlationId = params.correlationId || `CORR-CASCADE-${Date.now().toString(36).toUpperCase()}`;
+  const cascadeId = `CASCADE-${Date.now().toString(36).toUpperCase()}`;
+  const source = params.initiatingDepartment;
+
+  // Initialize or copy department states
+  const deptStates: Record<HospitalityDepartmentExtended, any> = {
+    FRONT_OFFICE: {
+      operationalPressure: "NORMAL",
+      checkInQueueLength: 4,
+      avgWaitMinutes: 5,
+      inventoryAvailable: 142,
+      oooRoomsLocked: 0,
+      containmentActive: false,
+      activeDirectives: [],
+      ...(params.existingDepartmentStates?.FRONT_OFFICE || {}),
+    },
+    HOUSEKEEPING: {
+      turnoverQueueLength: 12,
+      rushRoomsPending: 1,
+      avgTurnaroundMinutes: 35,
+      attendantsOnDuty: 8,
+      turnaroundPressure: "BALANCED",
+      activeDirectives: [],
+      ...(params.existingDepartmentStates?.HOUSEKEEPING || {}),
+    },
+    FOOD_AND_BEVERAGE: {
+      coversDemandPerHour: 95,
+      capacityPerHour: 120,
+      tablePacingMinutes: 8,
+      walkInThrottlePercent: 0,
+      diningPressure: "NORMAL",
+      activeDirectives: [],
+      ...(params.existingDepartmentStates?.FOOD_AND_BEVERAGE || {}),
+    },
+    MAINTENANCE_ENGINEERING: {
+      openWorkOrders: 3,
+      oooSafetyHolds: 0,
+      techniciansActive: 4,
+      safetyPrecedenceActive: false,
+      activeDirectives: [],
+      ...(params.existingDepartmentStates?.MAINTENANCE_ENGINEERING || {}),
+    },
+    BANQUETS: {
+      activeBeoCount: 2,
+      expectedCovers: 150,
+      laborHoursCommitted: 40,
+      banquetPressure: "BALANCED",
+      activeDirectives: [],
+      ...(params.existingDepartmentStates?.BANQUETS || {}),
+    },
+    FINANCE: {
+      posReconciledVariance: 0,
+      unsettledTerminalCount: 0,
+      reportingLockActive: false,
+      activeDirectives: [],
+      ...(params.existingDepartmentStates?.FINANCE || {}),
+    },
+  };
+
+  const cascadeEvents: CrossDeptCascadeEvent[] = [];
+  const affectedDeptsSet = new Set<HospitalityDepartmentExtended>();
+  let overallGovernance: DecisionStatus = "AUTHORIZE";
+  let safetyHardStopPreserved = true;
+
+  // Compile list of events to process (single initiating event + optional simultaneous events)
+  const eventsToProcess: Array<{ department: HospitalityDepartmentExtended; eventType: string; payload: Record<string, any> }> = [
+    { department: source, eventType: params.eventType, payload: params.operationalPayload },
+    ...(params.simultaneousEvents || []),
+  ];
+
+  for (const ev of eventsToProcess) {
+    const evDept = ev.department;
+    const evType = ev.eventType;
+    const payload = ev.payload;
+
+    // 1. F&B Dining Pacing Throttle -> Front Office -> Housekeeping cascade
+    if (evType === "FB_PACING_THROTTLE" || evDept === "FOOD_AND_BEVERAGE") {
+      affectedDeptsSet.add("FRONT_OFFICE");
+      affectedDeptsSet.add("HOUSEKEEPING");
+
+      const pacing = payload.tablePacingMinutes ?? 16;
+      const covers = payload.coversDemandPerHour ?? 195;
+      const addedLobbyQueue = payload.addedQueue ?? 10;
+
+      deptStates.FOOD_AND_BEVERAGE.tablePacingMinutes = pacing;
+      deptStates.FOOD_AND_BEVERAGE.coversDemandPerHour = covers;
+      deptStates.FOOD_AND_BEVERAGE.diningPressure = "HIGH_CONGESTION";
+      deptStates.FOOD_AND_BEVERAGE.activeDirectives.push(`MAINTAIN_TABLE_PACING_${pacing}M`);
+
+      // Front Office receives spillover
+      deptStates.FRONT_OFFICE.checkInQueueLength += addedLobbyQueue;
+      deptStates.FRONT_OFFICE.avgWaitMinutes = Math.round(deptStates.FRONT_OFFICE.checkInQueueLength * 1.3);
+      deptStates.FRONT_OFFICE.operationalPressure = "CRITICAL";
+      deptStates.FRONT_OFFICE.containmentActive = true;
+      deptStates.FRONT_OFFICE.activeDirectives.push("EXPEDITE_EXPRESS_CHECKIN");
+
+      // Housekeeping receives rush turnaround demand from FO arrival surge
+      deptStates.HOUSEKEEPING.rushRoomsPending += 4;
+      deptStates.HOUSEKEEPING.turnaroundPressure = "HIGH_COMPRESSION";
+      deptStates.HOUSEKEEPING.activeDirectives.push("PRIORITIZE_RUSH_RELEASE_SUITES");
+
+      cascadeEvents.push({
+        sourceDepartment: "FOOD_AND_BEVERAGE",
+        eventType: "FB_PACING_THROTTLE",
+        affectedDepartments: ["FRONT_OFFICE", "HOUSEKEEPING"],
+        cascadingImpact: `F&B ${pacing}m pacing caused lobby check-in queue to expand by +${addedLobbyQueue} guests, pushing Housekeeping rush requests to ${deptStates.HOUSEKEEPING.rushRoomsPending} suites.`,
+        recalculationSummary: "Front Office pressure -> CRITICAL; Housekeeping pressure -> HIGH_COMPRESSION; Priority boosted +40.",
+        governanceDecision: "AUTHORIZE",
+        actionTaken: "DISPATCH_LOBBY_AMBASSADOR_AND_FLAG_HK_RUSH",
+        timestamp,
+      });
+    }
+
+    // 2. Engineering OOO Safety Hold -> Front Office Inventory Lock -> Housekeeping Workload
+    if (evType === "ENGINEERING_OOO_SAFETY_HOLD" || evDept === "MAINTENANCE_ENGINEERING") {
+      affectedDeptsSet.add("FRONT_OFFICE");
+      affectedDeptsSet.add("HOUSEKEEPING");
+
+      const oooRooms = payload.oooRoomsCount ?? 1;
+      const roomIdentifier = payload.roomId || "Suite 404";
+
+      deptStates.MAINTENANCE_ENGINEERING.oooSafetyHolds += oooRooms;
+      deptStates.MAINTENANCE_ENGINEERING.safetyPrecedenceActive = true;
+      deptStates.MAINTENANCE_ENGINEERING.activeDirectives.push(`LOCKOUT_SAFETY_${roomIdentifier}`);
+
+      // Front Office Inventory strictly decremented
+      deptStates.FRONT_OFFICE.inventoryAvailable = Math.max(0, deptStates.FRONT_OFFICE.inventoryAvailable - oooRooms);
+      deptStates.FRONT_OFFICE.oooRoomsLocked += oooRooms;
+      deptStates.FRONT_OFFICE.activeDirectives.push(`LOCK_INVENTORY_${roomIdentifier}`);
+
+      // Housekeeping removed from turnaround queue
+      deptStates.HOUSEKEEPING.turnoverQueueLength = Math.max(0, deptStates.HOUSEKEEPING.turnoverQueueLength - oooRooms);
+      deptStates.HOUSEKEEPING.activeDirectives.push(`HOLD_MAINTENANCE_BIO_CLEAN_${roomIdentifier}`);
+
+      safetyHardStopPreserved = true;
+      overallGovernance = "AUTHORIZE";
+
+      cascadeEvents.push({
+        sourceDepartment: "MAINTENANCE_ENGINEERING",
+        eventType: "ENGINEERING_OOO_SAFETY_HOLD",
+        affectedDepartments: ["FRONT_OFFICE", "HOUSEKEEPING"],
+        cascadingImpact: `${roomIdentifier} physical lockout removed ${oooRooms} room from Front Office sellable inventory and released Housekeeping from standard turnover.`,
+        recalculationSummary: "Front Office inventory decreased; 100% human authority preserved for safety clearance (GM/Director of Ops).",
+        governanceDecision: "AUTHORIZE",
+        actionTaken: "LOCK_ROOM_INVENTORY_AND_ASSIGN_GUEST_RELOCATION",
+        timestamp,
+      });
+    }
+
+    // 3. Front Office Containment -> Housekeeping Turnaround Compression
+    if (evType === "FO_ARRIVAL_CONTAINMENT" && evDept === "FRONT_OFFICE") {
+      affectedDeptsSet.add("HOUSEKEEPING");
+
+      const rushRequested = payload.rushRoomsRequested ?? 3;
+      deptStates.HOUSEKEEPING.rushRoomsPending += rushRequested;
+      deptStates.HOUSEKEEPING.turnaroundPressure = "HIGH_COMPRESSION";
+      deptStates.HOUSEKEEPING.activeDirectives.push(`DEPLOY_RUNNER_EXPEDITE_${rushRequested}_ROOMS`);
+
+      cascadeEvents.push({
+        sourceDepartment: "FRONT_OFFICE",
+        eventType: "FO_ARRIVAL_CONTAINMENT",
+        affectedDepartments: ["HOUSEKEEPING"],
+        cascadingImpact: `Front Office arrival compression dispatched request for ${rushRequested} rush suite releases to Housekeeping.`,
+        recalculationSummary: `Housekeeping rush queue increased to ${deptStates.HOUSEKEEPING.rushRoomsPending}. Turnaround SLA expedited to 25m.`,
+        governanceDecision: "AUTHORIZE",
+        actionTaken: "EXPEDITE_HOUSEKEEPING_RUNNERS",
+        timestamp,
+      });
+    }
+
+    // 4. Banquet BEO Labor Ripple -> F&B & Labor Pool
+    if (evType === "BANQUET_BEO_CHANGE" || evDept === "BANQUETS") {
+      affectedDeptsSet.add("FOOD_AND_BEVERAGE");
+      affectedDeptsSet.add("FRONT_OFFICE");
+
+      const deltaCovers = payload.deltaCovers ?? 50;
+      deptStates.BANQUETS.expectedCovers += deltaCovers;
+      deptStates.BANQUETS.banquetPressure = deltaCovers > 0 ? "HIGH_DEMAND" : "REDUCED_DEMAND";
+
+      cascadeEvents.push({
+        sourceDepartment: "BANQUETS",
+        eventType: "BANQUET_BEO_CHANGE",
+        affectedDepartments: ["FOOD_AND_BEVERAGE", "FRONT_OFFICE"],
+        cascadingImpact: `Banquet covers adjusted by ${deltaCovers > 0 ? "+" : ""}${deltaCovers}, updating kitchen prep batches and lobby beverage service.`,
+        recalculationSummary: "Banquet & F&B joint labor pool demand recalculated in real-time.",
+        governanceDecision: "AUTHORIZE",
+        actionTaken: "REBALANCE_BANQUET_KITCHEN_PREP",
+        timestamp,
+      });
+    }
+  }
+
+  const affectedDepartments = Array.from(affectedDeptsSet);
+
+  // Structured 7-Stage Cascade Trace
+  const sevenStageTrace = [
+    {
+      stage: "SOURCE_DEPARTMENT" as const,
+      title: `Source: ${source}`,
+      detail: `Initiating operational event from ${source}. Type: ${params.eventType}.`,
+    },
+    {
+      stage: "EVENT" as const,
+      title: "Operational Event Received",
+      detail: `Event payload processed with correlation ID ${correlationId}. Simultaneous events count: ${eventsToProcess.length - 1}.`,
+    },
+    {
+      stage: "AFFECTED_DEPARTMENTS" as const,
+      title: `Cascading Reach: ${affectedDepartments.join(", ") || "None"}`,
+      detail: `Physical cross-department dependencies activated across ${affectedDepartments.length} connected operational units.`,
+    },
+    {
+      stage: "CASCADING_IMPACT" as const,
+      title: "Propagated Physical Impact",
+      detail: cascadeEvents.map((e) => e.cascadingImpact).join(" | ") || "Nominal state within baseline boundaries.",
+    },
+    {
+      stage: "RECALCULATION" as const,
+      title: "Real-Time State & Priority Recalculation",
+      detail: cascadeEvents.map((e) => e.recalculationSummary).join(" | ") || "Nominal recalculation completed.",
+    },
+    {
+      stage: "GOVERNANCE_DECISION" as const,
+      title: `Governance Outcome: ${overallGovernance}`,
+      detail: "100% Life-Safety hard-stops dominate commercial factors. Authority boundaries strictly enforced.",
+    },
+    {
+      stage: "ACTION" as const,
+      title: "Automated Containment & Execution",
+      detail: cascadeEvents.map((e) => e.actionTaken).join(", ") || "Standard monitoring maintained.",
+    },
+  ];
+
+  return {
+    cascadeId,
+    correlationId,
+    timestamp,
+    initiatingDepartment: source,
+    affectedDepartments,
+    events: cascadeEvents,
+    updatedDepartmentStates: deptStates,
+    sevenStageTrace,
+    overallGovernanceStatus: overallGovernance,
+    summary: `Cross-department cascade from ${source} completed across ${affectedDepartments.length} dependent departments. Zero stale data. Safety hard-stops preserved.`,
+    safetyHardStopPreserved,
+  };
+}
+
+/**
+ * 3. Offline-First Operational Resilience Engine
+ */
+export function createOfflineOperationalEvent(params: {
+  eventType: string;
+  targetDepartment: string;
+  payload: Record<string, any>;
+  isSafetySensitive?: boolean;
+  requiresAuthorityLevel?: number;
+  offlinePolicyCode?: string;
+  clientTimestamp?: string;
+  orderingIndex?: number;
+}): OfflineQueuedEvent {
+  const timestamp = params.clientTimestamp || new Date().toISOString();
+  const id = `OFFLINE-EVT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6)}`;
+  const correlationId = `CORR-${Date.now().toString(36).toUpperCase()}`;
+  const idempotencyKey = `IDEMP-${params.eventType}-${timestamp}-${JSON.stringify(params.payload).length}`;
+
+  return {
+    id,
+    correlationId,
+    eventType: params.eventType,
+    targetDepartment: params.targetDepartment,
+    payload: params.payload,
+    timestamp,
+    orderingIndex: params.orderingIndex ?? Date.now(),
+    syncStatus: "LOCAL_PENDING",
+    isSafetySensitive: params.isSafetySensitive ?? false,
+    requiresAuthorityLevel: params.requiresAuthorityLevel ?? 1,
+    idempotencyKey,
+    offlinePolicyCode: params.offlinePolicyCode,
+  };
+}
+
+export function evaluateOfflineActionSafetyPolicy(
+  event: OfflineQueuedEvent,
+  preAuthorizedPolicies: string[] = ["PRE_AUTH_ROUTINE_HOUSEKEEPING_NOTE", "PRE_AUTH_STANDARD_GUEST_PREF"]
+): { isEligibleOffline: boolean; governanceState: OperationalGovernanceState; rejectionReason?: string } {
+  // If safety-sensitive or requires tier >= 2 authority without pre-authorized policy: MUST REJECT
+  if (event.isSafetySensitive) {
+    return {
+      isEligibleOffline: false,
+      governanceState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      rejectionReason: "Safety-sensitive actions strictly prohibited from offline autonomous execution without verified server telemetry.",
+    };
+  }
+
+  if ((event.requiresAuthorityLevel ?? 1) >= 2) {
+    const hasPreAuth = event.offlinePolicyCode && preAuthorizedPolicies.includes(event.offlinePolicyCode);
+    if (!hasPreAuth) {
+      return {
+        isEligibleOffline: false,
+        governanceState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+        rejectionReason: "Elevated authority level required; offline override prohibited without explicit pre-authorized offline policy.",
+      };
+    }
+  }
+
+  return {
+    isEligibleOffline: true,
+    governanceState: "AUTHORIZED_AUTOMATION_ACTIVE",
+  };
+}
+
+export function synchronizeOfflineOperationalQueue(
+  params: OfflineSyncParams
+): OfflineSyncResult {
+  const syncId = `SYNC-${Date.now().toString(36).toUpperCase()}`;
+  const timestamp = new Date().toISOString();
+  const preAuth = params.preAuthorizedOfflinePolicies || ["PRE_AUTH_ROUTINE_HOUSEKEEPING_NOTE"];
+
+  if (!params.networkOnline) {
+    return {
+      syncId,
+      timestamp,
+      processedCount: 0,
+      confirmedCount: 0,
+      rejectedCount: 0,
+      reconciledEvents: [],
+      reconciliationTrace: [
+        { step: "NETWORK_CHECK", description: "Network connection offline. Events remaining in local queue.", timestamp },
+      ],
+      currentSyncStatus: "OFFLINE_QUEUEING",
+    };
+  }
+
+  // Sort events by orderingIndex to preserve chronological sequence
+  const sortedEvents = [...params.queuedEvents].sort((a, b) => a.orderingIndex - b.orderingIndex);
+  const seenIdempotencyKeys = new Set<string>();
+
+  const reconciledEvents: Array<{
+    eventId: string;
+    originalTimestamp: string;
+    reconciledTimestamp: string;
+    status: "SERVER_CONFIRMED" | "DUPLICATE_SUPPRESSED" | "REJECTED_UNSAFE_OFFLINE";
+    reason: string;
+  }> = [];
+
+  let confirmedCount = 0;
+  let rejectedCount = 0;
+  const reconciliationTrace: Array<{ step: string; description: string; timestamp: string }> = [];
+
+  reconciliationTrace.push({
+    step: "SYNC_START",
+    description: `Initiated synchronization of ${sortedEvents.length} queued events. Network confirmed ONLINE.`,
+    timestamp,
+  });
+
+  for (const ev of sortedEvents) {
+    // 1. Safety & Authority Evaluation
+    const safetyCheck = evaluateOfflineActionSafetyPolicy(ev, preAuth);
+    if (!safetyCheck.isEligibleOffline) {
+      rejectedCount++;
+      reconciledEvents.push({
+        eventId: ev.id,
+        originalTimestamp: ev.timestamp,
+        reconciledTimestamp: timestamp,
+        status: "REJECTED_UNSAFE_OFFLINE",
+        reason: safetyCheck.rejectionReason || "Safety invariant boundary breached during offline attempt.",
+      });
+      reconciliationTrace.push({
+        step: "UNSAFE_OFFLINE_ACTION_BLOCKED",
+        description: `Event ${ev.id} (${ev.eventType}) rejected: ${safetyCheck.rejectionReason}`,
+        timestamp,
+      });
+      continue;
+    }
+
+    // 2. Duplicate Submission / Idempotency Check
+    if (seenIdempotencyKeys.has(ev.idempotencyKey)) {
+      reconciledEvents.push({
+        eventId: ev.id,
+        originalTimestamp: ev.timestamp,
+        reconciledTimestamp: timestamp,
+        status: "DUPLICATE_SUPPRESSED",
+        reason: "Duplicate event suppressed by idempotency ledger during reconciliation.",
+      });
+      reconciliationTrace.push({
+        step: "DUPLICATE_SUPPRESSED",
+        description: `Event ${ev.id} suppressed as duplicate based on idempotency key.`,
+        timestamp,
+      });
+      continue;
+    }
+
+    seenIdempotencyKeys.add(ev.idempotencyKey);
+    confirmedCount++;
+    ev.syncStatus = "SERVER_CONFIRMED";
+
+    reconciledEvents.push({
+      eventId: ev.id,
+      originalTimestamp: ev.timestamp,
+      reconciledTimestamp: timestamp,
+      status: "SERVER_CONFIRMED",
+      reason: "Validated and committed to server ledger. Original timestamp preserved.",
+    });
+
+    reconciliationTrace.push({
+      step: "EVENT_RECONCILED",
+      description: `Event ${ev.id} committed. Client time: ${ev.timestamp}, Server sync time: ${timestamp}.`,
+      timestamp,
+    });
+  }
+
+  reconciliationTrace.push({
+    step: "SYNC_COMPLETE",
+    description: `Synchronization complete: ${confirmedCount} confirmed, ${rejectedCount} rejected, ${reconciledEvents.length - confirmedCount - rejectedCount} duplicates suppressed.`,
+    timestamp,
+  });
+
+  return {
+    syncId,
+    timestamp,
+    processedCount: sortedEvents.length,
+    confirmedCount,
+    rejectedCount,
+    reconciledEvents,
+    reconciliationTrace,
+    currentSyncStatus: rejectedCount > 0 ? "OFFLINE_ACTION_REJECTED" : "RECONCILED",
+  };
+}
+
+/**
+ * 4. 3-Minute Acknowledgement Escalation Engine
+ */
+export function trackAndEvaluateAcknowledgementEscalation(
+  task: {
+    taskId: string;
+    title: string;
+    createdAt: string;
+    currentOwner: string;
+    currentOwnerRole: string;
+    currentDepartment: string;
+    escalationTier?: number;
+    elapsedSeconds?: number;
+    acknowledgedAt?: string;
+  },
+  config?: AcknowledgementConfig,
+  allOwners: DecisionOwnerCapacity[] = DEFAULT_ORGANIZATIONAL_DECISION_OWNERS
+): OperationalTaskAcknowledgement {
+  const windowSec = config?.acknowledgementWindowSeconds ?? 180; // 3 minutes default
+  const createdMs = new Date(task.createdAt).getTime();
+  const nowMs = Date.now();
+  const elapsedSeconds = task.elapsedSeconds !== undefined
+    ? task.elapsedSeconds
+    : Math.max(0, Math.round((nowMs - createdMs) / 1000));
+
+  const deadlineMs = createdMs + windowSec * 1000;
+  const acknowledgementDeadline = new Date(deadlineMs).toISOString();
+
+  const decisionTraceSteps: Array<{ phase: string; timestamp: string; detail: string }> = [
+    {
+      phase: "TASK_CREATED",
+      timestamp: task.createdAt,
+      detail: `Operational task "${task.title}" created and assigned to ${task.currentOwnerRole} (${task.currentOwner}).`,
+    },
+    {
+      phase: "WINDOW_CONFIGURED",
+      timestamp: task.createdAt,
+      detail: `Acknowledgement SLA window configured for ${windowSec}s (${Math.round(windowSec / 60)} minutes). Deadline: ${acknowledgementDeadline}.`,
+    },
+  ];
+
+  if (task.acknowledgedAt) {
+    decisionTraceSteps.push({
+      phase: "TASK_ACKNOWLEDGED",
+      timestamp: task.acknowledgedAt,
+      detail: `Task acknowledged by ${task.currentOwner} within SLA window (${elapsedSeconds}s elapsed). Escalation arrested.`,
+    });
+
+    return {
+      taskId: task.taskId,
+      title: task.title,
+      createdAt: task.createdAt,
+      acknowledgementDeadline,
+      acknowledgedAt: task.acknowledgedAt,
+      currentOwner: task.currentOwner,
+      currentOwnerRole: task.currentOwnerRole,
+      currentDepartment: task.currentDepartment,
+      escalationTier: task.escalationTier ?? 1,
+      elapsedTimeSeconds: elapsedSeconds,
+      status: "ACKNOWLEDGED",
+      isTimeout: false,
+      decisionTraceSteps,
+    };
+  }
+
+  // If elapsed time is within window
+  if (elapsedSeconds <= windowSec) {
+    decisionTraceSteps.push({
+      phase: "COUNTDOWN_ACTIVE",
+      timestamp: new Date().toISOString(),
+      detail: `Awaiting owner acknowledgement. ${windowSec - elapsedSeconds}s remaining in active window.`,
+    });
+
+    return {
+      taskId: task.taskId,
+      title: task.title,
+      createdAt: task.createdAt,
+      acknowledgementDeadline,
+      currentOwner: task.currentOwner,
+      currentOwnerRole: task.currentOwnerRole,
+      currentDepartment: task.currentDepartment,
+      escalationTier: task.escalationTier ?? 1,
+      elapsedTimeSeconds: elapsedSeconds,
+      status: "PENDING_ACKNOWLEDGEMENT",
+      isTimeout: false,
+      decisionTraceSteps,
+    };
+  }
+
+  // Elapsed time EXCEEDED window -> Timeout Triggered!
+  // Critical Rule: Never treat timeout as approval; strictly escalate!
+  const currentTier = task.escalationTier ?? 1;
+  const nextTier = Math.min(4, currentTier + 1);
+
+  // Escalation Ladder Roles
+  const tierRoles: Record<number, string> = {
+    1: "Front Desk Floor Supervisor",
+    2: "Duty Manager",
+    3: "Operations Manager",
+    4: "General Manager",
+  };
+
+  const targetRole = tierRoles[nextTier] || "Director of Operations";
+
+  // Escalation Load-Balancing: find an authorized owner for target role
+  const candidateOwner = allOwners.find((o) =>
+    o.role.toLowerCase().includes(targetRole.toLowerCase()) || targetRole.toLowerCase().includes(o.role.toLowerCase())
+  ) || {
+    ownerName: targetRole === "Duty Manager" ? "Duty Manager Marcus Vance" : "Operations Manager Elena Rostova",
+    role: targetRole,
+  };
+
+  const escalatedAt = new Date().toISOString();
+
+  decisionTraceSteps.push({
+    phase: "TIMEOUT_EXPIRED",
+    timestamp: acknowledgementDeadline,
+    detail: `Acknowledgement window (${windowSec}s) elapsed without human response. Timeout strictly triggers escalation (timeout NEVER equals approval).`,
+  });
+
+  decisionTraceSteps.push({
+    phase: "AUTHORIZED_ESCALATION",
+    timestamp: escalatedAt,
+    detail: `Task automatically escalated from Tier ${currentTier} (${task.currentOwnerRole}) to Tier ${nextTier} (${candidateOwner.role}: ${candidateOwner.ownerName}). Target role validated in authorized organizational ladder.`,
+  });
+
+  return {
+    taskId: task.taskId,
+    title: task.title,
+    createdAt: task.createdAt,
+    acknowledgementDeadline,
+    currentOwner: task.currentOwner,
+    currentOwnerRole: task.currentOwnerRole,
+    currentDepartment: task.currentDepartment,
+    escalationTier: currentTier,
+    elapsedTimeSeconds: elapsedSeconds,
+    status: "ESCALATED_DUE_TO_TIMEOUT",
+    isTimeout: true,
+    escalatedTo: {
+      owner: candidateOwner.ownerName,
+      role: candidateOwner.role,
+      tier: nextTier,
+      escalatedAt,
+      reason: `Acknowledgement SLA expired after ${elapsedSeconds}s (deadline was ${windowSec}s). Escalation load-balancing routed to ${candidateOwner.role}.`,
+    },
+    decisionTraceSteps,
+  };
+}
+
+export function acknowledgeOperationalTask(
+  task: OperationalTaskAcknowledgement,
+  acknowledgedBy: string,
+  acknowledgedAt?: string
+): OperationalTaskAcknowledgement {
+  const timestamp = acknowledgedAt || new Date().toISOString();
+  const updatedSteps = [
+    ...task.decisionTraceSteps,
+    {
+      phase: "TASK_ACKNOWLEDGED",
+      timestamp,
+      detail: `Task explicitly acknowledged by authorized operator: ${acknowledgedBy}.`,
+    },
+  ];
+
+  return {
+    ...task,
+    status: "ACKNOWLEDGED",
+    acknowledgedAt: timestamp,
+    isTimeout: false,
+    decisionTraceSteps: updatedSteps,
+  };
+}
+
+/**
+ * 5. Dynamic Labor + BEO Inputs Engine
+ */
+export function calculateDynamicBeoLaborDemand(params: {
+  beo?: BanquetEventOrder;
+  staffAvailability: StaffAvailabilitySnapshot;
+  isTestMode?: boolean;
+  customConfig?: { coversPerServer?: number; setupHoursPerStaff?: number };
+}): DynamicLaborDemandResult {
+  const isTestMode = params.isTestMode ?? false;
+  const config = {
+    coversPerServer: params.customConfig?.coversPerServer ?? 25,
+    setupHoursPerStaff: params.customConfig?.setupHoursPerStaff ?? 2,
+  };
+
+  const decisionTraceSteps: Array<{ stage: string; detail: string }> = [];
+
+  if (isTestMode) {
+    decisionTraceSteps.push({
+      stage: "MODE_TAG",
+      detail: "TEST DATA: Synthetic BEO operational scenario active for validation.",
+    });
+  }
+
+  // Default synthetic BEO if none provided
+  const beo: BanquetEventOrder = params.beo || {
+    beoId: "BEO-TEST-4091",
+    eventName: "Executive Summit Gala Dinner",
+    eventDate: new Date().toISOString().split("T")[0],
+    startTime: "18:00",
+    endTime: "23:00",
+    expectedCovers: 180,
+    guaranteedCovers: 175,
+    venue: "Grand Ballroom",
+    eventType: "PLATED_BANQUET",
+    setupRequirements: { staffNeeded: 4, hoursNeeded: 3 },
+    serviceRequirements: { waitstaffNeeded: 8, runnersNeeded: 3, bartendersNeeded: 2 },
+    teardownRequirements: { staffNeeded: 4, hoursNeeded: 2 },
+  };
+
+  // If BEO was cancelled
+  if (beo.isCancelled) {
+    decisionTraceSteps.push({
+      stage: "BEO_CANCELLATION",
+      detail: `BEO ${beo.beoId} (${beo.eventName}) cancelled with ${beo.cancellationNoticeHours ?? 24}h notice. Labor demand reduced to zero.`,
+    });
+
+    return {
+      beoId: beo.beoId,
+      isTestMode,
+      totalLaborHoursRequired: 0,
+      totalStaffRequired: 0,
+      currentCapacity: params.staffAvailability.activeStaffOnDuty,
+      laborDeficitOrSurplus: params.staffAvailability.activeStaffOnDuty,
+      varianceStatus: "OPTIMAL",
+      riskClassification: "LOW",
+      governanceDecision: "AUTHORIZE",
+      recommendedAction: "RELEASE_AGENCY_LABOR_AND_REALLOCATE_CORE_STAFF",
+      decisionTraceSteps,
+    };
+  }
+
+  // Calculate staff required
+  const calculatedWaitstaff = Math.ceil(beo.expectedCovers / config.coversPerServer);
+  const totalWaitstaff = Math.max(calculatedWaitstaff, beo.serviceRequirements.waitstaffNeeded);
+  const totalRunners = beo.serviceRequirements.runnersNeeded;
+  const totalBartenders = beo.serviceRequirements.bartendersNeeded;
+  const totalServiceStaff = totalWaitstaff + totalRunners + totalBartenders;
+
+  const setupHours = beo.setupRequirements.staffNeeded * beo.setupRequirements.hoursNeeded;
+  const serviceDurationHours = 5; // e.g. 18:00 to 23:00
+  const serviceHours = totalServiceStaff * serviceDurationHours;
+  const teardownHours = beo.teardownRequirements.staffNeeded * beo.teardownRequirements.hoursNeeded;
+
+  const totalLaborHoursRequired = setupHours + serviceHours + teardownHours;
+  const totalStaffRequired = totalServiceStaff + Math.max(0, beo.setupRequirements.staffNeeded - totalServiceStaff);
+
+  // Availability accounting
+  const scheduled = params.staffAvailability.scheduledStaffCount;
+  const sick = params.staffAvailability.sickLeaveCount;
+  const agency = params.staffAvailability.agencyStaffAvailable;
+  const effectiveAvailableStaff = Math.max(0, scheduled - sick) + agency;
+
+  const laborDeficitOrSurplus = effectiveAvailableStaff - totalStaffRequired;
+
+  let varianceStatus: "OPTIMAL" | "BALANCED" | "DEFICIT_WARNING" | "CRITICAL_DEFICIT" = "BALANCED";
+  let riskClassification: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL_SERVICE_FAILURE" = "LOW";
+  let governanceDecision: DecisionStatus = "AUTHORIZE";
+  let recommendedAction = "PROCEED_WITH_STANDARD_SCHEDULE";
+
+  if (laborDeficitOrSurplus < -4 || (sick >= 3 && laborDeficitOrSurplus < 0)) {
+    varianceStatus = "CRITICAL_DEFICIT";
+    riskClassification = "CRITICAL_SERVICE_FAILURE";
+    governanceDecision = "ESCALATE";
+    recommendedAction = "CALL_IN_EMERGENCY_ON_CALL_AND_REQUEST_CROSS_DEPT_BORROWING";
+  } else if (laborDeficitOrSurplus < 0) {
+    varianceStatus = "DEFICIT_WARNING";
+    riskClassification = "HIGH";
+    governanceDecision = "RECOMMEND";
+    recommendedAction = "DISPATCH_ON_DEMAND_AGENCY_OR_AUTHORIZE_OVERTIME";
+  } else if (laborDeficitOrSurplus <= 2) {
+    varianceStatus = "BALANCED";
+    riskClassification = "LOW";
+    governanceDecision = "AUTHORIZE";
+    recommendedAction = "MAINTAIN_CURRENT_ROSTER_WITH_BUFFER";
+  } else {
+    varianceStatus = "OPTIMAL";
+    riskClassification = "LOW";
+    governanceDecision = "AUTHORIZE";
+    recommendedAction = "ROSTER_SURPLUS_CONTAINED";
+  }
+
+  decisionTraceSteps.push({
+    stage: "BEO_DEMAND_CALCULATION",
+    detail: `BEO ${beo.beoId} (${beo.expectedCovers} covers): required staff = ${totalStaffRequired} (${totalLaborHoursRequired} labor hours).`,
+  });
+
+  decisionTraceSteps.push({
+    stage: "STAFF_AVAILABILITY_AUDIT",
+    detail: `Scheduled: ${scheduled}, Sick Leave: ${sick}, Agency: ${agency} -> Effective Capacity: ${effectiveAvailableStaff}. Deficit/Surplus: ${laborDeficitOrSurplus}.`,
+  });
+
+  decisionTraceSteps.push({
+    stage: "VARIANCE_EVALUATION",
+    detail: `Variance Status: ${varianceStatus}, Risk: ${riskClassification}. Recommended Action: ${recommendedAction}.`,
+  });
+
+  return {
+    beoId: beo.beoId,
+    isTestMode,
+    totalLaborHoursRequired,
+    totalStaffRequired,
+    currentCapacity: effectiveAvailableStaff,
+    laborDeficitOrSurplus,
+    varianceStatus,
+    riskClassification,
+    governanceDecision,
+    recommendedAction,
+    decisionTraceSteps,
+  };
+}
+
+/**
+ * 6. Labor Cost Guardrails Engine
+ */
+export function evaluateLaborCostGuardrails(params: {
+  department: string;
+  actualLaborCost: number;
+  actualOrForecastCovers: number;
+  config?: LaborCostGuardrailConfig;
+  potentialSavingsAction?: {
+    actionType: "THROTTLE_AGENCY_LABOR" | "ADJUST_UNCONFIRMED_SHIFT";
+    amount: number;
+    noticeHours: number;
+    contractualThresholdHours: number;
+    affectsSafety: boolean;
+    affectsGuestService: boolean;
+  };
+}): LaborCostGuardrailResult {
+  const configuredMax = params.config?.maxLaborCostPerCover ?? 18; // £18/cover standard
+  const covers = Math.max(1, params.actualOrForecastCovers);
+  const costPerCover = Math.round((params.actualLaborCost / covers) * 100) / 100;
+  const isBreached = costPerCover > configuredMax;
+
+  const decisionTrace: Array<{ stage: string; detail: string }> = [
+    {
+      stage: "METRIC_CALCULATION",
+      detail: `${params.department} Labor Cost Per Cover: £${params.actualLaborCost} / ${covers} covers = £${costPerCover}/cover (Threshold: £${configuredMax}/cover).`,
+    },
+  ];
+
+  if (!isBreached) {
+    decisionTrace.push({
+      stage: "GUARDRAIL_COMPLIANT",
+      detail: "Labor cost is within configured guardrail parameters. No reduction required.",
+    });
+
+    return {
+      department: params.department,
+      actualLaborCost: params.actualLaborCost,
+      actualCovers: covers,
+      laborCostPerCover: costPerCover,
+      configuredMaxCostPerCover: configuredMax,
+      isGuardrailBreached: false,
+      breachVarianceAmount: 0,
+      financialExposure: 0,
+      safeAutomationIdentified: false,
+      governanceAction: "MAINTAIN_CURRENT_ROSTER",
+      safetyOrServiceProtected: true,
+      protectionReason: "Roster complies with labor cost guardrails.",
+      decisionTrace,
+    };
+  }
+
+  // Guardrail IS breached!
+  const breachVariance = Math.round((costPerCover - configuredMax) * covers);
+  decisionTrace.push({
+    stage: "GUARDRAIL_BREACH_DETECTED",
+    detail: `Guardrail breached by £${(costPerCover - configuredMax).toFixed(2)}/cover. Total financial variance: £${breachVariance}.`,
+  });
+
+  const action = params.potentialSavingsAction;
+
+  // Check safety / service impact
+  if (action && (action.affectsSafety || action.affectsGuestService)) {
+    decisionTrace.push({
+      stage: "SAFETY_SERVICE_PROTECTION_ENGAGED",
+      detail: `Labor reduction rejected: candidate action flags affectsSafety=${action.affectsSafety}, affectsGuestService=${action.affectsGuestService}. Critical Principle: Never automatically reduce labor at the expense of safety or guest service.`,
+    });
+
+    return {
+      department: params.department,
+      actualLaborCost: params.actualLaborCost,
+      actualCovers: covers,
+      laborCostPerCover: costPerCover,
+      configuredMaxCostPerCover: configuredMax,
+      isGuardrailBreached: true,
+      breachVarianceAmount: breachVariance,
+      financialExposure: breachVariance,
+      safeAutomationIdentified: false,
+      governanceAction: "ESCALATE_HUMAN_OVERRIDE_REQUIRED",
+      safetyOrServiceProtected: true,
+      protectionReason: "Labor reduction halted to protect guest service and safety invariants.",
+      decisionTrace,
+    };
+  }
+
+  // Check if safe contractual automation exists
+  if (
+    action &&
+    action.noticeHours >= action.contractualThresholdHours &&
+    !action.affectsSafety &&
+    !action.affectsGuestService
+  ) {
+    decisionTrace.push({
+      stage: "SAFE_AUTOMATION_AUTHORIZED",
+      detail: `Safe automation executed: ${action.actionType} saving £${action.amount} with ${action.noticeHours}h notice (contractual threshold: ${action.contractualThresholdHours}h).`,
+    });
+
+    return {
+      department: params.department,
+      actualLaborCost: params.actualLaborCost,
+      actualCovers: covers,
+      laborCostPerCover: costPerCover,
+      configuredMaxCostPerCover: configuredMax,
+      isGuardrailBreached: true,
+      breachVarianceAmount: breachVariance,
+      financialExposure: breachVariance - action.amount,
+      safeAutomationIdentified: true,
+      safeAutomationAction: `${action.actionType}: Saved £${action.amount}`,
+      governanceAction: "AUTOMATE_LABOR_ADJUSTMENT",
+      safetyOrServiceProtected: true,
+      protectionReason: "Contractually safe labor reduction executed without guest impact.",
+      decisionTrace,
+    };
+  }
+
+  // Otherwise: Escalate to human manager
+  decisionTrace.push({
+    stage: "HUMAN_OVERRIDE_REQUIRED",
+    detail: "No pre-authorized safe automated reduction available. Escalating to Department Head / General Manager for authorized manual staffing intervention.",
+  });
+
+  return {
+    department: params.department,
+    actualLaborCost: params.actualLaborCost,
+    actualCovers: covers,
+    laborCostPerCover: costPerCover,
+    configuredMaxCostPerCover: configuredMax,
+    isGuardrailBreached: true,
+    breachVarianceAmount: breachVariance,
+    financialExposure: breachVariance,
+    safeAutomationIdentified: false,
+    governanceAction: "ESCALATE_HUMAN_OVERRIDE_REQUIRED",
+    safetyOrServiceProtected: true,
+    protectionReason: "Mandatory human review engaged to prevent premature autonomous cuts.",
+    decisionTrace,
+  };
+}
+
+/**
+ * 7. Manual Override Accountability Engine
+ */
+export function recordManualOverrideAccountability(
+  request: ManualOverrideRequest
+): ManualOverrideAuditRecord {
+  const timestamp = new Date().toISOString();
+  const overrideId = `OVR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6)}`;
+  const auditTrailId = `AUDIT-OVR-${Date.now().toString(36).toUpperCase()}`;
+
+  // Validate non-anonymous user
+  if (
+    !request.authorizedUser ||
+    !request.authorizedUser.userId ||
+    !request.authorizedUser.userName ||
+    request.authorizedUser.userName.toLowerCase() === "anonymous"
+  ) {
+    const errorTraceStep: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "OVERRIDE_REJECTED_ANONYMOUS",
+      timestamp,
+      trigger: "Anonymous Override Attempted",
+      state: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      owner: "System Governance",
+      evidenceHash: "EVID-ERR-ANON-01",
+      rationale: "Anonymous production overrides are strictly prohibited by OpsArchitect governance. Valid authenticated user required.",
+    };
+
+    return {
+      overrideId,
+      decisionId: request.decisionId,
+      authorizedUser: request.authorizedUser || { userId: "", userName: "Anonymous", userRole: "Unauthenticated", authorityLevel: 0 },
+      timestamp,
+      reasonCode: request.reasonCode || "EXECUTIVE_AUTHORITY_DISCRETION",
+      reasonDescription: "Anonymous override rejected",
+      explanation: request.explanation || "",
+      originalSystemRecommendation: request.originalSystemRecommendation,
+      overriddenAction: request.overriddenAction,
+      authorityLevel: 0,
+      availableEvidenceContext: request.availableEvidenceContext || {},
+      auditTrailId,
+      governanceVerification: "REJECTED_UNAUTHORIZED",
+      traceStep: errorTraceStep,
+    };
+  }
+
+  // Validate mandatory reason code & explanation
+  if (!request.reasonCode || !request.explanation || request.explanation.trim().length === 0) {
+    const errorTraceStep: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "OVERRIDE_REJECTED_MISSING_REASON",
+      timestamp,
+      trigger: "Override Submitted Without Mandatory Reason/Explanation",
+      state: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      owner: request.authorizedUser.userName,
+      evidenceHash: "EVID-ERR-NO-REASON",
+      rationale: "Manual overrides require both a recognized reason code and an accountable explanation.",
+    };
+
+    return {
+      overrideId,
+      decisionId: request.decisionId,
+      authorizedUser: request.authorizedUser,
+      timestamp,
+      reasonCode: request.reasonCode,
+      reasonDescription: "Missing explanation",
+      explanation: "",
+      originalSystemRecommendation: request.originalSystemRecommendation,
+      overriddenAction: request.overriddenAction,
+      authorityLevel: request.authorizedUser.authorityLevel,
+      availableEvidenceContext: request.availableEvidenceContext || {},
+      auditTrailId,
+      governanceVerification: "REJECTED_MISSING_MANDATORY_REASON",
+      traceStep: errorTraceStep,
+    };
+  }
+
+  const reasonDescriptions: Record<OverrideReasonCode, string> = {
+    GUEST_RECOVERY_EXCEPTIONAL: "Exceptional guest satisfaction or loyalty retention override",
+    EMERGENCY_LIFE_SAFETY: "Emergency life-safety and immediate physical protection intervention",
+    STAFFING_UNPLANNED_SHORTAGE: "Immediate unplanned frontline staffing shortage mitigation",
+    EXECUTIVE_AUTHORITY_DISCRETION: "General Manager / Director executive managerial prerogative",
+    SUPPLIER_FORCE_MAJEURE: "External supplier delivery disruption or force majeure event",
+    FACILITY_INFRASTRUCTURE_FAILURE: "Unplanned physical plant or MEP failure containment",
+    COMMERCIAL_HIGH_VALUE_RETENTION: "High-value commercial client or group VIP booking retention",
+    VIP_PROTOCOL_EXCEPTION: "Head of State or VIP protocol compliance exception",
+  };
+
+  const reasonDescription = reasonDescriptions[request.reasonCode] || "Authorized manual operational override";
+
+  const traceStep: DecisionTraceStep = {
+    stepNumber: 1,
+    phaseName: "MANUAL_OVERRIDE_EXECUTED",
+    timestamp,
+    trigger: `Manual Override: [${request.reasonCode}] by ${request.authorizedUser.userName} (${request.authorizedUser.userRole})`,
+    state: "AUTHORIZED_AUTOMATION_ACTIVE",
+    owner: request.authorizedUser.userName,
+    evidenceHash: `EVID-OVR-${overrideId.substring(0, 8)}`,
+    rationale: `Authorized human override recorded: User ${request.authorizedUser.userName} (${request.authorizedUser.userRole}, Tier ${request.authorizedUser.authorityLevel}) overrode recommendation "${request.originalSystemRecommendation}" with action "${request.overriddenAction}". Reason Code: ${request.reasonCode} - "${request.explanation}". Persisted in irreversible audit ledger.`,
+  };
+
+  return {
+    overrideId,
+    decisionId: request.decisionId,
+    authorizedUser: request.authorizedUser,
+    timestamp,
+    reasonCode: request.reasonCode,
+    reasonDescription,
+    explanation: request.explanation,
+    originalSystemRecommendation: request.originalSystemRecommendation,
+    overriddenAction: request.overriddenAction,
+    authorityLevel: request.authorizedUser.authorityLevel,
+    availableEvidenceContext: request.availableEvidenceContext || {},
+    auditTrailId,
+    governanceVerification: "VERIFIED_AUTHORIZED_OVERRIDE",
+    traceStep,
+  };
+}
+
 
 

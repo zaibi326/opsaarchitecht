@@ -3470,5 +3470,264 @@ export interface CrossDeptPropagationAudit {
   };
 }
 
+// =========================================================================
+// CAPABILITY N: FIELD READINESS, REAL-TIME CASCADING, OFFLINE & GOVERNANCE
+// =========================================================================
+
+export type HospitalityDepartmentExtended =
+  | "FRONT_OFFICE"
+  | "HOUSEKEEPING"
+  | "FOOD_AND_BEVERAGE"
+  | "MAINTENANCE_ENGINEERING"
+  | "BANQUETS"
+  | "FINANCE";
+
+export interface CrossDeptCascadeEvent {
+  sourceDepartment: HospitalityDepartmentExtended;
+  eventType: string;
+  affectedDepartments: HospitalityDepartmentExtended[];
+  cascadingImpact: string;
+  recalculationSummary: string;
+  governanceDecision: DecisionStatus;
+  actionTaken: string;
+  timestamp: string;
+}
+
+export interface CrossDeptCascadeParams {
+  initiatingDepartment: HospitalityDepartmentExtended;
+  eventType: string;
+  operationalPayload: Record<string, any>;
+  existingDepartmentStates?: Partial<Record<HospitalityDepartmentExtended, any>>;
+  correlationId?: string;
+  allowSimultaneousUpdates?: boolean;
+  simultaneousEvents?: Array<{
+    department: HospitalityDepartmentExtended;
+    eventType: string;
+    payload: Record<string, any>;
+  }>;
+}
+
+export interface CrossDeptCascadeResult {
+  cascadeId: string;
+  correlationId: string;
+  timestamp: string;
+  initiatingDepartment: HospitalityDepartmentExtended;
+  affectedDepartments: HospitalityDepartmentExtended[];
+  events: CrossDeptCascadeEvent[];
+  updatedDepartmentStates: Record<HospitalityDepartmentExtended, any>;
+  sevenStageTrace: Array<{
+    stage: "SOURCE_DEPARTMENT" | "EVENT" | "AFFECTED_DEPARTMENTS" | "CASCADING_IMPACT" | "RECALCULATION" | "GOVERNANCE_DECISION" | "ACTION";
+    title: string;
+    detail: string;
+  }>;
+  overallGovernanceStatus: DecisionStatus;
+  summary: string;
+  safetyHardStopPreserved: boolean;
+}
+
+// Offline-First Operational Resilience Types
+export type OfflineSyncStatus = "ONLINE_SYNCED" | "OFFLINE_QUEUEING" | "SYNCING" | "RECONCILED" | "OFFLINE_ACTION_REJECTED";
+
+export interface OfflineQueuedEvent {
+  id: string;
+  correlationId: string;
+  eventType: string;
+  targetDepartment: string;
+  payload: Record<string, any>;
+  timestamp: string; // Original client timestamp
+  orderingIndex: number;
+  syncStatus: "LOCAL_PENDING" | "SERVER_CONFIRMED" | "REJECTED_UNSAFE_OFFLINE";
+  isSafetySensitive: boolean;
+  requiresAuthorityLevel?: number;
+  idempotencyKey: string;
+  offlinePolicyCode?: string;
+}
+
+export interface OfflineSyncParams {
+  queuedEvents: OfflineQueuedEvent[];
+  serverState?: Record<string, any>;
+  networkOnline: boolean;
+  preAuthorizedOfflinePolicies?: string[];
+}
+
+export interface OfflineSyncResult {
+  syncId: string;
+  timestamp: string;
+  processedCount: number;
+  confirmedCount: number;
+  rejectedCount: number;
+  reconciledEvents: Array<{
+    eventId: string;
+    originalTimestamp: string;
+    reconciledTimestamp: string;
+    status: "SERVER_CONFIRMED" | "DUPLICATE_SUPPRESSED" | "REJECTED_UNSAFE_OFFLINE";
+    reason: string;
+  }>;
+  reconciliationTrace: Array<{
+    step: string;
+    description: string;
+    timestamp: string;
+  }>;
+  currentSyncStatus: OfflineSyncStatus;
+  offlineActionBlockedReason?: string;
+}
+
+// 3-Minute Acknowledgement Escalation Types
+export type AcknowledgementStatus = "PENDING_ACKNOWLEDGEMENT" | "ACKNOWLEDGED" | "ESCALATED_DUE_TO_TIMEOUT";
+
+export interface OperationalTaskAcknowledgement {
+  taskId: string;
+  title: string;
+  createdAt: string;
+  acknowledgementDeadline: string; // createdAt + windowSeconds
+  acknowledgedAt?: string;
+  currentOwner: string;
+  currentOwnerRole: string;
+  currentDepartment: string;
+  escalationTier: number; // 1 = Supervisor, 2 = Duty Manager, 3 = Ops Manager, 4 = GM
+  elapsedTimeSeconds: number;
+  status: AcknowledgementStatus;
+  isTimeout: boolean;
+  escalatedTo?: {
+    owner: string;
+    role: string;
+    tier: number;
+    escalatedAt: string;
+    reason: string;
+  };
+  decisionTraceSteps: Array<{
+    phase: string;
+    timestamp: string;
+    detail: string;
+  }>;
+}
+
+export interface AcknowledgementConfig {
+  acknowledgementWindowSeconds: number; // default: 180 (3 minutes)
+  organizationId?: string;
+  propertyId?: string;
+  department?: string;
+}
+
+// Dynamic Labor + BEO Types
+export interface BanquetEventOrder {
+  beoId: string;
+  eventName: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  expectedCovers: number;
+  guaranteedCovers: number;
+  venue: string;
+  eventType: "PLATED_BANQUET" | "BUFFET" | "COCKTAIL_RECEPTION" | "CONFERENCE" | "WEDDING";
+  setupRequirements: { staffNeeded: number; hoursNeeded: number };
+  serviceRequirements: { waitstaffNeeded: number; runnersNeeded: number; bartendersNeeded: number };
+  teardownRequirements: { staffNeeded: number; hoursNeeded: number };
+  lastMinuteChanges?: string;
+  isCancelled?: boolean;
+  cancellationNoticeHours?: number;
+}
+
+export interface StaffAvailabilitySnapshot {
+  department: string;
+  scheduledStaffCount: number;
+  activeStaffOnDuty: number;
+  sickLeaveCount: number;
+  agencyStaffAvailable: number;
+  currentDepartmentWorkload: string;
+}
+
+export interface DynamicLaborDemandResult {
+  beoId?: string;
+  isTestMode: boolean;
+  totalLaborHoursRequired: number;
+  totalStaffRequired: number;
+  currentCapacity: number;
+  laborDeficitOrSurplus: number;
+  varianceStatus: "OPTIMAL" | "BALANCED" | "DEFICIT_WARNING" | "CRITICAL_DEFICIT";
+  riskClassification: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL_SERVICE_FAILURE";
+  governanceDecision: DecisionStatus;
+  recommendedAction: string;
+  decisionTraceSteps: Array<{ stage: string; detail: string }>;
+}
+
+// Labor Cost Guardrails Types
+export interface LaborCostGuardrailConfig {
+  maxLaborCostPerCover: number; // £/cover
+  targetLaborCostPercentOfRevenue: number; // e.g. 28%
+  maxAgencyLaborPercent: number; // e.g. 20%
+  organizationId?: string;
+  propertyId?: string;
+  department?: string;
+  operatingPeriod?: string;
+  eventType?: string;
+}
+
+export interface LaborCostGuardrailResult {
+  department: string;
+  actualLaborCost: number;
+  actualCovers: number;
+  laborCostPerCover: number;
+  configuredMaxCostPerCover: number;
+  isGuardrailBreached: boolean;
+  breachVarianceAmount: number;
+  financialExposure: number;
+  safeAutomationIdentified: boolean;
+  safeAutomationAction?: string;
+  governanceAction: "AUTOMATE_LABOR_ADJUSTMENT" | "ESCALATE_HUMAN_OVERRIDE_REQUIRED" | "MAINTAIN_CURRENT_ROSTER";
+  safetyOrServiceProtected: boolean;
+  protectionReason: string;
+  decisionTrace: Array<{ stage: string; detail: string }>;
+}
+
+// Manual Override Accountability Types
+export type OverrideReasonCode =
+  | "GUEST_RECOVERY_EXCEPTIONAL"
+  | "EMERGENCY_LIFE_SAFETY"
+  | "STAFFING_UNPLANNED_SHORTAGE"
+  | "EXECUTIVE_AUTHORITY_DISCRETION"
+  | "SUPPLIER_FORCE_MAJEURE"
+  | "FACILITY_INFRASTRUCTURE_FAILURE"
+  | "COMMERCIAL_HIGH_VALUE_RETENTION"
+  | "VIP_PROTOCOL_EXCEPTION";
+
+export interface ManualOverrideRequest {
+  decisionId: string;
+  authorizedUser: {
+    userId: string;
+    userName: string;
+    userRole: string;
+    authorityLevel: number; // 1-4
+  };
+  reasonCode: OverrideReasonCode;
+  explanation: string;
+  originalSystemRecommendation: DecisionStatus;
+  overriddenAction: string;
+  availableEvidenceContext?: Record<string, any>;
+}
+
+export interface ManualOverrideAuditRecord {
+  overrideId: string;
+  decisionId: string;
+  authorizedUser: {
+    userId: string;
+    userName: string;
+    userRole: string;
+    authorityLevel: number;
+  };
+  timestamp: string;
+  reasonCode: OverrideReasonCode;
+  reasonDescription: string;
+  explanation: string;
+  originalSystemRecommendation: DecisionStatus;
+  overriddenAction: string;
+  authorityLevel: number;
+  availableEvidenceContext: Record<string, any>;
+  auditTrailId: string;
+  governanceVerification: "VERIFIED_AUTHORIZED_OVERRIDE" | "REJECTED_UNAUTHORIZED" | "REJECTED_MISSING_MANDATORY_REASON";
+  traceStep: DecisionTraceStep;
+}
+
+
 
 
