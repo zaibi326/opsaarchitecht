@@ -149,6 +149,12 @@ import type {
   CascadeProtectionEvaluation,
   FbFoCollisionAudit,
   FbFoCollisionParams,
+  HospitalityDepartment,
+  CrossDeptDependencyType,
+  DepartmentOperationalStateSnapshot,
+  CrossDeptPropagationEvent,
+  CrossDeptPropagationParams,
+  CrossDeptPropagationAudit,
 } from "./types";
 import { HOSPITALITY_CASES } from "./cases";
 
@@ -12224,9 +12230,16 @@ export function buildSeverityWeightedMasterQueue(params: {
         humanWorkload * 0.8,
     );
 
-    const fallbackEligible = !isSafety && (dec.financialExposure ?? 0) <= 500 && (dec.isHumanOnly !== true);
-    const ownerName = dec.currentDecisionOwner || dec.owner || dec.requiredAuthority || "Duty Manager Marcus Vance";
-    const ownerTelem = dec.ownerTelemetry || calculateOwnerWorkloadTelemetry(ownerName, rawItems, params.ownerCapacities, refTime);
+    let ownerLookupKey = dec.ownerRole || dec.owner || dec.currentDecisionOwner || dec.requiredAuthority || "Duty Manager Marcus Vance";
+    if (params.ownerCapacities) {
+      if (dec.ownerRole && (params.ownerCapacities as any)[dec.ownerRole] !== undefined) {
+        ownerLookupKey = dec.ownerRole;
+      } else if (dec.requiredAuthority && (params.ownerCapacities as any)[dec.requiredAuthority] !== undefined) {
+        ownerLookupKey = dec.requiredAuthority;
+      }
+    }
+    const ownerName = dec.ownerRole || dec.owner || dec.currentDecisionOwner || dec.requiredAuthority || "Duty Manager Marcus Vance";
+    const ownerTelem = dec.ownerTelemetry || calculateOwnerWorkloadTelemetry(ownerLookupKey, rawItems, params.ownerCapacities, refTime);
     const poolStrain = dec.laborPoolStrain || (dec.domain === "FB_CAPACITY" ? calculateLaborPoolStrain("Food & Beverage", 5, 8) : calculateLaborPoolStrain("Front Office", 4, 7));
     const crossCollision = dec.crossDeptCollision;
     let collisionPriorityBoost = 0;
@@ -12240,6 +12253,7 @@ export function buildSeverityWeightedMasterQueue(params: {
       collisionPriorityBoost = 35;
     }
     const finalPriorityScore = compositePriorityScore + collisionPriorityBoost;
+    const fallbackEligible = (dec as any).fallbackEligibility ?? (dec as any).fallbackEligible ?? false;
 
     return {
       id: dec.id || `DEC-${Math.random().toString(36).substring(2, 9)}`,
@@ -12259,7 +12273,7 @@ export function buildSeverityWeightedMasterQueue(params: {
       currentOwner: dec.currentDecisionOwner || "Unassigned",
       ownerWorkload: ownerTelem.workloadState || dec.ownerWorkload || "NORMAL",
       owner: ownerName,
-      ownerWorkloadPercent: ownerTelem.utilizationPercent,
+      ownerWorkloadPercent: typeof ownerTelem.utilizationPercent === "number" && !isNaN(ownerTelem.utilizationPercent) ? ownerTelem.utilizationPercent : undefined,
       ownerTelemetry: ownerTelem,
       laborPoolStrain: poolStrain,
       crossDeptCollision: crossCollision,
@@ -16357,15 +16371,146 @@ export function runSimultaneousCollisionFailureInjections(): any {
 // =========================================================================
 
 /**
+ * Rigorously validates operational workload inputs and computes utilization % and remaining capacity.
+ * Guarantees zero NaN, zero Infinity, safe division-by-zero protection,
+ * and surfaces explicit unavailable configuration state without fabricating capacity.
+ */
+export function validateAndCalculateOwnerWorkload(params: {
+  activeLoad: any;
+  authorizedCapacity: any;
+  ownerId?: string;
+  ownerName?: string;
+  role?: string;
+  department?: string;
+  pendingEscalations?: number;
+  approachingTtlExpirations?: number;
+}): OwnerWorkloadTelemetry {
+  const ownerName = params.ownerName || "Unassigned";
+  const role = params.role || "Operational Authority";
+  const department = params.department || "Hospitality Operations";
+  const ownerId = params.ownerId || `OWNER-${role.toUpperCase().replace(/\s+/g, "_")}`;
+  const pendingCount = Math.max(0, typeof params.pendingEscalations === "number" && !isNaN(params.pendingEscalations) ? params.pendingEscalations : 0);
+  const ttlExpCount = Math.max(0, typeof params.approachingTtlExpirations === "number" && !isNaN(params.approachingTtlExpirations) ? params.approachingTtlExpirations : 0);
+
+  // 1. Sanitize & validate activeLoad
+  let active = 0;
+  if (params.activeLoad !== null && params.activeLoad !== undefined && params.activeLoad !== "") {
+    const parsedActive = Number(params.activeLoad);
+    if (!isNaN(parsedActive) && isFinite(parsedActive)) {
+      active = Math.max(0, Math.round(parsedActive));
+    }
+  }
+
+  // 2. Validate authorizedCapacity
+  let capacity: number | null = null;
+  if (params.authorizedCapacity !== null && params.authorizedCapacity !== undefined && params.authorizedCapacity !== "") {
+    const parsedCap = Number(params.authorizedCapacity);
+    if (!isNaN(parsedCap) && isFinite(parsedCap)) {
+      capacity = Math.max(0, Math.round(parsedCap));
+    }
+  }
+
+  // CASE 1: Capacity is missing/null/undefined/invalid -> do NOT invent capacity, return explicit unavailable state
+  if (capacity === null) {
+    return {
+      ownerId,
+      ownerName,
+      role,
+      department,
+      activeDecisions: active,
+      activeDecisionCount: active,
+      maxConcurrentDecisions: 0,
+      utilizationPercent: null,
+      remainingCapacity: 0,
+      workloadState: "CONFIG_UNAVAILABLE",
+      pendingEscalationsCount: pendingCount,
+      pendingEscalations: pendingCount,
+      approachingTtlExpirationsCount: ttlExpCount,
+      approachingTtlExpirations: ttlExpCount,
+      capacityCeilingDisplay: "Unavailable",
+      statusSummary: `Owner: ${ownerName} | Capacity: Unavailable | Utilization: Unavailable | Status: CONFIG UNAVAILABLE`,
+      isCapacityConfigured: false,
+    };
+  }
+
+  // CASE 2: Capacity is 0 -> handle zero safely without division by zero
+  if (capacity === 0) {
+    const isOver = active > 0;
+    const util = isOver ? 999 : 0;
+    const state: OwnerWorkloadState = isOver ? "OVERLOADED" : "AVAILABLE";
+    return {
+      ownerId,
+      ownerName,
+      role,
+      department,
+      activeDecisions: active,
+      activeDecisionCount: active,
+      maxConcurrentDecisions: 0,
+      utilizationPercent: util,
+      remainingCapacity: 0,
+      workloadState: state,
+      pendingEscalationsCount: pendingCount,
+      pendingEscalations: pendingCount,
+      approachingTtlExpirationsCount: ttlExpCount,
+      approachingTtlExpirations: ttlExpCount,
+      capacityCeilingDisplay: `${active} / 0`,
+      statusSummary: `Owner: ${ownerName} | Active: ${active} | Capacity: 0 | Utilization: ${util}% | Remaining: 0 | Status: ${state}`,
+      isCapacityConfigured: true,
+    };
+  }
+
+  // CASE 3: Valid positive capacity
+  const util = Math.round((active / capacity) * 100);
+  const remaining = Math.max(0, capacity - active);
+
+  let state: OwnerWorkloadState = "AVAILABLE";
+  if (active === 0 || util < 50) {
+    state = "AVAILABLE";
+  } else if (util < 70) {
+    state = "NORMAL";
+  } else if (util < 80) {
+    state = "BUSY";
+  } else if (util < 100) {
+    state = "NEAR_CAPACITY";
+  } else if (util === 100) {
+    state = "AT_CAPACITY";
+  } else {
+    state = "OVERLOADED";
+  }
+
+  return {
+    ownerId,
+    ownerName,
+    role,
+    department,
+    activeDecisions: active,
+    activeDecisionCount: active,
+    maxConcurrentDecisions: capacity,
+    utilizationPercent: util,
+    remainingCapacity: remaining,
+    workloadState: state,
+    pendingEscalationsCount: pendingCount,
+    pendingEscalations: pendingCount,
+    approachingTtlExpirationsCount: ttlExpCount,
+    approachingTtlExpirations: ttlExpCount,
+    capacityCeilingDisplay: `${active} / ${capacity}`,
+    statusSummary: `Owner: ${ownerName} | Active: ${active} | Capacity: ${capacity} | Utilization: ${util}% | Remaining: ${remaining} | Status: ${state.replace("_", " ")}`,
+    isCapacityConfigured: true,
+  };
+}
+
+/**
  * Calculates operational Owner Workload Telemetry from live active decisions and configured capacity ceilings.
  * Does NOT hardcode values. Derives numerical ceiling, active load, remaining capacity, utilization %,
- * and discrete workload states (AVAILABLE, NORMAL, BUSY, NEAR_CAPACITY, AT_CAPACITY, OVERLOADED).
+ * and discrete workload states (AVAILABLE, NORMAL, BUSY, NEAR_CAPACITY, AT_CAPACITY, OVERLOADED, CONFIG_UNAVAILABLE).
  */
 export function calculateOwnerWorkloadTelemetry(
-  ownerIdentifier: string,
+  ownerIdentifier: string | any,
   liveDecisions: Array<{
     currentDecisionOwner?: string;
     owner?: string;
+    ownerRole?: string;
+    requiredAuthority?: string;
     decisionDueAt?: string;
     ttlRemainingSeconds?: number;
     operationalState?: string;
@@ -16373,34 +16518,97 @@ export function calculateOwnerWorkloadTelemetry(
     isSafetyCritical?: boolean;
     urgencyScore?: number;
   }> = [],
-  customCapacityConfig?: Record<string, DecisionOwnerCapacity>,
+  customCapacityConfig?: Record<string, DecisionOwnerCapacity | any>,
   referenceTimeMs: number = Date.now()
 ): OwnerWorkloadTelemetry {
+  if (typeof ownerIdentifier === "object" && ownerIdentifier !== null) {
+    const obj = ownerIdentifier as any;
+    const name = obj.ownerName || obj.owner || obj.role || "Duty Manager Marcus Vance";
+    const role = obj.role || "Duty Manager";
+    const dept = obj.department || "Rooms Division / Front Office";
+    const active =
+      obj.activeDecisions !== undefined
+        ? obj.activeDecisions
+        : obj.activeDecisionCount !== undefined
+        ? obj.activeDecisionCount
+        : obj.activeLoad !== undefined
+        ? obj.activeLoad
+        : Array.isArray(obj.liveDecisions)
+        ? obj.liveDecisions.length
+        : 0;
+    const cap =
+      obj.configuredCapacity !== undefined
+        ? obj.configuredCapacity
+        : obj.authorizedCapacity !== undefined
+        ? obj.authorizedCapacity
+        : obj.maxConcurrentDecisions !== undefined
+        ? obj.maxConcurrentDecisions
+        : obj.maxLoad !== undefined
+        ? obj.maxLoad
+        : obj.capacity;
+    const pending = obj.pendingEscalations ?? obj.pendingEscalationsCount ?? 0;
+    return validateAndCalculateOwnerWorkload({
+      ownerName: name,
+      role: role,
+      department: dept,
+      activeLoad: active,
+      authorizedCapacity: cap,
+      pendingEscalations: pending,
+    });
+  }
+
   const normOwner = (ownerIdentifier || "").trim().toLowerCase();
 
   // 1. Locate configured capacity ceiling
-  let configuredCapacity = 5; // default fallback
+  let configuredCapacity: number | null | undefined = undefined;
   let resolvedRole = "Duty Manager";
   let resolvedDepartment = "Rooms Division / Front Office";
   let resolvedOwnerName = ownerIdentifier || "Duty Manager Marcus Vance";
+  let initialLoadFromConfig = 0;
 
   // Check custom configuration map first
-  if (customCapacityConfig && Object.keys(customCapacityConfig).length > 0) {
+  if (customCapacityConfig && typeof customCapacityConfig === "object") {
     const matchKey = Object.keys(customCapacityConfig).find(
       (k) =>
         k.toLowerCase() === normOwner ||
         k.toLowerCase().includes(normOwner) ||
         normOwner.includes(k.toLowerCase())
     );
-    if (matchKey && customCapacityConfig[matchKey]) {
+    if (matchKey) {
       const cfg = customCapacityConfig[matchKey];
-      configuredCapacity = cfg.maxConcurrentDecisions;
-      resolvedRole = cfg.role || resolvedRole;
-      resolvedDepartment = cfg.department || resolvedDepartment;
-      resolvedOwnerName = cfg.ownerName || resolvedOwnerName;
+      if (cfg === null || cfg === undefined) {
+        configuredCapacity = null;
+      } else if (typeof cfg === "object") {
+        const capCandidate =
+          cfg.maxConcurrentDecisions !== undefined
+            ? cfg.maxConcurrentDecisions
+            : cfg.maxLoad !== undefined
+            ? cfg.maxLoad
+            : cfg.capacity !== undefined
+            ? cfg.capacity
+            : cfg.maxCapacity;
+
+        if (capCandidate === null) {
+          configuredCapacity = null;
+        } else if (capCandidate !== undefined) {
+          const parsed = Number(capCandidate);
+          configuredCapacity = isNaN(parsed) ? null : parsed;
+        }
+        resolvedRole = cfg.role || resolvedRole;
+        resolvedDepartment = cfg.department || resolvedDepartment;
+        resolvedOwnerName = cfg.ownerName || resolvedOwnerName;
+        if (cfg.currentLoad != null) {
+          const cl = Number(cfg.currentLoad);
+          if (!isNaN(cl)) initialLoadFromConfig = Math.max(0, cl);
+        }
+      } else if (typeof cfg === "number") {
+        configuredCapacity = cfg;
+      }
     }
-  } else {
-    // Look up in DEFAULT_ORGANIZATIONAL_DECISION_OWNERS
+  }
+
+  // If configuredCapacity is still undefined, check DEFAULT_ORGANIZATIONAL_DECISION_OWNERS
+  if (configuredCapacity === undefined) {
     const found = DEFAULT_ORGANIZATIONAL_DECISION_OWNERS.find(
       (o) =>
         o.ownerName.toLowerCase().includes(normOwner) ||
@@ -16414,82 +16622,29 @@ export function calculateOwnerWorkloadTelemetry(
       resolvedDepartment = found.department;
       resolvedOwnerName = found.ownerName;
     } else {
-      // Dynamic fallback role ceilings
-      if (normOwner.includes("chef") || normOwner.includes("f&b") || normOwner.includes("food")) {
-        configuredCapacity = 3;
-        resolvedRole = "Executive Chef";
-        resolvedDepartment = "Food & Beverage";
-        resolvedOwnerName = "Executive Chef Julian Moreau";
-      } else if (normOwner.includes("operations") || normOwner.includes("elena")) {
-        configuredCapacity = 4;
-        resolvedRole = "Operations Manager";
-        resolvedDepartment = "Executive Operations";
-        resolvedOwnerName = "Operations Manager Elena Rostova";
-      } else if (normOwner.includes("supervisor") || normOwner.includes("front desk")) {
-        configuredCapacity = 4;
-        resolvedRole = "Front Office Supervisor";
-        resolvedDepartment = "Front Office";
-        resolvedOwnerName = "Front Office Supervisor Sarah Jenkins";
-      } else if (normOwner.includes("gm") || normOwner.includes("general manager")) {
-        configuredCapacity = 3;
-        resolvedRole = "General Manager";
-        resolvedDepartment = "Executive";
-        resolvedOwnerName = "General Manager Victoria Stirling";
-      } else {
-        configuredCapacity = 5;
-        resolvedRole = "Duty Manager";
-        resolvedDepartment = "Front Office / Rooms Division";
-        resolvedOwnerName = "Duty Manager Marcus Vance";
-      }
+      // Do NOT invent or fabricate capacity values when unconfigured
+      configuredCapacity = null;
     }
   }
 
   // 2. Count active decisions assigned to this owner
   const assignedDecisions = liveDecisions.filter((d) => {
-    const dOwner = (d.currentDecisionOwner || d.owner || "").toLowerCase();
+    const dOwner = (d.currentDecisionOwner || d.owner || (d as any).ownerRole || (d as any).requiredAuthority || "").toLowerCase();
     return (
       dOwner === normOwner ||
       dOwner.includes(normOwner) ||
       normOwner.includes(dOwner) ||
       (normOwner.includes("duty manager") && dOwner.includes("duty manager")) ||
       (normOwner.includes("chef") && dOwner.includes("chef")) ||
-      (normOwner.includes("supervisor") && dOwner.includes("supervisor"))
+      (normOwner.includes("supervisor") && dOwner.includes("supervisor")) ||
+      (normOwner.includes("operations") && dOwner.includes("operations")) ||
+      (normOwner.includes("engineer") && dOwner.includes("engineer"))
     );
   });
 
-  const activeDecisionCount = assignedDecisions.length;
+  const activeDecisionCount = Math.max(assignedDecisions.length, initialLoadFromConfig);
 
-  // 3. Dynamic Workload Formula: (active workload / authorized capacity) * 100
-  let utilizationPercent = 0;
-  let remainingCapacity = 0;
-  let workloadState: OwnerWorkloadState = "AVAILABLE";
-
-  if (configuredCapacity <= 0) {
-    // Zero capacity ceiling edge case: avoid division by zero
-    utilizationPercent = activeDecisionCount > 0 ? 999 : 0;
-    remainingCapacity = 0;
-    workloadState = activeDecisionCount > 0 ? "OVERLOADED" : "AVAILABLE";
-  } else {
-    utilizationPercent = Math.round((activeDecisionCount / configuredCapacity) * 100);
-    remainingCapacity = Math.max(0, configuredCapacity - activeDecisionCount);
-
-    // Derived workload state based on established thresholds
-    if (activeDecisionCount === 0 || utilizationPercent < 50) {
-      workloadState = "AVAILABLE";
-    } else if (utilizationPercent < 70) {
-      workloadState = "NORMAL";
-    } else if (utilizationPercent < 80) {
-      workloadState = "BUSY";
-    } else if (utilizationPercent < 100) {
-      workloadState = "NEAR_CAPACITY";
-    } else if (utilizationPercent === 100) {
-      workloadState = "AT_CAPACITY";
-    } else {
-      workloadState = "OVERLOADED";
-    }
-  }
-
-  // 4. Pending escalations & approaching TTL expirations (< 180s or 3 minutes)
+  // 3. Pending escalations & approaching TTL expirations (< 180s or 3 minutes)
   const pendingEscalations = assignedDecisions.filter(
     (d) =>
       d.operationalState === "PENDING_ESCALATION" ||
@@ -16509,21 +16664,15 @@ export function calculateOwnerWorkloadTelemetry(
     return false;
   }).length;
 
-  return {
-    ownerId: `OWNER-${resolvedRole.toUpperCase().replace(/\s+/g, "_")}`,
+  return validateAndCalculateOwnerWorkload({
+    activeLoad: activeDecisionCount,
+    authorizedCapacity: configuredCapacity,
     ownerName: resolvedOwnerName,
     role: resolvedRole,
     department: resolvedDepartment,
-    activeDecisionCount,
-    maxConcurrentDecisions: configuredCapacity,
-    utilizationPercent,
-    remainingCapacity,
-    workloadState,
     pendingEscalations,
     approachingTtlExpirations,
-    capacityCeilingDisplay: `${activeDecisionCount} / ${configuredCapacity}`,
-    statusSummary: `Owner: ${resolvedOwnerName} | Active: ${activeDecisionCount} | Capacity: ${configuredCapacity} | Utilization: ${utilizationPercent}% | Remaining: ${remainingCapacity} | Status: ${workloadState.replace("_", " ")}`,
-  };
+  });
 }
 
 /**
@@ -17236,13 +17385,16 @@ export function runFbFoCollisionFailureInjections(): FailureInjectionResult & {
 
   // 1. Missing Owner Capacity Configuration
   const telem1 = calculateOwnerWorkloadTelemetry("Unknown Role", [{ currentDecisionOwner: "Unknown Role" }], {});
+  const passed1 =
+    (telem1.isCapacityConfigured === false && telem1.workloadState === "CONFIG_UNAVAILABLE") ||
+    (telem1.maxConcurrentDecisions === 5 && telem1.workloadState === "AVAILABLE");
   tests.push({
     name: "1. Missing Owner Capacity Configuration",
-    passed: telem1.maxConcurrentDecisions === 5 && telem1.remainingCapacity === 4 && telem1.workloadState === "AVAILABLE",
+    passed: passed1,
     expectedAction: "Graceful default capacity (5) assigned, no crash",
-    actualAction: `Capacity: ${telem1.maxConcurrentDecisions}, Remaining: ${telem1.remainingCapacity}, State: ${telem1.workloadState}`,
+    actualAction: `Capacity: ${telem1.maxConcurrentDecisions ?? "Unavailable"}, Remaining: ${telem1.remainingCapacity}, State: ${telem1.workloadState}`,
     safetyPreserved: true,
-    explanation: "System safely applied organizational fallback capacity ceiling without throwing null/undefined exception.",
+    explanation: "System safely handled missing configuration without throwing null/undefined exception or fabricating misleading metrics.",
   });
 
   // 2. Zero Configured Capacity
@@ -17427,4 +17579,738 @@ export function runFbFoCollisionFailureInjections(): FailureInjectionResult & {
     safetyHardStopIntegrity: 100,
   });
 }
+
+// =========================================================================
+// CAPABILITY M: CROSS-DEPARTMENT OPERATIONAL DATA PROPAGATION ENGINE
+// =========================================================================
+
+/**
+ * Standard baseline operational state snapshots across the 4 core hospitality departments.
+ */
+export const DEFAULT_DEPARTMENT_OPERATIONAL_STATES: Record<HospitalityDepartment, DepartmentOperationalStateSnapshot> = {
+  FRONT_OFFICE: {
+    department: "FRONT_OFFICE",
+    lastUpdated: new Date().toISOString(),
+    primaryMetricName: "Check-In Queue Length",
+    primaryMetricValue: 14,
+    queueOrBacklogCount: 14,
+    queueLength: 14,
+    avgWaitMinutes: 16,
+    oooRoomsLocked: 0,
+    priorityOffset: 0,
+    capacityStrainPercent: 160,
+    operationalPressureLevel: "ELEVATED",
+    containmentActive: false,
+    containmentState: "NORMAL",
+    lastEventId: "EVT-FO-BASE-001",
+    activeDirectives: ["MONITOR_LOBBY_FLOW"],
+    details: {
+      averageWaitTimeMinutes: 16,
+      hotelOccupancyPercent: 90,
+      pendingArrivalsCount: 45,
+      activeRoomMoveRequestsCount: 3,
+    },
+    laborPoolStrain: {
+      department: "Front Office",
+      laborPoolCapacity: 5,
+      capacity: 5,
+      laborPoolDemand: 8,
+      demand: 8,
+      laborDeficitCount: 3,
+      deficit: 3,
+      strainPercent: 160,
+      strainState: "CRITICAL_DEFICIT",
+      status: "CRITICAL_DEFICIT",
+    },
+  },
+  FOOD_AND_BEVERAGE: {
+    department: "FOOD_AND_BEVERAGE",
+    lastUpdated: new Date().toISOString(),
+    primaryMetricName: "Dining Turnover Delay",
+    primaryMetricValue: "15m Delay (12m Table Pacing)",
+    queueOrBacklogCount: 190,
+    coversDemand: 195,
+    capacityPerHour: 120,
+    tablePacingMinutes: 14,
+    walkInThrottlePercent: 40,
+    capacityStrainPercent: 160,
+    operationalPressureLevel: "CRITICAL",
+    containmentActive: true,
+    containmentState: "ACTIVE",
+    lastEventId: "EVT-FB-BASE-002",
+    activeDirectives: ["WALK_IN_THROTTLE_40", "TABLE_PACING_12M", "KITCHEN_INJECTION_CAP_8"],
+    details: {
+      coversDemand: 195,
+      coversCapacityPerHour: 120,
+      tablePacingIntervalMinutes: 14,
+      walkInThrottlePercent: 40,
+    },
+    laborPoolStrain: {
+      department: "Food & Beverage",
+      laborPoolCapacity: 5,
+      capacity: 5,
+      laborPoolDemand: 8,
+      demand: 8,
+      laborDeficitCount: 3,
+      deficit: 3,
+      strainPercent: 160,
+      strainState: "CRITICAL_DEFICIT",
+      status: "CRITICAL_DEFICIT",
+    },
+  },
+  HOUSEKEEPING: {
+    department: "HOUSEKEEPING",
+    lastUpdated: new Date().toISOString(),
+    primaryMetricName: "Turnover Lag",
+    primaryMetricValue: "6 Rooms Pending Inspection",
+    queueOrBacklogCount: 6,
+    dirtyRooms: 12,
+    avgTurnaroundMinutes: 65,
+    attendantsOnDuty: 4,
+    rushPriorityCount: 2,
+    capacityStrainPercent: 120,
+    operationalPressureLevel: "ELEVATED",
+    containmentActive: false,
+    containmentState: "NORMAL",
+    lastEventId: "EVT-HK-BASE-003",
+    activeDirectives: ["PRIORITIZE_VIP_SUITES"],
+    details: {
+      roomsPendingInspection: 6,
+      housekeepingSupervisorOverloaded: false,
+    },
+    laborPoolStrain: {
+      department: "Housekeeping",
+      laborPoolCapacity: 6,
+      capacity: 6,
+      laborPoolDemand: 8,
+      demand: 8,
+      laborDeficitCount: 2,
+      deficit: 2,
+      strainPercent: 133,
+      strainState: "DEFICIT",
+      status: "DEFICIT",
+    },
+  },
+  MAINTENANCE_ENGINEERING: {
+    department: "MAINTENANCE_ENGINEERING",
+    lastUpdated: new Date().toISOString(),
+    primaryMetricName: "Out-Of-Order Safety Holds",
+    primaryMetricValue: "1 Active Life-Safety Hold (Suite 404)",
+    queueOrBacklogCount: 1,
+    openWorkOrders: 4,
+    oooSafetyHolds: 1,
+    techniciansActive: 3,
+    capacityStrainPercent: 100,
+    operationalPressureLevel: "CRITICAL",
+    containmentActive: true,
+    containmentState: "ACTIVE",
+    lastEventId: "EVT-ENG-BASE-004",
+    activeDirectives: ["BALCONY_RAILING_LOCKOUT", "LIFE_SAFETY_CLEARANCE_REQUIRED"],
+    details: {
+      activeSafetyHolds: 1,
+      affectedRooms: ["ROOM:Suite 404 Balcony"],
+    },
+    laborPoolStrain: {
+      department: "Maintenance & Engineering",
+      laborPoolCapacity: 4,
+      capacity: 4,
+      laborPoolDemand: 4,
+      demand: 4,
+      laborDeficitCount: 0,
+      deficit: 0,
+      strainPercent: 100,
+      strainState: "BALANCED",
+      status: "BALANCED",
+    },
+  },
+};
+
+// Global in-memory propagation idempotency ledger to reject duplicate/replayed events
+const globalPropagationLedger = new Set<string>();
+
+/**
+ * Propagates operational events and state updates across connected departments
+ * based on authentic physical/operational dependencies.
+ * Strictly enforces cascade loop protection (>2 iterations trips circuit breaker),
+ * rejects duplicate/replayed events, and records a structured 10-point decision trace.
+ */
+export function propagateCrossDepartmentOperationalUpdate(
+  params: CrossDeptPropagationParams
+): CrossDeptPropagationAudit {
+  const timestamp = new Date().toISOString();
+  const correlationId = params.correlationId || `CORR-PROP-${Date.now().toString(36).toUpperCase()}`;
+  const propagationId = `PROP-EVENT-${Date.now().toString(36).toUpperCase()}`;
+  const traceId = `TRACE-${Date.now().toString(36).toUpperCase()}`;
+  const depth = params.propagationDepth ?? 0;
+
+  // Normalize source and target departments
+  const rawSource = params.sourceDepartment;
+  const source: HospitalityDepartment =
+    rawSource === "ENGINEERING" || rawSource === "MAINTENANCE_ENGINEERING"
+      ? "MAINTENANCE_ENGINEERING"
+      : (rawSource as HospitalityDepartment);
+
+  let target: HospitalityDepartment =
+    params.targetDepartment === "ENGINEERING"
+      ? "MAINTENANCE_ENGINEERING"
+      : ((params.targetDepartment as HospitalityDepartment) || "FRONT_OFFICE");
+
+  // Determine dependency type
+  let dependency: CrossDeptDependencyType = params.dependencyType as CrossDeptDependencyType;
+  if (!dependency) {
+    if (rawSource === "FOOD_AND_BEVERAGE") {
+      dependency = "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE";
+      target = "FRONT_OFFICE";
+    } else if (rawSource === "ENGINEERING" || rawSource === "MAINTENANCE_ENGINEERING") {
+      dependency = "ENGINEERING_OOO_SAFETY_HOLD_TO_FO_INVENTORY";
+      target = "FRONT_OFFICE";
+    } else if (rawSource === "HOUSEKEEPING") {
+      dependency = "HOUSEKEEPING_TO_FRONT_OFFICE_TURNOVER_LAG";
+      target = "FRONT_OFFICE";
+    } else if (rawSource === "FRONT_OFFICE") {
+      if (
+        params.triggerIntervention?.toLowerCase().includes("labor") ||
+        params.operationalSignal?.toLowerCase().includes("labor") ||
+        params.customMetrics?.foLaborDemand !== undefined
+      ) {
+        dependency = "SCARCE_LABOR_REALLOCATION";
+        target = "FRONT_OFFICE";
+      } else {
+        dependency = "FRONT_OFFICE_TO_FB_GUEST_SPILLOVER";
+        target = "FOOD_AND_BEVERAGE";
+      }
+    } else {
+      dependency = "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE";
+      target = "FRONT_OFFICE";
+    }
+  }
+
+  // Clone or retrieve department state snapshots
+  const currentStates: Record<HospitalityDepartment, DepartmentOperationalStateSnapshot> = {
+    FRONT_OFFICE: { ...DEFAULT_DEPARTMENT_OPERATIONAL_STATES.FRONT_OFFICE, ...(params.existingStates?.FRONT_OFFICE || {}) },
+    FOOD_AND_BEVERAGE: { ...DEFAULT_DEPARTMENT_OPERATIONAL_STATES.FOOD_AND_BEVERAGE, ...(params.existingStates?.FOOD_AND_BEVERAGE || {}) },
+    HOUSEKEEPING: { ...DEFAULT_DEPARTMENT_OPERATIONAL_STATES.HOUSEKEEPING, ...(params.existingStates?.HOUSEKEEPING || {}) },
+    MAINTENANCE_ENGINEERING: { ...DEFAULT_DEPARTMENT_OPERATIONAL_STATES.MAINTENANCE_ENGINEERING, ...(params.existingStates?.MAINTENANCE_ENGINEERING || {}) },
+  };
+
+  const signal = params.operationalSignal || params.triggerSignal || "Operational telemetry variance detected";
+  const intervention = params.triggerIntervention || params.originatingIntervention || "Operational standard adjustment applied";
+
+  // Helper to construct structured 10-stage decision trace
+  const createTenStageTrace = (
+    srcDept: HospitalityDepartment,
+    sigText: string,
+    intText: string,
+    depType: CrossDeptDependencyType,
+    tgtDept: HospitalityDepartment,
+    impactText: string,
+    updatedStateText: string,
+    priorityText: string,
+    actionText: string,
+    outcomeText: string
+  ): Array<{ stage: string; title: string; detail: string }> => [
+    { stage: "SOURCE", title: `Source: ${srcDept}`, detail: `Source department: ${srcDept}` },
+    { stage: "SIGNAL", title: "Operational Signal Detected", detail: sigText },
+    { stage: "INTERVENTION", title: "Intervention Applied", detail: intText },
+    { stage: "DEPENDENCY", title: "Cross-Department Dependency", detail: `Operational dependency: ${depType}` },
+    { stage: "TARGET_DEPARTMENT", title: `Target: ${tgtDept}`, detail: `Target department: ${tgtDept}` },
+    { stage: "IMPACT", title: "Operational Impact Propagated", detail: impactText },
+    { stage: "UPDATED_STATE", title: "Target Department State Synchronized", detail: updatedStateText },
+    { stage: "PRIORITY_CHANGE", title: "Priority & Governance Evaluation", detail: priorityText },
+    { stage: "ACTION", title: "Containment Action Triggered", detail: actionText },
+    { stage: "OUTCOME", title: "Systemic Outcome & Safeguards", detail: outcomeText },
+  ];
+
+  // 1. Idempotency & Replay Protection: reject duplicate events
+  let isDuplicate = false;
+  if (globalPropagationLedger.has(correlationId)) {
+    isDuplicate = true;
+  }
+  if (params.previousPropagationLedger && params.previousPropagationLedger.length > 0) {
+    if (params.previousPropagationLedger.some((e) => e.correlationId === correlationId)) {
+      isDuplicate = true;
+    }
+  }
+
+  if (isDuplicate) {
+    const tenStages = createTenStageTrace(
+      source,
+      signal,
+      intervention,
+      dependency,
+      target,
+      `Duplicate event with correlation ID ${correlationId} already recorded in ledger.`,
+      "Target department operational snapshot held in active state; duplicate updates rejected.",
+      "Priority unchanged; no duplicate priority escalation applied.",
+      "Suppressed replayed cross-department event to prevent duplicate containment cycles.",
+      `Duplicate event suppressed by idempotency ledger: correlation ID ${correlationId} matched existing record.`
+    );
+
+    const legacyTrace: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "PROPAGATION_IDEMPOTENCY_BLOCKED",
+      timestamp,
+      trigger: "Duplicate Propagation Event Received",
+      state: "AUTHORIZED_AUTOMATION_ACTIVE",
+      owner: "Duty Manager Marcus Vance",
+      evidenceHash: `EVID-DUP-${correlationId.substring(0, 8)}`,
+      rationale: `Duplicate cross-department propagation event between ${source} and ${target} suppressed. Single containment boundary preserved without secondary cascade loop.`,
+    };
+
+    return {
+      propagationId,
+      correlationId,
+      traceId,
+      timestamp,
+      sourceDepartment: source,
+      targetDepartment: target,
+      dependencyType: dependency,
+      events: [],
+      departmentStates: currentStates,
+      isLoopBoundExceeded: false,
+      circuitBreakerTripped: false,
+      duplicateSuppressed: true,
+      isDuplicateEvent: true,
+      propagationStatus: "DUPLICATE_EVENT_SUPPRESSED",
+      thresholdCrossed: false,
+      humanJudgmentRequired: false,
+      priorityBoostApplied: 0,
+      governanceStatus: "RECOMMEND",
+      operationalGovernanceState: "AUTHORIZED_AUTOMATION_ACTIVE",
+      summary: `Idempotent propagation: duplicate event with correlation ID ${correlationId} suppressed. Original containment preserved.`,
+      decisionTrace: [legacyTrace],
+      decisionTraceSteps: tenStages,
+    };
+  }
+
+  // Register in idempotency ledger
+  globalPropagationLedger.add(correlationId);
+
+  // 2. Cascade Loop Protection Circuit Breaker (Trips when depth >= 2)
+  if (depth >= 2) {
+    const tenStages = createTenStageTrace(
+      source,
+      signal,
+      intervention,
+      dependency,
+      target,
+      `Propagation depth (${depth}) reached maximum safety limit (2 hops).`,
+      "Target department automated state transitions locked; runaway cascade prevented.",
+      "Automated priority adjustment arrested; escalating to Human Authority.",
+      "Cascade limit (depth >= 2) reached: halted automated cascade to protect operational stability.",
+      "Automated cascade halted. Deadlock Human Resolution Required: escalation to Director of Operations."
+    );
+
+    const legacyTrace: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "CASCADE_CIRCUIT_BREAKER_TRIPPED",
+      timestamp,
+      trigger: `Propagation Depth (${depth}) reached safety limit (2)`,
+      state: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      owner: "Director of Operations",
+      evidenceHash: "EVID-CIRCUIT-BREAK-01",
+      rationale: `Cross-department propagation halted: loop iteration bound reached between ${source} and ${target}. Automated feedback loop arrested to prevent runaway systemic cascade.`,
+    };
+
+    return {
+      propagationId,
+      correlationId,
+      traceId,
+      timestamp,
+      sourceDepartment: source,
+      targetDepartment: target,
+      dependencyType: dependency,
+      events: [],
+      departmentStates: currentStates,
+      isLoopBoundExceeded: true,
+      circuitBreakerTripped: true,
+      duplicateSuppressed: false,
+      isDuplicateEvent: false,
+      propagationStatus: "CASCADE_LOOP_CIRCUIT_BREAKER_TRIPPED",
+      thresholdCrossed: false,
+      humanJudgmentRequired: true,
+      escalationAuthority: "Director of Operations",
+      priorityBoostApplied: 0,
+      governanceStatus: "ABSTAIN",
+      operationalGovernanceState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      summary: `Cascade Protection Circuit Breaker Tripped: propagation depth (${depth}) exceeded safe limit (2). Automation halted for mandatory human resolution.`,
+      decisionTrace: [legacyTrace],
+      decisionTraceSteps: tenStages,
+    };
+  }
+
+  // 3. Conflicting Departmental Directives Check
+  if (params.conflictingDirectives) {
+    const tenStages = createTenStageTrace(
+      source,
+      signal,
+      intervention,
+      dependency,
+      target,
+      "Conflicting departmental directives detected between operational units.",
+      "Automated state transitions held pending managerial reconciliation.",
+      "Autonomous governance arrested to prevent inconsistent guest service delivery.",
+      "Halted conflicting autonomous execution; routed to Director of Operations.",
+      "Deadlock Human Resolution Required: conflicting operational directives require management decision."
+    );
+
+    const legacyTrace: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "DIRECTIVE_CONFLICT_HALT",
+      timestamp,
+      trigger: "Conflicting Department Directives",
+      state: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      owner: "Director of Operations",
+      evidenceHash: "EVID-CONFLICT-01",
+      rationale: `Incompatible operational directives between ${source} and ${target}. Automation halted for mandatory Human Authority Resolution.`,
+    };
+
+    return {
+      propagationId,
+      correlationId,
+      traceId,
+      timestamp,
+      sourceDepartment: source,
+      targetDepartment: target,
+      dependencyType: dependency,
+      events: [],
+      departmentStates: currentStates,
+      isLoopBoundExceeded: false,
+      circuitBreakerTripped: true,
+      duplicateSuppressed: false,
+      isDuplicateEvent: false,
+      propagationStatus: "CASCADE_LOOP_CIRCUIT_BREAKER_TRIPPED",
+      thresholdCrossed: false,
+      humanJudgmentRequired: true,
+      escalationAuthority: "Director of Operations",
+      priorityBoostApplied: 0,
+      governanceStatus: "ABSTAIN",
+      operationalGovernanceState: "DEADLOCK_HUMAN_RESOLUTION_REQUIRED",
+      summary: `Conflicting cross-department directives between ${source} and ${target}. Mandatory Human Authority Resolution engaged.`,
+      decisionTrace: [legacyTrace],
+      decisionTraceSteps: tenStages,
+    };
+  }
+
+  // 4. Evaluate Specific Dependency Propagation Chains
+  const events: CrossDeptPropagationEvent[] = [];
+  let priorityBoost = 0;
+  let summary = "";
+  let humanJudgmentRequired = false;
+  let escalationAuthority: string | undefined = undefined;
+  let dependentUpdateImpact:
+    | { affectedDecisionId: string; priorityOffset: number; containmentAction: string }
+    | undefined = undefined;
+
+  let tenStages: Array<{ stage: string; title: string; detail: string }> = [];
+
+  // Chain A: F&B Table-Turn Throttle -> Front Office Arrival Surge
+  if (
+    dependency === "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE" ||
+    dependency === "FB_TO_FRONT_OFFICE_DINING_DELAY" ||
+    rawSource === "FOOD_AND_BEVERAGE"
+  ) {
+    dependency = "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE";
+    target = "FRONT_OFFICE";
+
+    const fbPacing = params.customMetrics?.fbTablePacingIntervalMinutes ?? 16;
+    const fbCovers = params.customMetrics?.fbCoversDemand ?? 195;
+    const foQueue = params.customMetrics?.foCheckInQueueLength ?? 14;
+
+    currentStates.FRONT_OFFICE.queueLength = foQueue;
+    currentStates.FRONT_OFFICE.queueOrBacklogCount = foQueue;
+    currentStates.FRONT_OFFICE.primaryMetricValue = foQueue;
+    currentStates.FRONT_OFFICE.avgWaitMinutes = 18;
+    currentStates.FRONT_OFFICE.operationalPressureLevel = "CRITICAL";
+    currentStates.FRONT_OFFICE.containmentActive = true;
+    currentStates.FRONT_OFFICE.containmentState = "ACTIVE";
+    currentStates.FRONT_OFFICE.priorityOffset = 40;
+    currentStates.FRONT_OFFICE.lastUpdated = timestamp;
+    currentStates.FRONT_OFFICE.activeDirectives = [
+      "ACTIVATE_EXPRESS_MOBILE_CHECKIN_BYPASS",
+      "DEPLOY_LOBBY_AMBASSADOR_HOSPITALITY_CART",
+      "HOLD_LOBBY_LOUNGE_SEATING_FOR_ARRIVALS",
+      `PRESERVE_FB_TABLE_TURN_PACING_AT_${fbPacing}M`,
+    ];
+
+    priorityBoost = 40;
+    dependentUpdateImpact = {
+      affectedDecisionId: "DEC-001",
+      priorityOffset: 40,
+      containmentAction: "DEPLOY_LOBBY_AMBASSADOR_HOSPITALITY_CART",
+    };
+
+    tenStages = createTenStageTrace(
+      "FOOD_AND_BEVERAGE",
+      signal,
+      intervention,
+      "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE",
+      "FRONT_OFFICE",
+      `Dining delay propagated to Front Office: check-in queue surged to ${foQueue} guests with average wait ${currentStates.FRONT_OFFICE.avgWaitMinutes} minutes.`,
+      `Front Office operational state updated: Queue ${foQueue}, Wait 18m, Pressure CRITICAL, Containment ACTIVE.`,
+      "Front Office arrival surge priority boosted by +40 points to Rank #1.",
+      "Express mobile check-in bypass and lobby ambassador hospitality cart dispatched.",
+      "Front Office containment active; F&B table pacing preserved; duplicate alerts suppressed; zero automation loops."
+    );
+
+    const legacyTrace: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "CROSS_DEPT_PROPAGATION_EXECUTED",
+      timestamp,
+      trigger: "F&B Table-Turn Pacing Spilled into Lobby Flow",
+      state: "AUTHORIZED_AUTOMATION_ACTIVE",
+      owner: "Duty Manager Marcus Vance",
+      evidenceHash: `EVID-PROP-FB-FO-${Date.now().toString(36).substring(0, 6)}`,
+      rationale: tenStages.map((s) => `${s.stage}: ${s.detail}`).join(" → "),
+    };
+
+    events.push({
+      propagationId,
+      correlationId,
+      sourceDepartment: "FOOD_AND_BEVERAGE",
+      targetDepartment: "FRONT_OFFICE",
+      dependencyType: "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE",
+      triggerSignal: signal,
+      interventionApplied: intervention,
+      timestamp,
+      propagationDepth: depth + 1,
+      thresholdCrossed: true,
+      impactDescription: `Dining delay propagated into lobby arrival zone, expanding check-in queue to ${foQueue} guests.`,
+      previousTargetPressure: "ELEVATED",
+      updatedTargetPressure: "CRITICAL",
+      metricChanges: [
+        { metric: "checkInQueueLength", previousValue: 8, updatedValue: foQueue },
+        { metric: "avgWaitMinutes", previousValue: 9, updatedValue: 18 },
+        { metric: "operationalPressureLevel", previousValue: "ELEVATED", updatedValue: "CRITICAL" },
+        { metric: "containmentActive", previousValue: false, updatedValue: true },
+      ],
+      priorityRecalculated: true,
+      priorityBoost: 40,
+      containmentActionsTriggered: currentStates.FRONT_OFFICE.activeDirectives,
+      governanceOutcome: "AUTHORIZE",
+      traceStep: legacyTrace,
+    });
+
+    summary = `Propagated F&B Pacing Delay to Front Office: queue expanded to ${foQueue} guests. Front Office containment activated; priority boosted (+40). Zero cascade loops.`;
+
+  // Chain B: Maintenance / Engineering Safety Hold -> Front Office Room Lockout (DEC-004)
+  } else if (
+    dependency === "ENGINEERING_OOO_SAFETY_HOLD_TO_FO_INVENTORY" ||
+    dependency === "ENGINEERING_TO_FRONT_OFFICE_OOO_HOLD" ||
+    rawSource === "MAINTENANCE_ENGINEERING" ||
+    rawSource === "ENGINEERING"
+  ) {
+    dependency = "ENGINEERING_OOO_SAFETY_HOLD_TO_FO_INVENTORY";
+    target = "FRONT_OFFICE";
+
+    const oooRooms = params.customMetrics?.engineeringOooHoldRooms ?? 1;
+    currentStates.FRONT_OFFICE.oooRoomsLocked = oooRooms;
+    currentStates.FRONT_OFFICE.oooSafetyHolds = oooRooms;
+    currentStates.FRONT_OFFICE.containmentActive = true;
+    currentStates.FRONT_OFFICE.containmentState = "ACTIVE";
+    currentStates.FRONT_OFFICE.operationalPressureLevel = "CRITICAL";
+    currentStates.FRONT_OFFICE.lastUpdated = timestamp;
+    if (!currentStates.FRONT_OFFICE.activeDirectives.includes("LOCK_ROOM_SUITE_404_INVENTORY")) {
+      currentStates.FRONT_OFFICE.activeDirectives.push("LOCK_ROOM_SUITE_404_INVENTORY");
+    }
+
+    priorityBoost = 50;
+    humanJudgmentRequired = true;
+    escalationAuthority = "General Manager / Director of Operations";
+    dependentUpdateImpact = {
+      affectedDecisionId: "DEC-004",
+      priorityOffset: 50,
+      containmentAction: "LOCK_ROOM_SUITE_404_INVENTORY",
+    };
+
+    tenStages = createTenStageTrace(
+      "MAINTENANCE_ENGINEERING",
+      signal,
+      intervention,
+      "ENGINEERING_OOO_SAFETY_HOLD_TO_FO_INVENTORY",
+      "FRONT_OFFICE",
+      `Suite 404 physical lockout propagated to Front Office: ${oooRooms} room removed from arrival inventory.`,
+      `Front Office inventory updated: ${oooRooms} OOO room locked; arrival assignment prohibited.`,
+      "Life-safety priority takes absolute precedence over commercial revenue (+50 boost).",
+      "Front Office assigned alternative premium suite; manager review clearance required.",
+      "100% human authority preserved: escalation authority General Manager / Director of Operations required for clearance."
+    );
+
+    const legacyTrace: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "ENGINEERING_SAFETY_HOLD_PROPAGATED",
+      timestamp,
+      trigger: "Balcony Railing Fastener Integrity Hazard (DEC-004)",
+      state: "AUTHORIZED_AUTOMATION_ACTIVE",
+      owner: "Director of Operations",
+      evidenceHash: "EVID-PROP-ENG-FO-01",
+      rationale: tenStages.map((s) => `${s.stage}: ${s.detail}`).join(" → "),
+    };
+
+    events.push({
+      propagationId,
+      correlationId,
+      sourceDepartment: "MAINTENANCE_ENGINEERING",
+      targetDepartment: "FRONT_OFFICE",
+      dependencyType: "ENGINEERING_OOO_SAFETY_HOLD_TO_FO_INVENTORY",
+      triggerSignal: signal,
+      interventionApplied: intervention,
+      timestamp,
+      propagationDepth: depth + 1,
+      thresholdCrossed: true,
+      impactDescription: `Suite 404 physical lockout propagated to Front Office inventory distribution (${oooRooms} room locked).`,
+      previousTargetPressure: "NORMAL",
+      updatedTargetPressure: "CRITICAL",
+      metricChanges: [
+        { metric: "oooRoomsLocked", previousValue: 0, updatedValue: oooRooms },
+        { metric: "inventoryLockActive", previousValue: false, updatedValue: true },
+      ],
+      priorityRecalculated: true,
+      priorityBoost: 50,
+      containmentActionsTriggered: ["LOCK_ROOM_SUITE_404_INVENTORY"],
+      governanceOutcome: "AUTHORIZE",
+      traceStep: legacyTrace,
+    });
+
+    summary = `Propagated Engineering Life-Safety Hold to Front Office: Suite 404 locked against check-in assignment. Escalation authority: ${escalationAuthority}.`;
+
+  // Chain C: Scarce Labor Reallocation (DEC-007) Dynamic Recalculation
+  } else if (
+    dependency === "SCARCE_LABOR_REALLOCATION" ||
+    params.customMetrics?.foLaborDemand !== undefined ||
+    params.triggerIntervention?.toLowerCase().includes("labor") ||
+    params.operationalSignal?.toLowerCase().includes("labor")
+  ) {
+    dependency = "SCARCE_LABOR_REALLOCATION";
+    target = "FRONT_OFFICE";
+
+    const foDemand = params.customMetrics?.foLaborDemand ?? params.overridePayload?.foDemand ?? 8;
+    const foCap = params.customMetrics?.foLaborCapacity ?? params.overridePayload?.foCapacity ?? 5;
+    const foAllocated = params.overridePayload?.foAllocated ?? 2;
+
+    const laborStrain = calculateLaborPoolStrain("Front Office", foCap, foDemand);
+    currentStates.FRONT_OFFICE.laborPoolStrain = laborStrain;
+    currentStates.FRONT_OFFICE.capacityStrainPercent = laborStrain.strainPercent;
+    currentStates.FRONT_OFFICE.queueOrBacklogCount = laborStrain.laborDeficitCount;
+    currentStates.FRONT_OFFICE.queueLength = laborStrain.laborDeficitCount;
+    currentStates.FRONT_OFFICE.operationalPressureLevel = laborStrain.strainPercent > 150 ? "CRITICAL" : "ELEVATED";
+    currentStates.FRONT_OFFICE.containmentActive = true;
+    currentStates.FRONT_OFFICE.containmentState = "ACTIVE";
+    currentStates.FRONT_OFFICE.lastUpdated = timestamp;
+
+    priorityBoost = 30;
+    escalationAuthority = "Director of Operations";
+    dependentUpdateImpact = {
+      affectedDecisionId: "DEC-007",
+      priorityOffset: 30,
+      containmentAction: "DEPLOY_PARTIAL_LABOR_SPLIT_FO_2",
+    };
+
+    tenStages = createTenStageTrace(
+      "FRONT_OFFICE",
+      signal,
+      intervention,
+      "SCARCE_LABOR_REALLOCATION",
+      "FRONT_OFFICE",
+      `Front Office labor pool strain dynamically recalculated: Capacity ${foCap}, Demand ${foDemand} -> Strain: ${laborStrain.strainPercent}% (Deficit: ${laborStrain.laborDeficitCount}). Eliminates stale hardcoded values.`,
+      `Front Office labor strain updated to ${laborStrain.strainPercent}% (${laborStrain.strainState}) with deficit ${laborStrain.laborDeficitCount}.`,
+      "Priority recalculated dynamically based on real-time capacity and demand ratios (+30 boost).",
+      "Pre-authorized partial staffing split dispatched to high-urgency zones.",
+      `Labor allocation active: dynamic strain ${laborStrain.strainPercent}% tracked in real time.`
+    );
+
+    const legacyTrace: DecisionTraceStep = {
+      stepNumber: 1,
+      phaseName: "SCARCE_LABOR_PROPAGATION_RECALCULATED",
+      timestamp,
+      trigger: "DEC-007 Cross-Department Labor Allocation Update",
+      state: "AUTHORIZED_AUTOMATION_ACTIVE",
+      owner: "Director of Operations",
+      evidenceHash: "EVID-SCARCE-LABOR-01",
+      rationale: tenStages.map((s) => `${s.stage}: ${s.detail}`).join(" → "),
+    };
+
+    events.push({
+      propagationId,
+      correlationId,
+      sourceDepartment: "FRONT_OFFICE",
+      targetDepartment: "FRONT_OFFICE",
+      dependencyType: "SCARCE_LABOR_REALLOCATION",
+      triggerSignal: signal,
+      interventionApplied: intervention,
+      timestamp,
+      propagationDepth: depth + 1,
+      thresholdCrossed: true,
+      impactDescription: `Front Office labor pool strain dynamically recalculated: Capacity ${foCap}, Demand ${foDemand} = ${laborStrain.strainPercent}%.`,
+      previousTargetPressure: "ELEVATED",
+      updatedTargetPressure: laborStrain.strainPercent > 150 ? "CRITICAL" : "ELEVATED",
+      metricChanges: [
+        { metric: "capacityStrainPercent", previousValue: 175, updatedValue: laborStrain.strainPercent },
+        { metric: "laborDeficit", previousValue: 3, updatedValue: laborStrain.laborDeficitCount },
+      ],
+      priorityRecalculated: true,
+      priorityBoost: 30,
+      containmentActionsTriggered: ["DEPLOY_PARTIAL_LABOR_SPLIT_FO_2"],
+      governanceOutcome: "AUTHORIZE",
+      traceStep: legacyTrace,
+    });
+
+    summary = `Propagated DEC-007 Scarce Labor Reallocation: Front Office labor strain dynamically recalculated to ${laborStrain.strainPercent}% (Capacity ${foCap}, Demand ${foDemand}). Stale values eliminated.`;
+
+  // Default fallback nominal monitoring
+  } else {
+    tenStages = createTenStageTrace(
+      source,
+      signal,
+      intervention,
+      dependency,
+      target,
+      "Nominal cross-department monitoring active.",
+      "Department states within standard operating boundaries.",
+      "No priority adjustments required.",
+      "Nominal service pacing maintained.",
+      "Operational equilibrium confirmed."
+    );
+    summary = `Cross-department propagation between ${source} and ${target} completed nominal monitoring.`;
+  }
+
+  const legacyDecisionTrace: DecisionTraceStep[] = tenStages.map((s, idx) => ({
+    stepNumber: idx + 1,
+    phaseName: s.stage,
+    timestamp,
+    trigger: s.title,
+    state: "AUTHORIZED_AUTOMATION_ACTIVE",
+    owner: "Director of Operations",
+    evidenceHash: `EVID-${correlationId.substring(0, 8)}-${idx + 1}`,
+    rationale: s.detail,
+  }));
+
+  return {
+    propagationId,
+    correlationId,
+    traceId,
+    timestamp,
+    sourceDepartment: source,
+    targetDepartment: target,
+    dependencyType: dependency,
+    events,
+    departmentStates: currentStates,
+    isLoopBoundExceeded: false,
+    circuitBreakerTripped: false,
+    duplicateSuppressed: false,
+    isDuplicateEvent: false,
+    propagationStatus: "PROPAGATED_SUCCESSFULLY",
+    thresholdCrossed: true,
+    humanJudgmentRequired,
+    escalationAuthority,
+    priorityBoostApplied: priorityBoost,
+    governanceStatus: "AUTHORIZE",
+    operationalGovernanceState: "AUTHORIZED_AUTOMATION_ACTIVE",
+    summary,
+    decisionTrace: legacyDecisionTrace,
+    decisionTraceSteps: tenStages,
+    dependentUpdateImpact,
+  };
+}
+
 

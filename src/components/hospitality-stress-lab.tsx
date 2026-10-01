@@ -8194,8 +8194,8 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
 
                       <div className="grid grid-cols-2 gap-2 text-[10px] font-mono pt-2 border-t border-border/50">
                         <div>Load: <strong className="text-foreground">{telem.capacityCeilingDisplay}</strong></div>
-                        <div>Util: <strong className="text-amber-400">{telem.utilizationPercent}%</strong></div>
-                        <div>Rem: <strong className="text-emerald-400">{telem.remainingCapacity}</strong></div>
+                        <div>Util: <strong className="text-amber-400">{telem.utilizationPercent !== null && typeof telem.utilizationPercent === "number" && !isNaN(telem.utilizationPercent) ? `${telem.utilizationPercent}%` : "Unavailable"}</strong></div>
+                        <div>Rem: <strong className="text-emerald-400">{telem.isCapacityConfigured !== false && telem.remainingCapacity !== null && typeof telem.remainingCapacity === "number" && !isNaN(telem.remainingCapacity) ? telem.remainingCapacity : "Unavailable"}</strong></div>
                         <div>Status: <strong className="text-foreground">{telem.workloadState.replace("_", " ")}</strong></div>
                       </div>
 

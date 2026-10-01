@@ -19,6 +19,10 @@ import {
   CrossDeptHandoffImpact,
   OwnerWorkloadTelemetry,
   LaborPoolStrainTelemetry,
+  DepartmentOperationalStateSnapshot,
+  CrossDeptPropagationEvent,
+  CrossDeptPropagationAudit,
+  HospitalityDepartment,
 } from "@/lib/hospitality/types";
 import {
   evaluateTtlContainmentFlow,
@@ -33,6 +37,8 @@ import {
   runScarceLaborFailureInjections,
   evaluateFbFoCollisionHandoff,
   runFbFoCollisionFailureInjections,
+  propagateCrossDepartmentOperationalUpdate,
+  DEFAULT_DEPARTMENT_OPERATIONAL_STATES,
   DEFAULT_SCARCE_LABOR_POOL,
   DEFAULT_PRE_AUTHORIZED_SCARCE_LABOR_CONTAINMENT_POLICIES,
   DEFAULT_PRE_AUTHORIZED_CONTAINMENT_POLICIES,
@@ -71,6 +77,9 @@ import {
   TrendingUp,
   AlertCircle,
   ArrowRightCircle,
+  Network,
+  Share2,
+  Repeat,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -89,8 +98,60 @@ export function HospitalityMasterQueue({
 
   // Active Sub-view within Master Queue
   const [subView, setSubView] = useState<
-    "queue" | "ttl_lab" | "ytc_lab" | "ghost_lab" | "concurrency" | "failure_injections" | "scarce_labor" | "fb_fo_collision"
+    "queue" | "ttl_lab" | "ytc_lab" | "ghost_lab" | "concurrency" | "failure_injections" | "scarce_labor" | "fb_fo_collision" | "cross_dept_propagation"
   >("queue");
+
+  // ----------------------------------------------------
+  // CONTROL #7: CROSS-DEPARTMENT OPERATIONAL DATA PROPAGATION (CAPABILITY M)
+  // ----------------------------------------------------
+  const [propSourceDept, setPropSourceDept] = useState<HospitalityDepartment>("FOOD_AND_BEVERAGE");
+  const [propFbTablePacing, setPropFbTablePacing] = useState<number>(16);
+  const [propFbCovers, setPropFbCovers] = useState<number>(195);
+  const [propFoQueue, setPropFoQueue] = useState<number>(14);
+  const [propEngOooRooms, setPropEngOooRooms] = useState<number>(1);
+  const [propSimulateLoopDepth, setPropSimulateLoopDepth] = useState<number>(0);
+  const [propSimulateDuplicateEvent, setPropSimulateDuplicateEvent] = useState<boolean>(false);
+  const [propHkTurnaroundMins, setPropHkTurnaroundMins] = useState<number>(75);
+
+  const crossDeptAudit: CrossDeptPropagationAudit = useMemo(() => {
+    return propagateCrossDepartmentOperationalUpdate({
+      sourceDepartment: propSourceDept,
+      triggerIntervention:
+        propSourceDept === "FOOD_AND_BEVERAGE"
+          ? "F&B Table-Turn Pacing & Dining Throttle (16m interval)"
+          : propSourceDept === "ENGINEERING"
+          ? "Balcony Railing Fastener Safety Lockout (DEC-004)"
+          : propSourceDept === "HOUSEKEEPING"
+          ? "VIP Turnaround Hold & Rush Room Release"
+          : "Cross-Department Scarce Labor Reallocation (DEC-007)",
+      operationalSignal:
+        propSourceDept === "FOOD_AND_BEVERAGE"
+          ? `F&B covers demand ${propFbCovers} vs capacity 120/hr, table pacing ${propFbTablePacing}m`
+          : propSourceDept === "ENGINEERING"
+          ? `Balcony railing fastener integrity hazard: ${propEngOooRooms} suite OOO safety hold`
+          : propSourceDept === "HOUSEKEEPING"
+          ? `Turnaround backlog: average turnaround ${propHkTurnaroundMins}m with 2 attendants`
+          : "Demand 8 runners across FO/HK vs Capacity 5 (160% strain)",
+      correlationId: propSimulateDuplicateEvent ? "CORR-CROSS-DEPT-IDEMPOTENT-001" : `CORR-PROV-${Date.now()}`,
+      propagationDepth: propSimulateLoopDepth,
+      customMetrics: {
+        fbTablePacingIntervalMinutes: propFbTablePacing,
+        fbCoversDemand: propFbCovers,
+        foCheckInQueueLength: propFoQueue,
+        engineeringOooHoldRooms: propEngOooRooms,
+        housekeepingTurnaroundMinutes: propHkTurnaroundMins,
+      },
+    });
+  }, [
+    propSourceDept,
+    propFbTablePacing,
+    propFbCovers,
+    propFoQueue,
+    propEngOooRooms,
+    propSimulateLoopDepth,
+    propSimulateDuplicateEvent,
+    propHkTurnaroundMins,
+  ]);
 
   // ----------------------------------------------------
   // CONTROL #6: F&B → FRONT OFFICE COLLISION & WORKLOAD TELEMETRY (Refinement 2.0)
@@ -394,10 +455,13 @@ export function HospitalityMasterQueue({
     return buildSeverityWeightedMasterQueue({
       decisions: defaultSampleDecisions,
       ownerCapacities: {
-        "Chief Engineer": { currentLoad: 8, maxLoad: 10, isOverloaded: false },
-        "F&B Floor Manager": { currentLoad: 9, maxLoad: 10, isOverloaded: false },
-        "Front Desk Supervisor": { currentLoad: 10, maxLoad: 10, isOverloaded: true },
-        "Director of Operations": { currentLoad: 6, maxLoad: 10, isOverloaded: false },
+        "Chief Engineer": { currentLoad: 8, maxLoad: 10, maxConcurrentDecisions: 10, isOverloaded: false },
+        "Maintenance Supervisor": { currentLoad: 4, maxLoad: 5, maxConcurrentDecisions: 5, isOverloaded: false },
+        "F&B Floor Manager": { currentLoad: 9, maxLoad: 10, maxConcurrentDecisions: 10, isOverloaded: false },
+        "Front Desk Supervisor": { currentLoad: 10, maxLoad: 10, maxConcurrentDecisions: 10, isOverloaded: true },
+        "Director of Operations": { currentLoad: 6, maxLoad: 10, maxConcurrentDecisions: 10, isOverloaded: false },
+        "Revenue Manager": { currentLoad: 2, maxLoad: 5, maxConcurrentDecisions: 5, isOverloaded: false },
+        "Housekeeping Supervisor": { currentLoad: 3, maxLoad: 6, maxConcurrentDecisions: 6, isOverloaded: false },
       },
     });
   }, [defaultSampleDecisions]);
@@ -692,6 +756,18 @@ export function HospitalityMasterQueue({
             <GitMerge className="w-3.5 h-3.5 text-amber-400" />
             <span>F&B → FO Collision & Workload Telemetry (Refinement 2.0)</span>
           </button>
+
+          <button
+            onClick={() => setSubView("cross_dept_propagation")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+              subView === "cross_dept_propagation"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "bg-secondary/60 text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Network className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Cross-Department Propagation & Live Telemetry (Capability M)</span>
+          </button>
         </div>
       </div>
 
@@ -780,21 +856,23 @@ export function HospitalityMasterQueue({
                                 <span>Owner Workload</span>
                               </span>
                               <span className={`px-1 rounded text-[9px] font-mono font-bold ${
-                                (item.ownerTelemetry?.workloadState === "OVERLOADED" || item.ownerTelemetry?.workloadState === "AT_CAPACITY")
+                                (item.ownerTelemetry?.workloadState === "CONFIG_UNAVAILABLE" || item.ownerTelemetry?.isCapacityConfigured === false)
+                                  ? "bg-slate-500/20 text-slate-300"
+                                  : (item.ownerTelemetry?.workloadState === "OVERLOADED" || item.ownerTelemetry?.workloadState === "AT_CAPACITY")
                                   ? "bg-rose-500/20 text-rose-300"
                                   : item.ownerTelemetry?.workloadState === "NEAR_CAPACITY"
                                   ? "bg-amber-500/20 text-amber-300"
                                   : "bg-emerald-500/20 text-emerald-300"
                               }`}>
-                                {item.ownerTelemetry?.workloadState?.replace("_", " ") || "NEAR CAPACITY"}
+                                {item.ownerTelemetry?.workloadState?.replace("_", " ") || (item.ownerTelemetry?.isCapacityConfigured === false ? "CONFIG UNAVAILABLE" : "AVAILABLE")}
                               </span>
                             </div>
                             <div className="font-semibold text-foreground mt-0.5 truncate">{item.owner || "Duty Manager Marcus Vance"}</div>
                             <div className="grid grid-cols-2 gap-1 text-[10px] font-mono mt-1 pt-1 border-t border-border/40 text-muted-foreground">
-                              <div>Active: <span className="text-foreground font-bold">{item.ownerTelemetry?.capacityCeilingDisplay || "4 / 5"}</span></div>
-                              <div>Util: <span className="text-amber-400 font-bold">{item.ownerTelemetry?.utilizationPercent ?? item.ownerWorkloadPercent ?? 80}%</span></div>
-                              <div>Rem: <span className="text-emerald-400 font-bold">{item.ownerTelemetry?.remainingCapacity ?? 1}</span></div>
-                              <div>Status: <span className="text-foreground">{item.ownerTelemetry?.workloadState?.replace("_", " ") ?? "NEAR CAPACITY"}</span></div>
+                              <div>Active: <span className="text-foreground font-bold">{item.ownerTelemetry?.capacityCeilingDisplay ?? (item.ownerTelemetry?.isCapacityConfigured === false ? "Unavailable" : "4 / 5")}</span></div>
+                              <div>Util: <span className="text-amber-400 font-bold">{item.ownerTelemetry?.utilizationPercent !== null && typeof item.ownerTelemetry?.utilizationPercent === "number" && !isNaN(item.ownerTelemetry.utilizationPercent) ? `${item.ownerTelemetry.utilizationPercent}%` : (typeof item.ownerWorkloadPercent === "number" && !isNaN(item.ownerWorkloadPercent) ? `${item.ownerWorkloadPercent}%` : "Unavailable")}</span></div>
+                              <div>Rem: <span className="text-emerald-400 font-bold">{item.ownerTelemetry?.isCapacityConfigured !== false && item.ownerTelemetry?.remainingCapacity !== null && typeof item.ownerTelemetry?.remainingCapacity === "number" && !isNaN(item.ownerTelemetry.remainingCapacity) ? item.ownerTelemetry.remainingCapacity : "Unavailable"}</span></div>
+                              <div>Status: <span className="text-foreground">{item.ownerTelemetry?.workloadState?.replace("_", " ") ?? (item.ownerTelemetry?.isCapacityConfigured === false ? "CONFIG UNAVAILABLE" : "AVAILABLE")}</span></div>
                             </div>
                           </div>
 
@@ -936,7 +1014,7 @@ export function HospitalityMasterQueue({
                     <div>
                       <div className="font-medium text-foreground text-xs">{qItem.title}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">
-                        {qItem.entity} • Owner: {qItem.owner} ({qItem.ownerWorkloadPercent}% busy)
+                        {qItem.entity} • Owner: {qItem.owner} ({typeof qItem.ownerWorkloadPercent === "number" && !isNaN(qItem.ownerWorkloadPercent) ? `${qItem.ownerWorkloadPercent}% busy` : "Capacity Unavailable"})
                       </div>
                     </div>
                   </div>
@@ -2752,14 +2830,14 @@ export function HospitalityMasterQueue({
                         <div className="p-2 rounded bg-secondary/40 border border-border/50">
                           <div className="text-[10px] text-muted-foreground">Utilization</div>
                           <div className="text-base font-bold text-amber-400 mt-0.5">
-                            {telem.utilizationPercent}%
+                            {telem.utilizationPercent !== null && typeof telem.utilizationPercent === "number" && !isNaN(telem.utilizationPercent) ? `${telem.utilizationPercent}%` : "Unavailable"}
                           </div>
                         </div>
 
                         <div className="p-2 rounded bg-secondary/40 border border-border/50">
                           <div className="text-[10px] text-muted-foreground">Remaining Cap</div>
                           <div className="text-base font-bold text-emerald-400 mt-0.5">
-                            {telem.remainingCapacity}
+                            {telem.isCapacityConfigured !== false && telem.remainingCapacity !== null && typeof telem.remainingCapacity === "number" && !isNaN(telem.remainingCapacity) ? telem.remainingCapacity : "Unavailable"}
                           </div>
                         </div>
 
@@ -2985,6 +3063,453 @@ export function HospitalityMasterQueue({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* SUBVIEW 9: CROSS-DEPARTMENT PROPAGATION & TELEMETRY   */}
+      {/* ==================================================== */}
+      {subView === "cross_dept_propagation" && (
+        <div className="space-y-6">
+          {/* Executive Header */}
+          <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/60 pb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Network className="w-5 h-5 text-cyan-400" />
+                  <h3 className="text-base font-bold text-foreground">
+                    Control #7: Cross-Department Operational Data Propagation & Cascade Loop Protection
+                  </h3>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                    CAPABILITY M ACTIVE
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-3xl leading-relaxed">
+                  Real operational signal & dependency propagation across Front Office, Housekeeping, F&B, and
+                  Maintenance/Engineering. Updates dependent department state without data fabrication, enforces cascade
+                  circuit breaker at depth ≥ 2, rejects duplicate events, recalculates dynamic scarce labor strain (DEC-007),
+                  and records complete 10-stage decision traces.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <span
+                  className={`px-3 py-1.5 rounded-lg font-bold border flex items-center gap-1.5 ${
+                    crossDeptAudit.circuitBreakerTripped
+                      ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                      : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{crossDeptAudit.circuitBreakerTripped ? "CASCADE CIRCUIT BREAKER: HALTED" : "LOOP PROTECTION: ACTIVE"}</span>
+                </span>
+
+                <span
+                  className={`px-3 py-1.5 rounded-lg font-bold border flex items-center gap-1.5 ${
+                    crossDeptAudit.isDuplicateEvent
+                      ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                      : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
+                  }`}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{crossDeptAudit.isDuplicateEvent ? "IDEMPOTENT EVENT SUPPRESSED" : "EVENT PROPAGATION: SYNCED"}</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Scenario Controls */}
+            <div className="space-y-4 pt-2">
+              <div className="text-xs font-bold font-mono uppercase tracking-wider text-muted-foreground">
+                Cross-Department Operational Event Parameters:
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Source Department Selector */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-2">
+                  <div className="text-muted-foreground text-xs font-mono">Originating Department</div>
+                  <select
+                    value={propSourceDept}
+                    onChange={(e) => setPropSourceDept(e.target.value as HospitalityDepartment)}
+                    className="w-full text-xs font-mono bg-background border border-border rounded p-1.5 text-foreground"
+                  >
+                    <option value="FOOD_AND_BEVERAGE">Food & Beverage (F&B Pacing)</option>
+                    <option value="ENGINEERING">Maintenance & Engineering (DEC-004)</option>
+                    <option value="HOUSEKEEPING">Housekeeping (Room Turnaround)</option>
+                    <option value="FRONT_OFFICE">Front Office (Labor Contention DEC-007)</option>
+                  </select>
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Dependency: {propSourceDept === "FOOD_AND_BEVERAGE" ? "F&B → Front Office Arrival Surge" : propSourceDept === "ENGINEERING" ? "ENG → FO Room Inventory Lockout" : propSourceDept === "HOUSEKEEPING" ? "HK → FO Check-in Hold" : "DEC-007 Scarce Labor Arbitrated"}
+                  </div>
+                </div>
+
+                {/* F&B Table Pacing / Covers */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">Table Pacing Interval</span>
+                    <span className="font-bold text-amber-400 font-mono">{propFbTablePacing} mins</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={25}
+                    value={propFbTablePacing}
+                    onChange={(e) => setPropFbTablePacing(Number(e.target.value))}
+                    className="w-full mt-2 accent-amber-500"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Threshold: ≥ 10m pacing causes FO arrival surge
+                  </div>
+                </div>
+
+                {/* Front Office Check-In Queue */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">FO Check-In Queue</span>
+                    <span className={`font-bold font-mono ${propFoQueue >= 8 ? "text-rose-400" : "text-foreground"}`}>
+                      {propFoQueue} guests
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={25}
+                    value={propFoQueue}
+                    onChange={(e) => setPropFoQueue(Number(e.target.value))}
+                    className="w-full mt-2 accent-rose-500"
+                  />
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Congestion threshold: ≥ 8 guests
+                  </div>
+                </div>
+
+                {/* Cascade Loop Depth */}
+                <div className="p-3 rounded-lg bg-secondary/40 border border-border/60 space-y-1">
+                  <div className="text-muted-foreground text-xs font-mono">Propagation Depth / Loop Simulation</div>
+                  <div className="flex gap-1.5 pt-1">
+                    {([0, 1, 2, 3] as const).map((depth) => (
+                      <button
+                        key={depth}
+                        type="button"
+                        onClick={() => setPropSimulateLoopDepth(depth)}
+                        className={`flex-1 py-1 rounded text-xs font-mono font-bold transition ${
+                          propSimulateLoopDepth === depth
+                            ? depth >= 2
+                              ? "bg-rose-500 text-white"
+                              : "bg-primary text-primary-foreground"
+                            : "bg-secondary text-muted-foreground hover:bg-secondary/80"
+                        }`}
+                      >
+                        {depth}x
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    {propSimulateLoopDepth >= 2 ? "⚠️ Circuit breaker trips at depth ≥ 2" : "Authorized single-hop propagation"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Idempotency Toggle */}
+              <div className="flex items-center gap-4 text-xs font-mono text-muted-foreground pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={propSimulateDuplicateEvent}
+                    onChange={(e) => setPropSimulateDuplicateEvent(e.target.checked)}
+                    className="rounded border-border accent-cyan-500"
+                  />
+                  <span className={propSimulateDuplicateEvent ? "text-cyan-400 font-bold" : ""}>
+                    Simulate Duplicate / Replayed Event (Correlation ID collision test)
+                  </span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* 4 DEPARTMENT OPERATIONAL STATE SNAPSHOTS */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Synchronized Department Operational State Snapshots (Live PMS / POS / BMS Sync)
+                </h4>
+              </div>
+              <span className="text-[11px] text-muted-foreground font-mono">
+                Propagated dynamically upon originating operational intervention
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {Object.entries(crossDeptAudit.departmentStates).map(([deptKey, deptState]: [string, any]) => {
+                const isTarget = crossDeptAudit.targetDepartment === deptKey;
+                const isSource = crossDeptAudit.sourceDepartment === deptKey;
+
+                return (
+                  <div
+                    key={deptKey}
+                    className={`p-4 rounded-xl border bg-card shadow-sm space-y-3 flex flex-col justify-between transition-all ${
+                      isTarget
+                        ? "border-amber-500/70 bg-gradient-to-b from-amber-500/10 via-card to-card ring-1 ring-amber-500/30"
+                        : isSource
+                        ? "border-primary/50 bg-gradient-to-b from-primary/10 via-card to-card"
+                        : "border-border/80"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono font-bold text-muted-foreground uppercase">
+                          {deptState.department?.replace("_", " ")}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {isTarget && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              TARGET
+                            </span>
+                          )}
+                          {isSource && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-primary/20 text-primary border border-primary/30">
+                              SOURCE
+                            </span>
+                          )}
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                            deptState.containmentState === "HALTED"
+                              ? "bg-rose-500/20 text-rose-300"
+                              : deptState.containmentState === "ACTIVE"
+                              ? "bg-amber-500/20 text-amber-300"
+                              : "bg-emerald-500/20 text-emerald-300"
+                          }`}>
+                            {deptState.containmentState}
+                          </span>
+                        </div>
+                      </div>
+
+                      <h5 className="text-sm font-bold text-foreground mt-1.5">
+                        {deptKey === "FRONT_OFFICE" ? "Front Office & Reception" :
+                         deptKey === "FOOD_AND_BEVERAGE" ? "Food & Beverage Outlets" :
+                         deptKey === "HOUSEKEEPING" ? "Housekeeping & Rooms" :
+                         "Maintenance & Engineering"}
+                      </h5>
+                      <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                        Last event: {deptState.lastEventId}
+                      </div>
+
+                      {/* Department-Specific Live Telemetry Metrics */}
+                      <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-border/60 text-xs font-mono">
+                        {deptKey === "FRONT_OFFICE" && (
+                          <>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Queue Length</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                {deptState.queueLength} guests
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Avg Wait</div>
+                              <div className="text-base font-bold text-amber-400 mt-0.5">
+                                {deptState.avgWaitMinutes} mins
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">OOO Locked</div>
+                              <div className="text-base font-bold text-rose-400 mt-0.5">
+                                {deptState.oooRoomsLocked} rooms
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Priority Offset</div>
+                              <div className="text-base font-bold text-primary mt-0.5">
+                                +{deptState.priorityOffset} pts
+                              </div>
+                            </div>
+                          </>
+                        )}
+
+                        {deptKey === "FOOD_AND_BEVERAGE" && (
+                          <>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Covers Demand</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                {deptState.coversDemand} / {deptState.capacityPerHour}
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Table Pacing</div>
+                              <div className="text-base font-bold text-amber-400 mt-0.5">
+                                {deptState.tablePacingMinutes} mins
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Dining Delay</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                ~{Math.round(deptState.tablePacingMinutes * 1.25)} mins
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Walk-in Throttle</div>
+                              <div className="text-base font-bold text-primary mt-0.5">
+                                {deptState.walkInThrottlePercent}%
+                              </div>
+                            </div>
+                          </>
+                        )}
+
+                        {deptKey === "HOUSEKEEPING" && (
+                          <>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Dirty Rooms</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                {deptState.dirtyRooms} rooms
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Avg Turnaround</div>
+                              <div className="text-base font-bold text-amber-400 mt-0.5">
+                                {deptState.avgTurnaroundMinutes} mins
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Attendants</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                {deptState.attendantsOnDuty} staff
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Rush Priority</div>
+                              <div className="text-base font-bold text-primary mt-0.5">
+                                {deptState.rushPriorityCount} rush
+                              </div>
+                            </div>
+                          </>
+                        )}
+
+                        {deptKey === "ENGINEERING" && (
+                          <>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Open Orders</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                {deptState.openWorkOrders} orders
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Safety Holds</div>
+                              <div className="text-base font-bold text-rose-400 mt-0.5">
+                                {deptState.oooSafetyHolds} rooms
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Technicians</div>
+                              <div className="text-base font-bold text-foreground mt-0.5">
+                                {deptState.techniciansActive} active
+                              </div>
+                            </div>
+                            <div className="p-2 rounded bg-secondary/40 border border-border/50">
+                              <div className="text-[10px] text-muted-foreground">Safety Invariant</div>
+                              <div className="text-base font-bold text-emerald-400 mt-0.5">
+                                100% Pinned
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Labor Pool Strain Sub-indicator */}
+                    {deptState.laborPoolStrain && (
+                      <div className="p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-[10px] font-mono flex items-center justify-between mt-2">
+                        <span className="text-indigo-300 font-semibold">
+                          Labor Pool ({deptState.laborPoolStrain.department}):
+                        </span>
+                        <span className="text-muted-foreground">
+                          {deptState.laborPoolStrain.laborPoolDemand} / {deptState.laborPoolStrain.laborPoolCapacity} (
+                          <strong className={deptState.laborPoolStrain.strainPercent > 150 ? "text-rose-400 font-bold" : "text-amber-400 font-bold"}>
+                            {deptState.laborPoolStrain.strainPercent}%
+                          </strong>)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* PROPAGATION IMPACT & MASTER QUEUE GOVERNANCE BANNER */}
+          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-amber-400" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Cross-Department Dependency Detection & Master Queue Recalculation
+                </h4>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary/20 text-primary border border-primary/30">
+                STATUS: {crossDeptAudit.propagationStatus}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
+              <div className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold">1. Detected Dependency</span>
+                <div className="font-semibold text-foreground mt-0.5">{crossDeptAudit.dependencyType}</div>
+                <p className="text-[10px] text-muted-foreground leading-snug">
+                  Origin: {crossDeptAudit.sourceDepartment} → Impacted: {crossDeptAudit.targetDepartment}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold">2. Master Queue Impact</span>
+                <div className="font-semibold text-primary mt-0.5">
+                  Priority Recalculation (+{crossDeptAudit.dependentUpdateImpact?.priorityOffset || 0} pts)
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-snug">
+                  Target: {crossDeptAudit.dependentUpdateImpact?.affectedDecisionId} | Containment: {crossDeptAudit.dependentUpdateImpact?.containmentAction}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold">3. Governance Decision</span>
+                <div className="font-semibold text-emerald-400 mt-0.5">
+                  {crossDeptAudit.humanJudgmentRequired ? "HUMAN SIGN-OFF MANDATORY" : "BOUNDED AUTOMATION APPLIED"}
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-snug">
+                  Authority: {crossDeptAudit.escalationAuthority}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* 10-STAGE DECISION TRACE */}
+          <div className="p-5 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <GitPullRequest className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  10-Stage Cross-Department Operational Decision Trace
+                </h4>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                Trace ID: {crossDeptAudit.traceId} • Correlation: {crossDeptAudit.correlationId}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {crossDeptAudit.decisionTraceSteps.map((step: any, idx: number) => (
+                <div key={step.stage} className="p-3 rounded-xl bg-secondary/20 border border-border/60 space-y-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[9px] uppercase font-bold text-primary">
+                        {idx + 1}. {step.stage}
+                      </span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                    </div>
+                    <div className="font-semibold text-foreground text-xs mt-1">{step.title}</div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{step.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

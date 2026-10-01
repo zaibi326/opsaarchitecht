@@ -1094,18 +1094,25 @@ export type OwnerWorkloadState =
   | "BUSY"
   | "NEAR_CAPACITY"
   | "AT_CAPACITY"
-  | "OVERLOADED";
+  | "OVERLOADED"
+  | "CONFIG_UNAVAILABLE";
 
 export interface LaborPoolStrainTelemetry {
-  poolId: string;
-  poolName: string;
+  poolId?: string;
+  poolName?: string;
   department: string;
-  capacity: number;
-  demand: number;
+  capacity?: number;
+  demand?: number;
+  laborPoolCapacity?: number;
+  laborPoolDemand?: number;
   strainPercent: number; // Math.round((demand / Math.max(1, capacity)) * 100)
-  deficit: number;       // Math.max(0, demand - capacity)
-  isStrained: boolean;
-  status: "NORMAL" | "ELEVATED" | "STRAINED" | "CRITICAL_DEFICIT";
+  deficit?: number;       // Math.max(0, demand - capacity)
+  laborDeficitCount?: number;
+  isStrained?: boolean;
+  status?: "NORMAL" | "ELEVATED" | "STRAINED" | "CRITICAL_DEFICIT" | string;
+  strainState?: "OPTIMAL" | "BALANCED" | "TIGHT" | "STRAINED" | "CRITICAL_DEFICIT" | string;
+  shiftType?: string;
+  displaySummary?: string;
 }
 
 export interface OwnerWorkloadTelemetry {
@@ -1115,12 +1122,19 @@ export interface OwnerWorkloadTelemetry {
   department: string;
   activeDecisions: number;
   maxConcurrentDecisions: number;
-  utilizationPercent: number; // Math.round((activeDecisions / maxConcurrentDecisions) * 100)
-  remainingCapacity: number;  // maxConcurrentDecisions - activeDecisions
+  utilizationPercent: number | null; // Math.round((activeDecisions / maxConcurrentDecisions) * 100), or null if config unavailable
+  remainingCapacity: number | null;  // maxConcurrentDecisions - activeDecisions, or null if config unavailable
   workloadState: OwnerWorkloadState;
   pendingEscalationsCount: number;
   approachingTtlExpirationsCount: number;
   relevantLaborPoolStrain?: LaborPoolStrainTelemetry;
+  activeDecisionCount?: number;
+  pendingEscalations?: number;
+  approachingTtlExpirations?: number;
+  laborPoolStrain?: LaborPoolStrainTelemetry;
+  capacityCeilingDisplay: string;
+  statusSummary: string;
+  isCapacityConfigured?: boolean;
 }
 
 export type CognitiveWorkloadState =
@@ -3326,5 +3340,135 @@ export interface FbFoCollisionParams {
     maxHandoffIterations?: number;
   };
 }
+
+// ==========================================
+// CAPABILITY M: CROSS-DEPARTMENT OPERATIONAL DATA PROPAGATION TYPES
+// ==========================================
+
+export type HospitalityDepartment =
+  | "FRONT_OFFICE"
+  | "FOOD_AND_BEVERAGE"
+  | "HOUSEKEEPING"
+  | "MAINTENANCE_ENGINEERING";
+
+export type CrossDeptDependencyType =
+  | "FB_TO_FRONT_OFFICE_DINING_DELAY"
+  | "FB_TABLE_PACING_TO_FO_ARRIVAL_QUEUE"
+  | "FRONT_OFFICE_TO_FB_GUEST_SPILLOVER"
+  | "ENGINEERING_TO_FRONT_OFFICE_OOO_HOLD"
+  | "ENGINEERING_OOO_SAFETY_HOLD_TO_FO_INVENTORY"
+  | "HOUSEKEEPING_TO_FRONT_OFFICE_TURNOVER_LAG"
+  | "HOUSEKEEPING_TO_FRONT_OFFICE_TURNAROUND"
+  | "FRONT_OFFICE_TO_HOUSEKEEPING_EARLY_CHECKIN"
+  | "SCARCE_LABOR_REALLOCATION";
+
+export interface DepartmentOperationalStateSnapshot {
+  department: HospitalityDepartment;
+  lastUpdated: string;
+  primaryMetricName: string;
+  primaryMetricValue: number | string;
+  queueOrBacklogCount: number;
+  capacityStrainPercent: number;
+  operationalPressureLevel: "NORMAL" | "ELEVATED" | "CRITICAL";
+  containmentActive: boolean;
+  activeDirectives: string[];
+  details?: Record<string, any>;
+
+  // Dual-property aliases for UI rendering and engine sync
+  queueLength?: number;
+  avgWaitMinutes?: number;
+  oooRoomsLocked?: number;
+  priorityOffset?: number;
+  containmentState?: "NORMAL" | "ACTIVE" | "HALTED";
+  lastEventId?: string;
+  coversDemand?: number;
+  capacityPerHour?: number;
+  tablePacingMinutes?: number;
+  walkInThrottlePercent?: number;
+  dirtyRooms?: number;
+  avgTurnaroundMinutes?: number;
+  attendantsOnDuty?: number;
+  rushPriorityCount?: number;
+  openWorkOrders?: number;
+  oooSafetyHolds?: number;
+  techniciansActive?: number;
+  laborPoolStrain?: LaborPoolStrainTelemetry;
+}
+
+export interface CrossDeptPropagationEvent {
+  propagationId: string;
+  correlationId: string;
+  sourceDepartment: HospitalityDepartment;
+  targetDepartment: HospitalityDepartment;
+  dependencyType: CrossDeptDependencyType;
+  triggerSignal: string;
+  interventionApplied: string;
+  timestamp: string;
+  propagationDepth: number;
+  thresholdCrossed: boolean;
+  impactDescription: string;
+  previousTargetPressure: string;
+  updatedTargetPressure: string;
+  metricChanges: Array<{
+    metric: string;
+    previousValue: any;
+    updatedValue: any;
+    explanation?: string;
+  }>;
+  priorityRecalculated: boolean;
+  priorityBoost: number;
+  containmentActionsTriggered: string[];
+  governanceOutcome: DecisionStatus;
+  traceStep: DecisionTraceStep;
+}
+
+export interface CrossDeptPropagationParams {
+  sourceDepartment: HospitalityDepartment | string;
+  targetDepartment?: HospitalityDepartment | string;
+  dependencyType?: CrossDeptDependencyType | string;
+  triggerSignal?: string;
+  originatingIntervention?: string;
+  triggerIntervention?: string;
+  operationalSignal?: string;
+  correlationId?: string;
+  propagationDepth?: number;
+  overridePayload?: Record<string, any>;
+  customMetrics?: Record<string, any>;
+  existingStates?: Partial<Record<HospitalityDepartment, DepartmentOperationalStateSnapshot>>;
+  previousPropagationLedger?: Array<{ correlationId: string; timestamp: string; source: string; target: string }>;
+  conflictingDirectives?: boolean;
+}
+
+export interface CrossDeptPropagationAudit {
+  propagationId: string;
+  correlationId: string;
+  timestamp: string;
+  sourceDepartment: HospitalityDepartment;
+  targetDepartment: HospitalityDepartment;
+  dependencyType: CrossDeptDependencyType;
+  events: CrossDeptPropagationEvent[];
+  departmentStates: Record<HospitalityDepartment, DepartmentOperationalStateSnapshot>;
+  isLoopBoundExceeded: boolean;
+  circuitBreakerTripped: boolean;
+  duplicateSuppressed: boolean;
+  isDuplicateEvent?: boolean;
+  priorityBoostApplied: number;
+  governanceStatus: DecisionStatus;
+  propagationStatus?: "PROPAGATED_SUCCESSFULLY" | "CASCADE_LOOP_CIRCUIT_BREAKER_TRIPPED" | "DUPLICATE_EVENT_SUPPRESSED" | "THRESHOLD_NOT_MET";
+  operationalGovernanceState: OperationalGovernanceState;
+  summary: string;
+  decisionTrace: DecisionTraceStep[];
+  decisionTraceSteps?: Array<{ stage: string; title: string; detail: string }>;
+  traceId?: string;
+  thresholdCrossed?: boolean;
+  humanJudgmentRequired?: boolean;
+  escalationAuthority?: string;
+  dependentUpdateImpact?: {
+    affectedDecisionId?: string;
+    priorityOffset?: number;
+    containmentAction?: string;
+  };
+}
+
 
 
