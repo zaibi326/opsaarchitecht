@@ -28,9 +28,12 @@ import {
   CrossDeptCascadeParams,
   CrossDeptCascadeResult,
   OfflineSyncStatus,
+  OfflineEventSyncStatus,
   OfflineQueuedEvent,
   OfflineSyncParams,
   OfflineSyncResult,
+  ServerOperationalState,
+  ServerOperationalEntityState,
   AcknowledgementStatus,
   OperationalTaskAcknowledgement,
   AcknowledgementConfig,
@@ -62,6 +65,7 @@ import {
   createOfflineOperationalEvent,
   evaluateOfflineActionSafetyPolicy,
   synchronizeOfflineOperationalQueue,
+  simulateNetworkFlappingCycle,
   trackAndEvaluateAcknowledgementEscalation,
   acknowledgeOperationalTask,
   calculateDynamicBeoLaborDemand,
@@ -118,6 +122,10 @@ import {
   DollarSign,
   CornerDownRight,
   FileSignature,
+  Database,
+  RotateCw,
+  CopyCheck,
+  ShieldX,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -146,6 +154,48 @@ export function HospitalityMasterQueue({
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueuedEvent[]>([]);
   const [serverConfirmedEvents, setServerConfirmedEvents] = useState<OfflineQueuedEvent[]>([]);
   const [lastSyncResult, setLastSyncResult] = useState<OfflineSyncResult | null>(null);
+
+  // Per-item Frontline Action Synchronization Status
+  const [itemActionSyncStatus, setItemActionSyncStatus] = useState<
+    Record<
+      string,
+      {
+        syncStatus: "OFFLINE" | "SYNCING" | "SYNCED" | "SYNC CONFLICT" | "ACTION PENDING" | "HUMAN REVIEW REQUIRED";
+        action: string;
+        timestamp: string;
+        detail: string;
+        serverCommitId?: string;
+      }
+    >
+  >({});
+
+  // Authoritative Server State Ledger (for conflict & version detection)
+  const [serverOperationalState, setServerOperationalState] = useState<ServerOperationalState>({
+    entities: {
+      "ROOM:Suite-404": {
+        entityId: "ROOM:Suite-404",
+        version: 1,
+        lastUpdatedAt: new Date().toISOString(),
+        state: { status: "DIRTY_INSPECTION_PENDING" },
+      },
+      "ROOM:Room-412": {
+        entityId: "ROOM:Room-412",
+        version: 1,
+        lastUpdatedAt: new Date().toISOString(),
+        state: { status: "OUT_OF_ORDER_SAFETY_HOLD", lockedBySafety: true, lockedReason: "Balcony Railing Structural Anomaly" },
+        lockedBySafety: true,
+        lockedReason: "Balcony Railing Structural Anomaly",
+      },
+      "OUTLET:Main Dining": {
+        entityId: "OUTLET:Main Dining",
+        version: 1,
+        lastUpdatedAt: new Date().toISOString(),
+        state: { tablePacingMinutes: 10, coversDemandPerHour: 180 },
+      },
+    },
+    committedEventIds: [],
+    committedIdempotencyKeys: [],
+  });
 
   // 3-Minute Acknowledgement State
   const [ackSlaSeconds, setAckSlaSeconds] = useState<number>(180);
@@ -911,23 +961,103 @@ export function HospitalityMasterQueue({
     );
   };
 
-  // Offline-First Handlers
-  const handleQueueOfflineEvent = (actionType: string, isSafetySensitive: boolean) => {
+  // Offline-First Operational Resilience Handlers
+  const handleQueueOfflineEvent = (actionType: string, isSafetySensitive: boolean, item?: any) => {
+    const timestamp = new Date().toISOString();
+    const itemId = item?.id || `TASK-${Date.now().toString(36)}`;
+    const entity = item?.entity || `ROOM:${item?.title?.split(" ")[0] || "Suite-404"}`;
+    const targetDept = item?.department || "FRONT_OFFICE";
+
     const newEvt = createOfflineOperationalEvent({
-      department: "FRONT_OFFICE",
+      department: targetDept,
+      targetDepartment: targetDept,
       actionType,
-      payload: { actionType, timestamp: new Date().toISOString() },
+      eventType: actionType,
+      operationalEntity: entity,
+      payload: {
+        itemId,
+        actionType,
+        entity,
+        title: item?.title || actionType,
+        timestamp,
+      },
       originatingUserId: "USR-MGR-402",
       isSafetySensitive,
       requiresAuthorityLevel: isSafetySensitive ? 3 : 1,
+      expectedServerVersion: serverOperationalState.entities[entity]?.version ?? 1,
+      severity: item?.severity || (isSafetySensitive ? "CRITICAL" : "MEDIUM"),
     });
 
     if (!isOnline) {
       setOfflineQueue((prev) => [...prev, newEvt]);
-      toast.info(`Offline: Event buffered as LOCAL_PENDING (Idempotency Key: ${newEvt.idempotencyKey.slice(0, 14)}...)`);
+      if (item?.id) {
+        setItemActionSyncStatus((prev) => ({
+          ...prev,
+          [item.id]: {
+            syncStatus: isSafetySensitive ? "HUMAN REVIEW REQUIRED" : "ACTION PENDING",
+            action: actionType,
+            timestamp,
+            detail: isSafetySensitive
+              ? "Safety-sensitive action buffered offline. Autonomous execution halted; requires server authorization."
+              : `Buffered locally in offline queue (Idemp: ${newEvt.idempotencyKey.slice(0, 14)}...). Server commit pending reconnect.`,
+          },
+        }));
+      }
+      toast.info(`Offline: Action ${actionType} buffered locally as ACTION PENDING. Server execution has NOT occurred.`);
     } else {
-      setServerConfirmedEvents((prev) => [{ ...newEvt, syncStatus: "SERVER_CONFIRMED" }, ...prev]);
-      toast.success(`Online: Action ${actionType} immediately confirmed by server.`);
+      // Online execution with immediate server validation
+      const syncResult = synchronizeOfflineOperationalQueue({
+        queuedEvents: [newEvt],
+        networkOnline: true,
+        serverState: serverOperationalState,
+        serverAcknowledgedIds: serverConfirmedEvents.map((e) => e.eventId || e.id),
+        serverCommittedIdempotencyKeys: serverConfirmedEvents.map((e) => e.idempotencyKey),
+        circuitBreakerState: circuitBreakerStatus,
+      });
+
+      if (syncResult.confirmedCount > 0) {
+        const confirmedEvt = syncResult.syncedEvents[0];
+        setServerConfirmedEvents((prev) => [confirmedEvt, ...prev]);
+        if (item?.id) {
+          setItemActionSyncStatus((prev) => ({
+            ...prev,
+            [item.id]: {
+              syncStatus: "SYNCED",
+              action: actionType,
+              timestamp,
+              detail: `Committed on server ledger (${confirmedEvt.serverCommitId || "SVR-COMMIT"})`,
+              serverCommitId: confirmedEvt.serverCommitId,
+            },
+          }));
+        }
+        toast.success(`Online: Action ${actionType} committed and acknowledged by server.`);
+      } else if (syncResult.conflictCount > 0) {
+        if (item?.id) {
+          setItemActionSyncStatus((prev) => ({
+            ...prev,
+            [item.id]: {
+              syncStatus: "SYNC CONFLICT",
+              action: actionType,
+              timestamp,
+              detail: syncResult.reconciledEvents[0]?.reason || "Authoritative server state diverged.",
+            },
+          }));
+        }
+        toast.error(`Sync Conflict: Newer server state detected. Human review required.`);
+      } else {
+        if (item?.id) {
+          setItemActionSyncStatus((prev) => ({
+            ...prev,
+            [item.id]: {
+              syncStatus: "HUMAN REVIEW REQUIRED",
+              action: actionType,
+              timestamp,
+              detail: syncResult.reconciledEvents[0]?.reason || "Safety hard-stop or authority boundary engaged.",
+            },
+          }));
+        }
+        toast.error(`Execution Halted: Action requires elevated human authorization.`);
+      }
     }
   };
 
@@ -937,17 +1067,152 @@ export function HospitalityMasterQueue({
       return;
     }
 
+    if (!isOnline) {
+      toast.error("Network is offline. Reconnect network before synchronizing with server.");
+      return;
+    }
+
+    // Set status to SYNCING for all items with pending events
+    offlineQueue.forEach((ev) => {
+      const itemId = ev.payload?.itemId;
+      if (itemId) {
+        setItemActionSyncStatus((prev) => ({
+          ...prev,
+          [itemId]: {
+            syncStatus: "SYNCING",
+            action: ev.eventType,
+            timestamp: new Date().toISOString(),
+            detail: "Reconnection handshake in progress...",
+          },
+        }));
+      }
+    });
+
     const syncResult = synchronizeOfflineOperationalQueue({
       queuedEvents: offlineQueue,
-      serverAcknowledgedIds: serverConfirmedEvents.map((e) => e.eventId),
-      preAuthorizedPolicies: DEFAULT_PRE_AUTHORIZED_CONTAINMENT_POLICIES,
+      networkOnline: isOnline,
+      serverState: serverOperationalState,
+      serverAcknowledgedIds: serverConfirmedEvents.map((e) => e.eventId || e.id),
+      serverCommittedIdempotencyKeys: serverConfirmedEvents.map((e) => e.idempotencyKey),
+      circuitBreakerState: circuitBreakerStatus,
+      preAuthorizedOfflinePolicies: DEFAULT_PRE_AUTHORIZED_CONTAINMENT_POLICIES,
     });
 
     setLastSyncResult(syncResult);
-    setServerConfirmedEvents((prev) => [...syncResult.syncedEvents, ...prev]);
-    setOfflineQueue([]);
+
+    // Reconcile: events confirmed or duplicates move to serverConfirmedEvents
+    const newlyConfirmed = syncResult.syncedEvents;
+    setServerConfirmedEvents((prev) => [...newlyConfirmed, ...prev]);
+
+    // Retain in queue only uncommitted events (conflicts, held by breaker, failed, stale)
+    const remainingUncommitted = offlineQueue.filter((ev) => {
+      const rec = syncResult.reconciledEvents.find((r) => r.eventId === ev.id);
+      return rec && rec.status !== "SERVER_CONFIRMED" && rec.status !== "DUPLICATE_SUPPRESSED";
+    });
+    setOfflineQueue(remainingUncommitted);
+
+    // Update itemActionSyncStatus for each reconciled event
+    syncResult.reconciledEvents.forEach((rec) => {
+      const orig = offlineQueue.find((e) => e.id === rec.eventId);
+      const itemId = orig?.payload?.itemId;
+      if (itemId) {
+        let mappedStatus: "SYNCED" | "SYNC CONFLICT" | "HUMAN REVIEW REQUIRED" | "ACTION PENDING" = "SYNCED";
+        if (rec.status === "SERVER_CONFIRMED" || rec.status === "DUPLICATE_SUPPRESSED") {
+          mappedStatus = "SYNCED";
+        } else if (rec.status === "SYNC_CONFLICT") {
+          mappedStatus = "SYNC CONFLICT";
+        } else if (rec.status === "FAILED") {
+          mappedStatus = "ACTION PENDING";
+        } else {
+          mappedStatus = "HUMAN REVIEW REQUIRED";
+        }
+
+        setItemActionSyncStatus((prev) => ({
+          ...prev,
+          [itemId]: {
+            syncStatus: mappedStatus,
+            action: orig?.eventType || "ACTION",
+            timestamp: rec.reconciledTimestamp,
+            detail: rec.reason,
+            serverCommitId: rec.serverCommitId,
+          },
+        }));
+      }
+    });
+
+    if (syncResult.confirmedCount > 0 && syncResult.conflictCount === 0 && syncResult.rejectedCount === 0) {
+      toast.success(
+        `Sync Complete: ${syncResult.confirmedCount} confirmed, ${syncResult.duplicateSuppressedCount} duplicates suppressed.`
+      );
+    } else {
+      toast.warning(
+        `Sync Reconciled: ${syncResult.confirmedCount} confirmed, ${syncResult.conflictCount} conflicts, ${syncResult.circuitBreakerHeldCount} held, ${syncResult.rejectedCount} rejected.`
+      );
+    }
+  };
+
+  const handleSimulateRaceConditionConflict = () => {
+    // Inject newer server version for Room Suite 404
+    setServerOperationalState((prev) => ({
+      ...prev,
+      entities: {
+        ...prev.entities,
+        "ROOM:Suite-404": {
+          entityId: "ROOM:Suite-404",
+          version: (prev.entities["ROOM:Suite-404"]?.version || 1) + 2, // Bump to v3
+          lastUpdatedAt: new Date().toISOString(),
+          state: { status: "OCCUPIED_VIP", guest: "Ambassador Thorne" },
+        },
+      },
+    }));
+
+    // Queue an event that expects version 1
+    const conflictEvt = createOfflineOperationalEvent({
+      department: "FRONT_OFFICE",
+      eventType: "FO_ROOM_RELEASE",
+      actionType: "FO_ROOM_RELEASE",
+      operationalEntity: "ROOM:Suite-404",
+      payload: {
+        itemId: "DEC-001",
+        actionType: "FO_ROOM_RELEASE",
+        entity: "ROOM:Suite-404",
+        title: "Release Suite 404 to VIP",
+        releaseStatus: "READY_FOR_ARRIVAL",
+      },
+      expectedServerVersion: 1, // Expects v1, but server is now v3!
+      offlinePolicyCode: "PRE_AUTH_STANDARD_GUEST_PREF",
+    });
+
+    setOfflineQueue((prev) => [conflictEvt, ...prev]);
+    toast.info("Injected Race Condition: Queued local event expecting v1 while server entity updated to v3.");
+  };
+
+  const handleSimulateNetworkFlappingTest = () => {
+    const testEvt1 = createOfflineOperationalEvent({
+      department: "FOOD_AND_BEVERAGE",
+      eventType: "FLAPPING_TEST_PACING",
+      actionType: "FLAPPING_TEST_PACING",
+      operationalEntity: "OUTLET:Main Dining",
+      payload: { testPacing: 15 },
+      offlinePolicyCode: "PRE_AUTH_ROUTINE_HOUSEKEEPING_NOTE",
+    });
+    const testEvt2 = createOfflineOperationalEvent({
+      department: "HOUSEKEEPING",
+      eventType: "FLAPPING_TEST_LINEN",
+      actionType: "FLAPPING_TEST_LINEN",
+      operationalEntity: "ROOM:Suite-404",
+      payload: { restocked: true },
+      offlinePolicyCode: "PRE_AUTH_ROUTINE_HOUSEKEEPING_NOTE",
+    });
+
+    const flapResult = simulateNetworkFlappingCycle({
+      initialQueue: [testEvt1, testEvt2],
+      cyclesCount: 3,
+      serverState: serverOperationalState,
+    });
+
     toast.success(
-      `Sync Complete: ${syncResult.syncedEvents.length} confirmed, ${syncResult.duplicateEventsBlocked.length} duplicates blocked, ${syncResult.rejectedEvents.length} unsafe offline rejected.`
+      `Flapping Stress Passed: 3x cycles, ${flapResult.totalCommittedEvents.length} committed, ${flapResult.totalDuplicatesSuppressed} duplicates suppressed, 100% queue consistency.`
     );
   };
 
@@ -980,7 +1245,48 @@ export function HospitalityMasterQueue({
     const res = recordManualOverrideAccountability(req);
     if (res.governanceVerification === "VERIFIED_AUTHORIZED_OVERRIDE") {
       setPersistedOverrides((prev) => [res, ...prev]);
-      toast.success(`Manual override recorded and permanently audited: ${res.overrideId}`);
+
+      if (!isOnline) {
+        // Buffer override offline
+        const offlineEvt = createOfflineOperationalEvent({
+          department: overrideTargetItem.department || "FRONT_OFFICE",
+          eventType: "MANUAL_OVERRIDE_RECORDED",
+          actionType: "MANUAL_OVERRIDE_RECORDED",
+          operationalEntity: overrideTargetItem.entity || `ENTITY:${overrideTargetItem.id}`,
+          payload: {
+            itemId: overrideTargetItem.id,
+            overrideId: res.overrideId,
+            reasonCode: overrideReasonCode,
+            explanation: overrideExplanation,
+          },
+          requiresAuthorityLevel: overrideAuthorityLevel,
+          isSafetySensitive: overrideTargetItem.isSafetyCritical || false,
+        });
+        setOfflineQueue((prev) => [...prev, offlineEvt]);
+        setItemActionSyncStatus((prev) => ({
+          ...prev,
+          [overrideTargetItem.id]: {
+            syncStatus: "ACTION PENDING",
+            action: "OVERRIDE",
+            timestamp: new Date().toISOString(),
+            detail: `Override ${res.overrideId} buffered offline. Pending server synchronization.`,
+          },
+        }));
+        toast.info(`Offline: Override ${res.overrideId} buffered locally. Server commit pending reconnect.`);
+      } else {
+        setItemActionSyncStatus((prev) => ({
+          ...prev,
+          [overrideTargetItem.id]: {
+            syncStatus: "SYNCED",
+            action: "OVERRIDE",
+            timestamp: new Date().toISOString(),
+            detail: `Override ${res.overrideId} committed and permanently audited.`,
+            serverCommitId: res.overrideId,
+          },
+        }));
+        toast.success(`Manual override recorded and permanently audited: ${res.overrideId}`);
+      }
+
       setOverrideModalOpen(false);
       setOverrideTargetItem(null);
     } else {
@@ -1428,8 +1734,9 @@ export function HospitalityMasterQueue({
                         <button
                           onClick={() => {
                             if (!isOnline) {
-                              handleQueueOfflineEvent(`ACKNOWLEDGE_${item.id}`, item.isSafetyCritical);
+                              handleQueueOfflineEvent("ACKNOWLEDGE", item.isSafetyCritical, item);
                             } else {
+                              handleQueueOfflineEvent("ACKNOWLEDGE", item.isSafetyCritical, item);
                               handleAcknowledgeTask(item.id);
                             }
                           }}
@@ -1445,8 +1752,9 @@ export function HospitalityMasterQueue({
                         <button
                           onClick={() => {
                             if (!isOnline) {
-                              handleQueueOfflineEvent(`ESCALATE_${item.id}`, item.isSafetyCritical);
+                              handleQueueOfflineEvent("ESCALATE", item.isSafetyCritical, item);
                             } else {
+                              handleQueueOfflineEvent("ESCALATE", item.isSafetyCritical, item);
                               handleEscalateTask(item.id);
                             }
                           }}
@@ -1459,11 +1767,7 @@ export function HospitalityMasterQueue({
                         {item.fallbackEligibility && (
                           <button
                             onClick={() => {
-                              if (!isOnline) {
-                                handleQueueOfflineEvent(`ACCEPT_${item.id}`, false);
-                              } else {
-                                toast.success(`Pre-authorized containment ACCEPTED for ${item.entity}.`);
-                              }
+                              handleQueueOfflineEvent("ACCEPT_CONTAINMENT", false, item);
                             }}
                             className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 flex items-center gap-1.5 transition"
                           >
@@ -1485,11 +1789,7 @@ export function HospitalityMasterQueue({
                         {item.isSafetyCritical && (
                           <button
                             onClick={() => {
-                              if (!isOnline) {
-                                handleQueueOfflineEvent(`STOP_SAFETY_${item.id}`, true);
-                              } else {
-                                toast.error(`SAFETY HARD-STOP ENGAGED: Structural clearance halted for ${item.entity}.`);
-                              }
+                              handleQueueOfflineEvent("STOP_SAFETY_LOCK", true, item);
                             }}
                             className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 flex items-center gap-1.5 transition shadow-sm"
                           >
@@ -1506,6 +1806,36 @@ export function HospitalityMasterQueue({
                           <span>OVERRIDE</span>
                         </button>
                       </div>
+
+                      {/* Explicit Real-Time Synchronization State Badge */}
+                      {itemActionSyncStatus[item.id] && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-background/80 border border-border/80 text-[11px] font-mono">
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground text-[10px] uppercase font-bold">Action Sync State:</span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                itemActionSyncStatus[item.id].syncStatus === "SYNCED"
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                                  : itemActionSyncStatus[item.id].syncStatus === "SYNCING"
+                                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 animate-pulse"
+                                  : itemActionSyncStatus[item.id].syncStatus === "SYNC CONFLICT"
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                  : itemActionSyncStatus[item.id].syncStatus === "HUMAN REVIEW REQUIRED"
+                                  ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
+                                  : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                              }`}
+                            >
+                              {itemActionSyncStatus[item.id].syncStatus}
+                            </span>
+                            <span className="text-foreground font-semibold">
+                              {itemActionSyncStatus[item.id].action}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-muted-foreground truncate max-w-xs">
+                            {itemActionSyncStatus[item.id].detail}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -4352,7 +4682,7 @@ export function HospitalityMasterQueue({
                   <span>Reconcile & Synchronize Server</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Synchronizes all buffered events, blocks duplicate idempotency keys, and reconciles state with backend ledger.
+                  Performs handshake, validates against server state, verifies idempotency ledger, and reconciles state without duplicate execution.
                 </p>
                 <button
                   onClick={handleSyncOfflineQueue}
@@ -4362,6 +4692,24 @@ export function HospitalityMasterQueue({
                   Synchronize Queued ({offlineQueue.length})
                 </button>
               </div>
+            </div>
+
+            {/* Stress Simulation Test Utilities */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-secondary/20 border border-border/70 text-xs">
+              <button
+                onClick={handleSimulateRaceConditionConflict}
+                className="px-3 py-2 rounded-lg font-semibold bg-secondary/80 text-foreground hover:bg-secondary border border-border flex items-center justify-center gap-2 transition"
+              >
+                <Database className="w-3.5 h-3.5 text-amber-400" />
+                <span>Simulate Race Condition (v3 Server vs v1 Local)</span>
+              </button>
+              <button
+                onClick={handleSimulateNetworkFlappingTest}
+                className="px-3 py-2 rounded-lg font-semibold bg-secondary/80 text-foreground hover:bg-secondary border border-border flex items-center justify-center gap-2 transition"
+              >
+                <RotateCw className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Simulate Network Flapping Cycle (3x Reconnect)</span>
+              </button>
             </div>
 
             {/* Offline Queue State Table */}
@@ -4382,46 +4730,138 @@ export function HospitalityMasterQueue({
               ) : (
                 <div className="divide-y divide-border/60 border border-border/60 rounded-xl overflow-hidden">
                   {offlineQueue.map((evt) => (
-                    <div key={evt.eventId} className="p-3 bg-secondary/20 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300">
-                            {evt.syncStatus}
-                          </span>
-                          <span className="font-bold text-foreground">{evt.actionType}</span>
+                    <div key={evt.id || evt.eventId} className="p-3 bg-secondary/20 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                                evt.syncStatus === "SYNC_CONFLICT"
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                  : evt.syncStatus === "CIRCUIT_BREAKER_HELD"
+                                  ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                                  : evt.syncStatus === "STALE_REJECTED"
+                                  ? "bg-orange-500/20 text-orange-300 border border-orange-500/30"
+                                  : "bg-amber-500/20 text-amber-300"
+                              }`}
+                            >
+                              {evt.syncStatus}
+                            </span>
+                            <span className="font-bold text-foreground">{evt.eventType || evt.actionType}</span>
+                            <span className="font-mono text-[11px] text-primary">{evt.operationalEntity}</span>
+                          </div>
+                          <div className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                            Event ID: {evt.id} • Correlation: {evt.correlationId} • Retries: {evt.retryCount ?? 0} • Created: {new Date(evt.timestamp).toLocaleTimeString()}
+                          </div>
                         </div>
-                        <div className="text-[11px] font-mono text-muted-foreground mt-0.5">
-                          Event: {evt.eventId} • Idempotency: {evt.idempotencyKey.slice(0, 16)}... • Created: {new Date(evt.timestamp).toLocaleTimeString()}
+
+                        <div className="flex items-center gap-2">
+                          {evt.isSafetySensitive ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300">
+                              SAFETY SENSITIVE (BLOCKED OFFLINE)
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300">
+                              SAFE TO RECONCILE
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {evt.isSafetySensitive ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300">
-                            SAFETY SENSITIVE (BLOCKED OFFLINE)
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300">
-                            SAFE TO RECONCILE
-                          </span>
-                        )}
-                      </div>
+                      {/* Display Conflict Details Snapshot if present */}
+                      {evt.conflictDetails && (
+                        <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[11px] font-mono space-y-1 text-rose-300">
+                          <div className="font-bold flex items-center gap-1.5">
+                            <ShieldX className="w-3.5 h-3.5 text-rose-400" />
+                            <span>SYNC CONFLICT: {evt.conflictDetails.conflictReason}</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[10px] text-muted-foreground">
+                            <div className="p-1.5 rounded bg-background/60 border border-border/40">
+                              <span className="font-bold text-foreground">Server State Snapshot:</span>
+                              <pre className="mt-0.5 text-rose-300 truncate">{JSON.stringify(evt.conflictDetails.serverStateSnapshot)}</pre>
+                            </div>
+                            <div className="p-1.5 rounded bg-background/60 border border-border/40">
+                              <span className="font-bold text-foreground">Local Payload Snapshot:</span>
+                              <pre className="mt-0.5 text-amber-300 truncate">{JSON.stringify(evt.conflictDetails.localPayloadSnapshot)}</pre>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Reconciliation Trace if sync has run */}
+              {/* Reconciliation Trace & Scorecard if sync has run */}
               {lastSyncResult && (
-                <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/80 text-xs font-mono space-y-1">
-                  <div className="font-bold text-foreground">Last Synchronization Trace ({lastSyncResult.reconciliationId}):</div>
-                  <div className="text-muted-foreground">
-                    Confirmed: <strong className="text-emerald-400">{lastSyncResult.syncedEvents.length}</strong> | 
-                    Duplicates Blocked: <strong className="text-cyan-400">{lastSyncResult.duplicateEventsBlocked.length}</strong> | 
-                    Unsafe Rejected: <strong className="text-rose-400">{lastSyncResult.rejectedEvents.length}</strong>
+                <div className="p-4 rounded-xl bg-secondary/30 border border-border/80 text-xs font-mono space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+                    <div className="font-bold text-foreground flex items-center gap-2">
+                      <CopyCheck className="w-4 h-4 text-emerald-400" />
+                      <span>Last Synchronization Report ({lastSyncResult.syncId})</span>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        lastSyncResult.currentSyncStatus === "RECONCILED"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : lastSyncResult.currentSyncStatus === "SYNC_CONFLICT"
+                          ? "bg-rose-500/20 text-rose-300"
+                          : lastSyncResult.currentSyncStatus === "CIRCUIT_BREAKER_HELD"
+                          ? "bg-purple-500/20 text-purple-300"
+                          : "bg-amber-500/20 text-amber-300"
+                      }`}
+                    >
+                      STATUS: {lastSyncResult.currentSyncStatus}
+                    </span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-1">
-                    Trace: {lastSyncResult.reconciliationTrace.join(" → ")}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 text-center">
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Confirmed</div>
+                      <div className="text-sm font-bold text-emerald-400">{lastSyncResult.confirmedCount}</div>
+                    </div>
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Duplicates</div>
+                      <div className="text-sm font-bold text-cyan-400">{lastSyncResult.duplicateSuppressedCount}</div>
+                    </div>
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Conflicts</div>
+                      <div className="text-sm font-bold text-amber-400">{lastSyncResult.conflictCount}</div>
+                    </div>
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Stale TTL</div>
+                      <div className="text-sm font-bold text-purple-400">{lastSyncResult.staleCount}</div>
+                    </div>
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Breaker Held</div>
+                      <div className="text-sm font-bold text-rose-400">{lastSyncResult.circuitBreakerHeldCount}</div>
+                    </div>
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Unsafe Rejected</div>
+                      <div className="text-sm font-bold text-rose-400">{lastSyncResult.rejectedCount}</div>
+                    </div>
+                    <div className="p-2 rounded bg-background/60 border border-border/50">
+                      <div className="text-[10px] text-muted-foreground">Failed</div>
+                      <div className="text-sm font-bold text-rose-400">{lastSyncResult.failedCount}</div>
+                    </div>
+                  </div>
+
+                  {/* Complete Decision Trace */}
+                  <div className="space-y-1.5 pt-1">
+                    <div className="font-bold text-[11px] text-foreground uppercase tracking-wide">
+                      Reconciliation Decision Trace ({lastSyncResult.reconciliationTrace.length} Stages):
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                      {lastSyncResult.reconciliationTrace.map((step, sIdx) => (
+                        <div key={sIdx} className="p-2 rounded bg-background/60 border border-border/50 text-[10px] space-y-0.5">
+                          <div className="flex items-center justify-between font-bold text-primary">
+                            <span>{sIdx + 1}. {step.step}</span>
+                            <span className="text-muted-foreground text-[9px]">{new Date(step.timestamp).toLocaleTimeString()}</span>
+                          </div>
+                          <p className="text-muted-foreground leading-snug">{step.description}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

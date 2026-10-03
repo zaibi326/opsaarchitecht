@@ -3526,28 +3526,120 @@ export interface CrossDeptCascadeResult {
 }
 
 // Offline-First Operational Resilience Types
-export type OfflineSyncStatus = "ONLINE_SYNCED" | "OFFLINE_QUEUEING" | "SYNCING" | "RECONCILED" | "OFFLINE_ACTION_REJECTED";
+export type OfflineSyncStatus =
+  | "ONLINE_SYNCED"
+  | "OFFLINE_QUEUEING"
+  | "SYNCING"
+  | "RECONCILED"
+  | "OFFLINE_ACTION_REJECTED"
+  | "SYNC_CONFLICT"
+  | "CIRCUIT_BREAKER_HELD"
+  | "PARTIAL_SYNC_FAILURE";
+
+export type OfflineEventSyncStatus =
+  | "LOCAL_PENDING"
+  | "SYNCING"
+  | "SERVER_CONFIRMED"
+  | "SYNC_CONFLICT"
+  | "STALE_REJECTED"
+  | "CIRCUIT_BREAKER_HELD"
+  | "REJECTED_UNSAFE_OFFLINE"
+  | "HUMAN_REVIEW_REQUIRED"
+  | "DUPLICATE_SUPPRESSED"
+  | "ABSTAINED"
+  | "FAILED";
 
 export interface OfflineQueuedEvent {
-  id: string;
+  // Unique Durable Identity
+  id: string; // Durable event identifier (preserved across retries)
+  eventId?: string; // Durable event ID alias
   correlationId: string;
-  eventType: string;
-  targetDepartment: string;
-  payload: Record<string, any>;
+  createdAt?: string; // ISO 8601 client creation timestamp
   timestamp: string; // Original client timestamp
+  clientDeviceId?: string; // e.g. DEV-TABLET-FO-01
+  sessionId?: string; // e.g. SESS-OPS-2026-001
   orderingIndex: number;
-  syncStatus: "LOCAL_PENDING" | "SERVER_CONFIRMED" | "REJECTED_UNSAFE_OFFLINE";
-  isSafetySensitive: boolean;
+  eventVersion?: number; // Monotonic event version (starts at 1)
+
+  // Operational Context
+  sourceDepartment?: HospitalityDepartmentExtended | string;
+  targetDepartment: string;
+  operationalEntity?: string; // e.g. "ROOM:Suite 404", "OUTLET:Main Dining", "STAFF_POOL:Cross-Functional"
+  eventType: string; // Action type (e.g. "FO_ROOM_RELEASE", "ENG_SAFETY_LOCK")
+  requestedAction?: string;
+  payload: Record<string, any>;
+
+  // Authority Context
+  authorityContext?: {
+    userId: string;
+    userName: string;
+    userRole: string;
+    authorityLevel: number; // 1 = Supervisor, 2 = Duty Manager, 3 = GM/Director
+  };
   requiresAuthorityLevel?: number;
-  idempotencyKey: string;
+  isSafetySensitive: boolean;
   offlinePolicyCode?: string;
+
+  // Governance & Synchronization State
+  governanceState?: OperationalGovernanceState;
+  syncStatus: OfflineEventSyncStatus;
+  retryCount?: number;
+  lastSyncAttemptAt?: string;
+  acknowledgedByServerAt?: string;
+  serverCommitId?: string;
+  idempotencyKey: string;
+
+  // State Comparison & Conflict Tracking
+  expectedServerVersion?: number;
+  expectedServerEntityState?: Record<string, any>;
+  ttlSeconds?: number;
+  expiresAt?: string;
+
+  // Master Queue & Priority Weighting (Capability I integration)
+  severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  priorityScore?: number;
+
+  // Conflict / Rejection Audit
+  conflictDetails?: {
+    serverStateSnapshot?: any;
+    localPayloadSnapshot?: any;
+    conflictReason: string;
+    detectedAt: string;
+  };
+  rejectionReason?: string;
+  decisionTraceSteps?: Array<{ stage: string; detail: string; timestamp: string }>;
+}
+
+export interface ServerOperationalEntityState {
+  entityId: string;
+  version: number;
+  lastUpdatedAt: string;
+  state: Record<string, any>;
+  lockedBySafety?: boolean;
+  lockedReason?: string;
+}
+
+export interface ServerOperationalState {
+  entities: Record<string, ServerOperationalEntityState>;
+  committedEventIds: string[];
+  committedIdempotencyKeys: string[];
+  circuitBreakerEvent?: CircuitBreakerEvent;
+  departmentStates?: Record<HospitalityDepartmentExtended | string, any>;
+  lastHandshakeTimestamp?: string;
 }
 
 export interface OfflineSyncParams {
   queuedEvents: OfflineQueuedEvent[];
-  serverState?: Record<string, any>;
+  serverState?: Record<string, any> | ServerOperationalState;
   networkOnline: boolean;
   preAuthorizedOfflinePolicies?: string[];
+  circuitBreakerState?: CircuitBreakerEvent;
+  serverAcknowledgedIds?: string[];
+  serverCommittedIdempotencyKeys?: string[];
+  maxBatchSize?: number;
+  allowStaleRebase?: boolean;
+  forceSimulationFailureAtIndex?: number;
+  clientDeviceId?: string;
 }
 
 export interface OfflineSyncResult {
@@ -3556,20 +3648,42 @@ export interface OfflineSyncResult {
   processedCount: number;
   confirmedCount: number;
   rejectedCount: number;
+  conflictCount: number;
+  staleCount: number;
+  circuitBreakerHeldCount: number;
+  duplicateSuppressedCount: number;
+  failedCount: number;
   reconciledEvents: Array<{
     eventId: string;
     originalTimestamp: string;
     reconciledTimestamp: string;
-    status: "SERVER_CONFIRMED" | "DUPLICATE_SUPPRESSED" | "REJECTED_UNSAFE_OFFLINE";
+    status:
+      | "SERVER_CONFIRMED"
+      | "DUPLICATE_SUPPRESSED"
+      | "REJECTED_UNSAFE_OFFLINE"
+      | "SYNC_CONFLICT"
+      | "STALE_REJECTED"
+      | "CIRCUIT_BREAKER_HELD"
+      | "HUMAN_REVIEW_REQUIRED"
+      | "ABSTAINED"
+      | "FAILED";
     reason: string;
+    serverCommitId?: string;
+    conflictDetails?: any;
   }>;
   reconciliationTrace: Array<{
+    stageNumber?: number;
     step: string;
     description: string;
     timestamp: string;
   }>;
   currentSyncStatus: OfflineSyncStatus;
   offlineActionBlockedReason?: string;
+  syncedEvents: OfflineQueuedEvent[];
+  duplicateEventsBlocked: string[];
+  rejectedEvents: string[];
+  activeCircuitBreakerTripped?: boolean;
+  controlledIntakeBatched?: boolean;
 }
 
 // 3-Minute Acknowledgement Escalation Types
