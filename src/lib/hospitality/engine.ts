@@ -19852,5 +19852,20 @@ export function recordManualOverrideAccountability(
   };
 }
 
+// ==========================================
+// RE-EXPORT PERFORMANCE & SYNCHRONIZATION HARDENING MODULE
+// Charles Tan Diagnostic Findings Hardening Patch
+// ==========================================
+export {
+  DEFAULT_HOSPITALITY_PRIORITY_WEIGHTS,
+  DEFAULT_HOSPITALITY_QUEUE_CONFIG,
+  hospitalityObservability,
+  DynamicSchedulingMobilizationEngine,
+  dynamicSchedulingEngine,
+  MultiOutletPipelineEngine,
+  multiOutletPipeline,
+  arbitrateConcurrentEntityUpdates,
+} from "./hardening";
+
 
 

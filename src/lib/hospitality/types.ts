@@ -3842,6 +3842,205 @@ export interface ManualOverrideAuditRecord {
   traceStep: DecisionTraceStep;
 }
 
+// ==========================================
+// HOSPITALITY PERFORMANCE & SYNCHRONIZATION HARDENING TYPES
+// Charles Tan Diagnostic Findings Hardening Patch
+// ==========================================
 
+export interface HospitalityQueuePriorityWeights {
+  safetyCompliance: number; // default: 3.5
+  timeSensitivity: number; // default: 1.5
+  decisionUrgency: number; // default: 1.4
+  downstreamCascadeRisk: number; // default: 1.3
+  guestImpact: number; // default: 1.2
+  financialExposure: number; // default: 1.1
+  operationalContinuity: number; // default: 1.0
+  humanWorkload: number; // default: 0.8
+}
 
+export interface HospitalityQueueConfig {
+  maxConcurrentWorkers: number; // default: 8
+  queueCapacity: number; // default: 1000
+  highPriorityReservation: number; // default: 200
+  eventProcessingTimeoutMs: number; // default: 5000
+  backpressureThreshold: number; // default: 800
+  staleEventThresholdSeconds: number; // default: 180
+  retryLimit: number; // default: 3
+  retryBackoffMs: number; // default: 500
+  priorityWeights: HospitalityQueuePriorityWeights;
+  schedulingRecalculationDebounceMs: number; // default: 50
+}
 
+export interface MobilizationLatencyMetrics {
+  signalDetectedAt: string;
+  signalDetectedAtMs: number;
+  decisionCalculatedAt: string;
+  decisionCalculatedAtMs: number;
+  routingStartedAt: string;
+  routingStartedAtMs: number;
+  actionQueuedAt: string;
+  actionQueuedAtMs: number;
+  actionCommittedAt: string;
+  actionCommittedAtMs: number;
+  totalDecisionLatencyMs: number;
+  mobilizationLatencyMs: number;
+}
+
+export interface SchedulingSignalPayload {
+  occupancyPercent: number; // e.g. 85, 90, 95
+  tableTurnVelocity: number; // e.g. 1.35x baseline
+  tablePacingMinutes: number; // e.g. 10m, 12m
+  projectedCoversPerHour: number;
+  activeStaffOnDuty: number;
+  scheduledStaffCount: number;
+  sickAbsenceCount?: number;
+  outletId?: string;
+  outletName?: string;
+  stateVersion?: number;
+  idempotencyKey?: string;
+  correlationId?: string;
+  isSafetySensitive?: boolean;
+  isFinancialLocked?: boolean;
+  isVipRestricted?: boolean;
+  isHumanOnlyGate?: boolean;
+}
+
+export interface FloorCoverageAdjustment {
+  outletId: string;
+  outletName: string;
+  currentStaff: number;
+  requiredStaff: number;
+  staffDeficit: number;
+  additionalRunnersNeeded: number;
+  recommendedAction: string;
+  isPreAuthorizedAction: boolean;
+  requiresHumanReview: boolean;
+  governanceState: OperationalGovernanceState;
+  decisionStatus: DecisionStatus;
+  safetyHoldActive: boolean;
+  targetRole: string;
+  escalationTier: number;
+  actionSummary: string;
+}
+
+export interface SchedulingRecalculationResult {
+  calculationId: string;
+  stateVersion: number;
+  stateHash: string;
+  isCachedDeduplicated: boolean;
+  isStaleRejected: boolean;
+  isHighPressureSignal: boolean;
+  latencyMetrics: MobilizationLatencyMetrics;
+  signal: SchedulingSignalPayload;
+  coverageAdjustment: FloorCoverageAdjustment;
+  decisionTraceSteps: Array<{ stage: string; title: string; detail: string; timestamp: string }>;
+  governanceDecision: DecisionStatus;
+  routingTarget: string;
+  preAuthorizedExecutionStatus?: "COMMITTED_AUTONOMOUSLY" | "HELD_FOR_HUMAN_GATE" | "SAFETY_STOP_ENFORCED";
+}
+
+export type PipelineEventPriorityTier =
+  | "SAFETY_CRITICAL"
+  | "HIGH_PRESSURE_OPERATIONAL"
+  | "NORMAL_OPERATIONAL"
+  | "BACKGROUND_TELEMETRY";
+
+export interface MultiOutletOperationalEvent {
+  eventId: string;
+  correlationId: string;
+  outletId: string;
+  outletName: string;
+  sourceDepartment: HospitalityDepartmentExtended | string;
+  targetDepartment: HospitalityDepartmentExtended | string;
+  operationalEntity: string;
+  eventType: string;
+  eventVersion: number;
+  priorityTier: PipelineEventPriorityTier;
+  priorityScore: number;
+  isSafetySensitive: boolean;
+  isFinancialLocked?: boolean;
+  isVipRestricted?: boolean;
+  isComplianceSensitive?: boolean;
+  isHumanOnlyGate?: boolean;
+  payload: Record<string, any>;
+  idempotencyKey: string;
+  createdAt: string;
+  ttlSeconds: number;
+  retryCount?: number;
+  queuedAtMs?: number;
+  processedAtMs?: number;
+}
+
+export interface PipelineBackpressureStatus {
+  isBackpressureActive: boolean;
+  currentQueueDepth: number;
+  queueCapacity: number;
+  highPriorityReservedSlots: number;
+  activeWorkers: number;
+  maxWorkers: number;
+  backpressureReason?: string;
+  routineEventsThrottledCount: number;
+  highPriorityPreemptionsCount: number;
+}
+
+export interface PipelineExecutionReport {
+  batchId: string;
+  totalEventsReceived: number;
+  processedCount: number;
+  confirmedCount: number;
+  rejectedStaleCount: number;
+  suppressedDuplicateCount: number;
+  conflictsDetectedCount: number;
+  circuitBreakerHeldCount: number;
+  backpressureThrottledCount: number;
+  safetyHardStopsCount: number;
+  humanOnlyEscalationsCount: number;
+  preAuthorizedActionsExecutedCount: number;
+  averageWaitTimeMs: number;
+  maxWaitTimeMs: number;
+  averageProcessingTimeMs: number;
+  totalDurationMs: number;
+  eventsProcessedPerSec: number;
+  backpressureStatus: PipelineBackpressureStatus;
+  decisionTraceSteps: Array<{ stage: string; title: string; detail: string; timestamp: string }>;
+}
+
+export interface EntityConcurrentUpdateConflict {
+  conflictId: string;
+  operationalEntity: string;
+  departmentsInvolved: string[];
+  eventA: MultiOutletOperationalEvent;
+  eventB: MultiOutletOperationalEvent;
+  detectedAt: string;
+  arbitrationResolution: DecisionStatus;
+  governanceState: OperationalGovernanceState;
+  safetyPrecedenceEnforced: boolean;
+  resolutionAction: string;
+  assignedAuthority: string;
+  conflictDetails: {
+    stateSnapshotA: Record<string, any>;
+    stateSnapshotB: Record<string, any>;
+    rationale: string;
+  };
+}
+
+export interface HospitalityPerformanceMetrics {
+  timestamp: string;
+  queueDepth: number;
+  queueWaitTimeMs: { avg: number; p95: number; max: number };
+  processingTimeMs: { avg: number; p95: number; max: number };
+  endToEndDecisionLatencyMs: number;
+  mobilizationLatencyMs: number;
+  eventsProcessedPerSec: number;
+  eventsDelayed: number;
+  eventsRetried: number;
+  duplicateEventsSuppressed: number;
+  staleEventsRejected: number;
+  synchronizationConflicts: number;
+  crossDepartmentPropagationLatencyMs: number;
+  circuitBreakerActivations: number;
+  humanGateWaitingTimeMs: number;
+  activeWorkersCount: number;
+  backpressureEngaged: boolean;
+  safetyHardStopIntegrityPercent: number; // strictly 100
+}
