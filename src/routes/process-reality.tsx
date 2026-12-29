@@ -2,11 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
+import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
+import { useTeamRecords } from "@/hooks/use-team-records";
+import { toAssessments, type OwnProcessStep } from "@/lib/own-records";
+import { useQuery } from "@tanstack/react-query";
+import { getDbState } from "@/lib/api";
 import {
-  DEFAULT_PROCESS_REALITY_ASSESSMENTS,
   getProcessRealityAnalysis,
 } from "@/lib/process-reality/engine";
 import {
+  findOwnDependencies,
   findResilienceSignalsForProcess,
   getDependencyTypeLabel,
 } from "@/lib/outcomes-resilience/engine";
@@ -42,9 +47,27 @@ export const Route = createFileRoute("/process-reality")({
   component: ProcessRealityPage,
 });
 
+const FIELDS: RecordField<OwnProcessStep>[] = [
+  { key: "processName", label: "Which process?", required: true, placeholder: "Roof estimate to signed job" },
+  { key: "stepName", label: "Which step?", required: true, placeholder: "Send the estimate" },
+  { key: "designedFlow", label: "How should it be done?", type: "textarea", required: true },
+  { key: "actualFlow", label: "How is it really done?", type: "textarea", required: true },
+  { key: "frequency", label: "How often is it done differently?", type: "select", options: ["Never", "Rare", "Occasional", "Frequent", "Constant"] },
+  { key: "whoCompensates", label: "Who makes up for it?" },
+  { key: "whyItHappens", label: "Why does it happen?", type: "textarea" },
+  { key: "operationalConsequence", label: "What does it cause?", type: "textarea" },
+  { key: "financialConsequence", label: "Cost per year ($, if known)", type: "number" },
+  { key: "department", label: "Team or department" },
+  { key: "recommendedRemediation", label: "What would fix it?", type: "textarea" },
+];
+
 function ProcessRealityPage() {
   const [selectedProcessIdx, setSelectedProcessIdx] = useState<number>(0);
-  const realityData = getProcessRealityAnalysis();
+  const { own, save, status, reload } = useTeamRecords<OwnProcessStep>("process_steps");
+  const [editing, setEditing] = useState<OwnProcessStep | null>(null);
+  const { data: dbState } = useQuery({ queryKey: ["dbState"], queryFn: () => getDbState() });
+  const isExample = own.length === 0;
+  const realityData = getProcessRealityAnalysis(isExample ? undefined : toAssessments(own));
   const selectedAssessment = realityData.assessments[selectedProcessIdx] || realityData.assessments[0];
 
   return (
@@ -63,7 +86,27 @@ function ProcessRealityPage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        <SampleNotice />
+        {isExample && (
+          <SampleNotice>
+            These processes show how the page works. Add your first step and your own processes replace them.
+          </SampleNotice>
+        )}
+        <RecordEditor
+          noun="step"
+          fields={FIELDS}
+          records={own}
+          editing={editing}
+          onDone={() => setEditing(null)}
+          onSave={save}
+          onSaved={(step) => {
+            const others = own.filter((s) => s.id !== step.id);
+            const names = toAssessments(own.some((s) => s.id === step.id) ? own.map((s) => (s.id === step.id ? step : s)) : [...others, step]);
+            const same = (n: string) => n.trim().toLowerCase() === step.processName.trim().toLowerCase();
+            setSelectedProcessIdx(Math.max(0, names.findIndex((a) => same(a.processName))));
+          }}
+          status={status}
+          onReload={reload}
+        />
         {/* Top Summary Banner */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -85,7 +128,7 @@ function ProcessRealityPage() {
               <Clock className="size-4 text-signal-warn" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-warn">
-              ${(realityData.totalAnnualCompensationCost / 1000).toFixed(0)}k / year
+              ${realityData.totalAnnualCompensationCost.toLocaleString()} / year
             </div>
             <p className="text-[11px] text-muted-foreground">
               Labor drag: employees compensating with time to manually bridge broken handoffs.
@@ -101,7 +144,7 @@ function ProcessRealityPage() {
               {realityData.totalWorkaroundsCount} Informal Workarounds
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Includes spreadsheets, WhatsApp expedite lanes, and offline deal desks.
+              Steps people do in a different way than planned.
             </p>
           </div>
 
@@ -117,6 +160,8 @@ function ProcessRealityPage() {
           </div>
         </section>
 
+        {isExample && (
+        <>
         {/* Diagnostic Section: Compensation & Incentive Structure vs Labor Workaround Drag */}
         <section className="panel p-6 bg-card border border-border space-y-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
@@ -146,7 +191,7 @@ function ProcessRealityPage() {
                 1. Labor Workaround Friction (Compensating Labor)
               </span>
               <p className="text-muted-foreground leading-relaxed">
-                The manual time, friction, and heroic effort employees expend ($142k/yr) to keep broken handoffs moving when enterprise tools fail. Framed as operational debt, not worker error.
+                The manual time, friction, and heroic effort employees expend to keep broken handoffs moving when enterprise tools fail. Framed as operational debt, not worker error.
               </p>
             </div>
             <div className="space-y-1 border-l-2 border-l-accent pl-3">
@@ -256,6 +301,8 @@ function ProcessRealityPage() {
             </div>
           </div>
         </section>
+        </>
+        )}
 
         {/* Process Selector */}
         <div className="panel p-6 bg-card border border-border space-y-6">
@@ -270,7 +317,7 @@ function ProcessRealityPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {realityData.assessments.map((proc, idx) => (
                 <button
                   key={idx}
@@ -281,7 +328,7 @@ function ProcessRealityPage() {
                       : "bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
                   }`}
                 >
-                  Process #{idx + 1}
+                  {isExample ? `Process #${idx + 1}` : proc.processName}
                 </button>
               ))}
             </div>
@@ -361,6 +408,14 @@ function ProcessRealityPage() {
                     </div>
                   </div>
 
+                  {!isExample && (
+                    <RecordActions
+                      name={step.stepName}
+                      onEdit={() => setEditing(own.find((s) => s.id === step.id) ?? null)}
+                      onRemove={() => save(own.filter((s) => s.id !== step.id))}
+                    />
+                  )}
+
                   {/* Designed vs Actual Grid */}
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="p-3.5 rounded-lg bg-card border border-border space-y-1.5">
@@ -405,7 +460,9 @@ function ProcessRealityPage() {
 
                   {/* Cross-Architecture Resilience Lens Indicator */}
                   {(() => {
-                    const resilienceSignals = findResilienceSignalsForProcess(step.stepName);
+                    const resilienceSignals = isExample
+                      ? findResilienceSignalsForProcess(step.stepName)
+                      : findOwnDependencies(step.stepName, undefined, dbState?.dependencies);
                     if (resilienceSignals.length === 0) return null;
                     const signal = resilienceSignals[0];
                     return (
