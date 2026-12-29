@@ -893,20 +893,26 @@ export function HospitalityMasterQueue({
 
   // Dynamic Labor & BEO calculation
   const dynamicLaborDemand: DynamicLaborDemandResult = useMemo(() => {
-    return calculateDynamicBeoLaborDemand({
-      beos: beoList,
-      staffAvailability: {
-        totalStaffHeadcount: 42,
-        activeStaffRoster: activeStaffRoster,
-        sickLeaveAbsences: sickLeaveAbsences,
-        departmentAllocations: {
-          BANQUETS: 14,
-          FOOD_AND_BEVERAGE: 12,
-          HOUSEKEEPING: 10,
-          FRONT_OFFICE: 6,
+    // The two events run at different times of day, so size the roster for the larger one.
+    const results = beoList.map((beo: any) =>
+      calculateDynamicBeoLaborDemand({
+        beo: {
+          ...beo,
+          setupRequirements: { staffNeeded: beo.requiredSetupCrew, hoursNeeded: beo.setupHours },
+          serviceRequirements: { waitstaffNeeded: beo.requiredServers, runnersNeeded: beo.requiredCulinary, bartendersNeeded: 0 },
+          teardownRequirements: { staffNeeded: beo.requiredSetupCrew, hoursNeeded: beo.teardownHours },
         },
-      },
-    });
+        staffAvailability: {
+          department: "BANQUETS",
+          scheduledStaffCount: activeStaffRoster,
+          activeStaffOnDuty: Math.max(0, activeStaffRoster - sickLeaveAbsences),
+          sickLeaveCount: sickLeaveAbsences,
+          agencyStaffAvailable: 0,
+          currentDepartmentWorkload: "NORMAL",
+        },
+      }),
+    );
+    return results.reduce((a, b) => (b.totalStaffRequired > a.totalStaffRequired ? b : a));
   }, [beoList, sickLeaveAbsences, activeStaffRoster]);
 
   // Labor Cost Guardrail calculation
@@ -940,7 +946,7 @@ export function HospitalityMasterQueue({
     setOperationalTasks((prev) =>
       prev.map((t) => {
         if (t.taskId === taskId) {
-          const res = acknowledgeOperationalTask(t, "USR-MGR-402", new Date().toISOString());
+          const res = acknowledgeOperationalTask({ ...t, decisionTraceSteps: t.decisionTraceSteps ?? [] }, "USR-MGR-402", new Date().toISOString());
           toast.success(`Task ${t.taskId} ACKNOWLEDGED by Marcus Vance.`);
           return res;
         }
@@ -980,23 +986,28 @@ export function HospitalityMasterQueue({
     setOperationalTasks((prev) =>
       prev.map((t) => {
         if (t.taskId === taskId) {
-          const simulatedElapsedTask: OperationalTaskAcknowledgement = {
-            ...t,
-            elapsedSeconds: ackSlaSeconds + 10,
-          };
           const res = trackAndEvaluateAcknowledgementEscalation(
-            simulatedElapsedTask,
             {
-              organizationId: "ORG-OPUS-CORP",
-              propertyId: "PROP-GRAND-METROPOLITAN",
-              department: t.department as any,
-              acknowledgementWindowSeconds: ackSlaSeconds,
-              escalationTiers: ["FLOOR_SUPERVISOR", "DUTY_MANAGER", "OPERATIONS_DIRECTOR"],
+              taskId: t.taskId,
+              title: t.taskTitle,
+              createdAt: t.createdAt,
+              currentOwner: t.assignedOwnerName,
+              currentOwnerRole: t.assignedOwnerRole,
+              currentDepartment: t.department,
+              escalationTier: t.escalationTier,
+              elapsedSeconds: ackSlaSeconds + 10,
             },
+            { acknowledgementWindowSeconds: ackSlaSeconds } as any,
             DEFAULT_ORGANIZATIONAL_DECISION_OWNERS
           );
-          toast.warning(`SLA expired for ${t.taskId}. Escalated to ${res.currentOwnerName} without auto-approving.`);
-          return res.task;
+          toast.warning(`SLA expired for ${t.taskId}. Escalated to ${res.currentOwner} without auto-approving.`);
+          return {
+            ...t,
+            ...res,
+            assignedOwnerName: res.currentOwner,
+            assignedOwnerRole: res.currentOwnerRole,
+            elapsedSeconds: ackSlaSeconds + 10,
+          };
         }
         return t;
       })
@@ -1636,9 +1647,9 @@ export function HospitalityMasterQueue({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {masterQueueAudit.topThreeInterventions.map((item: MasterQueueItem) => {
                 const rankColor =
-                  item.priorityRank === 1
+                  item.rank === 1
                     ? "border-amber-500/50 bg-gradient-to-b from-amber-500/10 via-card to-card"
-                    : item.priorityRank === 2
+                    : item.rank === 2
                     ? "border-slate-400/40 bg-gradient-to-b from-slate-400/10 via-card to-card"
                     : "border-amber-700/40 bg-gradient-to-b from-amber-700/10 via-card to-card";
 
@@ -1652,12 +1663,12 @@ export function HospitalityMasterQueue({
                         <div className="flex items-center gap-2">
                           <span
                             className={`px-2 py-0.5 rounded-md text-xs font-mono font-bold ${
-                              item.priorityRank === 1
+                              item.rank === 1
                                 ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                                 : "bg-secondary text-secondary-foreground"
                             }`}
                           >
-                            RANK #{item.priorityRank}
+                            RANK #{item.rank}
                           </span>
                           <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
                         </div>
@@ -1673,18 +1684,18 @@ export function HospitalityMasterQueue({
                       <div className="p-3 rounded-lg bg-secondary/50 border border-border/60 space-y-2">
                         <div className="flex items-center justify-between text-xs font-semibold">
                           <span>Composite Priority Score</span>
-                          <span className="font-mono text-primary font-bold">{item.priorityScore} / 200</span>
+                          <span className="font-mono text-primary font-bold">{item.priorityScore}</span>
                         </div>
                         <div className="w-full h-1.5 rounded-full bg-secondary overflow-hidden">
                           <div
                             className="h-full bg-primary rounded-full transition-all"
-                            style={{ width: `${Math.min(100, (item.priorityScore / 200) * 100)}%` }}
+                            style={{ width: `${Math.min(100, (item.priorityScore / 1000) * 100)}%` }}
                           />
                         </div>
                         <div className="grid grid-cols-3 gap-1 pt-1 text-[10px] text-muted-foreground font-mono">
-                          <div>Safety: {item.dimensionScores.safetyCompliance}</div>
-                          <div>Guest: ${item.dimensionScores.guestImpact}</div>
-                          <div>Fin: ${item.dimensionScores.financialExposure}</div>
+                          <div>Safety: {item.dimensionScores.safetyComplianceRisk}</div>
+                          <div>Guest: {item.dimensionScores.guestImpact}</div>
+                          <div>Fin: {item.dimensionScores.financialExposure}</div>
                         </div>
                       </div>
 
@@ -1729,7 +1740,7 @@ export function HospitalityMasterQueue({
                               </div>
                             </div>
                             <div className="text-[10px] text-muted-foreground font-mono pt-1 border-t border-border/40">
-                              Tier: {item.escalationTier}
+                              State: {item.escalationState?.replace(/_/g, " ")}
                             </div>
                           </div>
                         </div>
@@ -1748,7 +1759,7 @@ export function HospitalityMasterQueue({
 
                       {/* Containment Eligibility Badge */}
                       <div className="flex items-center gap-2">
-                        {item.fallbackEligibility ? (
+                        {item.fallbackEligible ? (
                           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Pre-Authorized Containment Available</span>
@@ -1770,10 +1781,10 @@ export function HospitalityMasterQueue({
                     <div className="p-3 rounded-lg bg-secondary/60 border border-border/80 text-[11px] space-y-1.5">
                       <div className="font-bold text-foreground flex items-center gap-1">
                         <Sparkles className="w-3 h-3 text-primary" />
-                        <span>Why ranked #{item.priorityRank}?</span>
+                        <span>Why ranked #{item.rank}?</span>
                       </div>
                       <p className="text-muted-foreground leading-relaxed">
-                        {item.reasonForCurrentRank}
+                        {item.rankReason}
                       </p>
                     </div>
 
@@ -1821,7 +1832,7 @@ export function HospitalityMasterQueue({
                           <span>ESCALATE</span>
                         </button>
 
-                        {item.fallbackEligibility && (
+                        {item.fallbackEligible && (
                           <button
                             onClick={() => {
                               handleQueueOfflineEvent("ACCEPT_CONTAINMENT", false, item);
@@ -1928,7 +1939,7 @@ export function HospitalityMasterQueue({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-400">
-                          RANK #{pinned.priorityRank}
+                          RANK #{pinned.rank}
                         </span>
                         <span className="font-semibold text-foreground text-xs">{pinned.title}</span>
                       </div>
@@ -1969,7 +1980,7 @@ export function HospitalityMasterQueue({
                 <div key={qItem.id} className="py-3 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-secondary text-foreground">
-                      #{qItem.priorityRank}
+                      #{qItem.rank}
                     </span>
                     <div>
                       <div className="font-medium text-foreground text-xs">{qItem.title}</div>
@@ -2141,7 +2152,7 @@ export function HospitalityMasterQueue({
                 <div className="space-y-1">
                   <div className="text-[11px] text-muted-foreground">Selected Containment Action</div>
                   <div className="font-semibold text-foreground text-xs">
-                    {ttlAudit.selectedContainmentAction}
+                    {ttlAudit.selectedContainment}
                   </div>
                 </div>
 
@@ -2371,7 +2382,7 @@ export function HospitalityMasterQueue({
                     ytcResult.netImpact >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}
                 >
-                  {ytcResult.netImpact >= 0 ? "+" : ""}${(ytcResult.netImpact ?? 0).toLocaleString()}
+                  {ytcResult.netImpact >= 0 ? "+" : "-"}${Math.abs(ytcResult.netImpact ?? 0).toLocaleString()}
                 </div>
                 <div className="flex items-center gap-2 mt-2">
                   <span
@@ -2417,7 +2428,7 @@ export function HospitalityMasterQueue({
                     <div>
                       <span className="text-muted-foreground">Net Downside Breach: </span>
                       <span className="font-mono font-bold text-rose-400">
-                        ${(ytcResult.gmDecisionBrief.netFinancialExposure ?? 0).toLocaleString()}
+                        {(ytcResult.gmDecisionBrief.netFinancialExposure ?? 0) < 0 ? "-" : ""}${Math.abs(ytcResult.gmDecisionBrief.netFinancialExposure ?? 0).toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -2665,7 +2676,7 @@ export function HospitalityMasterQueue({
               <div className="p-4 rounded-xl border border-border bg-secondary/20 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                    Idempotency Keys Registered ({concurrencyAudit.idempotencyRecordsCount})
+                    Idempotency Keys Registered ({concurrencyAudit.idempotentExecutions.length})
                   </span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary/20 text-primary">
                     IDEMPOTENT
@@ -2685,10 +2696,7 @@ export function HospitalityMasterQueue({
                 <span>Production Distributed Deployment Requirements</span>
               </div>
               <p className="text-muted-foreground leading-relaxed">
-                <strong>PostgreSQL Advisory Locking:</strong> <code>{concurrencyAudit.postgreSqlAdvisoryLockMechanism}</code>
-              </p>
-              <p className="text-muted-foreground leading-relaxed">
-                <strong>Redis Distributed Locking:</strong> <code>{concurrencyAudit.redisDistributedLockMechanism}</code>
+                {concurrencyAudit.distributedInfrastructureDocumentation}
               </p>
             </div>
           </div>
@@ -3095,7 +3103,7 @@ export function HospitalityMasterQueue({
                           </span>
                         </div>
                         <div className="text-lg font-bold font-mono text-primary mt-1">
-                          {alloc.allocatedHeadcount} <span className="text-xs text-muted-foreground font-normal">/ {alloc.requestedHeadcount} staff</span>
+                          {alloc.allocatedHeadcount} <span className="text-xs text-muted-foreground font-normal">/ {(alloc as any).requested} staff</span>
                         </div>
                         <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/40">
                           Deferred: <span className="text-amber-400 font-bold">{alloc.deferredHeadcount}</span> units
@@ -3170,7 +3178,7 @@ export function HospitalityMasterQueue({
                       <span className="font-bold text-foreground">
                         {cascade.department === "FRONT_OFFICE" ? "Front Office Relocations" : cascade.department === "HOUSEKEEPING" ? "Housekeeping Clean Room Backlog" : "F&B Table Turns & Dining Surge"}
                       </span>
-                      <span className="text-amber-400 font-bold">Cascade Risk: {cascade.cascadeRiskScore}/100</span>
+                      <span className="text-amber-400 font-bold">Cascade Risk: {cascade.cascadeSeverity?.replace(/_/g, " ")}</span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
@@ -3185,8 +3193,8 @@ export function HospitalityMasterQueue({
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground pt-1 border-t border-border/40">
-                      <span>Projected Delay: <strong className="text-foreground">{cascade.projectedDelayMinutes} mins</strong></span>
-                      <span>Queue Growth: <strong className="text-foreground">+{cascade.projectedQueueGrowthCount} items</strong></span>
+                      <span>Projected Delay: <strong className="text-foreground">{cascade.projectedDownstreamDelayMinutes} mins</strong></span>
+                      <span>Queue Growth: <strong className="text-foreground">+{cascade.downstreamQueueGrowthCount} items</strong></span>
                       <span>Financial Exposure: <strong className="text-amber-400">${cascade.projectedFinancialExposure}</strong></span>
                     </div>
                   </div>
@@ -3300,7 +3308,7 @@ export function HospitalityMasterQueue({
               </div>
               <div className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Authority Boundary</span>
-                <span className="font-bold text-foreground">{scarceArbitrationResult.executiveIncident.authorityRequired}</span>
+                <span className="font-bold text-foreground">{scarceArbitrationResult.requiredAuthorityRole}</span>
               </div>
               <div className="p-3 rounded-xl bg-secondary/30 border border-border space-y-1">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Inaction Consequence</span>
@@ -4804,7 +4812,7 @@ export function HospitalityMasterQueue({
                             >
                               {evt.syncStatus}
                             </span>
-                            <span className="font-bold text-foreground">{evt.eventType || evt.actionType}</span>
+                            <span className="font-bold text-foreground">{evt.eventType}</span>
                             <span className="font-mono text-[11px] text-primary">{evt.operationalEntity}</span>
                           </div>
                           <div className="text-[11px] font-mono text-muted-foreground mt-0.5">

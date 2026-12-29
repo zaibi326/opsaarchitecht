@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   HEALTHCARE_VALUE_CHAIN_HANDOFFS,
@@ -94,6 +94,27 @@ function HealthcarePage() {
 
   // Patient-to-Claim-to-Cash Revenue Cycle Intelligence State
   const [p2cCases, setP2cCases] = useState<PatientToCashCase[]>(() => getPatientToCashCases());
+  const [casesRestored, setCasesRestored] = useState(false);
+
+  // Session storage keeps edits through a reload but clears case data when the tab closes.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("p2c_cases") || "null");
+      if (Array.isArray(saved) && saved.length) setP2cCases(saved);
+    } catch {
+      // Unreadable saved cases: keep the sample set.
+    }
+    setCasesRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!casesRestored) return;
+    try {
+      sessionStorage.setItem("p2c_cases", JSON.stringify(p2cCases));
+    } catch {
+      // Storage unavailable: edits last until the page reloads.
+    }
+  }, [p2cCases, casesRestored]);
   const [selectedP2CCaseId, setSelectedP2CCaseId] = useState<string>("P2C-CAR-01");
   const [p2cSubView, setP2cSubView] = useState<
     "risk-queue" | "risk-exposure" | "roi-report" | "leading-lagging-bridge"

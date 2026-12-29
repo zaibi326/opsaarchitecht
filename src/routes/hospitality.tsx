@@ -452,6 +452,8 @@ export function HospitalityPage() {
         toast.error(`Import warnings: ${res.validationErrors.join(", ")}`);
       }
     },
+    onError: (err: any) =>
+      toast.error(err?.message === "Unauthenticated" ? "Sign in to import data." : `Import failed: ${err?.message}`),
   });
 
   // Stress Test Lab State
@@ -740,7 +742,7 @@ export function HospitalityPage() {
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-white shrink-0" />
               <span>
-                <strong>Real Operation Mode Active:</strong> Decisions, confidence scores, and financial exposures are calculated dynamically from live organizational inputs.
+                <strong>Real Operation Mode Active:</strong> Decisions, confidence scores, and financial exposures are recalculated from the inputs you enter. No hotel system is connected.
               </span>
             </div>
             <button

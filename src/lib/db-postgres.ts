@@ -323,6 +323,17 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             status: r.status,
             createdAt: r.created_at,
           }));
+        } else if (tableName === "hospitality_operational_data") {
+          rows = rows
+            .map((r: any) => ({
+              id: r.id,
+              datasetType: r.dataset_type,
+              format: r.format,
+              payload: r.payload,
+              recordCount: r.record_count,
+              importedAt: r.imported_at,
+            }))
+            .reverse();
         } else if (tableName === "automation_runs") {
           rows = rows.map((r: any) => ({
             id: r.id,
