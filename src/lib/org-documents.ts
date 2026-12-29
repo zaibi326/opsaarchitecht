@@ -5,7 +5,14 @@ import { getAdmin } from "./db-postgres";
  * Separate rows keep these saves clear of the shared state document, and the
  * version check stops one person's save from silently replacing another's.
  */
-export type OrgDocumentKind = "healthcare_cases" | "custom_industry" | "friction_costs";
+export const ORG_DOCUMENT_KINDS = [
+  "healthcare_cases",
+  "custom_industry",
+  "friction_costs",
+  "signals",
+  "escalations",
+] as const;
+export type OrgDocumentKind = (typeof ORG_DOCUMENT_KINDS)[number];
 
 export interface OrgDocument {
   version: number;
@@ -29,6 +36,34 @@ export function validateOrgDocument(kind: unknown, payload: any): asserts kind i
     Array.isArray(v) && v.every((x) => x && typeof x === "object" && typeof x.id === "string");
   if (kind === "healthcare_cases") {
     valid = isList(payload) && new Set(payload.map((c: any) => c.id)).size === payload.length;
+  } else if (kind === "signals" || kind === "escalations") {
+    const [text, numbers] =
+      kind === "signals"
+        ? [
+            ["signalName", "signalOwnerRole", "decisionOwnerRole", "authorityLevel", "escalationPath", "impactOfDelay", "governanceFix"],
+            ["expectedResponseTimeHours", "actualResponseTimeHours", "costOfDelayPerDay"],
+          ]
+        : [
+            [
+              "decisionArea",
+              "triggerCondition",
+              "automatedBoundary",
+              "humanOverrideRequirement",
+              "escalationThreshold",
+              "escalatesToRole",
+              "boundaryOwnerRole",
+              "unresolvedConsequence",
+            ],
+            ["slaHours"],
+          ];
+    valid =
+      isList(payload) &&
+      new Set(payload.map((x: any) => x.id)).size === payload.length &&
+      payload.every(
+        (x: any) =>
+          text.every((k) => typeof x[k] === "string") &&
+          numbers.every((k) => typeof x[k] === "number" && Number.isFinite(x[k]) && x[k] >= 0),
+      );
   } else if (kind === "friction_costs") {
     const amount = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
     valid =
@@ -92,7 +127,7 @@ export async function writeOrgDocument(
 }
 
 export async function deleteOrgDocuments(organizationId: string): Promise<void> {
-  const ids = (["healthcare_cases", "custom_industry", "friction_costs"] as const).map((k) => rowId(organizationId, k));
+  const ids = ORG_DOCUMENT_KINDS.map((k) => rowId(organizationId, k));
   if (!hasCloud()) {
     ids.forEach((id) => memory.delete(id));
     return;

@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
+import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
+import { useOrgDocument } from "@/hooks/use-org-document";
 import {
   ShieldAlert,
   AlertTriangle,
@@ -46,7 +48,21 @@ interface EscalationProtocol {
   unresolvedConsequence: string;
 }
 
-const PROTOCOLS: EscalationProtocol[] = [
+const FIELDS: RecordField<EscalationProtocol>[] = [
+  { key: "decisionArea", label: "Which decision is this about?", required: true, placeholder: "Discounts on roof replacements" },
+  { key: "slaHours", label: "Response time (hours)", type: "number", required: true },
+  { key: "triggerCondition", label: "What triggers it?", type: "textarea", required: true },
+  { key: "escalationThreshold", label: "When must it go higher?", type: "textarea", required: true },
+  { key: "escalatesToRole", label: "Who does it go to?", required: true },
+  { key: "boundaryOwnerRole", label: "Who owns the case?", required: true },
+  { key: "automatedBoundary", label: "What does the system do by itself?", type: "textarea" },
+  { key: "humanOverrideRequirement", label: "When must a person decide?", type: "textarea" },
+  { key: "unresolvedConsequence", label: "What happens if nobody responds?", type: "textarea" },
+];
+
+const NOT_FILLED = "Not filled in yet.";
+
+const EXAMPLE_PROTOCOLS: EscalationProtocol[] = [
   {
     id: "esc-1",
     decisionArea: "Commercial Deal Discounting & Custom Terms",
@@ -110,9 +126,15 @@ const PROTOCOLS: EscalationProtocol[] = [
 ];
 
 export function EscalationsPage() {
+  const { value: own, save, status, reload } = useOrgDocument<EscalationProtocol[]>("escalations", () => []);
+  const [editing, setEditing] = useState<EscalationProtocol | null>(null);
+  const isExample = own.length === 0;
+  const protocols = isExample ? EXAMPLE_PROTOCOLS : own;
   const [selectedProtocolId, setSelectedProtocolId] = useState<string>("esc-1");
   const selectedProtocol =
-    PROTOCOLS.find((p) => p.id === selectedProtocolId) || PROTOCOLS[0];
+    protocols.find((p) => p.id === selectedProtocolId) || protocols[0];
+  const averageSla = protocols.reduce((sum, p) => sum + p.slaHours, 0) / protocols.length;
+  const withPerson = protocols.filter((p) => p.humanOverrideRequirement).length;
 
   return (
     <AppShell>
@@ -130,7 +152,22 @@ export function EscalationsPage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        <SampleNotice />
+        {isExample && (
+          <SampleNotice>
+            These rules show how the page works. Add your first rule and your own list replaces them.
+          </SampleNotice>
+        )}
+        <RecordEditor
+          noun="rule"
+          fields={FIELDS}
+          records={own}
+          editing={editing}
+          onDone={() => setEditing(null)}
+          onSave={save}
+          onSaved={(p) => setSelectedProtocolId(p.id)}
+          status={status}
+          onReload={reload}
+        />
         {/* Top Summary Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -139,7 +176,7 @@ export function EscalationsPage() {
               <AlertTriangle className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              {PROTOCOLS.length} Example Protocols
+              {protocols.length} {isExample ? "Example " : ""}Rules
             </div>
             <p className="text-[11px] text-muted-foreground">
               Explicit escalation triggers with assigned named roles.
@@ -152,10 +189,10 @@ export function EscalationsPage() {
               <UserCheck className="size-4 text-signal-good" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-good">
-              100% Policy Coverage
+              {withPerson} of {protocols.length}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              AI systems are never allowed to execute irreversible actions unobserved.
+              Rules that say when a person must decide.
             </p>
           </div>
 
@@ -165,7 +202,7 @@ export function EscalationsPage() {
               <Clock className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-accent">
-              3.0 Hours
+              {averageSla.toFixed(1)} Hours
             </div>
             <p className="text-[11px] text-muted-foreground">
               Strict response target before second-tier executive escalation.
@@ -178,10 +215,10 @@ export function EscalationsPage() {
               <ShieldAlert className="size-4 text-signal-good" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              Zero Unowned Cases
+              {protocols.filter((p) => p.boundaryOwnerRole).length} of {protocols.length}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Every edge case has a designated human case owner.
+              Rules with a named case owner.
             </p>
           </div>
         </section>
@@ -193,7 +230,7 @@ export function EscalationsPage() {
             <span className="label-eyebrow text-muted-foreground block mb-2">
               Select Decision Boundary Protocol
             </span>
-            {PROTOCOLS.map((p) => {
+            {protocols.map((p) => {
               const isSelected = p.id === selectedProtocol.id;
               return (
                 <div
@@ -238,6 +275,16 @@ export function EscalationsPage() {
               </span>
             </div>
 
+            {!isExample && (
+              <RecordActions
+                name={selectedProtocol.decisionArea}
+                onEdit={() => {
+                  setEditing(selectedProtocol);
+                }}
+                onRemove={() => save(own.filter((p) => p.id !== selectedProtocol.id))}
+              />
+            )}
+
             <div className="space-y-4 text-xs">
               {/* Trigger Signal */}
               <div className="p-4 rounded bg-background/50 border border-border space-y-1">
@@ -252,14 +299,14 @@ export function EscalationsPage() {
                 <div className="p-4 rounded bg-background/50 border border-border space-y-1">
                   <span className="label-eyebrow text-signal-good">2. WHAT SYSTEM DOES AUTOMATICALLY</span>
                   <p className="text-muted-foreground leading-relaxed">
-                    {selectedProtocol.automatedBoundary}
+                    {selectedProtocol.automatedBoundary || NOT_FILLED}
                   </p>
                 </div>
 
                 <div className="p-4 rounded bg-background/50 border border-border space-y-1">
                   <span className="label-eyebrow text-signal-bad">3. WHEN HUMAN JUDGMENT IS MANDATORY</span>
                   <p className="text-muted-foreground leading-relaxed">
-                    {selectedProtocol.humanOverrideRequirement}
+                    {selectedProtocol.humanOverrideRequirement || NOT_FILLED}
                   </p>
                 </div>
               </div>
@@ -291,7 +338,7 @@ export function EscalationsPage() {
               <div className="p-4 rounded bg-signal-bad/5 border border-signal-bad/20 space-y-1">
                 <span className="label-eyebrow text-signal-bad">CONSEQUENCE IF UNRESOLVED WITHIN SLA</span>
                 <p className="text-muted-foreground leading-relaxed">
-                  {selectedProtocol.unresolvedConsequence}
+                  {selectedProtocol.unresolvedConsequence || NOT_FILLED}
                 </p>
               </div>
 

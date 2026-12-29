@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
+import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
+import { useOrgDocument } from "@/hooks/use-org-document";
 import { getDbState, saveOperationalFinding } from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -22,6 +24,25 @@ import {
   Activity,
   Layers,
 } from "lucide-react";
+import type { SignalAuthorityAlignmentItem } from "@/lib/enterprise/types";
+
+type OwnSignal = Omit<SignalAuthorityAlignmentItem, "latencyGapHours">;
+
+const FIELDS: RecordField<OwnSignal>[] = [
+  { key: "signalName", label: "What is the warning sign?", required: true, placeholder: "Estimate not sent within 24 hours" },
+  { key: "signalOwnerRole", label: "Who notices it?", required: true },
+  { key: "decisionOwnerRole", label: "Who can decide?", required: true },
+  { key: "authorityLevel", label: "Level of that decision", type: "select", options: ["Frontline", "Department Lead", "Director", "Executive / C-Suite"] },
+  { key: "expectedResponseTimeHours", label: "Expected response (hours)", type: "number", required: true },
+  { key: "actualResponseTimeHours", label: "Actual response (hours)", type: "number", required: true },
+  { key: "costOfDelayPerDay", label: "Cost of delay per day ($, if known)", type: "number" },
+  { key: "hasDirectAuthority", label: "The person who notices it can also act on it", type: "checkbox" },
+  { key: "escalationPath", label: "Who it passes through", type: "textarea" },
+  { key: "impactOfDelay", label: "What happens when it is late?", type: "textarea" },
+  { key: "governanceFix", label: "What would fix it?", type: "textarea" },
+];
+
+const NOT_FILLED = "Not filled in yet.";
 
 const TITLE = "Signal Intelligence — Layer 1 Operational Reality";
 const DESC =
@@ -51,7 +72,16 @@ export function SignalIntelligencePage() {
     queryFn: () => getDbState(),
   });
 
-  const signals = DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT;
+  const { value: own, save, status, reload } = useOrgDocument<OwnSignal[]>("signals", () => []);
+  const [editing, setEditing] = useState<OwnSignal | null>(null);
+  const isExample = own.length === 0;
+  const signals: SignalAuthorityAlignmentItem[] = isExample
+    ? DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT
+    : own.map((s) => ({
+        ...s,
+        latencyGapHours: Math.max(0, Math.round((s.actualResponseTimeHours - s.expectedResponseTimeHours) * 10) / 10),
+      }));
+  const averageGap = signals.reduce((sum, s) => sum + s.latencyGapHours, 0) / signals.length;
   const filteredSignals = signals.filter((s) => {
     if (selectedSeverity === "DISCONNECTED") return !s.hasDirectAuthority;
     if (selectedSeverity === "CONNECTED") return s.hasDirectAuthority;
@@ -96,12 +126,12 @@ export function SignalIntelligencePage() {
       signal: `Signal Disconnect: ${sig.signalName} (${sig.hasDirectAuthority ? "Aligned" : "Authority Mismatch"})`,
       category: sig.hasDirectAuthority ? "OPERATIONAL_RISK" : "AUTHORITY_AMBIGUITY",
       severity: sig.latencyGapHours > 24 ? "Critical" : "High",
-      sourceEvidence: `Signal Intelligence: Detected by "${sig.signalOwnerRole}" with ${sig.actualResponseTimeHours}h actual response time vs ${sig.expectedResponseTimeHours}h expected (+${sig.latencyGapHours}h latency). Escalation: ${sig.escalationPath}. Daily Cost of Delay: $${sig.costOfDelayPerDay.toLocaleString()}/day.`,
-      businessImpact: `${sig.impactOfDelay}. Monthly latency friction: $${(sig.costOfDelayPerDay * 30).toLocaleString()}/month.`,
+      sourceEvidence: `${isExample ? "Example signal" : "Signal"}: Detected by "${sig.signalOwnerRole}" with ${sig.actualResponseTimeHours}h actual response time vs ${sig.expectedResponseTimeHours}h expected (+${sig.latencyGapHours}h latency). Escalation: ${sig.escalationPath}. Daily Cost of Delay: $${sig.costOfDelayPerDay.toLocaleString()}/day.`,
+      businessImpact: `${sig.impactOfDelay || "Impact not described yet"}. Monthly latency friction: $${(sig.costOfDelayPerDay * 30).toLocaleString()}/month.`,
       owner: sig.signalOwnerRole,
       decisionOwner: sig.decisionOwnerRole,
       decisionRight: `Sanction direct decision right to ${sig.signalOwnerRole} to eliminate ${sig.latencyGapHours}h delay loop. Escalation boundary: ${sig.authorityLevel}.`,
-      action: sig.governanceFix,
+      action: sig.governanceFix || "Agree who can act on this signal.",
       status: "DECISION_REQUIRED",
       targetResolutionDate: day30,
       escalationGovernance: {
@@ -178,7 +208,25 @@ export function SignalIntelligencePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        <SampleNotice>These signals show how the page works. Promoting one adds it to your Attention Queue as an example.</SampleNotice>
+        {isExample && (
+          <SampleNotice>
+            These signals show how the page works. Add your first signal and your own list replaces them.
+          </SampleNotice>
+        )}
+        <RecordEditor
+          noun="signal"
+          fields={FIELDS}
+          records={own}
+          editing={editing}
+          onDone={() => setEditing(null)}
+          onSave={save}
+          onSaved={(s) => {
+            setSelectedSeverity("ALL");
+            setSelectedSignalId(s.id);
+          }}
+          status={status}
+          onReload={reload}
+        />
         {/* Metric Overview Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -187,10 +235,10 @@ export function SignalIntelligencePage() {
               <Activity className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              {signals.length} Example Signals
+              {signals.length} {isExample ? "Example " : ""}Signals
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Across Frontline, Departmental, and Executive levels.
+              {isExample ? "Example list." : "Entered by your team."}
             </p>
           </div>
 
@@ -209,14 +257,14 @@ export function SignalIntelligencePage() {
 
           <div className="panel p-5 bg-card border border-border space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Average Response Latency</span>
+              <span>Average Delay</span>
               <Clock className="size-4 text-signal-warn" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-warn">
-              34.8 Hours
+              {averageGap.toFixed(1)} Hours
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Gap between signal trigger and authorized managerial action.
+              Actual response time beyond what you expect.
             </p>
           </div>
 
@@ -229,7 +277,7 @@ export function SignalIntelligencePage() {
               ${totalDailyCostOfDelay.toLocaleString()}/day
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Cumulative financial friction caused by approval queues.
+              For signals whose finder cannot act on them.
             </p>
           </div>
         </section>
@@ -352,6 +400,16 @@ export function SignalIntelligencePage() {
                   </span>
                 </div>
 
+                {!isExample && (
+                  <RecordActions
+                    name={selectedItem.signalName}
+                    onEdit={() => {
+                      setEditing(own.find((s) => s.id === selectedItem.id) ?? null);
+                    }}
+                    onRemove={() => save(own.filter((s) => s.id !== selectedItem.id))}
+                  />
+                )}
+
                 <div className="grid gap-4 sm:grid-cols-3 text-xs font-mono">
                   <div className="p-3 rounded bg-background/60 border border-border">
                     <span className="text-muted-foreground block text-[10px]">EXPECTED RESPONSE</span>
@@ -377,14 +435,14 @@ export function SignalIntelligencePage() {
                   <div className="p-3.5 rounded bg-background/40 border border-border space-y-1">
                     <span className="label-eyebrow text-signal-bad">Escalation Path & Latency Multipliers</span>
                     <p className="text-muted-foreground leading-relaxed">
-                      {selectedItem.escalationPath}
+                      {selectedItem.escalationPath || NOT_FILLED}
                     </p>
                   </div>
 
                   <div className="p-3.5 rounded bg-background/40 border border-border space-y-1">
                     <span className="label-eyebrow text-signal-warn">Impact of Delayed Action</span>
                     <p className="text-muted-foreground leading-relaxed">
-                      {selectedItem.impactOfDelay}
+                      {selectedItem.impactOfDelay || NOT_FILLED}
                     </p>
                   </div>
 
@@ -394,7 +452,7 @@ export function SignalIntelligencePage() {
                       <span className="label-eyebrow text-accent">Recommended Governance Fix</span>
                     </div>
                     <p className="text-xs text-foreground font-medium leading-relaxed">
-                      {selectedItem.governanceFix}
+                      {selectedItem.governanceFix || NOT_FILLED}
                     </p>
                     <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
                       {existingFinding ? (

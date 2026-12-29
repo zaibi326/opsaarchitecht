@@ -40,3 +40,15 @@ const metrics = computeMetrics({ friction_costs: costs, company: { headcount: 0 
 assert.equal(metrics.operatingModelHealth.costOfFriction, 16000, "every page uses the same cost");
 assert.match(metrics.roleInsights.CEO.summary, /\$16,000\/yr\./);
 console.log("friction costs: ok");
+
+const signal = {
+  id: "s1", signalName: "Late estimate", signalOwnerRole: "Office", decisionOwnerRole: "Owner", authorityLevel: "Frontline",
+  hasDirectAuthority: false, escalationPath: "", impactOfDelay: "", governanceFix: "",
+  expectedResponseTimeHours: 24, actualResponseTimeHours: 48, costOfDelayPerDay: 0,
+};
+validateOrgDocument("signals", [signal]);
+assert.throws(() => validateOrgDocument("signals", [{ ...signal, actualResponseTimeHours: -1 }]));
+assert.throws(() => validateOrgDocument("signals", [{ ...signal, signalName: undefined }]));
+assert.throws(() => validateOrgDocument("signals", [signal, signal]));
+assert.throws(() => validateOrgDocument("escalations", [signal]));
+console.log("signals and escalations: ok");

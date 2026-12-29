@@ -9,6 +9,7 @@ import {
   normalizeEmail,
 } from "./auth-helpers";
 import {
+  ORG_DOCUMENT_KINDS,
   deleteOrgDocuments,
   readOrgDocument,
   validateOrgDocument,
@@ -2450,7 +2451,7 @@ export const updateDecisionLedgerOutcome = createServerFn({ method: "POST" })
 
 export const getOrgDocument = createServerFn({ method: "POST" })
   .validator((d: { kind: OrgDocumentKind; token?: string }) => {
-    if (!["healthcare_cases", "custom_industry", "friction_costs"].includes(d?.kind)) throw new Error("Unknown document.");
+    if (!ORG_DOCUMENT_KINDS.includes(d?.kind)) throw new Error("Unknown document.");
     return d;
   })
   .handler(async ({ data }): Promise<any> => {
