@@ -59,7 +59,7 @@ function AutomationsManager() {
   const { data: automations = [], isLoading: autoLoading } = useQuery({
     queryKey: ["automations"],
     queryFn: () => getAutomations(),
-    enabled: !!dbState?.authenticated,
+    enabled: !!dbState && !dbState.isGuest,
   });
 
   const [activeAutomationId, setActiveAutomationId] = useState<string | null>(null);

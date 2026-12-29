@@ -480,6 +480,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
+          {dbState?.isGuest && (
+            <p className="border-b border-border bg-secondary/40 px-6 py-2 text-xs text-foreground md:px-10">
+              You are viewing the demo workspace.{" "}
+              <Link to="/auth" className="text-accent underline">
+                Sign in
+              </Link>{" "}
+              to make changes.
+            </p>
+          )}
           <div className="flex-1 bg-background">{children}</div>
         </main>
       </div>
