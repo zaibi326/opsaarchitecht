@@ -771,6 +771,58 @@ export const DEFAULT_CUSTOM_INDUSTRY_CONFIG: CustomIndustryConfig = {
   ],
 };
 
+/** One dependency as a team enters it. The rest of the record is worked out from these answers. */
+export interface OwnDependency {
+  id: string;
+  title: string;
+  department: string;
+  keyRoleInvolved: string;
+  backupRole: string;
+  sopDocumented: boolean;
+  severity: DependencyResilienceItem["severity"];
+  riskIfPersonUnavailable: string;
+  rescuePattern: string;
+  underlyingProcessDefect: string;
+  costOfRescueAnnually: number;
+  recommendedRemediation: string;
+}
+
+export function toResilienceItem(d: OwnDependency): DependencyResilienceItem {
+  const hasBackup = d.backupRole.trim() !== "";
+  return {
+    ...d,
+    backupRole: d.backupRole.trim() || undefined,
+    backupOwnershipAssigned: hasBackup,
+    capabilityStatus: hasBackup && d.sopDocumented ? "REAL_ORGANISATIONAL_CAPABILITY" : "RESCUED_BY_INDIVIDUAL",
+    dependencyType: !hasBackup
+      ? "SINGLE_PERSON_DEPENDENCY"
+      : !d.sopDocumented
+        ? "UNDOCUMENTED_KNOWLEDGE"
+        : "FRAGILE_PROCESS_DEPENDENCY",
+    recommendedRemediation:
+      d.recommendedRemediation ||
+      [!hasBackup && "Name and train a backup.", !d.sopDocumented && "Write down how the work is done."]
+        .filter(Boolean)
+        .join(" ") ||
+      "Test the backup by letting them run it for a week.",
+  };
+}
+
+/** The team's own open dependencies that touch a process step or the person deciding it. */
+export function findOwnDependencies(step: string, role: string | undefined, own: OwnDependency[] = []) {
+  const clean = (v?: string) => (v ?? "").toLowerCase().trim();
+  const s = clean(step);
+  const r = clean(role);
+  return own
+    .map(toResilienceItem)
+    .filter((i) => i.capabilityStatus === "RESCUED_BY_INDIVIDUAL")
+    .filter((i) => {
+      const title = clean(i.title);
+      const sameStep = s !== "" && title !== "" && (title.includes(s) || s.includes(title));
+      return sameStep || (r !== "" && r !== "\u2014" && clean(i.keyRoleInvolved) === r);
+    });
+}
+
 export function getResilienceAnalysis(items: DependencyResilienceItem[] = DEFAULT_RESILIENCE_ITEMS) {
   const criticalCount = items.filter((i) => i.severity === "CRITICAL").length;
   const highCount = items.filter((i) => i.severity === "HIGH").length;
@@ -779,6 +831,9 @@ export function getResilienceAnalysis(items: DependencyResilienceItem[] = DEFAUL
 
   const rescuedCount = items.filter((i) => i.capabilityStatus === "RESCUED_BY_INDIVIDUAL").length;
   const realCapabilityCount = items.filter((i) => i.capabilityStatus === "REAL_ORGANISATIONAL_CAPABILITY").length;
+  // Work with a backup and written steps is covered, so it does not lower the score.
+  const exposed = items.filter((i) => i.capabilityStatus === "RESCUED_BY_INDIVIDUAL");
+  const exposedAt = (severity: string) => exposed.filter((i) => i.severity === severity).length;
   const totalRescueCost = items.reduce((acc, curr) => acc + curr.costOfRescueAnnually, 0);
 
   const unassignedBackupCount = items.filter((i) => !i.backupOwnershipAssigned).length;
@@ -787,7 +842,7 @@ export function getResilienceAnalysis(items: DependencyResilienceItem[] = DEFAUL
   // Resilience Health Score (0-100): High rescued ratio or critical gaps penalize score
   const resilienceScore = Math.max(
     15,
-    Math.round(100 - (criticalCount * 22) - (highCount * 12) - (unassignedBackupCount * 6))
+    Math.round(100 - (exposedAt("CRITICAL") * 22) - (exposedAt("HIGH") * 12) - (exposedAt("MEDIUM") * 5) - (unassignedBackupCount * 6))
   );
 
   return {

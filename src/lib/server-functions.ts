@@ -17,6 +17,7 @@ import {
   type OrgDocumentKind,
 } from "./org-documents";
 import type { FrictionCostEntry } from "./cost-of-friction/engine";
+import type { OwnDependency } from "./outcomes-resilience/engine";
 import { triggerAutomation } from "./automation-engine";
 import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
 import type { OperationalFinding } from "./findings/types";
@@ -672,13 +673,15 @@ export const getDbState = createServerFn({ method: "GET" })
 
   const isGuest = ctx.user.id === "guest-user";
   const isShared = isGuest || ctx.user.email === DEMO_EMAIL;
-  const frictionCosts =
-    isShared || !ctx.organizationId ? null : (await readOrgDocument(ctx.organizationId, "friction_costs")).payload;
+  const teamList = async (kind: OrgDocumentKind) =>
+    isShared || !ctx.organizationId ? [] : ((await readOrgDocument(ctx.organizationId, kind)).payload ?? []);
+  const [frictionCosts, dependencies] = await Promise.all([teamList("friction_costs"), teamList("resilience")]);
 
   return {
     isGuest,
     isShared,
-    friction_costs: (frictionCosts ?? []) as FrictionCostEntry[],
+    friction_costs: frictionCosts as FrictionCostEntry[],
+    dependencies: dependencies as OwnDependency[],
     authenticated: true,
     company: {
       name: org.name,

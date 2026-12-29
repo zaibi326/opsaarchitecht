@@ -3,10 +3,13 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
+import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
+import { useOrgDocument } from "@/hooks/use-org-document";
 import { getDbState, saveOperationalFinding } from "@/lib/api";
 import { toast } from "sonner";
 import {
-  DEFAULT_RESILIENCE_ITEMS,
+  toResilienceItem,
+  type OwnDependency,
   getResilienceAnalysis,
   type DependencyResilienceItem,
   type ResilienceSeverity,
@@ -44,6 +47,22 @@ export const Route = createFileRoute("/resilience")({
   component: ResiliencePage,
 });
 
+const FIELDS: RecordField<OwnDependency>[] = [
+  { key: "title", label: "Which work depends on one person?", required: true, placeholder: "Pricing roof estimates" },
+  { key: "keyRoleInvolved", label: "Who does it today?", required: true },
+  { key: "backupRole", label: "Who can cover for them? (leave empty if nobody)" },
+  { key: "department", label: "Team or department" },
+  { key: "severity", label: "How serious is it if they are away?", type: "select", options: ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+  { key: "costOfRescueAnnually", label: "Extra cost per year ($, if known)", type: "number" },
+  { key: "sopDocumented", label: "The steps are written down", type: "checkbox" },
+  { key: "riskIfPersonUnavailable", label: "What stops when they are away?", type: "textarea", required: true },
+  { key: "rescuePattern", label: "What do they do to keep it running?", type: "textarea" },
+  { key: "underlyingProcessDefect", label: "Why does it depend on them?", type: "textarea" },
+  { key: "recommendedRemediation", label: "What would fix it?", type: "textarea" },
+];
+
+const NOT_FILLED = "Not filled in yet.";
+
 export function ResiliencePage() {
   const queryClient = useQueryClient();
   const [selectedSeverity, setSelectedSeverity] = useState<string>("ALL");
@@ -55,7 +74,17 @@ export function ResiliencePage() {
     queryFn: () => getDbState(),
   });
 
-  const analysis = getResilienceAnalysis();
+  const { value: own, save, status, reload } = useOrgDocument<OwnDependency[]>("resilience", () => []);
+  const [editing, setEditing] = useState<OwnDependency | null>(null);
+  const isExample = own.length === 0;
+  const analysis = getResilienceAnalysis(isExample ? undefined : own.map(toResilienceItem));
+
+  const store = async (next: OwnDependency[]) => {
+    const saved = await save(next);
+    // Ownership and Workflow show these too, so refresh what they read.
+    if (saved) await queryClient.invalidateQueries({ queryKey: ["dbState"] });
+    return saved;
+  };
   const items = analysis.items;
 
   const filteredItems = items.filter((item) => {
@@ -79,7 +108,7 @@ export function ResiliencePage() {
   });
 
   const existingFinding = (dbState?.operational_findings || []).find(
-    (f: any) => f.process === selectedItem.title || f.sourceEvidence?.includes(selectedItem.rescuePattern)
+    (f: any) => f.signal?.startsWith(`Fragility Alert: ${selectedItem.title} (`)
   );
 
   const handlePromoteToQueue = (item: DependencyResilienceItem) => {
@@ -140,7 +169,7 @@ export function ResiliencePage() {
       signal: `Fragility Alert: ${item.title} (${item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Rescued by People" : "Fragile Process Dependency"})`,
       category: item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "SINGLE_PERSON_DEPENDENCY" : "OPERATIONAL_RISK",
       severity: item.severity === "CRITICAL" ? "Critical" : item.severity === "HIGH" ? "High" : "Medium",
-      sourceEvidence: `Resilience Fragility Audit: "${item.rescuePattern}". Process Defect: "${item.underlyingProcessDefect}". Risk If Absent: "${item.riskIfPersonUnavailable}". Annual Cost of Rescue: $${item.costOfRescueAnnually.toLocaleString()}/yr.`,
+      sourceEvidence: `${isExample ? "Example dependency" : "Dependency"}: "${item.rescuePattern || NOT_FILLED}" Cause: "${item.underlyingProcessDefect || NOT_FILLED}" Risk If Absent: "${item.riskIfPersonUnavailable}". Annual Cost of Rescue: $${item.costOfRescueAnnually.toLocaleString()}/yr.`,
       businessImpact: `Annual operational friction $${item.costOfRescueAnnually.toLocaleString()}/yr. ${item.riskIfPersonUnavailable}`,
       owner: item.keyRoleInvolved,
       decisionOwner: item.backupRole || "Operations Director",
@@ -219,7 +248,26 @@ export function ResiliencePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        <SampleNotice>These dependencies show how the page works. Promoting one adds it to your Attention Queue as an example.</SampleNotice>
+        {isExample && (
+          <SampleNotice>
+            These dependencies show how the page works. Add your first one and your own list replaces them.
+          </SampleNotice>
+        )}
+        <RecordEditor
+          noun="dependency"
+          fields={FIELDS}
+          records={own}
+          editing={editing}
+          onDone={() => setEditing(null)}
+          onSave={store}
+          onSaved={(d) => {
+            setSelectedSeverity("ALL");
+            setSelectedStatus("ALL");
+            setSelectedItemId(d.id);
+          }}
+          status={status}
+          onReload={reload}
+        />
         {/* Core Differentiation Callout */}
         <section className="panel p-6 bg-card border-l-4 border-l-signal-warn space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -262,7 +310,7 @@ export function ResiliencePage() {
               <LifeBuoy className="size-4 text-signal-bad" />
             </div>
             <div className="text-3xl font-bold font-mono text-signal-bad">
-              {analysis.rescuedCount} Points
+              {analysis.rescuedCount}
             </div>
             <p className="text-[11px] text-muted-foreground">
               Individual heroes compensating for broken workflows.
@@ -275,7 +323,7 @@ export function ResiliencePage() {
               <UserX className="size-4 text-signal-bad" />
             </div>
             <div className="text-3xl font-bold font-mono text-signal-bad">
-              {analysis.unassignedBackupCount} Gaps
+              {analysis.unassignedBackupCount}
             </div>
             <p className="text-[11px] text-muted-foreground">
               Zero designated backup role if primary person is absent.
@@ -288,7 +336,7 @@ export function ResiliencePage() {
               <DollarSign className="size-4 text-signal-warn" />
             </div>
             <div className="text-3xl font-bold font-mono text-signal-warn">
-              ${(analysis.totalRescueCost / 1000).toFixed(0)}k / yr
+              ${analysis.totalRescueCost.toLocaleString()} / yr
             </div>
             <p className="text-[11px] text-muted-foreground">
               Overtime, emergency expedites, and rework to save broken workflows.
@@ -369,7 +417,7 @@ export function ResiliencePage() {
                 >
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-mono text-muted-foreground">
-                      {item.department} · {item.keyRoleInvolved}
+                      {[item.department, item.keyRoleInvolved].filter(Boolean).join(" · ")}
                     </span>
                     {getSeverityBadge(item.severity)}
                   </div>
@@ -403,11 +451,19 @@ export function ResiliencePage() {
                   {selectedItem.title}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Department: <strong className="text-foreground">{selectedItem.department}</strong> · Key Role: <strong className="text-foreground">{selectedItem.keyRoleInvolved}</strong>
+                  Department: <strong className="text-foreground">{selectedItem.department || "Not set"}</strong> · Key Role: <strong className="text-foreground">{selectedItem.keyRoleInvolved}</strong>
                 </p>
               </div>
               {getSeverityBadge(selectedItem.severity)}
             </div>
+
+            {!isExample && (
+              <RecordActions
+                name={selectedItem.title}
+                onEdit={() => setEditing(own.find((d) => d.id === selectedItem.id) ?? null)}
+                onRemove={() => store(own.filter((d) => d.id !== selectedItem.id))}
+              />
+            )}
 
             <div className="space-y-4 text-xs">
               {/* Capability Classification */}
@@ -433,7 +489,7 @@ export function ResiliencePage() {
                   </span>
                 </div>
                 <p className="text-foreground font-medium pt-1">
-                  {selectedItem.rescuePattern}
+                  {selectedItem.rescuePattern || NOT_FILLED}
                 </p>
               </div>
 
@@ -441,7 +497,7 @@ export function ResiliencePage() {
               <div className="p-3.5 rounded bg-background/50 border border-border space-y-1">
                 <span className="label-eyebrow text-signal-bad">UNDERLYING PROCESS DEFECT</span>
                 <p className="text-muted-foreground leading-relaxed">
-                  {selectedItem.underlyingProcessDefect}
+                  {selectedItem.underlyingProcessDefect || NOT_FILLED}
                 </p>
               </div>
 
@@ -468,7 +524,7 @@ export function ResiliencePage() {
                       selectedItem.sopDocumented ? "text-signal-good" : "text-signal-bad"
                     }`}
                   >
-                    {selectedItem.sopDocumented ? "YES" : "NO (TRIBAL)"}
+                    {selectedItem.sopDocumented ? "YES" : "NO"}
                   </span>
                 </div>
                 <div className="p-3 rounded bg-background/60 border border-border">
@@ -478,7 +534,7 @@ export function ResiliencePage() {
                       selectedItem.backupOwnershipAssigned ? "text-signal-good" : "text-signal-bad"
                     }`}
                   >
-                    {selectedItem.backupOwnershipAssigned ? "ASSIGNED" : "UNASSIGNED"}
+                    {selectedItem.backupRole || (selectedItem.backupOwnershipAssigned ? "ASSIGNED" : "NONE")}
                   </span>
                 </div>
               </div>

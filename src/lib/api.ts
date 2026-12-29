@@ -12,10 +12,11 @@ export const saveOrgDocument = (kind: OrgDocumentKind, payload: unknown, version
 export const getDbState = (token?: string) => {
   const sessionToken = token || storedToken();
   return (fn.getDbState as any)({ data: { token: sessionToken } }).then((state: any) => {
-    // The shared demo is not saved to the database, so its cost entries live in this tab.
+    // The shared demo is not saved to the database, so its entries live in this tab.
     if (!state?.isShared || typeof window === "undefined") return state;
     try {
-      return { ...state, friction_costs: JSON.parse(sessionStorage.getItem("demo:friction_costs") || "[]") };
+      const own = (kind: OrgDocumentKind) => JSON.parse(sessionStorage.getItem(`demo:${kind}`) || "[]");
+      return { ...state, friction_costs: own("friction_costs"), dependencies: own("resilience") };
     } catch {
       return state;
     }

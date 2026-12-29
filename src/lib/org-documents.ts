@@ -11,6 +11,7 @@ export const ORG_DOCUMENT_KINDS = [
   "friction_costs",
   "signals",
   "escalations",
+  "resilience",
 ] as const;
 export type OrgDocumentKind = (typeof ORG_DOCUMENT_KINDS)[number];
 
@@ -36,14 +37,29 @@ export function validateOrgDocument(kind: unknown, payload: any): asserts kind i
     Array.isArray(v) && v.every((x) => x && typeof x === "object" && typeof x.id === "string");
   if (kind === "healthcare_cases") {
     valid = isList(payload) && new Set(payload.map((c: any) => c.id)).size === payload.length;
-  } else if (kind === "signals" || kind === "escalations") {
+  } else if (kind === "signals" || kind === "escalations" || kind === "resilience") {
     const [text, numbers] =
       kind === "signals"
         ? [
             ["signalName", "signalOwnerRole", "decisionOwnerRole", "authorityLevel", "escalationPath", "impactOfDelay", "governanceFix"],
             ["expectedResponseTimeHours", "actualResponseTimeHours", "costOfDelayPerDay"],
           ]
-        : [
+        : kind === "resilience"
+          ? [
+              [
+                "title",
+                "department",
+                "keyRoleInvolved",
+                "backupRole",
+                "severity",
+                "riskIfPersonUnavailable",
+                "rescuePattern",
+                "underlyingProcessDefect",
+                "recommendedRemediation",
+              ],
+              ["costOfRescueAnnually"],
+            ]
+          : [
             [
               "decisionArea",
               "triggerCondition",

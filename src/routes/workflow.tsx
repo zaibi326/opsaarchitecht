@@ -13,7 +13,7 @@ import {
 } from "@/lib/api";
 import { flowLayers, workflowDomains } from "@/lib/ops-data";
 import {
-  findResilienceSignalsForProcess,
+  findOwnDependencies,
   getDependencyTypeLabel,
 } from "@/lib/outcomes-resilience/engine";
 import { LifeBuoy, ArrowRight } from "lucide-react";
@@ -602,7 +602,7 @@ function WorkflowMapping() {
 
                     {/* Cross-Architecture Dependency & Resilience Lens */}
                     {(() => {
-                      const signals = findResilienceSignalsForProcess(node.label);
+                      const signals = findOwnDependencies(node.label, undefined, dbState?.dependencies);
                       if (signals.length === 0) return null;
                       const sig = signals[0];
                       return (
