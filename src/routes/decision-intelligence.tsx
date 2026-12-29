@@ -2,6 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
+import { useQuery } from "@tanstack/react-query";
+import { getDbState } from "@/lib/api";
+import { DecisionEditor } from "@/components/decision-editor";
+import { RecordActions } from "@/components/record-editor";
+import { useTeamRecords } from "@/hooks/use-team-records";
+import { ownAlignment, toDecisionObject, toSignal, type OwnDecision, type OwnSignal } from "@/lib/own-records";
 import { DecisionLedgerView } from "@/components/decision-ledger-view";
 import { SAMPLE_DECISION_LEDGER_ENTRIES } from "@/lib/decision-intelligence/ledger";
 import {
@@ -13,6 +19,7 @@ import {
   getAccountabilityAuthorityAlignmentScore,
 } from "@/lib/decision-intelligence/engine";
 import {
+  findOwnDependencies,
   findResilienceSignalsForRole,
   findResilienceSignalsForProcess,
   getDependencyTypeLabel,
@@ -79,11 +86,22 @@ function DecisionIntelligencePage() {
 
   const [selectedDecisionId, setSelectedDecisionId] = useState<string>("dec-1");
   const [selectedNodeId, setSelectedNodeId] = useState<string>("node-decision");
-  const alignmentScore = getAccountabilityAuthorityAlignmentScore();
+  const { data: dbState } = useQuery({ queryKey: ["dbState"], queryFn: () => getDbState() });
+  const { own, save, status, reload } = useTeamRecords<OwnDecision>("decisions");
+  const [editing, setEditing] = useState<OwnDecision | null>(null);
+
+  const isExample = own.length === 0;
+  const decisions = isExample ? DEFAULT_DECISION_OBJECTS : own.map(toDecisionObject);
+  const ownSignals: OwnSignal[] = dbState?.signals ?? [];
+  const exampleSignals = ownSignals.length === 0;
+  const signalList = exampleSignals ? DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT : ownSignals.map(toSignal);
+  const alignmentScore = isExample
+    ? { ...getAccountabilityAuthorityAlignmentScore(), gaps: DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS }
+    : ownAlignment(own, ownSignals.map(toSignal));
+  const unit = isExample ? "roles" : "decisions";
 
   const selectedDecision =
-    DEFAULT_DECISION_OBJECTS.find((d) => d.id === selectedDecisionId) ||
-    DEFAULT_DECISION_OBJECTS[0];
+    decisions.find((d) => d.id === selectedDecisionId) || decisions[0];
 
   const selectedNode =
     DEFAULT_IMPACT_GRAPH.nodes.find((n) => n.id === selectedNodeId) ||
@@ -105,7 +123,6 @@ function DecisionIntelligencePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        <SampleNotice />
         {/* Top Summary Banner */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -114,7 +131,7 @@ function DecisionIntelligencePage() {
               <Target className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              {DEFAULT_DECISION_OBJECTS.length} Governed Decisions
+              {decisions.length} {isExample ? "Example " : ""}Decisions
             </div>
             <p className="text-[11px] text-muted-foreground">
               Operational issues framed as structured decisions.
@@ -127,7 +144,7 @@ function DecisionIntelligencePage() {
               <ShieldAlert className="size-4 text-signal-bad" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-bad">
-              {DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT.filter((s) => !s.hasDirectAuthority).length} Disconnects
+              {signalList.filter((s) => !s.hasDirectAuthority).length} {exampleSignals ? "Example " : ""}Disconnects
             </div>
             <p className="text-[11px] text-muted-foreground">
               Frontline detects problem but decision authority resides elsewhere.
@@ -143,7 +160,7 @@ function DecisionIntelligencePage() {
               {alignmentScore.score}/100
             </div>
             <p className="text-[11px] text-muted-foreground">
-              {alignmentScore.rating} — {alignmentScore.mismatchedRolesCount} of {alignmentScore.totalAuditedRoles} roles lack authority.
+              {isExample ? "Example. " : ""}{alignmentScore.mismatchedRolesCount} of {alignmentScore.totalAuditedRoles} {unit} lack authority.
             </p>
           </div>
 
@@ -226,6 +243,21 @@ function DecisionIntelligencePage() {
         {/* TAB 1: Structured Decision Objects */}
         {activeTab === "decision-objects" && (
           <div className="space-y-6">
+            {isExample && (
+              <SampleNotice>
+                These decisions show how the page works. Add your first one and your own list replaces them here and on
+                Decision Governance.
+              </SampleNotice>
+            )}
+            <DecisionEditor
+              records={own}
+              editing={editing}
+              onDone={() => setEditing(null)}
+              onSave={save}
+              onSaved={(d) => setSelectedDecisionId(d.id)}
+              status={status}
+              onReload={reload}
+            />
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
                 <div>
@@ -237,18 +269,18 @@ function DecisionIntelligencePage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {DEFAULT_DECISION_OBJECTS.map((d) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  {decisions.map((d) => (
                     <button
                       key={d.id}
                       onClick={() => setSelectedDecisionId(d.id)}
                       className={`px-3.5 py-2 rounded border text-xs font-semibold cursor-pointer transition-all ${
-                        selectedDecisionId === d.id
+                        selectedDecision.id === d.id
                           ? "bg-accent text-accent-foreground border-accent shadow-sm"
                           : "bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
                       }`}
                     >
-                      {d.id.toUpperCase()}
+                      {isExample ? d.id.toUpperCase() : d.decisionPoint}
                     </button>
                   ))}
                 </div>
@@ -267,7 +299,7 @@ function DecisionIntelligencePage() {
                         {selectedDecision.signalSeverity} Severity
                       </span>
                       <span className="font-mono text-xs text-muted-foreground">
-                        Time Sensitivity: <strong className="text-foreground">{selectedDecision.timeSensitivity}</strong>
+                        Due: <strong className="text-foreground">{isExample ? selectedDecision.timeSensitivity.replace(/_/g, " ") : selectedDecision.actionDeadline}</strong>
                       </span>
                     </div>
                     <h4 className="text-lg font-bold text-foreground mt-1">
@@ -285,6 +317,14 @@ function DecisionIntelligencePage() {
                     </span>
                   </div>
                 </div>
+
+                {!isExample && (
+                  <RecordActions
+                    name={selectedDecision.decisionPoint}
+                    onEdit={() => setEditing(own.find((d) => d.id === selectedDecision.id) ?? null)}
+                    onRemove={() => save(own.filter((d) => d.id !== selectedDecision.id))}
+                  />
+                )}
 
                 {/* Core Decision Grid */}
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -322,6 +362,7 @@ function DecisionIntelligencePage() {
                 </div>
 
                 {/* Available Decision Options Comparison */}
+                {selectedDecision.availableOptions.length > 0 && (
                 <div className="space-y-3 pt-2">
                   <span className="label-eyebrow text-muted-foreground block">Available Decision Options</span>
                   <div className="grid gap-4 md:grid-cols-2">
@@ -351,10 +392,13 @@ function DecisionIntelligencePage() {
                     ))}
                   </div>
                 </div>
+                )}
 
                 {/* Cross-Architecture Dependency Lens for this Decision */}
                 {(() => {
-                  const signals = [
+                  const signals = !isExample
+                    ? findOwnDependencies(selectedDecision.decisionPoint, selectedDecision.decisionOwner, dbState?.dependencies)
+                    : [
                     ...findResilienceSignalsForRole(selectedDecision.decisionAuthority),
                     ...findResilienceSignalsForRole(selectedDecision.decisionOwner),
                     ...findResilienceSignalsForProcess(selectedDecision.decisionPoint),
@@ -378,7 +422,7 @@ function DecisionIntelligencePage() {
                       </div>
                       <p className="text-muted-foreground leading-relaxed text-[11px]">
                         Decision relies on key individual: <strong className="text-foreground">{sig.keyRoleInvolved}</strong> ({sig.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Heroic rescue" : "Governed SOP"}).
-                        Defect: {sig.underlyingProcessDefect}
+                        {sig.underlyingProcessDefect || sig.riskIfPersonUnavailable}
                       </p>
                     </div>
                   );
@@ -458,6 +502,15 @@ function DecisionIntelligencePage() {
         {/* TAB 2: Signal-to-Authority Alignment */}
         {activeTab === "signal-authority" && (
           <div className="space-y-6">
+            {exampleSignals && (
+              <SampleNotice>
+                Add your own signals on the{" "}
+                <Link to="/signals" className="text-accent underline">
+                  Signal Intelligence
+                </Link>{" "}
+                page and they replace these.
+              </SampleNotice>
+            )}
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="border-b border-border pb-4">
                 <div className="inline-flex items-center gap-2 text-signal-bad font-mono text-xs font-semibold uppercase">
@@ -473,7 +526,7 @@ function DecisionIntelligencePage() {
               </div>
 
               <div className="space-y-4">
-                {DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT.map((item) => (
+                {signalList.map((item) => (
                   <div key={item.id} className="p-5 rounded-xl border border-border bg-background/60 space-y-4 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
                       <div>
@@ -486,7 +539,7 @@ function DecisionIntelligencePage() {
                           )}
                         </div>
                         <p className="text-muted-foreground text-xs mt-1">
-                          Escalation Path: <span className="font-mono text-foreground">{item.escalationPath}</span>
+                          Escalation Path: <span className="font-mono text-foreground">{item.escalationPath || "Not filled in yet."}</span>
                         </p>
                       </div>
 
@@ -508,7 +561,7 @@ function DecisionIntelligencePage() {
 
                       <div className="p-3 rounded bg-card border border-border space-y-1">
                         <span className="label-eyebrow text-signal-bad">Impact of Delay</span>
-                        <p className="text-muted-foreground leading-relaxed text-[11px]">{item.impactOfDelay}</p>
+                        <p className="text-muted-foreground leading-relaxed text-[11px]">{item.impactOfDelay || "Not filled in yet."}</p>
                         <span className="text-[10px] font-mono text-signal-bad font-semibold block pt-1">
                           Cost of Delay: ${item.costOfDelayPerDay}/day
                         </span>
@@ -516,7 +569,7 @@ function DecisionIntelligencePage() {
 
                       <div className="p-3 rounded bg-accent/10 border border-accent/30 space-y-1">
                         <span className="label-eyebrow text-accent">Recommended Governance Fix</span>
-                        <p className="text-foreground font-medium leading-relaxed text-[11px]">{item.governanceFix}</p>
+                        <p className="text-foreground font-medium leading-relaxed text-[11px]">{item.governanceFix || "Not filled in yet."}</p>
                       </div>
                     </div>
                   </div>
@@ -529,6 +582,7 @@ function DecisionIntelligencePage() {
         {/* TAB 3: Accountability vs Authority Diagnostic */}
         {activeTab === "accountability-authority" && (
           <div className="space-y-6">
+            {isExample && <SampleNotice>Add your own decisions in tab 1 and this is worked out from them.</SampleNotice>}
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="border-b border-border pb-4">
                 <div className="inline-flex items-center gap-2 text-signal-warn font-mono text-xs font-semibold uppercase">
@@ -567,13 +621,13 @@ function DecisionIntelligencePage() {
 
                 <div className="grid gap-3 sm:grid-cols-4 text-xs">
                   <div className="p-3 rounded bg-card/70 border border-border space-y-1">
-                    <span className="text-[10px] text-muted-foreground uppercase block">Audited Roles</span>
-                    <span className="font-mono text-base font-bold text-foreground">{alignmentScore.totalAuditedRoles} Key Roles</span>
-                    <span className="text-[10px] text-muted-foreground block">Frontline &amp; Supervisory</span>
+                    <span className="text-[10px] text-muted-foreground uppercase block">Checked</span>
+                    <span className="font-mono text-base font-bold text-foreground">{alignmentScore.totalAuditedRoles} {unit}</span>
+                    <span className="text-[10px] text-muted-foreground block">{isExample ? "Frontline and supervisory" : "Entered by your team"}</span>
                   </div>
                   <div className="p-3 rounded bg-card/70 border border-border space-y-1">
                     <span className="text-[10px] text-muted-foreground uppercase block">Authority Mismatches</span>
-                    <span className="font-mono text-base font-bold text-signal-bad">{alignmentScore.mismatchedRolesCount} Blocked Roles</span>
+                    <span className="font-mono text-base font-bold text-signal-bad">{alignmentScore.mismatchedRolesCount} {unit}</span>
                     <span className="text-[10px] text-muted-foreground block">Responsible without Authority</span>
                   </div>
                   <div className="p-3 rounded bg-card/70 border border-border space-y-1">
@@ -589,7 +643,9 @@ function DecisionIntelligencePage() {
                 </div>
 
                 <div className="pt-2">
-                  <span className="label-eyebrow text-muted-foreground">Identified Governance Gaps:</span>
+                  <span className="label-eyebrow text-muted-foreground">
+                    {alignmentScore.keyGaps.length > 0 ? "Gaps found:" : "No gaps found: every owner can approve their own decisions."}
+                  </span>
                   <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
                     {alignmentScore.keyGaps.map((gap, i) => (
                       <li key={i} className="flex items-start gap-2">
@@ -602,7 +658,7 @@ function DecisionIntelligencePage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-3">
-                {DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS.map((gap) => (
+                {alignmentScore.gaps.map((gap) => (
                   <div key={gap.id} className="p-5 rounded-xl border border-border bg-background/60 space-y-4 text-xs flex flex-col justify-between">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between border-b border-border pb-2">
@@ -643,6 +699,7 @@ function DecisionIntelligencePage() {
         {/* TAB 4: Strategy → Frontline Translation Layer */}
         {activeTab === "strategy-bridge" && (
           <div className="space-y-6">
+            <SampleNotice>This tab is a worked example and does not use your data yet.</SampleNotice>
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="border-b border-border pb-4">
                 <div className="inline-flex items-center gap-2 text-accent font-mono text-xs font-semibold uppercase">
@@ -758,6 +815,7 @@ function DecisionIntelligencePage() {
         {/* TAB 5: Cross-Functional Impact Chain Graph */}
         {activeTab === "impact-graph" && (
           <div className="space-y-6">
+            <SampleNotice>This tab is a worked example and does not use your data yet.</SampleNotice>
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="border-b border-border pb-4">
                 <h3 className="text-lg font-bold text-foreground">
@@ -828,6 +886,7 @@ function DecisionIntelligencePage() {
         {/* TAB 6: 26-Field Decision Ledger & Audit Reconstruction */}
         {activeTab === "decision-ledger" && (
           <div className="space-y-6">
+            <SampleNotice>This tab is a worked example and does not use your data yet.</SampleNotice>
             <DecisionLedgerView entries={SAMPLE_DECISION_LEDGER_ENTRIES} />
           </div>
         )}

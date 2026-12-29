@@ -12,11 +12,13 @@ import {
   ORG_DOCUMENT_KINDS,
   deleteOrgDocuments,
   readOrgDocument,
+  readOrgLists,
   validateOrgDocument,
   writeOrgDocument,
   type OrgDocumentKind,
 } from "./org-documents";
 import type { FrictionCostEntry } from "./cost-of-friction/engine";
+import { STATE_LISTS, type OwnCandidate, type OwnDecision, type OwnSignal } from "./own-records";
 import type { OwnDependency } from "./outcomes-resilience/engine";
 import { triggerAutomation } from "./automation-engine";
 import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
@@ -673,15 +675,17 @@ export const getDbState = createServerFn({ method: "GET" })
 
   const isGuest = ctx.user.id === "guest-user";
   const isShared = isGuest || ctx.user.email === DEMO_EMAIL;
-  const teamList = async (kind: OrgDocumentKind) =>
-    isShared || !ctx.organizationId ? [] : ((await readOrgDocument(ctx.organizationId, kind)).payload ?? []);
-  const [frictionCosts, dependencies] = await Promise.all([teamList("friction_costs"), teamList("resilience")]);
+  const lists =
+    isShared || !ctx.organizationId ? null : await readOrgLists(ctx.organizationId, Object.values(STATE_LISTS));
 
   return {
     isGuest,
     isShared,
-    friction_costs: frictionCosts as FrictionCostEntry[],
-    dependencies: dependencies as OwnDependency[],
+    friction_costs: (lists?.friction_costs ?? []) as FrictionCostEntry[],
+    dependencies: (lists?.resilience ?? []) as OwnDependency[],
+    signals: (lists?.signals ?? []) as OwnSignal[],
+    decisions: (lists?.decisions ?? []) as OwnDecision[],
+    automation_candidates: (lists?.automation_candidates ?? []) as OwnCandidate[],
     authenticated: true,
     company: {
       name: org.name,

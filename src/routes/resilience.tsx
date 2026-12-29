@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
 import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
-import { useOrgDocument } from "@/hooks/use-org-document";
+import { useTeamRecords } from "@/hooks/use-team-records";
 import { getDbState, saveOperationalFinding } from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -74,17 +74,10 @@ export function ResiliencePage() {
     queryFn: () => getDbState(),
   });
 
-  const { value: own, save, status, reload } = useOrgDocument<OwnDependency[]>("resilience", () => []);
+  const { own, save, status, reload } = useTeamRecords<OwnDependency>("resilience");
   const [editing, setEditing] = useState<OwnDependency | null>(null);
   const isExample = own.length === 0;
   const analysis = getResilienceAnalysis(isExample ? undefined : own.map(toResilienceItem));
-
-  const store = async (next: OwnDependency[]) => {
-    const saved = await save(next);
-    // Ownership and Workflow show these too, so refresh what they read.
-    if (saved) await queryClient.invalidateQueries({ queryKey: ["dbState"] });
-    return saved;
-  };
   const items = analysis.items;
 
   const filteredItems = items.filter((item) => {
@@ -259,7 +252,7 @@ export function ResiliencePage() {
           records={own}
           editing={editing}
           onDone={() => setEditing(null)}
-          onSave={store}
+          onSave={save}
           onSaved={(d) => {
             setSelectedSeverity("ALL");
             setSelectedStatus("ALL");
@@ -461,7 +454,7 @@ export function ResiliencePage() {
               <RecordActions
                 name={selectedItem.title}
                 onEdit={() => setEditing(own.find((d) => d.id === selectedItem.id) ?? null)}
-                onRemove={() => store(own.filter((d) => d.id !== selectedItem.id))}
+                onRemove={() => save(own.filter((d) => d.id !== selectedItem.id))}
               />
             )}
 

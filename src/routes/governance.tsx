@@ -3,13 +3,17 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
+import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
+import { useTeamRecords } from "@/hooks/use-team-records";
+import { DecisionEditor } from "@/components/decision-editor";
+import { GATE_QUESTIONS, toDecisionChain, type OwnCandidate, type OwnDecision } from "@/lib/own-records";
 import { getDbState } from "@/lib/api";
 import {
-  DEFAULT_AUTOMATION_CANDIDATES,
   evaluateAutomationGate,
   getDoNotAutomateYetReport,
 } from "@/lib/governance/automation-gate";
 import {
+  findOwnDependencies,
   findResilienceSignalsForRole,
   findResilienceSignalsForProcess,
   getDependencyTypeLabel,
@@ -136,6 +140,13 @@ export const GOVERNED_DECISION_CHAINS: GovernedDecisionChainItem[] = [
   },
 ];
 
+const CANDIDATE_FIELDS: RecordField<OwnCandidate>[] = [
+  { key: "name", label: "Which work do you want to automate?", required: true, placeholder: "Sending appointment reminders" },
+  { key: "department", label: "Team or department" },
+  { key: "benefit", label: "What would you gain?" },
+  ...GATE_QUESTIONS.map(([key, , , question]) => ({ key, label: question, type: "checkbox" as const })),
+];
+
 export function GovernancePage() {
   const [activeTab, setActiveTab] = useState<
     "decision-chain" | "automation-gate" | "do-not-automate"
@@ -149,7 +160,17 @@ export function GovernancePage() {
     queryFn: () => getDbState(),
   });
 
-  const gateData = evaluateAutomationGate(undefined, dbState);
+  const decisions = useTeamRecords<OwnDecision>("decisions");
+  const candidates = useTeamRecords<OwnCandidate>("automation_candidates");
+  const [editingDecision, setEditingDecision] = useState<OwnDecision | null>(null);
+  const [editingCandidate, setEditingCandidate] = useState<OwnCandidate | null>(null);
+  const exampleChains = decisions.own.length === 0;
+  const chains: GovernedDecisionChainItem[] = exampleChains
+    ? GOVERNED_DECISION_CHAINS
+    : decisions.own.map(toDecisionChain);
+  const withHumanRule = exampleChains ? chains.length : decisions.own.filter((d) => d.humanMust).length;
+
+  const gateData = evaluateAutomationGate(undefined, { ...dbState, automation_candidates: candidates.own });
   const doNotAutomateReport = getDoNotAutomateYetReport(gateData.candidates);
 
   const selectedProcess =
@@ -157,8 +178,7 @@ export function GovernancePage() {
     gateData.candidates[0];
 
   const selectedChain =
-    GOVERNED_DECISION_CHAINS.find((c) => c.id === selectedChainId) ||
-    GOVERNED_DECISION_CHAINS[0];
+    chains.find((c) => c.id === selectedChainId) || chains[0];
 
   return (
     <AppShell>
@@ -176,7 +196,6 @@ export function GovernancePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
-        <SampleNotice>The decision chains and automation candidates are worked examples. Only the commercial quote gate reacts to your own ownership and workflow data.</SampleNotice>
         {/* Top Summary Metric Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -185,7 +204,7 @@ export function GovernancePage() {
               <Target className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              {GOVERNED_DECISION_CHAINS.length} Full Chains
+              {chains.length} {exampleChains ? "Example " : ""}Decisions
             </div>
             <p className="text-[11px] text-muted-foreground">
               End-to-end signal, authority, and accountability alignment.
@@ -214,7 +233,7 @@ export function GovernancePage() {
               {gateData.greenCount} Approved
             </div>
             <p className="text-[11px] text-muted-foreground">
-              High ownership clarity &amp; low failure consequence.
+              Every check answered yes.
             </p>
           </div>
 
@@ -224,10 +243,10 @@ export function GovernancePage() {
               <ShieldCheck className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              100% Governed
+              {withHumanRule} of {chains.length}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Zero black-box autonomous execution permitted.
+              Decisions that say when a person must decide.
             </p>
           </div>
         </section>
@@ -243,7 +262,7 @@ export function GovernancePage() {
             }`}
           >
             <Scale className="size-3.5" />
-            Decision Governance Chain ({GOVERNED_DECISION_CHAINS.length})
+            Decision Governance Chain ({chains.length})
           </button>
           <button
             onClick={() => setActiveTab("automation-gate")}
@@ -272,6 +291,21 @@ export function GovernancePage() {
         {/* TAB 1: COHERENT DECISION CHAIN */}
         {activeTab === "decision-chain" && (
           <div className="space-y-6">
+            {exampleChains && (
+              <SampleNotice>
+                These decisions show how the page works. Add your first one and your own list replaces them here and on
+                Decision Intelligence.
+              </SampleNotice>
+            )}
+            <DecisionEditor
+              records={decisions.own}
+              editing={editingDecision}
+              onDone={() => setEditingDecision(null)}
+              onSave={decisions.save}
+              onSaved={(d) => setSelectedChainId(d.id)}
+              status={decisions.status}
+              onReload={decisions.reload}
+            />
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
               <div>
                 <span className="label-eyebrow text-accent">Select Operational Decision</span>
@@ -284,17 +318,19 @@ export function GovernancePage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {GOVERNED_DECISION_CHAINS.map((chain) => (
+                {chains.map((chain) => (
                   <button
                     key={chain.id}
                     onClick={() => setSelectedChainId(chain.id)}
                     className={`px-3 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
-                      chain.id === selectedChainId
+                      chain.id === selectedChain.id
                         ? "bg-accent text-accent-foreground font-semibold shadow-sm"
                         : "bg-card border border-border text-muted-foreground hover:bg-secondary/40"
                     }`}
                   >
-                    {chain.decisionTitle.split(" ")[0]} ({chain.decisionDomain.split(" ")[0]})
+                    {exampleChains
+                      ? `${chain.decisionTitle.split(" ")[0]} (${chain.decisionDomain.split(" ")[0]})`
+                      : chain.decisionTitle}
                   </button>
                 ))}
               </div>
@@ -306,6 +342,13 @@ export function GovernancePage() {
                 <span className="label-eyebrow text-accent">Governed Decision Chain Architecture</span>
                 <span className="text-xs font-mono text-muted-foreground">9 Explicit Governance Nodes</span>
               </div>
+              {!exampleChains && (
+                <RecordActions
+                  name={selectedChain.decisionTitle}
+                  onEdit={() => setEditingDecision(decisions.own.find((d) => d.id === selectedChain.id) ?? null)}
+                  onRemove={() => decisions.save(decisions.own.filter((d) => d.id !== selectedChain.id))}
+                />
+              )}
 
               <div className="grid gap-4 md:grid-cols-3">
                 {/* 1. Decision */}
@@ -407,7 +450,9 @@ export function GovernancePage() {
 
               {/* Cross-Architecture Dependency & Resilience Lens */}
               {(() => {
-                const signals = [
+                const signals = !exampleChains
+                  ? findOwnDependencies(selectedChain.decisionTitle, selectedChain.decisionOwner, dbState?.dependencies)
+                  : [
                   ...findResilienceSignalsForRole(selectedChain.decisionOwner),
                   ...findResilienceSignalsForRole(selectedChain.authorizedActor),
                   ...findResilienceSignalsForProcess(selectedChain.decisionTitle),
@@ -453,6 +498,28 @@ export function GovernancePage() {
           </div>
         )}
 
+        {activeTab !== "decision-chain" && (
+          <>
+            {gateData.isExample && (
+              <SampleNotice>
+                These processes show how the gate works. Add your own and answer the ten checks to see what is safe to
+                automate.
+              </SampleNotice>
+            )}
+            <RecordEditor
+              noun="process"
+              fields={CANDIDATE_FIELDS}
+              records={candidates.own}
+              editing={editingCandidate}
+              onDone={() => setEditingCandidate(null)}
+              onSave={candidates.save}
+              onSaved={(c) => setSelectedProcessId(c.id)}
+              status={candidates.status}
+              onReload={candidates.reload}
+            />
+          </>
+        )}
+
         {/* TAB 2: AUTOMATION GATE */}
         {activeTab === "automation-gate" && (
           <div className="panel p-6 bg-card border border-border space-y-6">
@@ -465,9 +532,9 @@ export function GovernancePage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                {DEFAULT_AUTOMATION_CANDIDATES.map((proc) => {
-                  const isSelected = proc.id === selectedProcessId;
+              <div className="flex flex-wrap items-center gap-2">
+                {gateData.candidates.map((proc) => {
+                  const isSelected = proc.id === selectedProcess.id;
                   return (
                     <button
                       key={proc.id}
@@ -478,10 +545,10 @@ export function GovernancePage() {
                           : "bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
                       }`}
                     >
-                      <span>{proc.processName.split(" ")[0]}</span>
+                      <span>{gateData.isExample ? proc.processName.split(" ")[0] : proc.processName}</span>
                       <span
                         className={`size-2 rounded-full ${
-                          proc.gateStatus === "RED" ? "bg-signal-bad" : "bg-signal-good"
+                          proc.gateStatus === "RED" ? "bg-signal-bad" : proc.gateStatus === "YELLOW" ? "bg-signal-warn" : "bg-signal-good"
                         }`}
                       />
                     </button>
@@ -489,6 +556,14 @@ export function GovernancePage() {
                 })}
               </div>
             </div>
+
+            {!gateData.isExample && (
+              <RecordActions
+                name={selectedProcess.processName}
+                onEdit={() => setEditingCandidate(candidates.own.find((c) => c.id === selectedProcess.id) ?? null)}
+                onRemove={() => candidates.save(candidates.own.filter((c) => c.id !== selectedProcess.id))}
+              />
+            )}
 
             {/* Differentiator Banner: DO NOT AUTOMATE YET */}
             {selectedProcess.isBlockedFromAutomation ? (
@@ -534,14 +609,28 @@ export function GovernancePage() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-signal-good/40 bg-signal-good/10 p-6 space-y-3 text-xs">
-                <div className="flex items-center gap-2 text-signal-good font-bold text-sm">
+              <div
+                className={`rounded-xl border p-6 space-y-3 text-xs ${
+                  selectedProcess.gateStatus === "GREEN"
+                    ? "border-signal-good/40 bg-signal-good/10"
+                    : "border-signal-warn/40 bg-signal-warn/10"
+                }`}
+              >
+                <div className="flex items-center gap-2 font-bold text-sm text-foreground">
                   <CheckCircle2 className="size-4" />
-                  <span>GATE STATUS: GREEN (AUTOMATION APPROVED TO PROCEED)</span>
+                  <span>
+                    {selectedProcess.gateStatus === "GREEN"
+                      ? "GREEN: every check has passed"
+                      : "YELLOW: automate only with a person checking each result"}
+                  </span>
                 </div>
-                <p className="text-foreground">
-                  All 10 operational dimensions cleared. Ownership, data quality, and human-in-the-loop exception handling are stable.
-                </p>
+                {selectedProcess.gateStatus === "YELLOW" && (
+                  <ul className="list-disc list-inside text-foreground space-y-1">
+                    {selectedProcess.blockedReasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 

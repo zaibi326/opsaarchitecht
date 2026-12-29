@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { SampleNotice } from "@/components/sample-notice";
 import { RecordActions, RecordEditor, type RecordField } from "@/components/record-editor";
-import { useOrgDocument } from "@/hooks/use-org-document";
+import { useTeamRecords } from "@/hooks/use-team-records";
 import { getDbState, saveOperationalFinding } from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -25,8 +25,7 @@ import {
   Layers,
 } from "lucide-react";
 import type { SignalAuthorityAlignmentItem } from "@/lib/enterprise/types";
-
-type OwnSignal = Omit<SignalAuthorityAlignmentItem, "latencyGapHours">;
+import { toSignal, type OwnSignal } from "@/lib/own-records";
 
 const FIELDS: RecordField<OwnSignal>[] = [
   { key: "signalName", label: "What is the warning sign?", required: true, placeholder: "Estimate not sent within 24 hours" },
@@ -72,15 +71,12 @@ export function SignalIntelligencePage() {
     queryFn: () => getDbState(),
   });
 
-  const { value: own, save, status, reload } = useOrgDocument<OwnSignal[]>("signals", () => []);
+  const { own, save, status, reload } = useTeamRecords<OwnSignal>("signals");
   const [editing, setEditing] = useState<OwnSignal | null>(null);
   const isExample = own.length === 0;
   const signals: SignalAuthorityAlignmentItem[] = isExample
     ? DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT
-    : own.map((s) => ({
-        ...s,
-        latencyGapHours: Math.max(0, Math.round((s.actualResponseTimeHours - s.expectedResponseTimeHours) * 10) / 10),
-      }));
+    : own.map(toSignal);
   const averageGap = signals.reduce((sum, s) => sum + s.latencyGapHours, 0) / signals.length;
   const filteredSignals = signals.filter((s) => {
     if (selectedSeverity === "DISCONNECTED") return !s.hasDirectAuthority;

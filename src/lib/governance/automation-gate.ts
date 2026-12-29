@@ -3,6 +3,7 @@ import type {
   AutomationGateDimension,
   GateStatus,
 } from "../enterprise/types";
+import { toCandidate, type OwnCandidate } from "../own-records";
 
 export const DEFAULT_AUTOMATION_CANDIDATES: AutomationCandidateProcess[] = [
   {
@@ -304,6 +305,9 @@ export function evaluateAutomationGate(
   initialCandidates: AutomationCandidateProcess[] = DEFAULT_AUTOMATION_CANDIDATES,
   dbState?: any,
 ) {
+  const own: OwnCandidate[] = dbState?.automation_candidates ?? [];
+  if (own.length > 0) return summarizeGate(own.map(toCandidate), false);
+
   // Deep clone candidates so mutations don't pollute static constants
   const candidates: AutomationCandidateProcess[] = JSON.parse(
     JSON.stringify(initialCandidates || DEFAULT_AUTOMATION_CANDIDATES),
@@ -410,12 +414,17 @@ export function evaluateAutomationGate(
     }
   }
 
+  return summarizeGate(candidates, true);
+}
+
+function summarizeGate(candidates: AutomationCandidateProcess[], isExample: boolean) {
   const blockedProcesses = candidates.filter((c) => c.isBlockedFromAutomation);
   const greenProcesses = candidates.filter((c) => c.gateStatus === "GREEN");
   const yellowProcesses = candidates.filter((c) => c.gateStatus === "YELLOW");
   const redProcesses = candidates.filter((c) => c.gateStatus === "RED");
 
   return {
+    isExample,
     totalEvaluated: candidates.length,
     blockedCount: blockedProcesses.length,
     greenCount: greenProcesses.length,

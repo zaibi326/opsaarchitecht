@@ -388,7 +388,7 @@ function Readiness() {
             <div className="space-y-0.5">
               <span className="font-semibold text-foreground">Score as Navigation Signal — Not a Vanity Metric:</span>
               <p className="text-muted-foreground leading-relaxed">
-                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} automations are blocked</strong> from rollout, <strong className="text-foreground">{frictionLabel(frictionSummary)}</strong> is the cost of friction, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
+                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} {gateData.isExample ? "example " : ""}automations are blocked</strong> from rollout, <strong className="text-foreground">{frictionLabel(frictionSummary)}</strong> is the cost of friction, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
               </p>
             </div>
           </div>
@@ -488,7 +488,7 @@ function Readiness() {
                 <span className="label-eyebrow text-signal-bad">WHAT SHOULD WE NOT AUTOMATE YET?</span>
               </div>
               <p className="text-foreground font-semibold text-sm">
-                {gateData.blockedCount} Processes Blocked by Governance Gate
+                {gateData.blockedCount} {gateData.isExample ? "Example " : ""}Processes Blocked by Governance Gate
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 High-risk exceptions, prior authorization clinical disputes, and non-standard contract pricing must remain strictly manual until single-threaded human authority and baseline cycle times are proven.

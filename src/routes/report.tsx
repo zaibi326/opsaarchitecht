@@ -267,14 +267,14 @@ function Report() {
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">7. What NOT to Automate?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Example: {gateData.blockedCount} high-risk workflows (commercial discounting &amp; prior auth clinical appeals) are hard-blocked by Governance Gate.
+                  {gateData.isExample ? "Example: " : ""}{gateData.blockedProcesses.map((c) => c.processName).join(", ") || "Nothing is blocked."}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">8. What to Automate Safely?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Example: {gateData.greenCount} low-consequence process under human oversight, such as 3-way PO invoice reconciliation.
+                  {gateData.isExample ? "Example: " : ""}{gateData.candidates.filter((c) => c.gateStatus === "GREEN").map((c) => c.processName).join(", ") || "Nothing has passed every check yet."}
                 </p>
               </div>
 
@@ -376,7 +376,7 @@ function Report() {
             </div>
 
             <span className="px-3 py-1 rounded bg-signal-bad text-white font-mono text-xs font-bold uppercase">
-              {gateData.blockedCount} Example Processes Blocked
+              {gateData.blockedCount} {gateData.isExample ? "Example " : ""}Processes Blocked
             </span>
           </div>
 

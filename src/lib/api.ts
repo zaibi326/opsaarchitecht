@@ -1,4 +1,5 @@
 import * as fn from "./server-functions";
+import { STATE_LISTS } from "./own-records";
 import type { OrgDocumentKind, SaveResult } from "./org-documents";
 
 const storedToken = () =>
@@ -15,8 +16,11 @@ export const getDbState = (token?: string) => {
     // The shared demo is not saved to the database, so its entries live in this tab.
     if (!state?.isShared || typeof window === "undefined") return state;
     try {
-      const own = (kind: OrgDocumentKind) => JSON.parse(sessionStorage.getItem(`demo:${kind}`) || "[]");
-      return { ...state, friction_costs: own("friction_costs"), dependencies: own("resilience") };
+      const own = Object.entries(STATE_LISTS).map(([name, kind]) => [
+        name,
+        JSON.parse(sessionStorage.getItem(`demo:${kind}`) || "[]"),
+      ]);
+      return { ...state, ...Object.fromEntries(own) };
     } catch {
       return state;
     }
