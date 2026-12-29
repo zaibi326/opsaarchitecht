@@ -297,7 +297,7 @@ function Bottlenecks() {
   }
 
   // Rule 3: Conflicting roles in RACI matrix
-  const conflictingSteps = dbState.ownership.filter((o) => o.issue === "conflicting-roles");
+  const conflictingSteps = dbState.ownership.filter((o) => ["conflicting", "multiple", "multiple-accountable"].includes(o.issue));
   if (conflictingSteps.length > 0) {
     autoBottlenecks.push({
       id: "auto-conflicting-steps",
@@ -501,11 +501,15 @@ function Bottlenecks() {
       />
 
       <div className="space-y-6 px-6 py-10 md:px-10">
+        <p className="text-xs text-muted-foreground">
+          Hours and costs here are typical figures for each kind of bottleneck, not measured in your company. Enter your
+          own on the <Link to="/cost-of-friction" className="text-accent underline">Cost of Friction</Link> page.
+        </p>
         {/* Executive KPI Summary Widgets */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="panel p-5 bg-card flex flex-col justify-between">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="label-eyebrow">Hours Lost</span>
+              <span className="label-eyebrow">Hours Lost (typical)</span>
               <Clock className="size-4 opacity-75" />
             </div>
             <div className="mt-4">
@@ -516,7 +520,7 @@ function Bottlenecks() {
 
           <div className="panel p-5 bg-card flex flex-col justify-between">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="label-eyebrow">Financial Leakage</span>
+              <span className="label-eyebrow">Cost (typical)</span>
               <DollarSign className="size-4 opacity-75 text-signal-bad" />
             </div>
             <div className="mt-4">

@@ -7,7 +7,7 @@ import { EvidenceTraceabilityModal } from "@/components/evidence-traceability-mo
 import { getDbState } from "@/lib/api";
 import { computeMetrics, explainScoreTrace } from "@/lib/scoring";
 import { READINESS_THRESHOLD, blueprintItems } from "@/lib/ops-data";
-import { getCostOfFrictionSummary } from "@/lib/cost-of-friction/engine";
+import { frictionLabel, getCostOfFrictionSummary } from "@/lib/cost-of-friction/engine";
 import { evaluateAutomationGate } from "@/lib/governance/automation-gate";
 import {
   CheckCircle,
@@ -388,7 +388,7 @@ function Readiness() {
             <div className="space-y-0.5">
               <span className="font-semibold text-foreground">Score as Navigation Signal — Not a Vanity Metric:</span>
               <p className="text-muted-foreground leading-relaxed">
-                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} automations are blocked</strong> from rollout, <strong className="text-foreground">${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> in quantifiable friction is occurring across rework and latency, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
+                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} automations are blocked</strong> from rollout, <strong className="text-foreground">{frictionLabel(frictionSummary)}</strong> is the cost of friction, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
               </p>
             </div>
           </div>
@@ -444,10 +444,12 @@ function Readiness() {
                 <span className="label-eyebrow text-signal-bad">WHAT IS THE BUSINESS CONSEQUENCE?</span>
               </div>
               <p className="text-foreground font-semibold text-sm">
-                ${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr in Friction Loss
+                {frictionLabel(frictionSummary)}
               </p>
               <p className="text-muted-foreground leading-relaxed">
-                Measurable annual loss concentrated in rework, manual duplicate data entry ({Math.round(frictionSummary.breakdown.find(b => b.category === "Labor Duplication")?.amount || 54600).toLocaleString()}/yr), pricing approval delay, and coordination drag across frontline teams.
+                {frictionSummary.isExample
+                  ? "This is an example. Enter your own hours and rates on the Cost of Friction page to see your cost."
+                  : `Largest item: ${frictionSummary.breakdown[0]?.label}.`}
               </p>
             </div>
 

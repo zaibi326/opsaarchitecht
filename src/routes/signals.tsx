@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { SampleNotice } from "@/components/sample-notice";
 import { getDbState, saveOperationalFinding } from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -177,6 +178,7 @@ export function SignalIntelligencePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        <SampleNotice>These signals show how the page works. Promoting one adds it to your Attention Queue as an example.</SampleNotice>
         {/* Metric Overview Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -185,7 +187,7 @@ export function SignalIntelligencePage() {
               <Activity className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              {signals.length} Live Signals
+              {signals.length} Example Signals
             </div>
             <p className="text-[11px] text-muted-foreground">
               Across Frontline, Departmental, and Executive levels.

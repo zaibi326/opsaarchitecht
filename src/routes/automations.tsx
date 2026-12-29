@@ -128,9 +128,11 @@ function AutomationsManager() {
 
   const runMutation = useMutation({
     mutationFn: runAutomationManually,
-    onSuccess: () => {
+    onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ["automationRuns", activeAutomationId] });
-      toast.success("Automation triggered successfully.");
+      queryClient.invalidateQueries({ queryKey: ["dbState"] });
+      if (res?.status === "failed") toast.error("The run failed. See the log for the reason.");
+      else toast.success("Automation ran successfully.");
     },
     onError: (err: any) => {
       toast.error(err.message || "Manual run failed.");
@@ -223,7 +225,7 @@ function AutomationsManager() {
 
   return (
     <AppShell>
-      <ReadinessGate minScore={65} message="You must achieve a 65+ AI Readiness Score to execute or build automations. Automating an unstable operating model is prohibited.">
+      <ReadinessGate minScore={75} message="You must achieve a 75+ AI Readiness Score to execute or build automations. Automating an unstable operating model is prohibited.">
         <div className="space-y-6">
           <div>
             <div className="flex items-center gap-2">
@@ -308,7 +310,10 @@ function AutomationsManager() {
                             )}
                           </button>
                           <button
-                            onClick={() => deleteMutation.mutate(auto.id)}
+                            aria-label={`Delete ${auto.name}`}
+                            onClick={() => {
+                              if (confirm(`Delete "${auto.name}"?`)) deleteMutation.mutate(auto.id);
+                            }}
                             className="text-muted-foreground hover:text-destructive cursor-pointer p-1"
                           >
                             <Trash2 className="size-4" />
@@ -403,7 +408,7 @@ function AutomationsManager() {
                   </div>
 
                   <div>
-                    <label className="label-eyebrow">Action Action</label>
+                    <label className="label-eyebrow">Action</label>
                     <select
                       value={actionType}
                       onChange={(e: any) => setActionType(e.target.value)}

@@ -1,5 +1,45 @@
 import type { CostOfFrictionSummary, FrictionCalculationItem } from "../enterprise/types";
 
+export interface FrictionCostEntry {
+  id: string;
+  name: string;
+  category: FrictionCalculationItem["category"];
+  hoursPerWeek: number;
+  hourlyCost: number;
+  otherAnnualCost: number;
+}
+
+export const FRICTION_CATEGORIES: FrictionCalculationItem["category"][] = [
+  "Decision Delay",
+  "Labor Duplication",
+  "Rework",
+  "Exception Handling",
+  "Revenue Leakage",
+  "Missed Capacity",
+  "Escalation Overhead",
+];
+
+export const annualCost = (e: FrictionCostEntry) =>
+  Math.round(e.hoursPerWeek * 52 * e.hourlyCost + e.otherAnnualCost);
+
+const toItem = (e: FrictionCostEntry): FrictionCalculationItem => ({
+  label: e.name,
+  category: e.category,
+  amount: annualCost(e),
+  measurementType: "Estimated",
+  dataTier: "USER-PROVIDED DATA",
+  input: `${e.name}: ${e.hoursPerWeek} hours a week at $${e.hourlyCost}/hour`,
+  assumptions: ["52 working weeks a year", "Hours and rates entered by your team"],
+  formula: "hours per week × 52 × hourly cost + other yearly cost",
+  calculation: `${e.hoursPerWeek} × 52 × $${e.hourlyCost} + $${e.otherAnnualCost.toLocaleString()} = $${annualCost(e).toLocaleString()}/yr`,
+  evidenceQuality: "MEDIUM",
+  confidenceLevel: "MEDIUM",
+});
+
+/** "$45k/yr", marked as an example until the organization enters its own costs. */
+export const frictionLabel = (s: CostOfFrictionSummary) =>
+  `$${s.totalEstimatedAnnualFriction.toLocaleString()}/yr${s.isExample ? " (example figure)" : ""}`;
+
 export const DEFAULT_FRICTION_BREAKDOWN: FrictionCalculationItem[] = [
   {
     category: "Decision Delay",
@@ -119,6 +159,18 @@ export function getCostOfFrictionSummary(
   initialBreakdown: FrictionCalculationItem[] = DEFAULT_FRICTION_BREAKDOWN,
   dbState?: any,
 ): CostOfFrictionSummary {
+  const entries: FrictionCostEntry[] = dbState?.friction_costs ?? [];
+  if (entries.length > 0) {
+    const own = entries.map(toItem).sort((a, b) => b.amount - a.amount);
+    return {
+      totalEstimatedAnnualFriction: own.reduce((sum, i) => sum + i.amount, 0),
+      breakdown: own,
+      currencySymbol: "$",
+      confidenceScore: 60,
+      isExample: false,
+    };
+  }
+
   // Deep clone to prevent unintended mutation
   const breakdown: FrictionCalculationItem[] = JSON.parse(
     JSON.stringify(initialBreakdown || DEFAULT_FRICTION_BREAKDOWN),
@@ -187,5 +239,6 @@ export function getCostOfFrictionSummary(
     breakdown,
     currencySymbol: "$",
     confidenceScore: 88,
+    isExample: true,
   };
 }

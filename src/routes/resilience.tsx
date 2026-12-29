@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { SampleNotice } from "@/components/sample-notice";
 import { getDbState, saveOperationalFinding } from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -218,6 +219,7 @@ export function ResiliencePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        <SampleNotice>These dependencies show how the page works. Promoting one adds it to your Attention Queue as an example.</SampleNotice>
         {/* Core Differentiation Callout */}
         <section className="panel p-6 bg-card border-l-4 border-l-signal-warn space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

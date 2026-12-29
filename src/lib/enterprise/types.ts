@@ -167,6 +167,8 @@ export interface StrategyToFrontlineBridge {
 // ----------------------------------------------------------------------
 
 export interface FrictionCalculationItem {
+  /** Name the organization gave this cost; the category is used when absent. */
+  label?: string;
   category:
     | "Decision Delay"
     | "Labor Duplication"
@@ -194,6 +196,8 @@ export interface CostOfFrictionSummary {
   breakdown: FrictionCalculationItem[];
   currencySymbol: string;
   confidenceScore: number;
+  /** True until the organization enters its own costs. */
+  isExample: boolean;
 }
 
 // ----------------------------------------------------------------------
