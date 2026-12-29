@@ -3,9 +3,12 @@ import type {
   AutomationCandidateProcess,
   AutomationGateDimension,
   DecisionObject,
+  ImpactGraphNode,
   ProcessRealityAssessment,
   SignalAuthorityAlignmentItem,
+  StrategyToFrontlineBridge,
 } from "./enterprise/types";
+import type { DecisionLedgerEntry } from "./decision-intelligence/ledger";
 
 /** Records a team enters, and how they turn into what the pages show. */
 
@@ -117,6 +120,10 @@ export interface OwnDecision {
   escalation: string;
   outcomeOwner: string;
   financialRisk: number;
+  /** Added after the first release, so older records may not have them. */
+  expectedResult?: string;
+  delayEffect?: string;
+  customerEffect?: string;
 }
 
 export const ownerCanApprove = (d: OwnDecision) => same(d.owner, d.approver);
@@ -189,6 +196,147 @@ export function ownAlignment(decisions: OwnDecision[], signals: SignalAuthorityA
     keyGaps: blocked.map((d) => `${d.owner} owns "${d.title}", but ${d.approver} must approve it.`),
   };
 }
+
+/** What a business goal means for the person making the decision. Decisions without a goal are left out. */
+export function toStrategyBridges(decisions: OwnDecision[], ledger: OwnLedgerEntry[]): StrategyToFrontlineBridge[] {
+  return decisions
+    .filter((d) => d.goal)
+    .map((d) => {
+      const learned = ledger.filter((l) => same(l.decision, d.title) && l.learning).at(-1)?.learning;
+      const blocked = !ownerCanApprove(d);
+      return {
+        id: d.id,
+        strategicPriority: d.goal,
+        strategicContext: d.area,
+        operationalSignal: d.signal,
+        isLeadingSignal: true,
+        decisionPoint: d.title,
+        decisionOwnerRole: d.owner,
+        decisionAuthorityRequired: blocked ? `${d.approver} has to approve.` : `${d.owner} can approve this alone.`,
+        authorityGapIdentified: blocked,
+        frontlineAction: d.action || NOT_FILLED,
+        measurableOutcome: d.expectedResult || NOT_FILLED,
+        feedbackLoop: "",
+        learningGenerated: learned || "Nothing learned yet. Record this decision in the ledger and add its result.",
+        frontlineQuestionAnswered: `${d.signal} → ${d.owner} decides${blocked ? `, after ${d.approver} approves` : ""}${d.action ? `: ${d.action}` : "."}`,
+      };
+    });
+}
+
+/** One decision followed from what starts it to what it leads to. */
+export function toImpactNodes(d: OwnDecision): ImpactGraphNode[] {
+  const severity = d.severity.toLowerCase() as ImpactGraphNode["severity"];
+  const node = (
+    type: ImpactGraphNode["type"],
+    label: string,
+    description: string | undefined,
+    impactMetrics: string,
+    actionRequired: string,
+  ): ImpactGraphNode => ({
+    id: type,
+    type,
+    label,
+    owner: d.owner,
+    authority: d.approver,
+    severity,
+    description: description || NOT_FILLED,
+    impactMetrics,
+    actionRequired,
+  });
+  return [
+    node("SIGNAL", "What starts it", d.signal, d.severity, "Notice it early."),
+    node(
+      "DECISION",
+      d.title,
+      ownerCanApprove(d) ? `${d.owner} can decide alone.` : `${d.owner} owns it, but ${d.approver} must approve.`,
+      ownerCanApprove(d) ? "1 person" : "2 people",
+      d.action || NOT_FILLED,
+    ),
+    node("DELAY", "If it is late", d.delayEffect, d.deadline ? `Due: ${d.deadline}` : "No deadline set", d.escalation || NOT_FILLED),
+    node("CUSTOMER_PATIENT_IMPACT", "What the customer feels", d.customerEffect, d.severity, "Tell the customer before they ask."),
+    node(
+      "FINANCIAL_IMPACT",
+      "Money at risk",
+      d.financialRisk > 0 ? "Your team's own estimate." : undefined,
+      d.financialRisk > 0 ? `$${d.financialRisk.toLocaleString()}` : "Not estimated",
+      "Check this figure after the decision is made.",
+    ),
+    node("OUTCOME", "Result you expect", d.expectedResult, "Goal", d.outcomeOwner ? `${d.outcomeOwner} answers for the result.` : NOT_FILLED),
+  ];
+}
+
+// ----------------------------------------------------------------- ledger
+
+/** A decision that was made. Everything except the result is fixed once saved. */
+export interface OwnLedgerEntry {
+  id: string;
+  recordedAt: string;
+  decision: string;
+  context: string;
+  madeBy: string;
+  approvedBy: string;
+  action: string;
+  knownFacts: string;
+  rule: string;
+  risk: string;
+  financialRisk: number;
+  actualAction: string;
+  outcome: string;
+  evidence: string;
+  learning: string;
+  followUp: string;
+}
+
+export const LEDGER_RESULT_FIELDS = ["actualAction", "outcome", "evidence", "learning", "followUp"] as const;
+
+/** Throws if a saved ledger entry was removed or changed in anything but its result. */
+export function assertLedgerKept(before: OwnLedgerEntry[], after: OwnLedgerEntry[]) {
+  const fixed = (e: OwnLedgerEntry) =>
+    JSON.stringify(
+      Object.entries(e)
+        .filter(([key]) => !(LEDGER_RESULT_FIELDS as readonly string[]).includes(key))
+        .sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+  for (const old of before) {
+    const now = after.find((e) => e.id === old.id);
+    if (!now || fixed(now) !== fixed(old))
+      throw new Error("A recorded decision cannot be changed or removed. Only its result can be updated.");
+  }
+}
+
+const NOT_RECORDED = "Not recorded";
+export const ledgerNumber = (e: OwnLedgerEntry) => `DEC-${e.id.slice(-6).toUpperCase()}`;
+
+export const toLedgerEntry = (e: OwnLedgerEntry): DecisionLedgerEntry => ({
+  decisionId: ledgerNumber(e),
+  timestamp: e.recordedAt,
+  decision: e.decision,
+  processContext: e.context || "General",
+  decisionOwner: e.madeBy,
+  processOwner: NOT_RECORDED,
+  decisionAuthority: e.approvedBy,
+  authorityLevelBoundary: same(e.madeBy, e.approvedBy) ? `${e.madeBy} decided alone` : `Approved by ${e.approvedBy}`,
+  evidenceAvailable: lines(e.knownFacts),
+  evidenceSource: "Entered by your team",
+  conditionsRequired: [],
+  conditionsSatisfied: [],
+  policyGovernanceRule: e.rule || NOT_RECORDED,
+  riskAtDecisionTime: e.risk || NOT_RECORDED,
+  financialExposureAtDecisionTime: e.financialRisk,
+  authorizedAction: e.action,
+  actualActionTaken: e.actualAction || NOT_RECORDED,
+  interventionWindow: NOT_RECORDED,
+  outcome: e.outcome || "Outcome pending",
+  evidenceOfOutcome: e.evidence || "Insufficient outcome evidence.",
+  validationStatus: e.outcome ? (e.evidence ? "VALIDATED" : "OBSERVED") : "INSUFFICIENT EVIDENCE",
+  confidence: e.outcome && e.evidence ? "HIGH" : "LOW",
+  exceptionOverride: false,
+  organizationalLearning: e.learning || NOT_RECORDED,
+  followUpReassessment: e.followUp || NOT_RECORDED,
+  immutableSnapshotHash: "",
+  domain: "Enterprise",
+  isDemoData: false,
+});
 
 // ---------------------------------------------------------- automation gate
 

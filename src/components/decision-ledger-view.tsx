@@ -29,11 +29,14 @@ interface DecisionLedgerViewProps {
   entries?: DecisionLedgerEntry[];
   activeDomain?: string;
   onSelectEntry?: (entry: DecisionLedgerEntry) => void;
+  /** Extra control on each entry, such as adding a result. */
+  renderAction?: (entry: DecisionLedgerEntry) => React.ReactNode;
 }
 
 export function DecisionLedgerView({
   entries = SAMPLE_DECISION_LEDGER_ENTRIES,
   activeDomain = "ALL",
+  renderAction,
 }: DecisionLedgerViewProps) {
   const safeEntries = entries && entries.length > 0 ? entries : SAMPLE_DECISION_LEDGER_ENTRIES;
   const [selectedEntry, setSelectedEntry] = useState<DecisionLedgerEntry | null>(null);
@@ -192,6 +195,7 @@ export function DecisionLedgerView({
                     Inspect Provenance &rarr;
                   </div>
                 </div>
+                {renderAction && <div onClick={(e) => e.stopPropagation()}>{renderAction(entry)}</div>}
               </div>
             );
           })
@@ -406,7 +410,7 @@ export function DecisionLedgerView({
                                 : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                             }`}
                           >
-                            {isOutcomePending ? "OUTCOME PENDING" : "OUTCOME VALIDATED"}
+                            {isOutcomePending ? "OUTCOME PENDING" : selectedEntry.validationStatus === "VALIDATED" ? "OUTCOME VALIDATED" : "OUTCOME RECORDED"}
                           </span>
                         </div>
                         <p className={`font-medium ${isOutcomePending ? "text-amber-400 font-mono text-xs" : "text-foreground"}`}>

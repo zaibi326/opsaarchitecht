@@ -15,6 +15,7 @@ export const ORG_DOCUMENT_KINDS = [
   "resilience",
   "process_steps",
   "decisions",
+  "ledger",
   "automation_candidates",
 ] as const;
 export type OrgDocumentKind = (typeof ORG_DOCUMENT_KINDS)[number];
@@ -62,6 +63,11 @@ const RECORD_SHAPES: Record<string, { text: string[]; numbers?: string[]; flags?
   decisions: {
     text: words(`title area signal severity owner approver goal action deadline informationNeeded systemMay humanMust
       escalation outcomeOwner`),
+    numbers: ["financialRisk"],
+  },
+  ledger: {
+    text: words(`recordedAt decision context madeBy approvedBy action knownFacts rule risk actualAction outcome evidence
+      learning followUp`),
     numbers: ["financialRisk"],
   },
   automation_candidates: { text: ["name", "department", "benefit"], flags: GATE_QUESTIONS.map(([key]) => key) },
