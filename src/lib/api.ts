@@ -1,11 +1,16 @@
 import * as fn from "./server-functions";
+import type { OrgDocumentKind, SaveResult } from "./org-documents";
+
+const storedToken = () =>
+  typeof window !== "undefined" ? localStorage.getItem("session_token") || undefined : undefined;
+
+export const getOrgDocument = (kind: OrgDocumentKind): Promise<any> =>
+  (fn.getOrgDocument as any)({ data: { kind, token: storedToken() } });
+export const saveOrgDocument = (kind: OrgDocumentKind, payload: unknown, version: number): Promise<SaveResult> =>
+  (fn.saveOrgDocument as any)({ data: { kind, payload, version, token: storedToken() } });
 
 export const getDbState = (token?: string) => {
-  const sessionToken =
-    token ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem("session_token") || undefined
-      : undefined);
+  const sessionToken = token || storedToken();
   return (fn.getDbState as any)({ data: { token: sessionToken } });
 };
 export const resetDatabase = () => fn.resetDatabase();

@@ -1004,7 +1004,11 @@ export function parseCasesFromCsv(csvText: string): {
     else if (riskCategoryRaw.includes("CODING")) riskCategory = "CODING_PROBLEM";
 
     const operationalCondition = getCol(cols, ["operationalcause", "operationalcondition", "cause"]) || "Handoff latency between clinical documentation and billing release.";
-    const claimAmount = parseFloat(getCol(cols, ["claimamount", "claim", "amount"]).replace(/[^0-9.]/g, "")) || 25000;
+    const claimAmount = parseFloat(getCol(cols, ["claimamount", "claim", "amount"]).replace(/[^0-9.]/g, ""));
+    if (!claimAmount) {
+      errors.push(`Row ${r + 1} skipped: no claim amount.`);
+      continue;
+    }
     const developingFinancialExposure = parseFloat(getCol(cols, ["developingexposure", "exposure"]).replace(/[^0-9.]/g, "")) || Math.round(claimAmount * 0.7);
     const owner = getCol(cols, ["owner", "decisionowner"]) || "Clinical Documentation Specialist";
     const decisionAuthority = getCol(cols, ["decisionauthority", "authority"]) || "Utilization Review Director";
@@ -1104,7 +1108,7 @@ export function parseCasesFromCsv(csvText: string): {
   return {
     success: cases.length > 0,
     cases,
-    errors: cases.length === 0 ? ["No valid cases extracted."] : [],
+    errors: cases.length === 0 && errors.length === 0 ? ["No valid cases extracted."] : errors,
   };
 }
 
