@@ -99,6 +99,9 @@ export async function triggerAutomation(
           break;
 
         case "update_raci":
+          if (!["process_owner", "decision_owner", "data_owner", "kpi_owner", "ai_owner"].includes(action.field ?? "")) {
+            throw new Error(`Unknown owner field: ${action.field}`);
+          }
           if (action.step && action.field && action.value) {
             logs.push(
               `Database Mutation: Setting RACI step "${action.step}" field "${action.field}" to "${action.value}"`,

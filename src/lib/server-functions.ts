@@ -15,72 +15,74 @@ import {
   writeOrgDocument,
   type OrgDocumentKind,
 } from "./org-documents";
+import type { FrictionCostEntry } from "./cost-of-friction/engine";
 import { triggerAutomation } from "./automation-engine";
 import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
 import type { OperationalFinding } from "./findings/types";
 import { SAMPLE_DECISION_LEDGER_ENTRIES, type DecisionLedgerEntry } from "./decision-intelligence/ledger";
 
+const DEFAULT_DIAGNOSTICS = [
+  {
+    id: "departments",
+    title: "Departments",
+    question: "Which departments exist, and which of them own a P&L line?",
+  },
+  {
+    id: "roles",
+    title: "Roles",
+    question: "List every role that can authorise spend, hiring or a customer commitment.",
+  },
+  {
+    id: "decision-flow",
+    title: "Decision Flow",
+    question: "Where is a commercial decision actually made — and who can reverse it?",
+  },
+  {
+    id: "approval-chains",
+    title: "Approval Chains",
+    question: "Walk through the approval chain for a $25k purchase order.",
+  },
+  {
+    id: "kpis",
+    title: "KPIs",
+    question: "Which KPI does each department believe it is judged on?",
+  },
+  {
+    id: "pain-points",
+    title: "Pain Points",
+    question: "Where does work most often stop and wait?",
+  },
+  {
+    id: "software",
+    title: "Current Software",
+    question: "Which systems hold a customer, order or employee record?",
+  },
+  {
+    id: "meetings",
+    title: "Meetings",
+    question: "Which recurring meetings exist and what decision do they produce?",
+  },
+  {
+    id: "manual-tasks",
+    title: "Manual Tasks",
+    question: "What is re-keyed by hand between two systems?",
+  },
+  {
+    id: "duplicate-work",
+    title: "Duplicate Work",
+    question: "Which output is produced twice by two different teams?",
+  },
+  {
+    id: "channels",
+    title: "Communication Channels",
+    question: "Where does work actually get requested?",
+  },
+];
+
 // Helper to pre-populate fresh templates for a new organization
 async function initializeOrgTemplates(orgId: string) {
-  const defaultDiagnostics = [
-    {
-      id: "departments",
-      title: "Departments",
-      question: "Which departments exist, and which of them own a P&L line?",
-    },
-    {
-      id: "roles",
-      title: "Roles",
-      question: "List every role that can authorise spend, hiring or a customer commitment.",
-    },
-    {
-      id: "decision-flow",
-      title: "Decision Flow",
-      question: "Where is a commercial decision actually made — and who can reverse it?",
-    },
-    {
-      id: "approval-chains",
-      title: "Approval Chains",
-      question: "Walk through the approval chain for a $25k purchase order.",
-    },
-    {
-      id: "kpis",
-      title: "KPIs",
-      question: "Which KPI does each department believe it is judged on?",
-    },
-    {
-      id: "pain-points",
-      title: "Pain Points",
-      question: "Where does work most often stop and wait?",
-    },
-    {
-      id: "software",
-      title: "Current Software",
-      question: "Which systems hold a customer, order or employee record?",
-    },
-    {
-      id: "meetings",
-      title: "Meetings",
-      question: "Which recurring meetings exist and what decision do they produce?",
-    },
-    {
-      id: "manual-tasks",
-      title: "Manual Tasks",
-      question: "What is re-keyed by hand between two systems?",
-    },
-    {
-      id: "duplicate-work",
-      title: "Duplicate Work",
-      question: "Which output is produced twice by two different teams?",
-    },
-    {
-      id: "channels",
-      title: "Communication Channels",
-      question: "Where does work actually get requested?",
-    },
-  ];
 
-  for (const diag of defaultDiagnostics) {
+  for (const diag of DEFAULT_DIAGNOSTICS) {
     await query(
       "INSERT INTO diagnostics (organization_id, section_id, captured, status) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
       [orgId, diag.id, [], "open"],
@@ -667,17 +669,27 @@ export const getDbState = createServerFn({ method: "GET" })
     operationalFindings = freshRes.rows;
   }
 
+  const isGuest = ctx.user.id === "guest-user";
+  const isShared = isGuest || ctx.user.email === DEMO_EMAIL;
+  const frictionCosts =
+    isShared || !ctx.organizationId ? null : (await readOrgDocument(ctx.organizationId, "friction_costs")).payload;
+
   return {
-    isGuest: ctx.user.id === "guest-user",
+    isGuest,
+    isShared,
+    friction_costs: (frictionCosts ?? []) as FrictionCostEntry[],
     authenticated: true,
     company: {
       name: org.name,
       headcount: org.headcount,
       departments: org.departments,
       analyst: org.analyst,
-      assessedOn: org.assessed_on,
+      assessedOn: org.assessed_on || "Not recorded",
     },
-    diagnostics: diagRes.rows,
+    diagnostics: diagRes.rows.map((r: any) => {
+      const template = DEFAULT_DIAGNOSTICS.find((d) => d.id === r.id);
+      return { ...r, title: r.title ?? template?.title ?? "Untitled area", question: r.question ?? template?.question ?? "" };
+    }),
     workflow_nodes: nodesRes.rows,
     workflow_edges: edgesRes.rows,
     ownership: ownRes.rows,
@@ -779,8 +791,8 @@ export const addDiagnosticQuestion = createServerFn({ method: "POST" })
 
     const newId = `custom-${Date.now()}`;
     await query(
-      "INSERT INTO diagnostics (organization_id, section_id, captured, status) VALUES ($1, $2, $3, 'open')",
-      [ctx.organizationId, newId, []],
+      "INSERT INTO diagnostics (organization_id, section_id, captured, status, title, question) VALUES ($1, $2, $3, $4, $5, $6)",
+      [ctx.organizationId, newId, [], "open", data.title.trim(), data.question.trim()],
     );
     return { success: true };
   });
@@ -1205,9 +1217,14 @@ export const createAutomation = createServerFn({ method: "POST" })
     const ctx = await getAuthenticatedContext();
     if (!ctx) throw new Error("Unauthenticated");
 
+    if (!Array.isArray(data.actions)) throw new Error("Add at least one step.");
+    // The demo account is open to everyone, so it must not send requests to other sites.
+    if (ctx.user.email === DEMO_EMAIL && data.actions.some((a: any) => a?.type === "webhook"))
+      throw new Error("Webhook steps are not available in the shared demo.");
+
     const res = await query(
       "INSERT INTO automations (organization_id, name, trigger_type, actions, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id",
-      [ctx.organizationId, data.name, data.triggerType, JSON.stringify(data.actions)],
+      [ctx.organizationId, data.name, data.triggerType, data.actions],
     );
     return res.rows[0];
   });
@@ -2433,7 +2450,7 @@ export const updateDecisionLedgerOutcome = createServerFn({ method: "POST" })
 
 export const getOrgDocument = createServerFn({ method: "POST" })
   .validator((d: { kind: OrgDocumentKind; token?: string }) => {
-    if (d?.kind !== "healthcare_cases" && d?.kind !== "custom_industry") throw new Error("Unknown document.");
+    if (!["healthcare_cases", "custom_industry", "friction_costs"].includes(d?.kind)) throw new Error("Unknown document.");
     return d;
   })
   .handler(async ({ data }): Promise<any> => {

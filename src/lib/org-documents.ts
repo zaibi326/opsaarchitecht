@@ -5,7 +5,7 @@ import { getAdmin } from "./db-postgres";
  * Separate rows keep these saves clear of the shared state document, and the
  * version check stops one person's save from silently replacing another's.
  */
-export type OrgDocumentKind = "healthcare_cases" | "custom_industry";
+export type OrgDocumentKind = "healthcare_cases" | "custom_industry" | "friction_costs";
 
 export interface OrgDocument {
   version: number;
@@ -29,6 +29,13 @@ export function validateOrgDocument(kind: unknown, payload: any): asserts kind i
     Array.isArray(v) && v.every((x) => x && typeof x === "object" && typeof x.id === "string");
   if (kind === "healthcare_cases") {
     valid = isList(payload) && new Set(payload.map((c: any) => c.id)).size === payload.length;
+  } else if (kind === "friction_costs") {
+    const amount = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+    valid =
+      isList(payload) &&
+      payload.every(
+        (x: any) => typeof x.name === "string" && amount(x.hoursPerWeek) && amount(x.hourlyCost) && amount(x.otherAnnualCost),
+      );
   } else if (kind === "custom_industry") {
     valid =
       typeof payload?.industryName === "string" &&
@@ -85,7 +92,7 @@ export async function writeOrgDocument(
 }
 
 export async function deleteOrgDocuments(organizationId: string): Promise<void> {
-  const ids = (["healthcare_cases", "custom_industry"] as const).map((k) => rowId(organizationId, k));
+  const ids = (["healthcare_cases", "custom_industry", "friction_costs"] as const).map((k) => rowId(organizationId, k));
   if (!hasCloud()) {
     ids.forEach((id) => memory.delete(id));
     return;

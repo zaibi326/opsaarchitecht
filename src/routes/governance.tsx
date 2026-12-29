@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { SampleNotice } from "@/components/sample-notice";
 import { getDbState } from "@/lib/api";
 import {
   DEFAULT_AUTOMATION_CANDIDATES,
@@ -175,6 +176,7 @@ export function GovernancePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        <SampleNotice>The decision chains and automation candidates are worked examples. Only the commercial quote gate reacts to your own ownership and workflow data.</SampleNotice>
         {/* Top Summary Metric Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">

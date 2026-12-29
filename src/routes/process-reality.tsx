@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { SampleNotice } from "@/components/sample-notice";
 import {
   DEFAULT_PROCESS_REALITY_ASSESSMENTS,
   getProcessRealityAnalysis,
@@ -62,6 +63,7 @@ function ProcessRealityPage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        <SampleNotice />
         {/* Top Summary Banner */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">

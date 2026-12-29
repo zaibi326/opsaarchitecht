@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { SampleNotice } from "@/components/sample-notice";
 import { DecisionLedgerView } from "@/components/decision-ledger-view";
 import { SAMPLE_DECISION_LEDGER_ENTRIES } from "@/lib/decision-intelligence/ledger";
 import {
@@ -104,6 +105,7 @@ function DecisionIntelligencePage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        <SampleNotice />
         {/* Top Summary Banner */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -115,7 +117,7 @@ function DecisionIntelligencePage() {
               {DEFAULT_DECISION_OBJECTS.length} Governed Decisions
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Live operational issues converted into structured decision objects.
+              Operational issues framed as structured decisions.
             </p>
           </div>
 

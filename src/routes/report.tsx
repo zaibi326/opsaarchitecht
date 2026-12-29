@@ -6,11 +6,10 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState } from "@/lib/api";
 import { computeMetrics, type RoleKey } from "@/lib/scoring";
 import { reportSections, roadmap, ownershipIssueLabel, READINESS_THRESHOLD } from "@/lib/ops-data";
-import { DEFAULT_FRICTION_BREAKDOWN, getCostOfFrictionSummary } from "@/lib/cost-of-friction/engine";
+import { frictionLabel, getCostOfFrictionSummary } from "@/lib/cost-of-friction/engine";
 import { DEFAULT_AUTOMATION_CANDIDATES, evaluateAutomationGate } from "@/lib/governance/automation-gate";
 import { DEFAULT_PROCESS_REALITY_ASSESSMENTS } from "@/lib/process-reality/engine";
 import {
-  DEFAULT_OPERATIONAL_INTERVENTIONS,
   DEFAULT_OPERATIONAL_EVIDENCE,
   computeOutcomeDelta,
   calculateEvidenceConfidence,
@@ -191,7 +190,7 @@ function Report() {
                 <span className={`text-3xl font-bold ${computed.isAiReady ? "text-signal-good" : "text-signal-bad"}`}>
                   {computed.readinessScore}
                 </span>
-                <span className="text-xs text-muted-foreground"> / 65 Target</span>
+                <span className="text-xs text-muted-foreground"> / 75 Target</span>
               </div>
             </div>
           </div>
@@ -199,7 +198,7 @@ function Report() {
           <div className="space-y-3">
             <h3 className="font-bold text-sm text-foreground">Executive Thesis</h3>
             <p className="text-xs leading-relaxed text-muted-foreground font-medium">
-              {company.name} operates a capable but structurally constrained operating model. Throughput delays are not caused by lack of technology; they stem from fragmented decision rights at the point of action, redundant secondary approval loops between Sales and Finance, and unowned handoffs between core systems. Commissioning AI automation before remediating these governance fundamentals would encode existing defects and accelerate friction.
+              {company.name} scores {computed.healthScore}/100 on operational health and {computed.readinessScore}/100 on AI readiness, against a target of 75. {computed.unownedCount} process steps have no named owner and {activeBottlenecks.length} recorded bottlenecks are open. Fix these before adding automation, because automating an unclear process repeats its faults faster.
             </p>
           </div>
 
@@ -223,7 +222,7 @@ function Report() {
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">1. What is Broken?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Unowned process handoffs, duplicate pricing sign-offs, and manual SAP re-keying across operational lines.
+                  {computed.blockers.join(" ") || "No blockers found in your data."}
                 </p>
               </div>
 
@@ -237,17 +236,17 @@ function Report() {
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">3. Why Is It Happening?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Informal shadow lanes (WhatsApp), missing SLA thresholds, and undocumented commercial concession precedents.
+                  {activeBottlenecks[0]?.rootCause || "No root cause recorded yet. Add one on the Bottlenecks page."}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-warn uppercase font-bold block">4. What Does It Cost?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Est. <strong className="text-foreground">${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> across delay, rework, and labor duplication.
+                  <strong className="text-foreground">{frictionLabel(frictionSummary)}</strong>
                 </p>
                 <span className="inline-block px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 font-mono text-[8px] font-bold uppercase border border-amber-500/20">
-                  ESTIMATED ANNUAL FRICTION
+                  {frictionSummary.isExample ? "Example, not your cost" : "From your entries"}
                 </span>
               </div>
 
@@ -261,28 +260,28 @@ function Report() {
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">6. What to Fix First?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Consolidate pricing approval under single authority, assign clear SAP ingestion ownership, and cancel empty sync meetings.
+                  {risks[0]?.recommendedAction}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-bad uppercase font-bold block">7. What NOT to Automate?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  {gateData.blockedCount} high-risk workflows (commercial discounting &amp; prior auth clinical appeals) are hard-blocked by Governance Gate.
+                  Example: {gateData.blockedCount} high-risk workflows (commercial discounting &amp; prior auth clinical appeals) are hard-blocked by Governance Gate.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">8. What to Automate Safely?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  {gateData.greenCount} low-consequence, clean-contract processes (e.g. 3-way PO invoice reconciliation) under human oversight.
+                  Example: {gateData.greenCount} low-consequence process under human oversight, such as 3-way PO invoice reconciliation.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">9. Expected Outcome?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  ${(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k savings, {computed.measurableOutcomes.decisionTimeReductionDays}d turnaround compression, {computed.measurableOutcomes.riskReductionPercent}% risk reduction.
+                  Rough target: {computed.measurableOutcomes.estimatedHoursSavedPerWeek} hours a week, from unowned steps and duplicate approvals in your data.
                 </p>
               </div>
 
@@ -377,7 +376,7 @@ function Report() {
             </div>
 
             <span className="px-3 py-1 rounded bg-signal-bad text-white font-mono text-xs font-bold uppercase">
-              {gateData.blockedCount} Processes Blocked
+              {gateData.blockedCount} Example Processes Blocked
             </span>
           </div>
 
@@ -430,7 +429,7 @@ function Report() {
             </div>
 
             <div className="text-right font-mono">
-              <span className="text-[10px] text-muted-foreground uppercase block">Total Estimated Annual Friction</span>
+              <span className="text-[10px] text-muted-foreground uppercase block">{frictionSummary.isExample ? "Example annual friction" : "Annual friction, from your entries"}</span>
               <span className="text-2xl font-bold text-signal-bad">
                 ${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}
               </span>
@@ -447,7 +446,7 @@ function Report() {
                     className="w-full p-4 flex items-center justify-between hover:bg-secondary/40 transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="font-bold text-foreground text-sm">{item.category}</span>
+                      <span className="font-bold text-foreground text-sm">{item.label ?? item.category}</span>
                       <span className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase font-bold border ${
                         item.resolved
                           ? "bg-signal-good/15 text-signal-good border-signal-good/30"
@@ -574,8 +573,8 @@ function Report() {
               </div>
               <strong className="text-signal-good text-xs block">Measure &amp; Gate Automation</strong>
               <ul className="space-y-2 text-muted-foreground text-[11px] list-disc list-inside">
-                <li>Re-run AI Readiness Assessment (Target &gt;65).</li>
-                <li>Validate $180k+ in recovered decision time.</li>
+                <li>Re-run AI Readiness Assessment (Target 75+).</li>
+                <li>Compare recovered hours with your cost of friction.</li>
                 <li>Evaluate 10-dimension Risk Gate for automation candidates.</li>
                 <li>Commission pilot automation on clean processes only.</li>
               </ul>
@@ -591,19 +590,19 @@ function Report() {
               <h3 className="font-bold text-sm text-foreground">Evidence Quality &amp; Confidence Governance</h3>
             </div>
             <span className="font-mono text-muted-foreground text-[11px]">
-              Evidence Quality: <strong className="text-signal-good">HIGH</strong> · Confidence: <strong className="text-signal-good">88%</strong>
+              Interviews complete: <strong className="text-foreground">{computed.completedDiagnostics}/{computed.totalDiagnostics}</strong> · Costs: <strong className="text-foreground">{frictionSummary.isExample ? "example only" : "entered by your team"}</strong>
             </span>
           </div>
 
           <p className="text-muted-foreground leading-relaxed text-[11px]">
-            In accordance with enterprise governance principles, calculated readiness and financial indices are grounded in explicit diagnostic interview data, RACI matrix step ownership audits, and measured process timestamps. Future releases support benchmark baselines against anonymized peer industry cohorts.
+            Scores are calculated from your interviews, ownership matrix, workflow map and recorded bottlenecks. Costs come from the Cost of Friction page and are estimates, not audited figures.
           </p>
         </section>
 
         {/* CHAPTER 7: Operational Validation & Outcomes (Proof of Value) */}
         {(() => {
           const tenantInterventions = dbState?.operational_interventions || [];
-          const activeInterventions = tenantInterventions.length > 0 ? tenantInterventions : DEFAULT_OPERATIONAL_INTERVENTIONS;
+          const activeInterventions = tenantInterventions;
           const isDemoBench = tenantInterventions.length === 0;
 
           return (
@@ -613,11 +612,6 @@ function Report() {
                   <div className="flex items-center gap-2">
                     <FileCheck2 className="size-4 text-accent" />
                     <span className="label-eyebrow text-accent">CHAPTER 7 — OPERATIONAL VALIDATION &amp; OUTCOMES</span>
-                    {isDemoBench && (
-                      <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
-                        ILLUSTRATIVE BENCHMARK DATA
-                      </span>
-                    )}
                   </div>
                   <h3 className="font-bold text-sm text-foreground">
                     Executive Proof of Value &amp; Measurable Operational Improvement
@@ -637,6 +631,11 @@ function Report() {
               </p>
 
               <div className="space-y-6">
+                {isDemoBench && (
+                  <p className="text-muted-foreground">
+                    No interventions recorded yet. Define one in the Validation Workbench and its measured result will appear here.
+                  </p>
+                )}
                 {activeInterventions.slice(0, 3).map((item: any) => {
                   const delta = computeOutcomeDelta(
                     item.baseline_value !== undefined ? item.baseline_value : item.baselineValue,

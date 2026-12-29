@@ -18,6 +18,7 @@ import {
 } from "@/lib/outcomes-resilience/engine";
 import { LifeBuoy, ArrowRight, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { ownershipIssue } from "@/lib/ownership-issue";
 
 const TITLE = "Ownership Engine — OpsArchitect AI";
 const DESC =
@@ -135,55 +136,7 @@ function Ownership() {
     );
   }
 
-  // Compute issue type dynamically in frontend for snappy UI
-  const evaluateIssue = (row: OwnershipRow): OwnershipRow["issue"] => {
-    const acct = row.accountable || row.decisionOwner || "—";
-    const resp = row.responsible || row.processOwner || "—";
-
-    // 1. No Owner at all
-    if ((resp === "—" || !resp) && (acct === "—" || !acct)) {
-      return "no-owner";
-    }
-
-    // 2. Responsibility without Authority
-    if (resp !== "—" && Boolean(resp) && (acct === "—" || !acct)) {
-      return "responsibility-without-authority";
-    }
-
-    // 3. Unclear Decision Rights
-    if (acct === "—" || !acct) {
-      return "unclear-decision-rights";
-    }
-
-    // 4. Multiple Accountable Owners (enforce ONE clearly accountable owner)
-    if (
-      acct.includes("/") ||
-      acct.includes("&") ||
-      acct.includes(",") ||
-      acct.toLowerCase().includes(" and ")
-    ) {
-      return "multiple-accountable";
-    }
-
-    // 5. Conflicting Authority
-    if (resp !== "—" && acct !== "—" && resp !== acct) {
-      if (
-        row.step.toLowerCase().includes("quote") ||
-        row.step.toLowerCase().includes("pricing") ||
-        row.step.toLowerCase().includes("auth") ||
-        row.step.toLowerCase().includes("approval")
-      ) {
-        return "conflicting";
-      }
-    }
-
-    // 6. Missing Accountability (data or KPI owner missing)
-    if (row.dataOwner === "—" || row.kpiOwner === "—") {
-      return "missing-accountability";
-    }
-
-    return "none";
-  };
+  const evaluateIssue = (row: OwnershipRow) => ownershipIssue(row) as OwnershipRow["issue"];
 
   const handleCellChange = (row: OwnershipRow, field: keyof OwnershipRow, value: string) => {
     const updatedRow = { ...row, [field]: value };
@@ -311,28 +264,10 @@ function Ownership() {
 
   const handleAcceptRecommendation = (row: OwnershipRow, autoResolve: Partial<OwnershipRow>) => {
     const updatedRow = { ...row, ...autoResolve };
+    updatedRow.responsible = updatedRow.processOwner;
+    updatedRow.accountable = updatedRow.decisionOwner;
     updatedRow.issue = evaluateIssue(updatedRow);
     saveRowMutation.mutate(updatedRow);
-  };
-
-  const handleEscalate = (step: string) => {
-    toast.info(
-      `Conflict for "${step}" escalated to COO desk. Notification sent to operational review team.`,
-    );
-  };
-
-  const handlePreviewImpact = (
-    step: string,
-    rec: {
-      workflow: string;
-      autoResolve: Partial<OwnershipRow>;
-      confidence: number;
-      improvement: string;
-    },
-  ) => {
-    toast.success(
-      `Previewing Resolution Impact for "${step}":\nWorkflow: ${rec.workflow}\nImprovement: ${rec.improvement}\nConfidence: ${rec.confidence}%`,
-    );
   };
 
   const handlePromoteConflict = (r: OwnershipRow, rec: any) => {
@@ -521,7 +456,7 @@ function Ownership() {
                           }
                           className="bg-transparent border border-transparent hover:border-input focus:border-accent p-1 text-xs rounded outline-none w-full max-w-[150px] text-muted-foreground focus:text-foreground hover:bg-background/50 transition-all"
                         >
-                          {rolesList.map((role) => (
+                          {[...new Set([...rolesList, r[f.key as keyof OwnershipRow] || "—"])].map((role) => (
                             <option key={role} value={role} className="bg-card text-foreground">
                               {role}
                             </option>
@@ -588,33 +523,10 @@ function Ownership() {
                           <p className="mt-0.5 text-muted-foreground font-medium">{rec.workflow}</p>
                         </div>
                         <div>
-                          <span className="label-eyebrow">AI Recommendation</span>
+                          <span className="label-eyebrow">Suggested fix</span>
                           <p className="mt-0.5 text-foreground leading-relaxed font-medium">
                             {rec.recommendation}
                           </p>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4 mt-3 bg-secondary/20 p-2.5 rounded">
-                          <div>
-                            <span className="label-eyebrow">Confidence</span>
-                            <div className="mt-1 flex items-center gap-2">
-                              <div className="flex-1 h-1.5 bg-border rounded overflow-hidden">
-                                <div
-                                  className="h-full bg-signal-good"
-                                  style={{ width: `${rec.confidence}%` }}
-                                />
-                              </div>
-                              <span className="font-mono text-[10px] font-bold">
-                                {rec.confidence}%
-                              </span>
-                            </div>
-                          </div>
-                          <div>
-                            <span className="label-eyebrow">Expected Improvement</span>
-                            <p className="mt-0.5 text-[10px] text-signal-good font-bold">
-                              {rec.improvement}
-                            </p>
-                          </div>
                         </div>
 
                         {/* Cross-Architecture Dependency Lens */}
@@ -654,7 +566,7 @@ function Ownership() {
                         onClick={() => handleAcceptRecommendation(r, rec.autoResolve)}
                         className="bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold rounded hover:opacity-90 transition-opacity flex-1 cursor-pointer text-center"
                       >
-                        ✓ Accept AI Resolution
+                        Apply suggestion
                       </button>
 
                       {(() => {
@@ -685,19 +597,6 @@ function Ownership() {
                           </button>
                         );
                       })()}
-
-                      <button
-                        onClick={() => handlePreviewImpact(r.step, rec)}
-                        className="border border-border hover:bg-secondary px-3 py-2 text-xs font-medium rounded transition-colors cursor-pointer text-foreground"
-                      >
-                        Preview Impact
-                      </button>
-                      <button
-                        onClick={() => handleEscalate(r.step)}
-                        className="border border-destructive/20 text-destructive/90 hover:bg-destructive/10 px-3 py-2 text-xs font-medium rounded transition-colors cursor-pointer"
-                      >
-                        Escalate
-                      </button>
                     </div>
                   </div>
                 );

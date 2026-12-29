@@ -26,3 +26,17 @@ const csv = parseCasesFromCsv("Case ID,Patient Reference,Claim Amount\nA,PT-1,10
 assert.deepEqual(csv.cases.map((c) => c.id), ["A"], "a row with no claim amount is not given an invented one");
 assert.equal(csv.errors.length, 1);
 console.log("org documents: ok");
+
+import { getCostOfFrictionSummary, frictionLabel } from "../src/lib/cost-of-friction/engine";
+import { computeMetrics } from "../src/lib/scoring";
+const costs = [{ id: "c1", name: "Re-typing", category: "Rework", hoursPerWeek: 10, hourlyCost: 30, otherAnnualCost: 400 }];
+validateOrgDocument("friction_costs", costs);
+assert.throws(() => validateOrgDocument("friction_costs", [{ ...costs[0], hoursPerWeek: -1 }]));
+const own = getCostOfFrictionSummary(undefined, { friction_costs: costs });
+assert.equal(own.totalEstimatedAnnualFriction, 10 * 52 * 30 + 400);
+assert.equal(own.isExample, false);
+assert.match(frictionLabel(getCostOfFrictionSummary(undefined, {})), /example figure/);
+const metrics = computeMetrics({ friction_costs: costs, company: { headcount: 0 } });
+assert.equal(metrics.operatingModelHealth.costOfFriction, 16000, "every page uses the same cost");
+assert.match(metrics.roleInsights.CEO.summary, /\$16,000\/yr\./);
+console.log("friction costs: ok");

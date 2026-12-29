@@ -358,11 +358,11 @@ export function OperationalAttentionQueue({
         {/* Executive Impact Summary KPI Strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5 pt-4 border-t border-border/80">
           <div className="p-3 rounded-lg bg-secondary/30 border border-border/60">
-            <div className="text-[11px] font-mono text-muted-foreground uppercase">Unresolved Inaction Cost</div>
+            <div className="text-[11px] font-mono text-muted-foreground uppercase">Open items, rough cost</div>
             <div className="text-xl font-bold font-mono text-rose-400 mt-1">
               ${(totalCostInaction / 1000).toFixed(0)}k/yr
             </div>
-            <div className="text-[10px] text-muted-foreground mt-0.5">Annualized operating drag</div>
+            <div className="text-[10px] text-muted-foreground mt-0.5">Preset estimates, not measured</div>
           </div>
           <div className="p-3 rounded-lg bg-secondary/30 border border-border/60">
             <div className="text-[11px] font-mono text-muted-foreground uppercase">Decisions Required</div>
@@ -586,7 +586,7 @@ export function OperationalAttentionQueue({
                         <p className="text-foreground font-medium">{finding.businessImpact}</p>
                         {finding.costOfInactionAnnual ? (
                           <div className="text-[11px] font-mono text-rose-400">
-                            Quantifiable Inaction Cost: ${finding.costOfInactionAnnual.toLocaleString()}/yr
+                            Rough cost estimate: ${finding.costOfInactionAnnual.toLocaleString()}/yr
                           </div>
                         ) : null}
                       </div>
@@ -999,7 +999,7 @@ export function OperationalAttentionQueue({
                     <p className="text-muted-foreground">{activeFinding.sourceEvidence}</p>
                   </div>
                   <div className="pt-2 border-t border-border/50 font-mono text-[11px] text-rose-300">
-                    Baseline Inaction Cost: ${(activeFinding.costOfInactionAnnual || 0).toLocaleString()}/yr
+                    Rough cost estimate: ${(activeFinding.costOfInactionAnnual || 0).toLocaleString()}/yr
                   </div>
                 </div>
 

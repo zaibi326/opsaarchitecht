@@ -45,7 +45,7 @@ export function CommercialProductJourney({ dbState, computedMetrics }: Commercia
   const isWorkflowReady = nodes.length >= 3;
   const isOwnershipReady = computedMetrics.ownershipScore >= 70;
   const isBottleneckIdentified = bottlenecks.length > 0;
-  const isCostQuantified = computedMetrics.operatingModelHealth?.costOfFriction > 0 || bottlenecks.length > 0;
+  const isCostQuantified = !computedMetrics.frictionSummary?.isExample;
   const isSignalsActive = Boolean(computedMetrics.operatingModelHealth?.signalHealth >= 50);
   const isDecisionReady = computedMetrics.decisionScore >= 60;
   const isGatePassed = computedMetrics.isAiReady;
@@ -103,7 +103,9 @@ export function CommercialProductJourney({ dbState, computedMetrics }: Commercia
       question: "What is the dollar cost of doing nothing for 12 months?",
       route: "/outcomes",
       isReady: isCostQuantified,
-      statusText: `$${Math.round((computedMetrics.operatingModelHealth?.costOfFriction || 64000) / 1000)}k/yr quantified`,
+      statusText: computedMetrics.frictionSummary?.isExample
+        ? "Your costs not entered yet"
+        : `$${Math.round(computedMetrics.operatingModelHealth.costOfFriction / 1000)}k/yr entered`,
       rationale: "Converts vague operational frustration into concrete board-level financial exposure.",
     },
     {

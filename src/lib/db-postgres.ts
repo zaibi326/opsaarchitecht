@@ -1,4 +1,5 @@
 import { collapseRepeatedLabels } from "./findings/labels";
+import { ownershipIssue } from "./ownership-issue";
 
 export interface DbSchema {
   company: {
@@ -261,6 +262,8 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             id: r.section_id,
             status: r.status,
             captured: r.captured,
+            title: r.title,
+            question: r.question,
           }));
         } else if (tableName === "workflow_nodes") {
           rows = rows.map((r: any) => ({
@@ -318,8 +321,10 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           rows = rows.map((r: any) => ({
             id: r.id,
             name: r.name,
+            organization_id: r.organization_id,
             triggerType: r.trigger_type,
-            actions: r.actions,
+            // Older rows hold the action list as a JSON string.
+            actions: typeof r.actions === "string" ? JSON.parse(r.actions) : r.actions,
             status: r.status,
             createdAt: r.created_at,
           }));
@@ -335,13 +340,17 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             }))
             .reverse();
         } else if (tableName === "automation_runs") {
-          rows = rows.map((r: any) => ({
-            id: r.id,
-            status: r.status,
-            payload: r.payload,
-            result: r.result,
-            createdAt: r.created_at,
-          }));
+          if (cleanSql.includes("automation_id = $2")) rows = rows.filter((r: any) => r.automation_id === params[1]);
+          rows = rows
+            .map((r: any) => ({
+              id: r.id,
+              status: r.status,
+              payload: r.payload,
+              result: r.result,
+              createdAt: r.created_at,
+            }))
+            .reverse()
+            .slice(0, 50);
         } else if (tableName === "operational_findings") {
           rows = rows.map((r: any) => ({
             id: r.id,
@@ -585,6 +594,12 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         if (idx !== -1) {
           db.automations[idx].status = params[0];
         }
+      } else if (tableName === "automation_runs") {
+        const run = db.automation_runs.find((x: any) => x.id === params[2]);
+        if (run) {
+          run.status = params[0];
+          run.result = params[1];
+        }
       } else if (tableName === "ownership") {
         const fieldMatch = cleanSql.match(/SET\s+(\w+)\s*=/i);
         if (fieldMatch) {
@@ -594,7 +609,15 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           );
           if (idx !== -1) {
             db.ownership[idx][field] = params[0];
-            db.ownership[idx].issue = "none";
+            const row = db.ownership[idx];
+            if (field === "process_owner") row.responsible = params[0];
+            if (field === "decision_owner") row.accountable = params[0];
+            row.issue = ownershipIssue({
+              processOwner: row.process_owner,
+              decisionOwner: row.decision_owner,
+              dataOwner: row.data_owner,
+              kpiOwner: row.kpi_owner,
+            });
           }
         }
       } else if (tableName === "operational_findings") {
@@ -746,6 +769,8 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
           (x: any) => x.organization_id === params[0] && x.section_id === params[1],
         );
         const row = {
+          title: params[4] ?? db.diagnostics[idx]?.title,
+          question: params[5] ?? db.diagnostics[idx]?.question,
           organization_id: params[0],
           section_id: params[1],
           captured: params[2],
@@ -887,7 +912,8 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         await saveJsonDb(db);
         return { rows: [{ id: bk.id, name: bk.name, company: bk.company }], rowCount: 1 };
       } else if (tableName === "automations") {
-        const id = `auto-${Date.now()}`;
+        // The ID is the webhook address, so it must not be guessable.
+        const id = `auto-${crypto.randomUUID()}`;
         db.automations.push({
           id,
           organization_id: params[0],
@@ -900,7 +926,7 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         await saveJsonDb(db);
         return { rows: [{ id }], rowCount: 1 };
       } else if (tableName === "automation_runs") {
-        const id = `run-${Date.now()}`;
+        const id = `run-${crypto.randomUUID()}`;
         db.automation_runs.push({
           id,
           organization_id: params[0],

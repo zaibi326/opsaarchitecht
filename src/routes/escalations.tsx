@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { SampleNotice } from "@/components/sample-notice";
 import {
   ShieldAlert,
   AlertTriangle,
@@ -129,6 +130,7 @@ export function EscalationsPage() {
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        <SampleNotice />
         {/* Top Summary Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="panel p-5 bg-card border border-border space-y-1">
@@ -137,7 +139,7 @@ export function EscalationsPage() {
               <AlertTriangle className="size-4 text-accent" />
             </div>
             <div className="text-2xl font-bold font-mono text-foreground">
-              {PROTOCOLS.length} Active Protocols
+              {PROTOCOLS.length} Example Protocols
             </div>
             <p className="text-[11px] text-muted-foreground">
               Explicit escalation triggers with assigned named roles.

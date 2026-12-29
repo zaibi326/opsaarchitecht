@@ -1,25 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { getDbState } from "@/lib/api";
+import { SampleNotice } from "@/components/sample-notice";
+import { SaveStatus } from "@/components/save-status";
+import { useOrgDocument } from "@/hooks/use-org-document";
 import {
-  DEFAULT_FRICTION_BREAKDOWN,
+  FRICTION_CATEGORIES,
   getCostOfFrictionSummary,
+  type FrictionCostEntry,
 } from "@/lib/cost-of-friction/engine";
 import {
   DollarSign,
   Clock,
-  ShieldCheck,
   AlertTriangle,
   ChevronDown,
   ChevronUp,
   Calculator,
+  Plus,
   HelpCircle,
   FileSpreadsheet,
   ArrowRight,
-  TrendingDown,
 } from "lucide-react";
+import { toast } from "sonner";
 
 const TITLE = "Cost of Friction — Layer 1 Operational Reality";
 const DESC =
@@ -37,7 +41,12 @@ export const Route = createFileRoute("/cost-of-friction")({
   component: CostOfFrictionPage,
 });
 
+const EMPTY_DRAFT = { name: "", category: FRICTION_CATEGORIES[0], hoursPerWeek: "", hourlyCost: "", otherAnnualCost: "" };
+
 export function CostOfFrictionPage() {
+  const queryClient = useQueryClient();
+  const { value: entries, save, status, reload } = useOrgDocument<FrictionCostEntry[]>("friction_costs", () => []);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
 
@@ -46,7 +55,33 @@ export function CostOfFrictionPage() {
     queryFn: () => getDbState(),
   });
 
-  const frictionSummary = getCostOfFrictionSummary(undefined, dbState);
+  const frictionSummary = getCostOfFrictionSummary(undefined, { ...dbState, friction_costs: entries });
+  const largest = frictionSummary.breakdown.reduce((a, b) => (b.amount > a.amount ? b : a));
+
+  const store = async (next: FrictionCostEntry[]) => {
+    const saved = await save(next);
+    // Other pages show this total, so refresh what they read.
+    if (saved) await queryClient.invalidateQueries({ queryKey: ["dbState"] });
+    return saved;
+  };
+
+  const addCost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const entry: FrictionCostEntry = {
+      id: `cost-${Date.now()}`,
+      name: draft.name.trim(),
+      category: draft.category,
+      hoursPerWeek: Number(draft.hoursPerWeek) || 0,
+      hourlyCost: Number(draft.hourlyCost) || 0,
+      otherAnnualCost: Number(draft.otherAnnualCost) || 0,
+    };
+    if (entry.hoursPerWeek * entry.hourlyCost + entry.otherAnnualCost <= 0) {
+      toast.error("Enter hours and an hourly cost, or a yearly cost.");
+      return;
+    }
+    setSelectedCategory("ALL");
+    if (await store([...entries, entry])) setDraft(EMPTY_DRAFT);
+  };
   const items = frictionSummary.breakdown;
 
   const filteredItems = items.filter((item) => {
@@ -61,19 +96,102 @@ export function CostOfFrictionPage() {
       <PageHeader
         module="Layer 1 — Operational Reality"
         title="Cost of Friction Intelligence"
-        intro="Where is capital leaking through structural operational defects? Transparent calculations showing formula, empirical inputs, labor duplication, decision delay, and failure to automate safely."
+        intro="Where is capital leaking through structural operational defects? Enter the hours and rates you know, and see the yearly cost with its formula."
         actions={
           <div className="flex items-center gap-2 border border-border bg-card/60 px-3 py-1.5 rounded text-xs">
             <Calculator className="size-3.5 text-signal-bad" />
-            <span className="text-muted-foreground">Audit Model:</span>
-            <span className="font-semibold text-foreground">Defensible Audit Standard</span>
+            <span className="text-muted-foreground">Figures:</span>
+            <span className="font-semibold text-foreground">
+              {frictionSummary.isExample ? "Example" : "Entered by your team"}
+            </span>
           </div>
         }
       />
 
       <div className="space-y-8 px-6 py-8 md:px-10">
+        {frictionSummary.isExample && (
+          <SampleNotice>
+            These costs are not your company's. Add your first cost below and your own figures replace them here, on the
+            dashboard and in the report.
+          </SampleNotice>
+        )}
+
+        <form onSubmit={addCost} className="panel p-5 bg-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-foreground">Add a cost</h2>
+            <SaveStatus status={status} onRetry={reload} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 text-xs">
+            <label className="text-muted-foreground lg:col-span-2">
+              What takes the time or money?
+              <input
+                required
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                placeholder="Re-typing orders into the ERP"
+                className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-foreground outline-none focus:border-accent"
+              />
+            </label>
+            <label className="text-muted-foreground">
+              Category
+              <select
+                value={draft.category}
+                onChange={(e) => setDraft({ ...draft, category: e.target.value as FrictionCostEntry["category"] })}
+                className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-foreground outline-none focus:border-accent"
+              >
+                {FRICTION_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            {(
+              [
+                ["hoursPerWeek", "Hours per week"],
+                ["hourlyCost", "Cost per hour ($)"],
+                ["otherAnnualCost", "Other yearly cost ($)"],
+              ] as const
+            ).map(([field, label]) => (
+              <label key={field} className="text-muted-foreground">
+                {label}
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={draft[field]}
+                  onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
+                  className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-foreground outline-none focus:border-accent"
+                />
+              </label>
+            ))}
+          </div>
+          <button
+            type="submit"
+            disabled={status !== "saved" && status !== "demo"}
+            className="inline-flex items-center gap-1 rounded bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          >
+            <Plus className="size-3.5" /> Add cost
+          </button>
+          {entries.length > 0 && (
+            <ul className="divide-y divide-border text-xs">
+              {entries.map((entry) => (
+                <li key={entry.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="text-foreground">{entry.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => store(entries.filter((x) => x.id !== entry.id))}
+                    aria-label={`Remove ${entry.name}`}
+                    className="text-muted-foreground hover:text-destructive cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </form>
+
         {/* Top Summary Banner */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-4 sm:grid-cols-2">
           <div className="panel p-5 bg-card border border-signal-bad/40 space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Annual Operational Friction</span>
@@ -83,20 +201,7 @@ export function CostOfFrictionPage() {
               ${(frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k / yr
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Total measured cost of operational friction across all categories.
-            </p>
-          </div>
-
-          <div className="panel p-5 bg-card border border-border space-y-1">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Calculation Confidence</span>
-              <ShieldCheck className="size-4 text-signal-good" />
-            </div>
-            <div className="text-3xl font-bold font-mono text-signal-good">
-              {frictionSummary.confidenceScore}% Defensible
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Derived from system audit timestamps and empirical labor data.
+              {frictionSummary.isExample ? "Example total." : `Total of what your team entered (${entries.length}).`}
             </p>
           </div>
 
@@ -106,23 +211,10 @@ export function CostOfFrictionPage() {
               <AlertTriangle className="size-4 text-signal-warn" />
             </div>
             <div className="text-xl font-bold text-foreground">
-              Decision Delay
+              {largest.label ?? largest.category}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              $72,000/yr lost from 4.2 days quote turnaround lag.
-            </p>
-          </div>
-
-          <div className="panel p-5 bg-card border border-border space-y-1">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Remediation Target</span>
-              <TrendingDown className="size-4 text-accent" />
-            </div>
-            <div className="text-xl font-bold text-accent">
-              -$182k in 90 Days
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Target reduction without buying new software licenses.
+              ${largest.amount.toLocaleString()}/yr
             </p>
           </div>
         </section>
@@ -179,7 +271,7 @@ export function CostOfFrictionPage() {
                         {item.input}
                       </h4>
                       <span className="text-xs text-muted-foreground">
-                        Measurement: <strong>{item.measurementType}</strong> · Evidence Quality: <strong className="text-accent">{item.evidenceQuality}</strong>
+                        {frictionSummary.isExample ? "Example" : "Estimate from your entry"}
                       </span>
                     </div>
                   </div>
