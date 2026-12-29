@@ -99,7 +99,7 @@ async function runHospitalityTests() {
   );
   assert(
     highSurgeOutput.financialExposure.estimatedExposure > 0,
-    `Calculates dynamic financial exposure (£${highSurgeOutput.financialExposure.estimatedExposure})`,
+    `Calculates dynamic financial exposure ($${highSurgeOutput.financialExposure.estimatedExposure})`,
   );
 
   // Run 2: Normal Balanced Demand (220 covers on 250 capacity)
@@ -371,7 +371,7 @@ async function runHospitalityTests() {
   );
   assert(
     scenarioB.financialExposure.relationshipCapitalPreserved === 140000,
-    "Scenario B: Calculates £140,000 corporate relationship capital preserved",
+    "Scenario B: Calculates $140,000 corporate relationship capital preserved",
   );
 
   // SCENARIO C: Housekeeping Turnover Defect with Delayed CMMS Dispatch
@@ -399,7 +399,7 @@ async function runHospitalityTests() {
   );
   assert(
     scenarioC.handoffFracturesIdentified.reduce((acc, f) => acc + f.costOfInaction, 0) > 0,
-    "Scenario C: Calculates empirical Cost of Inaction (COI > £0)",
+    "Scenario C: Calculates empirical Cost of Inaction (COI > $0)",
   );
 
   // SCENARIO D: Front Office Unauthorized Room Release Attempt
@@ -807,7 +807,7 @@ async function runHospitalityTests() {
   assert(scenarioDCritical.containmentExplanation?.whatRefusedToDecide.includes("relocation") === true, "Scenario D Critical: Containment explanation records refused relocation");
   assert(scenarioDCritical.governanceFlow !== undefined, "Scenario D Critical: Populates 8-stage governance flow");
   assert(scenarioDCritical.dataConfidence <= 25, `Scenario D Critical: Data confidence collapses due to stale sync (${scenarioDCritical.dataConfidence}%)`);
-  assert(scenarioDCritical.cost_of_inaction.estimatedCostOfInaction > 10000, "Scenario D Critical: Accurately calculates Cost of Inaction (£18,620)");
+  assert(scenarioDCritical.cost_of_inaction.estimatedCostOfInaction > 10000, "Scenario D Critical: Accurately calculates Cost of Inaction ($18,620)");
   assert(scenarioDCritical.decisionTrace.steps.length === 12, "Scenario D Critical: Generates complete 12-stage decision trace");
   assert(scenarioDCritical.failureMode?.code === "PHANTOM_INVENTORY", "Scenario D Critical: Classifies failure mode as PHANTOM_INVENTORY");
 
@@ -901,18 +901,18 @@ async function runHospitalityTests() {
   assert(scenarioECritical.banquetAudit?.laborDecisionAction === "THROTTLE_AGENCY_LABOR", "Scenario E Critical: Triggers THROTTLE_AGENCY_LABOR");
   assert(scenarioECritical.containmentState === "LABOR THROTTLE / CONTROLLED REALLOCATION", "Scenario E Critical: Enforces LABOR THROTTLE / CONTROLLED REALLOCATION containment state");
   assert(scenarioECritical.banquetAudit?.agencyHoursCancelled === 120, "Scenario E Critical: Cancels 120 part-time agency labor hours");
-  assert((scenarioECritical.banquetAudit?.laborCostSaved ?? 0) >= 3000, "Scenario E Critical: Safeguards > £3,000 in direct labor cost");
+  assert((scenarioECritical.banquetAudit?.laborCostSaved ?? 0) >= 3000, "Scenario E Critical: Safeguards > $3,000 in direct labor cost");
   assert((scenarioECritical.banquetAudit?.unmanagedPrimeCostPercent ?? 0) > 100, "Scenario E Critical: Identifies unmanaged prime cost runaway (>100%)");
   assert((scenarioECritical.banquetAudit?.protectedPrimeCostPercent ?? 100) <= 65, "Scenario E Critical: Stabilizes protected prime cost (≤65%)");
   assert(scenarioECritical.banquetAudit?.isMaterialCancellation === true, "Scenario E Critical: Confirms cancellation is material");
   assert(scenarioECritical.banquetAudit?.procurementHoldStatus === "PO_FREEZE_DISPATCHED", "Scenario E Critical: Status is PO_FREEZE_DISPATCHED");
   assert((scenarioECritical.banquetAudit?.pendingPurchaseOrders?.length ?? 0) === 4, "Scenario E Critical: Tracks 4 pending supplier POs");
   assert((scenarioECritical.banquetAudit?.pendingPurchaseOrdersFrozen ?? 0) >= 3, "Scenario E Critical: Freezes pending supplier POs outside cutoff window");
-  assert((scenarioECritical.banquetAudit?.procurementExposurePrevented ?? 0) > 0, "Scenario E Critical: Safeguards procurement capital (> £0)");
+  assert((scenarioECritical.banquetAudit?.procurementExposurePrevented ?? 0) > 0, "Scenario E Critical: Safeguards procurement capital (> $0)");
   assert(scenarioECritical.banquetAudit?.prepScheduleStatus === "PREP_HALTED_RECALIBRATED", "Scenario E Critical: Kitchen prep status is PREP_HALTED_RECALIBRATED");
   assert((scenarioECritical.banquetAudit?.kitchenPrepBatches?.length ?? 0) === 4, "Scenario E Critical: Tracks 4 kitchen prep batches");
   assert(scenarioECritical.banquetAudit?.prepBatchesHaltedCount === 4, "Scenario E Critical: Halts unstarted kitchen prep batches");
-  assert((scenarioECritical.banquetAudit?.perishablePrepWasteMitigated ?? 0) > 0, "Scenario E Critical: Mitigates perishable food prep waste (> £0)");
+  assert((scenarioECritical.banquetAudit?.perishablePrepWasteMitigated ?? 0) > 0, "Scenario E Critical: Mitigates perishable food prep waste (> $0)");
   assert((scenarioECritical.banquetAudit?.dependencyChain?.length ?? 0) === 6, "Scenario E Critical: Renders 6-stage dependency chain");
   assert(scenarioECritical.banquetAudit?.dependencyChain?.[0]?.stage === "CANCELLATION", "Scenario E Critical: Chain stage 1 is CANCELLATION");
   assert(scenarioECritical.banquetAudit?.dependencyChain?.[1]?.stage === "DEMAND_REDUCTION", "Scenario E Critical: Chain stage 2 is DEMAND_REDUCTION");
@@ -1032,7 +1032,7 @@ async function runHospitalityTests() {
   assert(scenarioFCritical.containmentState === "FINANCIAL REPORTING LOCK", "Scenario F Critical: Enforces FINANCIAL REPORTING LOCK containment state");
   assert(scenarioFCritical.gateResult.decision_status === "ABSTAIN", "Scenario F Critical: Decision status is ABSTAIN");
   assert(scenarioFCritical.nightAuditGate?.executiveDashboardLocked === true, "Scenario F Critical: Executive reporting strictly locked");
-  assert(scenarioFCritical.cost_of_inaction.estimatedCostOfInaction === 10950, "Scenario F Critical: Records Cost of Inaction (£10,950)");
+  assert(scenarioFCritical.cost_of_inaction.estimatedCostOfInaction === 10950, "Scenario F Critical: Records Cost of Inaction ($10,950)");
   assert(scenarioFCritical.failureMode?.code === "FINANCIAL_RECONCILIATION_LOCK", "Scenario F Critical: Classifies failure mode as FINANCIAL_RECONCILIATION_LOCK");
 
   // 4. Financial Controller Override
@@ -1091,7 +1091,7 @@ async function runHospitalityTests() {
   assert(scenarioGCritical.overbookingCascadeAudit?.refusedAutomatedActions.length === 3, "Scenario G Critical: Logs 3 refused automated action rules");
   assert(scenarioGCritical.overbookingCascadeAudit?.mandatoryHumanGateActive === true, "Scenario G Critical: Mandatory Human Gate active");
   assert(scenarioGCritical.overbookingCascadeAudit?.availableAlternatives.length >= 2, "Scenario G Critical: Surfaces partner luxury alternative options");
-  assert(scenarioGCritical.cost_of_inaction.estimatedCostOfInaction >= 14500, "Scenario G Critical: Quantifies VIP relationship exposure (£14,500+)");
+  assert(scenarioGCritical.cost_of_inaction.estimatedCostOfInaction >= 14500, "Scenario G Critical: Quantifies VIP relationship exposure ($14,500+)");
   assert(scenarioGCritical.failureMode?.code === "OVERBOOKING_CASCADE", "Scenario G Critical: Classifies failure mode as OVERBOOKING_CASCADE");
   assert(scenarioGCritical.decisionTrace.steps.length === 10, "Scenario G Critical: 10-stage decision trace recorded");
   assert(scenarioGCritical.decisionTrace.steps[0].stage === "SIGNAL", "Scenario G Trace: Stage 1 is SIGNAL");
@@ -1146,7 +1146,7 @@ async function runHospitalityTests() {
   assert(scenarioHCritical.maintenanceSqueezeAudit?.keyCutBlocked === true, "Scenario H Critical: Electronic key card encoder immobilized");
   assert(scenarioHCritical.maintenanceSqueezeAudit?.pmsReleaseBlocked === true, "Scenario H Critical: PMS inventory release blocked");
   assert(scenarioHCritical.maintenanceSqueezeAudit?.releasePermitted === false, "Scenario H Critical: Room release strictly refused without engineering cert");
-  assert(scenarioHCritical.maintenanceSqueezeAudit?.lifeSafetyLiabilitySafeguarded === 75000, "Scenario H Critical: Protects £75,000 life-safety liability");
+  assert(scenarioHCritical.maintenanceSqueezeAudit?.lifeSafetyLiabilitySafeguarded === 75000, "Scenario H Critical: Protects $75,000 life-safety liability");
   assert(scenarioHCritical.failureMode?.code === "MAINTENANCE_SAFETY_BREACH", "Scenario H Critical: Classifies failure mode as MAINTENANCE_SAFETY_BREACH");
   assert(scenarioHCritical.decisionTrace.steps.length === 10, "Scenario H Critical: 10-stage decision trace recorded");
 
@@ -1202,7 +1202,7 @@ async function runHospitalityTests() {
   assert(scenarioICritical.midShiftLeakageAudit?.escalatedBeforeShiftClose === true, "Scenario I Critical: Escalated BEFORE shift close (not deferred to Night Audit)");
   assert(scenarioICritical.midShiftLeakageAudit?.posCompLockApplied === true, "Scenario I Critical: Server POS comp functionality locked");
   assert(scenarioICritical.containmentState === "MID-SHIFT COMP LOCK / ACTIVE ESCALATION", "Scenario I Critical: Containment state is MID-SHIFT COMP LOCK");
-  assert(scenarioICritical.midShiftLeakageAudit?.midShiftVarianceAmount === 6670, "Scenario I Critical: Calculates mid-shift variance (£6,670)");
+  assert(scenarioICritical.midShiftLeakageAudit?.midShiftVarianceAmount === 6670, "Scenario I Critical: Calculates mid-shift variance ($6,670)");
   assert(scenarioICritical.failureMode?.code === "MID_SHIFT_REVENUE_LEAKAGE", "Scenario I Critical: Classifies failure mode as MID_SHIFT_REVENUE_LEAKAGE");
   assert(scenarioICritical.decisionTrace.steps.length === 10, "Scenario I Critical: 10-stage decision trace recorded");
 
@@ -1214,7 +1214,7 @@ async function runHospitalityTests() {
     managerCompsAmount: 1820,
     compPercentageOfShiftRevenue: 11.2,
     fbDirectorOverrideApplied: true,
-    fbDirectorNotes: "F&B Director reconciled delayed checks (£4,123 collected before guest departure); approved 2 verified service recovery comps.",
+    fbDirectorNotes: "F&B Director reconciled delayed checks ($4,123 collected before guest departure); approved 2 verified service recovery comps.",
   });
   assert(scenarioIOverride.gateResult.decision_status === "RECOMMEND", "Scenario I Override: Status transitions to RECOMMEND");
   assert((scenarioIOverride.midShiftLeakageAudit?.recoveredBeforeShiftCloseAmount ?? 0) > 4000, "Scenario I Override: Revenue recovered before tables departed");
@@ -1276,7 +1276,7 @@ async function runHospitalityTests() {
     dutyManagerLtvEvaluated: true,
     guestLtvTier: "TIER_1_GLOBAL_AMBASSADOR",
     guestLoyaltySpend: 48500,
-    corporateAccountContext: "Global Strategic Enterprise - TechSummit Keynote Host (£480k portfolio)",
+    corporateAccountContext: "Global Strategic Enterprise - TechSummit Keynote Host ($480k portfolio)",
     dutyManagerNotes: "Duty Manager Marcus Vance personally assigned released Executive Suites to Tier 1 Guests and offered private lounge reception.",
   });
   assert(scenarioJAuthorized.gateResult.decision_status === "RECOMMEND", "Scenario J Authorized: Transitions to RECOMMEND after Duty Manager LTV evaluation");
@@ -2266,7 +2266,7 @@ async function runHospitalityTests() {
 
   const loadReferenceTime = Date.now();
   const highVolumeQueue: PendingDecisionTracking[] = [
-    // 1. Safe Fallback Eligible: F&B meal voucher under £25 (TTL Expired 5 mins ago)
+    // 1. Safe Fallback Eligible: F&B meal voucher under $25 (TTL Expired 5 mins ago)
     {
       id: "DEC-TTL-FB-VOUCHER",
       title: "Interim Dining Courtesy Voucher Issue",
@@ -2275,7 +2275,7 @@ async function runHospitalityTests() {
       operationalZone: "Main Dining Room",
       severity: "LOW",
       guestImpactScore: 35,
-      financialExposure: 20, // under £25 limit
+      financialExposure: 20, // under $25 limit
       safetyComplianceImpact: "NONE",
       currentDecisionOwner: "Duty Manager Marcus Vance",
       ownerPendingDecisionCount: 8,
@@ -2298,12 +2298,12 @@ async function runHospitalityTests() {
       safeFallbackPolicy: {
         policyId: "FB_SAFE_VOUCHER_POLICY",
         actionName: "ISSUE_TEMPORARY_SERVICE_VOUCHER",
-        description: "Auto-issue standard interim service voucher (capped £25) during dining rush",
+        description: "Auto-issue standard interim service voucher (capped $25) during dining rush",
         isPreAuthorized: true,
         isReversible: true,
         isLowRisk: true,
         allowedDomains: ["FB_CAPACITY"],
-        fallbackOutcomeDescription: "Issued £20 courtesy breakfast voucher; folio settlement deferred to duty manager.",
+        fallbackOutcomeDescription: "Issued $20 courtesy breakfast voucher; folio settlement deferred to duty manager.",
       },
     },
     // 2. Safe Fallback Eligible: HK sector buffer runner dispatch (TTL Expired 2 mins ago)
@@ -2376,7 +2376,7 @@ async function runHospitalityTests() {
       decisionStatus: "PENDING",
       isHumanOnly: true,
     },
-    // 4. Prohibited Fallback: Financial Audit Lock > £500 (Expired 10 mins ago)
+    // 4. Prohibited Fallback: Financial Audit Lock > $500 (Expired 10 mins ago)
     {
       id: "DEC-TTL-FIN-AUDIT",
       title: "Corporate Master Folio Discrepancy Reconciliation",
@@ -2385,7 +2385,7 @@ async function runHospitalityTests() {
       operationalZone: "Accounting Office",
       severity: "HIGH",
       guestImpactScore: 50,
-      financialExposure: 4200, // > £500 limit
+      financialExposure: 4200, // > $500 limit
       safetyComplianceImpact: "NONE",
       currentDecisionOwner: "Duty Manager Marcus Vance",
       ownerPendingDecisionCount: 8,

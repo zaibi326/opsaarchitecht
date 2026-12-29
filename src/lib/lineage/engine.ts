@@ -60,23 +60,23 @@ export function getMetricLineage(metricKey: string, dbState: any, customScope?: 
         : "Initial diagnostic parameters awaiting empirical operational telemetry stream.",
       formula: isCostReduction
         ? "Annual Target = Annual Friction × 0.70 (Addressable Governance Reduction Factor)"
-        : "Annual Friction = (Duplicate Nodes × 12h + Data Silos × 24h + Unowned Steps × 8h) × £45/hr × 52 Weeks",
+        : "Annual Friction = (Duplicate Nodes × 12h + Data Silos × 24h + Unowned Steps × 8h) × $45/hr × 52 Weeks",
       inputs: [
         { name: "Duplicate Approval Nodes", value: duplicateNodes, sourceEntity: "Workflow Map" },
         { name: "Unassigned RACI Steps", value: unownedSteps, sourceEntity: "Ownership Matrix" },
         { name: "Active Bottlenecks", value: activeBottlenecks.length, sourceEntity: "Bottlenecks Log" },
         { name: "Enterprise Headcount", value: entFin.headcount, sourceEntity: "Company Parameters" },
-        { name: "Blended Hourly Labor Rate", value: `£${entFin.blendedHourlyRate}/hr`, sourceEntity: "Finance Standard" },
+        { name: "Blended Hourly Labor Rate", value: `$${entFin.blendedHourlyRate}/hr`, sourceEntity: "Finance Standard" },
       ],
       assumptions: [
-        "Blended labor rate: £45/hr including operational on-costs",
+        "Blended labor rate: $45/hr including operational on-costs",
         "52 operating weeks per year",
         "70% of identified friction is addressable through governance and decision rights without buying new software",
         "Duplicate approval nodes consume 12 team-hours weekly",
       ],
       scope: "Annualized Projection",
       confidence: hasEvidence ? "HIGH" : "MEDIUM",
-      resultFormatted: `£${amount.toLocaleString()}/yr`,
+      resultFormatted: `$${amount.toLocaleString()}/yr`,
       resultNumber: amount,
       evidenceStatus: entFin.validatedRealizedSavings > 0 ? "VERIFIED" : "ESTIMATE_ONLY",
       evidenceStatusLabel: entFin.validatedRealizedSavings > 0 ? "Verified Evidence" : "Estimate only",
@@ -97,18 +97,18 @@ export function getMetricLineage(metricKey: string, dbState: any, customScope?: 
       metricLabel: "Total Cost of Inaction (Unresolved Bottlenecks)",
       source: "Operational Bottlenecks & Executive Risk Log",
       evidence: `Synthesized across ${activeBottlenecks.length} open bottlenecks currently impeding throughput.`,
-      formula: "Cost of Inaction = Σ (Critical Bottlenecks × £72k + High Bottlenecks × £34k)",
+      formula: "Cost of Inaction = Σ (Critical Bottlenecks × $72k + High Bottlenecks × $34k)",
       inputs: [
         { name: "Open Critical/High Bottlenecks", value: activeBottlenecks.length, sourceEntity: "Bottleneck Register" },
         { name: "Resolved Bottlenecks", value: resolvedBottlenecks.length, sourceEntity: "Bottleneck Register" },
       ],
       assumptions: [
-        "Unresolved critical bottlenecks cause compounding deal slip and inventory latency averaging £72k/yr",
-        "Standard high-friction bottlenecks average £34k/yr in labor compensation",
+        "Unresolved critical bottlenecks cause compounding deal slip and inventory latency averaging $72k/yr",
+        "Standard high-friction bottlenecks average $34k/yr in labor compensation",
       ],
       scope: "Annualized Projection",
       confidence: "MEDIUM",
-      resultFormatted: `£${totalInaction.toLocaleString()}/yr`,
+      resultFormatted: `$${totalInaction.toLocaleString()}/yr`,
       resultNumber: totalInaction,
       evidenceStatus: "ESTIMATE_ONLY",
       evidenceStatusLabel: "Estimate only",
@@ -164,7 +164,7 @@ export function getMetricLineage(metricKey: string, dbState: any, customScope?: 
         sourceEntity: "Diagnostic Dimension",
       })),
       assumptions: [
-        "Threshold >= 65 is required for selective automation rollout",
+        "Threshold >= 75 is required for selective automation rollout",
         "Equal weighting (12.5% each) across all 8 foundational pillars",
       ],
       scope: "Diagnostic Index",
@@ -229,9 +229,9 @@ export function getMetricLineage(metricKey: string, dbState: any, customScope?: 
         ? "Validated Impact = Σ (Resolved Cases with Valid Verification Artifacts)"
         : "Observed Impact = Σ (Reported Post-Intervention Operational Recoveries)",
       inputs: [
-        { name: "Observed Recovery Reported", value: `£${entFin.observedRealizedSavings.toLocaleString()}`, sourceEntity: "Outcome Queue" },
-        { name: "Validated Audit Savings", value: `£${entFin.validatedRealizedSavings.toLocaleString()}`, sourceEntity: "Audited Ledger" },
-        { name: "Unverified Exposure Gap", value: `£${entFin.unverifiedSavingsGap.toLocaleString()}`, sourceEntity: "Audit Ledger" },
+        { name: "Observed Recovery Reported", value: `$${entFin.observedRealizedSavings.toLocaleString()}`, sourceEntity: "Outcome Queue" },
+        { name: "Validated Audit Savings", value: `$${entFin.validatedRealizedSavings.toLocaleString()}`, sourceEntity: "Audited Ledger" },
+        { name: "Unverified Exposure Gap", value: `$${entFin.unverifiedSavingsGap.toLocaleString()}`, sourceEntity: "Audit Ledger" },
       ],
       assumptions: [
         "A completed intervention does NOT automatically equal validated financial savings without external proof",
@@ -239,12 +239,12 @@ export function getMetricLineage(metricKey: string, dbState: any, customScope?: 
       ],
       scope: isValidated ? "Validated Impact" : "Observed Impact",
       confidence: "HIGH",
-      resultFormatted: `£${val.toLocaleString()}`,
+      resultFormatted: `$${val.toLocaleString()}`,
       resultNumber: val,
       evidenceStatus: isValidated ? (val > 0 ? "VERIFIED" : "EVIDENCE_UNAVAILABLE") : "ESTIMATE_ONLY",
       evidenceStatusLabel: isValidated ? (val > 0 ? "Verified Evidence" : "Evidence unavailable") : "Estimate only",
       decisionSupportNote: isValidated
-        ? "Audit-grade evidence required. Strictly held at £0.00 until signed proof is attached to prevent fake savings."
+        ? "Audit-grade evidence required. Strictly held at $0.00 until signed proof is attached to prevent fake savings."
         : "Preliminary observed metric delta awaiting formal financial ledger sign-off.",
       evaluatedAt,
     };

@@ -61,7 +61,7 @@ async function runAcceptanceTests() {
         impact: "Adds 3.5 days to turnaround",
         priority: "Critical",
         rootCause: "No delegated limit",
-        recommendation: "Establish £25k threshold",
+        recommendation: "Establish $25k threshold",
         resolved: false,
       },
     ],

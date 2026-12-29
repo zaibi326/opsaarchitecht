@@ -111,7 +111,7 @@ function getRoleExecutiveInquiries(activeRole: RoleKey, computed: any) {
         { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `RACI coverage is currently at ${computed.ownershipPercentage}%. Average workflow friction index is ${computed.frictionSummary.averageFrictionScore}/100 with ${computed.activeBottlenecks.length} active process bottlenecks across core departments.` },
         { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Process breakdowns occur primarily at unowned handoffs (${computed.unownedCount} steps lacking named accountability) and manual re-keying between disconnected departmental systems.` },
         { q: "3. WHO IS ACCOUNTABLE?", a: `COO holds operational throughput accountability; functional department leads are accountable for assigning named step and decision owners across all unowned handoffs.` },
-        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Total annual friction cost is £${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k/yr, driven by approval delay, rework loops, and ${computed.measurableOutcomes.estimatedHoursSavedPerWeek} weekly labor hours lost to manual workarounds.` },
+        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Total annual friction cost is $${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k/yr, driven by approval delay, rework loops, and ${computed.measurableOutcomes.estimatedHoursSavedPerWeek} weekly labor hours lost to manual workarounds.` },
         { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Execute the 90-day remediation schedule: codify single-threaded decision rights for top bottlenecks and establish SLA turnaround gates within 30 days.` },
         { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Tribal knowledge dependency: critical handoffs are rescued by individual heroics rather than institutional capability. Single-person dependencies create single points of failure.` },
         { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Readiness score of ${computed.readinessScore}/100 is below the 75-point gate. Automation candidate workflows are blocked until ownership ambiguity and data validation defects are resolved.` },
@@ -121,8 +121,8 @@ function getRoleExecutiveInquiries(activeRole: RoleKey, computed: any) {
         { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Frontline execution maturity is ${computed.workflowScore}/100. Teams are executing informal workarounds (spreadsheets and offline channels) to bypass broken handoffs.` },
         { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Friction concentrates in daily system re-keying (${computed.dataBottlenecks} silos) and duplicate managerial approvals on standard requests.` },
         { q: "3. WHO IS ACCOUNTABLE?", a: `Floor supervisors and workflow coordinators own step-level execution, but lack codified decision thresholds to clear routine exceptions without escalation.` },
-        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Frontline labor drag equals £${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k/yr, creating ${computed.measurableOutcomes.decisionTimeReductionDays} days of avoidable latency on customer orders and quotes.` },
-        { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Standardize SOP handoff checklists, remove duplicate finance approvals under £2,500, and eliminate offline spreadsheets in favor of system records.` },
+        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Frontline labor drag equals $${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k/yr, creating ${computed.measurableOutcomes.decisionTimeReductionDays} days of avoidable latency on customer orders and quotes.` },
+        { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Standardize SOP handoff checklists, remove duplicate finance approvals under $2,500, and eliminate offline spreadsheets in favor of system records.` },
         { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Shift-to-shift knowledge loss when senior operators are on leave, causing immediate backlog spikes and customer expedites.` },
         { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Inconsistent input data schemas and manual workaround lanes prevent reliable robotic process automation or AI agent deployment.` },
       ];
@@ -131,7 +131,7 @@ function getRoleExecutiveInquiries(activeRole: RoleKey, computed: any) {
         { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Department RACI definition is ${computed.ownershipPercentage}% complete, with documentation coverage at ${computed.docScore}%.` },
         { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Cross-boundary handoffs with upstream and downstream departments lack explicit SLAs and clear escalation paths.` },
         { q: "3. WHO IS ACCOUNTABLE?", a: `Department head is accountable for assigning named responsible individuals to the ${computed.unownedCount} unowned steps within their operating boundary.` },
-        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Departmental friction contributes directly to the £${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k enterprise friction total through inter-departmental rework and wait time.` },
+        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Departmental friction contributes directly to the $${(computed.frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k enterprise friction total through inter-departmental rework and wait time.` },
         { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Formalize RACI roles in the OpsArchitect ownership matrix and align handover criteria with peer department leads.` },
         { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Over-reliance on named individual contributors for specialized approvals without designated backups or cross-training.` },
         { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Ambiguous authority boundaries mean automated actions cannot determine whether to proceed or halt when exceptions occur.` },
@@ -152,7 +152,7 @@ function getRoleExecutiveInquiries(activeRole: RoleKey, computed: any) {
         { q: "1. WHAT IS THE CURRENT OPERATIONAL STATE?", a: `Enterprise operational health score is ${computed.healthScore}/100 with readiness score at ${computed.readinessScore}/100. Core operations operate with substantial informal friction.` },
         { q: "2. WHERE IS THE SYSTEM BREAKING DOWN?", a: `Structural friction occurs where operating reality diverges from designed workflows: ${computed.unownedCount} unowned steps, ${computed.activeBottlenecks.length} chronic bottlenecks, and fragmented decision authority.` },
         { q: "3. WHO IS ACCOUNTABLE?", a: `Executive leadership and board governance committee hold ultimate accountability for enterprise operational resilience and capital allocation.` },
-        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Annual quantifiable friction loss of £${(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k/yr, with strategic risk exposure across ${computed.governanceSummary.criticalRisksCount} high-risk operational areas.` },
+        { q: "4. WHAT FINANCIAL / EXPOSURE IMPACT DOES THIS HAVE?", a: `Annual quantifiable friction loss of $${(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k/yr, with strategic risk exposure across ${computed.governanceSummary.criticalRisksCount} high-risk operational areas.` },
         { q: "5. WHAT ARE THE IMMEDIATE INTERVENTIONS?", a: `Mandate the 90-day operational remediation plan: establish single-threaded RACI ownership and resolve structural bottlenecks before approving new IT spend.` },
         { q: "6. WHAT ARE THE DEPENDENCY & RESILIENCE RISKS?", a: `Key-person vulnerability and heroic individual interventions mask systemic organizational fragility, creating severe business continuity risks.` },
         { q: "7. WHAT IS PREVENTING AI & AUTOMATION ADOPTION?", a: `Readiness is gated below 75/100. Deploying AI or automation into broken workflows accelerates error propagation and destroys gross margin.` },
@@ -655,7 +655,7 @@ export function Dashboard() {
 
                   <div className="py-5 flex flex-col items-center border-b border-border">
                     <span className="text-4xl font-bold font-mono text-signal-good tracking-tight">
-                      £{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k
+                      ${(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k
                     </span>
                     <span className="text-[10px] text-muted-foreground uppercase font-mono mt-1">
                       Estimated Annual Cost Reduction Target
@@ -1234,7 +1234,7 @@ export function Dashboard() {
                     Plant maintenance delays caused by procurement approvals requiring 3 departmental signatures.
                   </p>
                   <div className="p-2 rounded bg-accent/10 text-accent border border-accent/20 text-[11px]">
-                    Delegation: £2,500 emergency p-card authority assigned to Plant Supervisor.
+                    Delegation: $2,500 emergency p-card authority assigned to Plant Supervisor.
                   </div>
                 </div>
               </div>
@@ -1396,7 +1396,7 @@ export function Dashboard() {
                   <span>Technical Automation Guardrail</span>
                 </div>
                 <div className="text-2xl font-bold font-mono text-foreground">
-                  Gate Threshold: 65 / 100
+                  Gate Threshold: 75 / 100
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Current Readiness: <strong className="font-mono text-foreground">{computed.readinessScore}/100</strong>. Technical automation scripts locked until structural hygiene passes.
@@ -1622,7 +1622,7 @@ export function Dashboard() {
             <ScorePanel
               label="8. AI Readiness"
               score={computed.readinessScore}
-              note="Gate threshold: 65."
+              note="Gate threshold: 75."
               onViewEvidence={() => handleOpenTrace("readiness")}
             />
             <ScorePanel

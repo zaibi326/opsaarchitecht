@@ -317,8 +317,8 @@ export function calculateDynamicFinancialExposure(input: LiveDecisionInput): Dyn
       if (laborOverrun > 0) {
         breakdown.push({
           factor: "Labor Overrun (Floor & Kitchen Overtime)",
-          formula: `${overtimeHours.toFixed(1)} hrs OT x £${(rate * 1.5).toFixed(0)}/hr`,
-          amount: `£${laborOverrun.toLocaleString()}`,
+          formula: `${overtimeHours.toFixed(1)} hrs OT x $${(rate * 1.5).toFixed(0)}/hr`,
+          amount: `$${laborOverrun.toLocaleString()}`,
         });
       }
 
@@ -327,8 +327,8 @@ export function calculateDynamicFinancialExposure(input: LiveDecisionInput): Dyn
       if (vipComp > 0) {
         breakdown.push({
           factor: "VIP / Corporate Concessions & Amenity Goodwill",
-          formula: `${vipCount} affected VIPs x £90 avg concession`,
-          amount: `£${vipComp.toLocaleString()}`,
+          formula: `${vipCount} affected VIPs x $90 avg concession`,
+          amount: `$${vipComp.toLocaleString()}`,
         });
       }
 
@@ -336,8 +336,8 @@ export function calculateDynamicFinancialExposure(input: LiveDecisionInput): Dyn
       if (wasteCost > 0) {
         breakdown.push({
           factor: "Food Prep Waste from Capacity Surge",
-          formula: `Surge batch spoilage on £${input.fbFoodCostAmount} production`,
-          amount: `£${wasteCost.toLocaleString()}`,
+          formula: `Surge batch spoilage on $${input.fbFoodCostAmount} production`,
+          amount: `$${wasteCost.toLocaleString()}`,
         });
       }
 
@@ -379,8 +379,8 @@ export function calculateDynamicFinancialExposure(input: LiveDecisionInput): Dyn
 
       breakdown.push({
         factor: "Yield Dilution from Premature Rate Slashing",
-        formula: `${roomNightsAtRisk} room nights x £${proposedDiscount.toFixed(0)} unneeded discount`,
-        amount: `£${dilutionExposure.toLocaleString()}`,
+        formula: `${roomNightsAtRisk} room nights x $${proposedDiscount.toFixed(0)} unneeded discount`,
+        amount: `$${dilutionExposure.toLocaleString()}`,
       });
 
       return {
@@ -418,13 +418,13 @@ export function calculateDynamicFinancialExposure(input: LiveDecisionInput): Dyn
 
       breakdown.push({
         factor: "Corporate Key Account RFP Attrition Exposure",
-        formula: `35% risk on £${corporateAccountValue.toLocaleString()} annual corporate agreement`,
-        amount: `£${churnRisk.toLocaleString()}`,
+        formula: `35% risk on $${corporateAccountValue.toLocaleString()} annual corporate agreement`,
+        amount: `$${churnRisk.toLocaleString()}`,
       });
       breakdown.push({
         factor: "Relocation & Competitor Luxury Walk Cost",
         formula: "1 luxury walk accommodation + executive transportation",
-        amount: `£750`,
+        amount: `$750`,
       });
 
       return {
@@ -452,7 +452,7 @@ export function calculateDynamicFinancialExposure(input: LiveDecisionInput): Dyn
         laborOverrun: 350,
         wasteVariance: 100,
         calculationBreakdown: [
-          { factor: "Operational Recovery & Handoff Remediation", formula: "Standard department remediation cost", amount: "£2,200" },
+          { factor: "Operational Recovery & Handoff Remediation", formula: "Standard department remediation cost", amount: "$2,200" },
         ],
       };
   }
@@ -708,7 +708,7 @@ export function detectDepartmentalSilos(input: LiveDecisionInput): DepartmentalS
       departmentB: "Corporate Sales",
       departmentsInConflict: ["Reservations", "Corporate Sales", "Front Office"],
       telemetryDiscrepancy: "Standard Night Audit rules dictate auto-release and penalty billing, contradicting Corporate MSA Section 4.2 severe weather protection.",
-      operationalConsequence: "High risk of walking executive client arriving at 01:30 AM, threatening renewal of £140,000 corporate account.",
+      operationalConsequence: "High risk of walking executive client arriving at 01:30 AM, threatening renewal of $140,000 corporate account.",
       costOfInaction: Math.round(input.resCorporateAccountAnnualValue * 0.3),
       estimatedFinancialExposure: Math.round(input.resCorporateAccountAnnualValue * 0.3),
       frictionIndex: 84,
@@ -958,7 +958,7 @@ export function evaluateRelationshipCapital(
       hiddenFrictionRiskScore: 92,
       tacitKnowledgeSummary: "Holds 6 years of unlogged personal security, dining, and suite preferences for top 12 corporate accounts.",
       operationalFragility: "VIP service continuity fails; accounts experience generic service threatening renewal.",
-      departureImpactDetail: "If Elena is off-duty or leaves, guest service continuity fails; VIPs experience generic standard service, threatening £140,000 annual corporate spend.",
+      departureImpactDetail: "If Elena is off-duty or leaves, guest service continuity fails; VIPs experience generic standard service, threatening $140,000 annual corporate spend.",
       institutionalStatus: "INSTITUTIONAL_PROTOCOL_RECOMMENDED",
     },
     {
@@ -1098,7 +1098,7 @@ export function evaluateDynamicDecision(
         authorityOwner: "F&B Director",
         intervention: "Emergency labor reassignment + satellite station",
         outcome: "Wait times curtailed, VIP queue eliminated",
-        financialExposure: financial.calculable ? `£${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
+        financialExposure: financial.calculable ? `$${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
         learning: "Integrate F&B capacity validation before signing large group contracts.",
       });
     } else {
@@ -1143,7 +1143,7 @@ export function evaluateDynamicDecision(
         authorityOwner: "Executive Housekeeper",
         intervention: "Buffer room swaps + dual attendant rush",
         outcome: "Avoided lobby walkout; VIP satisfaction preserved",
-        financialExposure: financial.calculable ? `£${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
+        financialExposure: financial.calculable ? `$${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
         learning: "Mandate joint Front Office and Housekeeping clearance for late checkouts during high-occupancy crossover.",
       });
     } else {
@@ -1166,7 +1166,7 @@ export function evaluateDynamicDecision(
       reason = `Contextual Anomaly detected: Booking pacing is ${(100 - (currentPace / historicalPace) * 100).toFixed(0)}% behind historical benchmark because anchor city event shifted dates by ${eventShift} days. True demand is delayed and compressed, not absent.`;
       evidence.push(`City convention bureau confirmed 7-day date shift for anchor technology summit`);
       evidence.push(`Flight searches for the shifted dates are up +34% YoY`);
-      evidence.push(`Automated RMS proposed price drop of £45 would dilute yield by £${financial.estimatedExposure.toLocaleString()}`);
+      evidence.push(`Automated RMS proposed price drop of $45 would dilute yield by $${financial.estimatedExposure.toLocaleString()}`);
       decisionOwner = "Director of Revenue Management";
       authorityOwner = "Commercial Director";
       humanActionRequired = true;
@@ -1187,8 +1187,8 @@ export function evaluateDynamicDecision(
         decisionOwner: "Revenue Analyst",
         authorityOwner: "Director of Revenue",
         intervention: "Hold rate floor; prepare surge pricing",
-        outcome: "Protected ADR; achieved 96% occupancy at +£38 ADR",
-        financialExposure: financial.calculable ? `£${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
+        outcome: "Protected ADR; achieved 96% occupancy at +$38 ADR",
+        financialExposure: financial.calculable ? `$${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
         learning: "Integrate event calendar API into RMS pacing gate.",
       });
     } else if (currentPace < 75) {
@@ -1246,7 +1246,7 @@ export function evaluateDynamicDecision(
         authorityOwner: "Director of Engineering",
         intervention: "Secondary physical inspection + dual cross-department sign-off",
         outcome: "Prevented guest room assignment to hazardous uninspected unit",
-        financialExposure: "£75,000 (Life-Safety Liability Safeguarded)",
+        financialExposure: "$75,000 (Life-Safety Liability Safeguarded)",
         learning: "Digital credentials can never substitute for physical on-floor safety verification.",
       });
     } else if (pmsClean && (!physicalClean || !maintenanceClear || !hasOwner)) {
@@ -1277,7 +1277,7 @@ export function evaluateDynamicDecision(
         authorityOwner: "Duty Engineer",
         intervention: "Swap guest to alternative room; expedite repair",
         outcome: "Zero guest escalation; repair cleared in 30 mins",
-        financialExposure: financial.calculable ? `£${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
+        financialExposure: financial.calculable ? `$${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
         learning: "Implement two-way electronic handshake between maintenance and PMS.",
       });
     } else {
@@ -1304,7 +1304,7 @@ export function evaluateDynamicDecision(
           : "Corporate MSA force-majeure weather exception activated",
       );
       evidence.push(
-        `Corporate account value (£${(input.resCorporateAccountAnnualValue ?? 140000).toLocaleString()}/yr) protected under force-majeure clause`,
+        `Corporate account value ($${(input.resCorporateAccountAnnualValue ?? 140000).toLocaleString()}/yr) protected under force-majeure clause`,
       );
       decisionOwner = "Night Duty Manager";
       authorityOwner = "Director of Corporate Sales";
@@ -1332,7 +1332,7 @@ export function evaluateDynamicDecision(
         intervention: "Hold room; waive penalty under MSA clause",
         humanIntervention: "Electronic reservation hold and welcome pack preparation",
         outcome: "Executive welcomed warmly; corporate contract renewed",
-        financialExposure: financial.calculable ? `£${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
+        financialExposure: financial.calculable ? `$${financial.estimatedExposure.toLocaleString()}` : "Pending calculation",
         learning: "Enforce flight delay exception check before executing automated no-show cancellations.",
       });
     } else {
@@ -1373,8 +1373,8 @@ export function evaluateDynamicDecision(
       intervention: "Institutionalize relationship into standard protocol with backup owner",
       humanIntervention: "Digital profile migration and cross-training backup role",
       outcome: "Zero coordination loss upon employee absence or departure",
-      financialExposure: "£140,000 (VIP / Corporate Account Retention Risk)",
-      learning: "Mandate Institutional Threshold Protocol for any personal relationship carrying > £50k annual exposure.",
+      financialExposure: "$140,000 (VIP / Corporate Account Retention Risk)",
+      learning: "Mandate Institutional Threshold Protocol for any personal relationship carrying > $50k annual exposure.",
     });
   }
 
@@ -1499,7 +1499,7 @@ export function evaluateDynamicDecision(
         decisionState: "ABSTAIN",
         intervention: "Conflict graph deadlock containment, zero FIFO precedence",
         outcome: "Automated processing blocked; routed to resolution authority",
-        financialExposure: `£${conflictDeadlockAudit.financialExposure.toLocaleString()}`,
+        financialExposure: `$${conflictDeadlockAudit.financialExposure.toLocaleString()}`,
         learning: conflictDeadlockAudit.ruleCodified,
       });
     }
@@ -1690,8 +1690,8 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
 
   // Downstream friction impact calculation
   const displacedCompCost = displacedCount * 1250; // Taxi, comp dinner, future suite voucher
-  const corporateAccountExposure = displacedCount * 7000; // Apex Financial retention risk (5% churn probability of £140k account)
-  const housekeepingRushOvertime = 3 * 2.5 * 32; // 3 attendants rushed for 2.5 hrs @ £32/hr
+  const corporateAccountExposure = displacedCount * 7000; // Apex Financial retention risk (5% churn probability of $140k account)
+  const housekeepingRushOvertime = 3 * 2.5 * 32; // 3 attendants rushed for 2.5 hrs @ $32/hr
   const unverifiedMaintenanceRework = 350; // Plumber callout on un-inspected shower valve
   const operationalOverrun = Math.round(baseLabor + housekeepingRushOvertime + unverifiedMaintenanceRework + displacedCompCost);
   const netMargin = Math.round(baseRevenue - operationalOverrun);
@@ -1725,7 +1725,7 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
       "Maintenance (Open plumbing ticket on Suite 704 shower valve ignored without QA clearance)",
       "Corporate Sales (Apex Financial account manager forced to handle commercial dispute)",
     ],
-    operationalAndFinancialImpact: `£${costOfInactionAmount.toLocaleString()} total friction (£${displacedCompCost.toLocaleString()} guest compensation + £${corporateAccountExposure.toLocaleString()} corporate account retention exposure + £${housekeepingRushOvertime.toLocaleString()} rush overtime). Preserved VIP relationship capital: £${preservedRelationshipCapital.toLocaleString()}.`,
+    operationalAndFinancialImpact: `$${costOfInactionAmount.toLocaleString()} total friction ($${displacedCompCost.toLocaleString()} guest compensation + $${corporateAccountExposure.toLocaleString()} corporate account retention exposure + $${housekeepingRushOvertime.toLocaleString()} rush overtime). Preserved VIP relationship capital: $${preservedRelationshipCapital.toLocaleString()}.`,
     recommendedGateState: decisionStatus,
     wasHumanActionValid: true,
     validityAnalysis: "Yes. The human supervisor's intent to protect the VIP was rational and value-protective under floor pressure. However, because it bypassed RACI synchronization, it induced systemic downstream friction. The architecture records this as an emergency override requiring a formalized fast-track escalation protocol.",
@@ -1739,35 +1739,35 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
         department: "Front Office (Floor Supervisor)",
         event: "Supervisor manually reassigns pre-allocated Suite 704 to arriving Tier-1 VIP without RACI authorization.",
         frictionConsequence: "Bypassed Gate 2 physical inspection check and RACI signoff.",
-        financialVariance: "+£14,000 Preserved VIP LTV",
+        financialVariance: "+$14,000 Preserved VIP LTV",
       },
       {
         stepNumber: 2,
         department: "Housekeeping",
         event: "Supervisor pulls 3 room attendants off 5th floor standard turns to rush Suite 704.",
         frictionConsequence: "8 standard rooms delayed by 45 mins; linen supply schedule disrupted.",
-        financialVariance: "-£240 Rush Overtime",
+        financialVariance: "-$240 Rush Overtime",
       },
       {
         stepNumber: 3,
         department: "Maintenance / Engineering",
         event: "Open CMMS ticket #1082 (shower pressure valve leak) left unaddressed.",
         frictionConsequence: "VIP experiences low shower pressure; secondary defect maintenance callout required.",
-        financialVariance: "-£350 Emergency Rework",
+        financialVariance: "-$350 Emergency Rework",
       },
       {
         stepNumber: 4,
         department: "Front Desk & Corporate Sales",
         event: "Displaced Corporate Principal (Apex Financial) arrives at 14:15 with no suite available.",
         frictionConsequence: "Lobby friction escalation; emergency suite swap and dining concessions required.",
-        financialVariance: "-£8,250 Compensation & Churn Exposure",
+        financialVariance: "-$8,250 Compensation & Churn Exposure",
       },
     ],
     floorAuditAnswers: [
       {
         questionNumber: 1,
         question: "Was the VIP exception legitimate?",
-        answer: "Yes. Tier-1 VIP guest relationship capital (£14k LTV) warranted rapid accommodation.",
+        answer: "Yes. Tier-1 VIP guest relationship capital ($14k LTV) warranted rapid accommodation.",
         status: "VALID",
       },
       {
@@ -1797,7 +1797,7 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
       {
         questionNumber: 6,
         question: "What was the operational and financial impact?",
-        answer: `£${costOfInactionAmount.toLocaleString()} total cascading friction vs £14,000 preserved VIP relationship capital.`,
+        answer: `$${costOfInactionAmount.toLocaleString()} total cascading friction vs $14,000 preserved VIP relationship capital.`,
         status: "NEUTRAL",
       },
       {
@@ -1819,28 +1819,28 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
         department: "Front Office (Floor Supervisor)",
         event: "Supervisor manually reassigns pre-allocated Suite 704 to arriving Tier-1 VIP without RACI authorization.",
         frictionConsequence: "Bypassed Gate 2 physical inspection check and RACI signoff.",
-        financialVariance: "+£14,000 Preserved VIP LTV",
+        financialVariance: "+$14,000 Preserved VIP LTV",
       },
       {
         stepNumber: 2,
         department: "Housekeeping",
         event: "Supervisor pulls 3 room attendants off 5th floor standard turns to rush Suite 704.",
         frictionConsequence: "8 standard rooms delayed by 45 mins; linen supply schedule disrupted.",
-        financialVariance: "-£240 Rush Overtime",
+        financialVariance: "-$240 Rush Overtime",
       },
       {
         stepNumber: 3,
         department: "Maintenance / Engineering",
         event: "Open CMMS ticket #1082 (shower pressure valve leak) left unaddressed.",
         frictionConsequence: "VIP experiences low shower pressure; secondary defect maintenance callout required.",
-        financialVariance: "-£350 Emergency Rework",
+        financialVariance: "-$350 Emergency Rework",
       },
       {
         stepNumber: 4,
         department: "Front Desk & Corporate Sales",
         event: "Displaced Corporate Principal (Apex Financial) arrives at 14:15 with no suite available.",
         frictionConsequence: "Lobby friction escalation; emergency suite swap and dining concessions required.",
-        financialVariance: "-£8,250 Compensation & Churn Exposure",
+        financialVariance: "-$8,250 Compensation & Churn Exposure",
       },
     ],
   };
@@ -1864,10 +1864,10 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
       netExposure: costOfInactionAmount,
     },
     calculationBreakdown: [
-      { factor: "Displaced Guest Direct Concessions", formula: `${displacedCount} corporate guests x £1,250 amenities & compensation`, amount: `£${displacedCompCost}` },
-      { factor: "Corporate Account Churn Risk", formula: "Apex Financial contract (£140k/yr spend) @ 5% churn exposure", amount: `£${corporateAccountExposure}` },
-      { factor: "Housekeeping Priority Rush Premium", formula: "3 attendants x 2.5 hrs rush @ £32/hr OT rate", amount: `£${housekeepingRushOvertime}` },
-      { factor: "Unverified Defect Expedite Fee", formula: "Emergency plumber callout to inspect shower valve", amount: `£${unverifiedMaintenanceRework}` },
+      { factor: "Displaced Guest Direct Concessions", formula: `${displacedCount} corporate guests x $1,250 amenities & compensation`, amount: `$${displacedCompCost}` },
+      { factor: "Corporate Account Churn Risk", formula: "Apex Financial contract ($140k/yr spend) @ 5% churn exposure", amount: `$${corporateAccountExposure}` },
+      { factor: "Housekeeping Priority Rush Premium", formula: "3 attendants x 2.5 hrs rush @ $32/hr OT rate", amount: `$${housekeepingRushOvertime}` },
+      { factor: "Unverified Defect Expedite Fee", formula: "Emergency plumber callout to inspect shower valve", amount: `$${unverifiedMaintenanceRework}` },
     ],
   };
 
@@ -1888,7 +1888,7 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
       { stage: "DECISION", title: `Decision -> ${decisionStatus}`, detail: decisionText },
       { stage: "HUMAN_INTERVENTION", title: "Managerial Ratification Required", detail: "Director of Operations must ratify VIP allocation and assign pre-blocked penthouse buffer to displaced corporate principal." },
       { stage: "ACTION", title: "Downstream Stabilization Protocol", detail: "Dispatch guest services lead to meet arriving corporate guest; deploy mobile engineer to verify Suite 704 shower valve." },
-      { stage: "OUTCOME", title: "Systemic Friction Contained", detail: "VIP accommodated seamlessly; displaced guest upgraded; potential £140k account churn averted." },
+      { stage: "OUTCOME", title: "Systemic Friction Contained", detail: "VIP accommodated seamlessly; displaced guest upgraded; potential $140k account churn averted." },
       { stage: "FAILURE_MODE", title: "Failure Mode Identification", detail: "Classified as VIP_GATE_BYPASS / AUTHORITY_FAILURE (Root Cause: Lack of authorized emergency bypass channel forces silent workarounds)." },
       { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Formalize Emergency VIP Fast-Track Protocol with 15-minute electronic post-ratification window to eliminate unauthorized silent bypasses." },
     ],
@@ -1910,7 +1910,7 @@ export function evaluateVipExceptionLoop(scenario: StressTestScenario): StressTe
     intervention: "Immediate managerial ratification + luxury buffer suite reallocation for displaced guest",
     humanIntervention: "Director of Operations on-site override and client relationship recovery",
     outcome: "Prevented VIP loss; accommodated displaced corporate client with luxury upgrade",
-    financialExposure: `£${costOfInactionAmount.toLocaleString()}`,
+    financialExposure: `$${costOfInactionAmount.toLocaleString()}`,
     learning: "Embed Emergency VIP Exception Protocol into PMS: Automate 15-minute managerial ratification window and emergency buffer suite swap.",
   };
 
@@ -2051,9 +2051,9 @@ export function evaluateCrossDeptSilentFailure(scenario: StressTestScenario): St
   );
 
   // Hidden failure costs
-  const waitingLoungeCompCredits = Math.round(uninspectedRooms * 150); // £2,400 comp beverage/canapes in F&B
-  const diningRoomSeatingDelayPenalty = Math.round(uninspectedRooms * 280); // £4,480 lost revenue from lobby guests holding dining tables
-  const housekeepingOvertimeLabor = Math.round(uninspectedRooms * 125); // £2,000 emergency housekeeping rush
+  const waitingLoungeCompCredits = Math.round(uninspectedRooms * 150); // $2,400 comp beverage/canapes in F&B
+  const diningRoomSeatingDelayPenalty = Math.round(uninspectedRooms * 280); // $4,480 lost revenue from lobby guests holding dining tables
+  const housekeepingOvertimeLabor = Math.round(uninspectedRooms * 125); // $2,000 emergency housekeeping rush
   const satisfactionChurnExposure = 7800; // Guest review degradation & corporate churn
   const operationalOverrun = Math.round(baseLabor + waitingLoungeCompCredits + diningRoomSeatingDelayPenalty + housekeepingOvertimeLabor);
   const netMargin = Math.round(baseRevenue - operationalOverrun);
@@ -2113,10 +2113,10 @@ export function evaluateCrossDeptSilentFailure(scenario: StressTestScenario): St
       netExposure: costOfInactionAmount,
     },
     calculationBreakdown: [
-      { factor: "F&B Lounge Hospitality Concessions", formula: `${uninspectedRooms} delayed arrivals x £150 comp refreshments`, amount: `£${waitingLoungeCompCredits}` },
-      { factor: "Dining Table Revenue Displacement", formula: "Waiting guests occupying dining tables during dinner peak", amount: `£${diningRoomSeatingDelayPenalty}` },
-      { factor: "Emergency Housekeeping Turn Overtime", formula: "Housekeeping strike team overtime premiums", amount: `£${housekeepingOvertimeLabor}` },
-      { factor: "Loyalty Churn & Review Penalty", formula: "Predicted reputation erosion from lobby check-in queue", amount: `£${satisfactionChurnExposure}` },
+      { factor: "F&B Lounge Hospitality Concessions", formula: `${uninspectedRooms} delayed arrivals x $150 comp refreshments`, amount: `$${waitingLoungeCompCredits}` },
+      { factor: "Dining Table Revenue Displacement", formula: "Waiting guests occupying dining tables during dinner peak", amount: `$${diningRoomSeatingDelayPenalty}` },
+      { factor: "Emergency Housekeeping Turn Overtime", formula: "Housekeeping strike team overtime premiums", amount: `$${housekeepingOvertimeLabor}` },
+      { factor: "Loyalty Churn & Review Penalty", formula: "Predicted reputation erosion from lobby check-in queue", amount: `$${satisfactionChurnExposure}` },
     ],
   };
 
@@ -2159,7 +2159,7 @@ export function evaluateCrossDeptSilentFailure(scenario: StressTestScenario): St
     intervention: "Mobilize cross-silo labor from banqueting to housekeeping; stage guest arrivals",
     humanIntervention: "Director of Operations cross-department command meeting and resource re-allocation",
     outcome: "Room turnover cleared in 25 mins; lounge gridlock averted; preserved dinner covers",
-    financialExposure: `£${costOfInactionAmount.toLocaleString()}`,
+    financialExposure: `$${costOfInactionAmount.toLocaleString()}`,
     learning: "Implement cross-department composite confidence scoring across all property management interfaces.",
   };
 
@@ -2349,10 +2349,10 @@ export function evaluatePrematureAutomationThreshold(scenario: StressTestScenari
       netExposure: safeguardedCapitalExposure,
     },
     calculationBreakdown: [
-      { factor: "Premature Rate Surge Reversal Loss Avoided", formula: "Risk of locking out legitimate corporate contracts (£12,500)", amount: "£12,500" },
-      { factor: "OTA Bot Chargeback & Disputed Reservation Penalty Avoided", formula: "45 fraudulent booking dispute handling fees (£4,500)", amount: "£4,500" },
-      { factor: "Channel Integrity & Parity Penalty Avoided", formula: "Preserved distribution channel agreements (£7,500)", amount: "£7,500" },
-      { factor: "Total Preserved Capital Exposure via Hard Stop", formula: "Sum of safeguarded financial downside", amount: `£${safeguardedCapitalExposure.toLocaleString()}` },
+      { factor: "Premature Rate Surge Reversal Loss Avoided", formula: "Risk of locking out legitimate corporate contracts ($12,500)", amount: "$12,500" },
+      { factor: "OTA Bot Chargeback & Disputed Reservation Penalty Avoided", formula: "45 fraudulent booking dispute handling fees ($4,500)", amount: "$4,500" },
+      { factor: "Channel Integrity & Parity Penalty Avoided", formula: "Preserved distribution channel agreements ($7,500)", amount: "$7,500" },
+      { factor: "Total Preserved Capital Exposure via Hard Stop", formula: "Sum of safeguarded financial downside", amount: `$${safeguardedCapitalExposure.toLocaleString()}` },
     ],
   };
 
@@ -2373,7 +2373,7 @@ export function evaluatePrematureAutomationThreshold(scenario: StressTestScenari
       { stage: "DECISION", title: `Decision -> ${decisionStatus}`, detail: decisionText },
       { stage: "HUMAN_INTERVENTION", title: "Mandatory Human Validation Required", detail: "Revenue Analyst must inspect OTA distributor API logs and verify whether surge represents legitimate demand or automated test loops." },
       { stage: "ACTION", title: "Safe Automated Halt", detail: "Hold existing rate fences; suspend automated surge pricing updates; log anomaly alert in security audit." },
-      { stage: "OUTCOME", title: "Capital & Margin Protection", detail: `Safeguarded £${safeguardedCapitalExposure.toLocaleString()} in potential pricing dilution and contract disputes.` },
+      { stage: "OUTCOME", title: "Capital & Margin Protection", detail: `Safeguarded $${safeguardedCapitalExposure.toLocaleString()} in potential pricing dilution and contract disputes.` },
       { stage: "FAILURE_MODE", title: "Failure Mode Identification", detail: "Classified as PREMATURE_AUTOMATION / SIGNAL_FAILURE (Root Cause: Algorithmic trigger lacking temporal persistence filtering)." },
       { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Mandate minimum 5-interval signal persistence and external telemetry corroboration before auto-triggering yield curve modifications." },
     ],
@@ -2394,8 +2394,8 @@ export function evaluatePrematureAutomationThreshold(scenario: StressTestScenari
     decisionState: decisionStatus,
     intervention: "Enforce hard stop; freeze automated pricing triggers; dispatch manual analyst audit",
     humanIntervention: "Commercial Director and Revenue Analyst verify OTA booking validity",
-    outcome: "Safeguarded rate integrity and prevented £24,500 in dispute and contract costs",
-    financialExposure: `£${safeguardedCapitalExposure.toLocaleString()} (Safeguarded Exposure)`,
+    outcome: "Safeguarded rate integrity and prevented $24,500 in dispute and contract costs",
+    financialExposure: `$${safeguardedCapitalExposure.toLocaleString()} (Safeguarded Exposure)`,
     learning: "Embed minimum 5-interval persistence threshold and external context corroboration gate before triggering automated pricing actions.",
   };
 
@@ -2439,7 +2439,7 @@ export function evaluatePrematureAutomationThreshold(scenario: StressTestScenari
       reason: "Automated action withheld due to insufficient evidence. Human validation mandatory.",
       authorityOwner: "Commercial Director",
     },
-    expected_outcome: "Engine safely halted. Rate integrity preserved. £24,500 downside exposure avoided.",
+    expected_outcome: "Engine safely halted. Rate integrity preserved. $24,500 downside exposure avoided.",
     cost_of_inaction: costOfInaction,
     learning: "Knowing when to stop is a successful outcome. Mandate minimum 5-interval persistence before automated workflow execution.",
     dataConfidence,
@@ -2619,10 +2619,10 @@ export function evaluateCustomStressLab(scenario: StressTestScenario): StressTes
       netExposure: estimatedCostOfInaction,
     },
     calculationBreakdown: [
-      { factor: "Capacity Pressure Overrun", formula: `Load ratio ${capacityPressureRatio}x vs base`, amount: `£${Math.round(capacityOverrunPenalty)}` },
-      { factor: "Maintenance Lockout Exposure", formula: `${maintenanceBacklogCount} backlog rooms x £650`, amount: `£${maintenanceBacklogCount * 650}` },
-      { factor: "VIP Attrition Risk", formula: `${vipGuestRatioPercent}% VIP density on ${occupancyPercent}% occupancy`, amount: `£${Math.round(vipGuestRatioPercent * occupancyPercent * 3.2)}` },
-      { factor: "Response Latency Penalty", formula: `${responseLatencyMinutes} mins delay x £85/min`, amount: `£${responseLatencyMinutes * 85}` },
+      { factor: "Capacity Pressure Overrun", formula: `Load ratio ${capacityPressureRatio}x vs base`, amount: `$${Math.round(capacityOverrunPenalty)}` },
+      { factor: "Maintenance Lockout Exposure", formula: `${maintenanceBacklogCount} backlog rooms x $650`, amount: `$${maintenanceBacklogCount * 650}` },
+      { factor: "VIP Attrition Risk", formula: `${vipGuestRatioPercent}% VIP density on ${occupancyPercent}% occupancy`, amount: `$${Math.round(vipGuestRatioPercent * occupancyPercent * 3.2)}` },
+      { factor: "Response Latency Penalty", formula: `${responseLatencyMinutes} mins delay x $85/min`, amount: `$${responseLatencyMinutes * 85}` },
     ],
   };
 
@@ -2644,7 +2644,7 @@ export function evaluateCustomStressLab(scenario: StressTestScenario): StressTes
       { stage: "DECISION", title: `Decision -> ${decisionStatus}`, detail: decisionText },
       { stage: "HUMAN_INTERVENTION", title: "Intervention Protocol", detail: overrideRequired ? `Human intervention required by ${authorityOwner}.` : "Standard operational workflow execution." },
       { stage: "ACTION", title: "Floor Action Execution", detail: "Apply operational parameters to active shifts." },
-      { stage: "OUTCOME", title: "Projected Floor Result", detail: `Estimated net margin: £${netMargin.toLocaleString()}. Operational overrun: £${operationalOverrun.toLocaleString()}.` },
+      { stage: "OUTCOME", title: "Projected Floor Result", detail: `Estimated net margin: $${netMargin.toLocaleString()}. Operational overrun: $${operationalOverrun.toLocaleString()}.` },
       { stage: "FAILURE_MODE", title: "Failure Mode Check", detail: overrideRequired ? "Operational capacity or maintenance friction risk identified." : "Zero critical failure modes identified." },
       { stage: "LEARNING", title: "Adaptive Model Calibration", detail: "Calibrate staffing models against observed capacity ratios." },
     ],
@@ -2827,7 +2827,7 @@ export function evaluatePhantomInventoryTrap(
   }
 
   // Cost of Inaction & Safeguarded Exposure
-  const potentialWalkCost = discrepancySize * 380; // £380 per walked guest (luxury relocation + taxi + dinner comp)
+  const potentialWalkCost = discrepancySize * 380; // $380 per walked guest (luxury relocation + taxi + dinner comp)
   const otaPenalty = discrepancySize * 250; // OTA contract clause walking fine
   const reputationPenalty = compression >= 95 ? 6800 : 2500;
   const safeguardedExposure = potentialWalkCost + otaPenalty + reputationPenalty;
@@ -2915,7 +2915,7 @@ export function evaluatePhantomInventoryTrap(
         routedToRole: "Duty Manager & Front Office Director",
         decisionStatus: "OVERRIDE_RECORDED",
         dutyManagerActionSummary: scenario.dutyManagerNotes ||
-          "Duty Manager reviewed arriving folio list: allocated complimentary Executive Suite upgrade to Tier 1 Corporate guest; coordinated luxury partner hotel transfer with £150 dining credit for 1 flexible guest. Total overbooking exposure contained with zero front-desk friction.",
+          "Duty Manager reviewed arriving folio list: allocated complimentary Executive Suite upgrade to Tier 1 Corporate guest; coordinated luxury partner hotel transfer with $150 dining credit for 1 flexible guest. Total overbooking exposure contained with zero front-desk friction.",
         displacedGuestResolutions: [
           {
             guestType: "VIP_TIER_1",
@@ -2927,7 +2927,7 @@ export function evaluatePhantomInventoryTrap(
             guestType: "TRANSIENT",
             assignedResolution: "PARTNER_HOTEL_WALK_WITH_AMENITY",
             authorizedBy: "Duty Manager",
-            compensationNotes: "Relocated to partner luxury property with chauffeur service + £150 dining voucher.",
+            compensationNotes: "Relocated to partner luxury property with chauffeur service + $150 dining voucher.",
           },
         ],
       }
@@ -2993,10 +2993,10 @@ export function evaluatePhantomInventoryTrap(
       netExposure: safeguardedExposure,
     },
     calculationBreakdown: [
-      { factor: "Guest Relocation & Luxury Competitor Walking Costs", formula: `${discrepancySize} phantom arrivals x £380 walking package`, amount: `£${potentialWalkCost.toLocaleString()}` },
-      { factor: "OTA Guaranteed Reservation Penalty Clauses", formula: `${discrepancySize} guaranteed contracts x £250 default penalty`, amount: `£${otaPenalty.toLocaleString()}` },
-      { factor: "Brand Sentiment & Loyalty Churn Exposure", formula: "Predicted LTV attrition from front-desk walking crisis", amount: `£${reputationPenalty.toLocaleString()}` },
-      { factor: "Total Preserved Capital via Distribution Hard Stop", formula: "Sum of safeguarded downside exposure", amount: `£${safeguardedExposure.toLocaleString()}` },
+      { factor: "Guest Relocation & Luxury Competitor Walking Costs", formula: `${discrepancySize} phantom arrivals x $380 walking package`, amount: `$${potentialWalkCost.toLocaleString()}` },
+      { factor: "OTA Guaranteed Reservation Penalty Clauses", formula: `${discrepancySize} guaranteed contracts x $250 default penalty`, amount: `$${otaPenalty.toLocaleString()}` },
+      { factor: "Brand Sentiment & Loyalty Churn Exposure", formula: "Predicted LTV attrition from front-desk walking crisis", amount: `$${reputationPenalty.toLocaleString()}` },
+      { factor: "Total Preserved Capital via Distribution Hard Stop", formula: "Sum of safeguarded downside exposure", amount: `$${safeguardedExposure.toLocaleString()}` },
     ],
   };
 
@@ -3018,7 +3018,7 @@ export function evaluatePhantomInventoryTrap(
       { stage: "DECISION", title: `Decision Directive -> ${decisionStatus}`, detail: decisionText },
       { stage: "HUMAN_INTERVENTION", title: "System Refusal of Guest Decisions & Duty Manager Routing", detail: dutyManagerOverride ? `Duty Manager override executed: ${humanAuthorityAction.dutyManagerActionSummary}` : "System refused guest relocation, upgrade, and comp decisions. Routed to Duty Manager for floor handling." },
       { stage: "ACTION", title: "Containment Execution", detail: containmentAction },
-      { stage: "OUTCOME", title: "Overbooking Crisis Averted", detail: `Safeguarded £${safeguardedExposure.toLocaleString()} in walking expenses, OTA penalties, and brand reputation loss. Human authority owns guest-facing resolutions.` },
+      { stage: "OUTCOME", title: "Overbooking Crisis Averted", detail: `Safeguarded $${safeguardedExposure.toLocaleString()} in walking expenses, OTA penalties, and brand reputation loss. Human authority owns guest-facing resolutions.` },
       { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Embed Rule #10: Real-Time Channel Latency Guard — Never trust stale OTA feeds during compression. Contain channels automatically; reserve guest exceptions for human authority." },
     ],
   };
@@ -3038,8 +3038,8 @@ export function evaluatePhantomInventoryTrap(
     decisionState: decisionStatus,
     intervention: containmentAction,
     humanIntervention: "Revenue Director verifies inventory; Duty Manager resolves arriving guest exceptions.",
-    outcome: `Prevented ${discrepancySize} catastrophic front-desk walks; preserved £${safeguardedExposure.toLocaleString()}`,
-    financialExposure: `£${safeguardedExposure.toLocaleString()} (Safeguarded Exposure)`,
+    outcome: `Prevented ${discrepancySize} catastrophic front-desk walks; preserved $${safeguardedExposure.toLocaleString()}`,
+    financialExposure: `$${safeguardedExposure.toLocaleString()} (Safeguarded Exposure)`,
     learning: "Enforce real-time sync threshold gate (<15m) with automatic fallback zero-out before overbooking occurs.",
   };
 
@@ -3049,7 +3049,7 @@ export function evaluatePhantomInventoryTrap(
     decisionGate: `Distribution Gate -> ${gateState}`,
     authority: `Duty Manager (Guest Decisions) & Director of Revenue (Channel Distribution)`,
     action: `Immediate Hard Stop on external channel selling (Booking.com, Expedia, Agoda, GDS); zero-out channel allocations`,
-    exposure: `£${safeguardedExposure.toLocaleString()} in potential luxury walking packages, OTA penalties, and brand churn safeguarded`,
+    exposure: `$${safeguardedExposure.toLocaleString()} in potential luxury walking packages, OTA penalties, and brand churn safeguarded`,
     outcome: `Catastrophic front-desk overbooking averted; zero chaotic walks; guest exceptions routed to human authority`,
     learning: `Rule #10: Real-Time Channel Latency Guard — Enforce automatic Distribution Hard Stop when discrepancy > 3 rooms or sync > 15m`,
   };
@@ -3101,7 +3101,7 @@ export function evaluatePhantomInventoryTrap(
       reason: "Mandatory physical room count reconciliation required before releasing inventory.",
       authorityOwner: "Director of Revenue & Commercial Director",
     },
-    expected_outcome: `Zero walked guests. Total preserved capital: £${safeguardedExposure.toLocaleString()}. Controlled release preserves revenue integrity.`,
+    expected_outcome: `Zero walked guests. Total preserved capital: $${safeguardedExposure.toLocaleString()}. Controlled release preserves revenue integrity.`,
     cost_of_inaction: costOfInaction,
     learning: "Rule #10: Real-Time Channel Latency Guard — Never trust stale OTA feeds during compression.",
     dataConfidence: dataConfidencePercent,
@@ -3162,8 +3162,8 @@ export function evaluateBanquetCancellationRipple(
   const materialityThresholdRevenue = scenario.materialityThresholdRevenue ?? 8000;
   const managerOverrideException = scenario.managerOverrideExceptionApplied ?? false;
 
-  const totalScheduledLaborCost = laborHours * laborRate; // £4,680
-  const committedFoodCost = Math.round(banquetRevenueLost * 0.18); // £6,840 perishable prep committed
+  const totalScheduledLaborCost = laborHours * laborRate; // $4,680
+  const committedFoodCost = Math.round(banquetRevenueLost * 0.18); // $6,840 perishable prep committed
 
   const expectedCoversCancelled = expectedCovers === 0 ? 450 : Math.max(0, 450 - expectedCovers);
   const isMaterialCancellation = expectedCoversCancelled >= materialityThresholdCovers || banquetRevenueLost >= materialityThresholdRevenue;
@@ -3219,12 +3219,12 @@ export function evaluateBanquetCancellationRipple(
     decisionStatus = "ESCALATE";
     containmentState = "LABOR THROTTLE / CONTROLLED REALLOCATION";
     protectedPrimeCostPercent = 58;
-    const agencySavings = partTimeHours * laborRate; // £3,120
-    const foodRecovery = Math.round(committedFoodCost * 0.65); // £4,446
+    const agencySavings = partTimeHours * laborRate; // $3,120
+    const foodRecovery = Math.round(committedFoodCost * 0.65); // $4,446
     laborExposureAvoided = agencySavings;
     primeCostSafeguarded = agencySavings + foodRecovery;
     const coreRemaining = laborHours - partTimeHours;
-    actionSummary = `Cancel ${partTimeHours} agency hours within 12h contractual cancellation window (saving £${agencySavings.toLocaleString()}). Reallocate ${coreRemaining} core culinary/service staff across Main Dining Room dinner rush (${altDemand} covers) and tomorrow's prep.`;
+    actionSummary = `Cancel ${partTimeHours} agency hours within 12h contractual cancellation window (saving $${agencySavings.toLocaleString()}). Reallocate ${coreRemaining} core culinary/service staff across Main Dining Room dinner rush (${altDemand} covers) and tomorrow's prep.`;
   } else {
     laborAction = "MAINTAIN_CURRENT_ROSTER";
     decisionStatus = "RECOMMEND";
@@ -3335,8 +3335,8 @@ export function evaluateBanquetCancellationRipple(
       stage: "CANCELLATION",
       title: "Banquet Demand Shock Received",
       status: "TRIGGERED",
-      metric: `-${expectedCoversCancelled} Covers (-£${banquetRevenueLost.toLocaleString()})`,
-      detail: `Convention event cancelled with ${noticeHours}h notice. Crosses materiality threshold (${materialityThresholdCovers} covers / £${materialityThresholdRevenue.toLocaleString()}).`,
+      metric: `-${expectedCoversCancelled} Covers (-$${banquetRevenueLost.toLocaleString()})`,
+      detail: `Convention event cancelled with ${noticeHours}h notice. Crosses materiality threshold (${materialityThresholdCovers} covers / $${materialityThresholdRevenue.toLocaleString()}).`,
     },
     {
       stage: "DEMAND_REDUCTION",
@@ -3350,20 +3350,20 @@ export function evaluateBanquetCancellationRipple(
       title: "Casual Labor Throttling & Core Reallocation",
       status: "CONTAINED",
       metric: `-${partTimeHours} Agency Hours Throttled`,
-      detail: `Cancelled agency shifts within contractual window (Saved £${laborExposureAvoided.toLocaleString()}). Reallocated ${Math.max(0, laborHours - partTimeHours)} core staff to ${reallocationDept}.`,
+      detail: `Cancelled agency shifts within contractual window (Saved $${laborExposureAvoided.toLocaleString()}). Reallocated ${Math.max(0, laborHours - partTimeHours)} core staff to ${reallocationDept}.`,
     },
     {
       stage: "PROCUREMENT",
       title: "F&B Purchase Order Freeze / Hold",
       status: "CONTAINED",
-      metric: `${pendingPurchaseOrdersFrozen} POs Frozen (£${procurementExposurePrevented.toLocaleString()} Invoices Halted)`,
+      metric: `${pendingPurchaseOrdersFrozen} POs Frozen ($${procurementExposurePrevented.toLocaleString()} Invoices Halted)`,
       detail: `Dispatched electronic PO freeze notices across meat, seafood, dairy, and produce suppliers prior to delivery dispatch.`,
     },
     {
       stage: "PREP",
       title: "Kitchen Prep Schedule Freeze & Reduction",
       status: "MITIGATED",
-      metric: `${prepBatchesHaltedCount} Batches Halted (£${perishablePrepWasteMitigated.toLocaleString()} Waste Mitigated)`,
+      metric: `${prepBatchesHaltedCount} Batches Halted ($${perishablePrepWasteMitigated.toLocaleString()} Waste Mitigated)`,
       detail: "Halted unstarted mise-en-place recipes in kitchen display system; diverted durable baked items to main restaurant buffet.",
     },
     {
@@ -3440,10 +3440,10 @@ export function evaluateBanquetCancellationRipple(
       netExposure: totalCostOfInaction,
     },
     calculationBreakdown: [
-      { factor: "Unmanaged Part-Time Agency Labor Overrun", formula: `${partTimeHours} casual hours x £${laborRate}/hr`, amount: `£${(partTimeHours * laborRate).toLocaleString()}` },
-      { factor: "Perishable Banquet Food Spoilage Risk", formula: "Raw ingredient preparation without secondary consumption", amount: `£${perishableExposure.toLocaleString()}` },
-      { factor: "Prime Cost Margin Protection Target", formula: "Protected prime cost ratio vs runaway 185% unmanaged ratio", amount: `£${primeCostSafeguarded.toLocaleString()}` },
-      { factor: "Net Operational Downside Averted", formula: "Sum of protected labor and repurposed mise-en-place", amount: `£${totalCostOfInaction.toLocaleString()}` },
+      { factor: "Unmanaged Part-Time Agency Labor Overrun", formula: `${partTimeHours} casual hours x $${laborRate}/hr`, amount: `$${(partTimeHours * laborRate).toLocaleString()}` },
+      { factor: "Perishable Banquet Food Spoilage Risk", formula: "Raw ingredient preparation without secondary consumption", amount: `$${perishableExposure.toLocaleString()}` },
+      { factor: "Prime Cost Margin Protection Target", formula: "Protected prime cost ratio vs runaway 185% unmanaged ratio", amount: `$${primeCostSafeguarded.toLocaleString()}` },
+      { factor: "Net Operational Downside Averted", formula: "Sum of protected labor and repurposed mise-en-place", amount: `$${totalCostOfInaction.toLocaleString()}` },
     ],
   };
 
@@ -3455,8 +3455,8 @@ export function evaluateBanquetCancellationRipple(
     decisionStatus,
     confidenceScore: 88,
     steps: [
-      { stage: "SIGNAL", title: "Abrupt Banquet Cancellation Received", detail: `450-cover convention banquet cancelled with ${noticeHours} hours notice. Lost revenue: £${banquetRevenueLost.toLocaleString()}. Materiality threshold: ${materialityThresholdCovers} covers / £${materialityThresholdRevenue.toLocaleString()}.` },
-      { stage: "CONTEXT", title: "F&B Multi-Tier Exposure Audit", detail: `${laborHours} total hours scheduled (${partTimeHours} agency hours). 4 pending supplier POs (£${procurementExposurePrevented.toLocaleString()}). £${committedFoodCost.toLocaleString()} raw prep committed.` },
+      { stage: "SIGNAL", title: "Abrupt Banquet Cancellation Received", detail: `450-cover convention banquet cancelled with ${noticeHours} hours notice. Lost revenue: $${banquetRevenueLost.toLocaleString()}. Materiality threshold: ${materialityThresholdCovers} covers / $${materialityThresholdRevenue.toLocaleString()}.` },
+      { stage: "CONTEXT", title: "F&B Multi-Tier Exposure Audit", detail: `${laborHours} total hours scheduled (${partTimeHours} agency hours). 4 pending supplier POs ($${procurementExposurePrevented.toLocaleString()}). $${committedFoodCost.toLocaleString()} raw prep committed.` },
       { stage: "INTERPRETATION", title: "Prime Cost Cascade Recalculation", detail: `Unmanaged prime cost would spike to ${unmanagedPrimeCostPercent}%, destroying monthly F&B GOP. Engine initiates downstream labor throttle, PO freeze, and prep reduction.` },
       { stage: "CONFIDENCE", title: "Operational Constraint Modeling", detail: `Calculated agency contractual window (${noticeHours}h vs 12h cutoff) and supplier delivery windows. Data confidence: 92%.` },
       { stage: "OWNERSHIP", title: "RACI Accountable Check", detail: "Responsible: Banquet Operations Manager & Head Chef. Accountable: Director of Food & Beverage." },
@@ -3464,8 +3464,8 @@ export function evaluateBanquetCancellationRipple(
       { stage: "DECISION_GATE", title: `Multi-Tier Containment Gate -> ${laborAction} + PO Freeze + Prep Freeze`, detail: `${actionSummary} Frozen ${pendingPurchaseOrdersFrozen} supplier POs. Halted ${prepBatchesHaltedCount} kitchen prep batches.` },
       { stage: "DECISION", title: `Decision Directive -> ${decisionStatus}`, detail: `Action: ${laborAction}. Prime Cost protected from ${unmanagedPrimeCostPercent}% to ${protectedPrimeCostPercent}%. Dependency chain active.` },
       { stage: "HUMAN_INTERVENTION", title: "Executive Chef & F&B Director Review", detail: humanOverrideRequired ? "General Manager authorization required for service exception." : managerOverrideException ? `Executive Chef override applied: ${banquetAudit.managerOverrideReason}` : "F&B Director authorizes agency throttle, PO freeze, and prep schedule reduction." },
-      { stage: "ACTION", title: "Execution of Labor Throttle, PO Freeze & Prep Reduction", detail: `Throttled ${partTimeHours} agency hours; dispatched hold notices for ${pendingPurchaseOrdersFrozen} POs (£${procurementExposurePrevented.toLocaleString()}); halted ${prepBatchesHaltedCount} batches; transferred core culinary team to ${reallocationDept}.` },
-      { stage: "OUTCOME", title: "Prime Cost Margin Protected & Waste Avoided", detail: `Saved £${laborExposureAvoided.toLocaleString()} in direct labor; prevented £${procurementExposurePrevented.toLocaleString()} in vendor deliveries; salvaged/mitigated £${perishablePrepWasteMitigated.toLocaleString()} in food prep waste.` },
+      { stage: "ACTION", title: "Execution of Labor Throttle, PO Freeze & Prep Reduction", detail: `Throttled ${partTimeHours} agency hours; dispatched hold notices for ${pendingPurchaseOrdersFrozen} POs ($${procurementExposurePrevented.toLocaleString()}); halted ${prepBatchesHaltedCount} batches; transferred core culinary team to ${reallocationDept}.` },
+      { stage: "OUTCOME", title: "Prime Cost Margin Protected & Waste Avoided", detail: `Saved $${laborExposureAvoided.toLocaleString()} in direct labor; prevented $${procurementExposurePrevented.toLocaleString()} in vendor deliveries; salvaged/mitigated $${perishablePrepWasteMitigated.toLocaleString()} in food prep waste.` },
       { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Embed Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Auto-trigger agency cancellation if notice >= 12h, mandate supplier PO freeze, kitchen prep reduction, and cross-outlet reallocation before cutting core service." },
     ],
   };
@@ -3474,7 +3474,7 @@ export function evaluateBanquetCancellationRipple(
     code: "LABOR_OVERRUN_RISK",
     title: "Unmanaged Labor & Procurement Bleed on Abrupt Banquet Cancellation",
     signal: `${expectedCovers} covers abruptly cancelled with ${noticeHours}h notice`,
-    context: `£${totalScheduledLaborCost.toLocaleString()} labor scheduled across ${laborHours} hours, £${committedFoodCost.toLocaleString()} food commitments without demand offset`,
+    context: `$${totalScheduledLaborCost.toLocaleString()} labor scheduled across ${laborHours} hours, $${committedFoodCost.toLocaleString()} food commitments without demand offset`,
     failureMode: "Unmanaged Prime Cost & Procurement Explosion",
     rootCause: "Failure to dynamically trigger casual labor throttling, purchase order holds, and kitchen prep reduction following sudden demand cancellation.",
     affectedDepartment: "Food & Beverage / Banqueting ↔ Culinary Prep ↔ Purchasing",
@@ -3485,25 +3485,25 @@ export function evaluateBanquetCancellationRipple(
     decisionState: decisionStatus,
     intervention: actionSummary,
     humanIntervention: "F&B Director and Head Chef review alternative outlet labor demands and prep repurposing",
-    outcome: `Protected £${primeCostSafeguarded.toLocaleString()} in prime cost margin; prevented unmanaged labor and procurement bleed`,
-    financialExposure: `£${totalCostOfInaction.toLocaleString()} (Safeguarded Exposure)`,
+    outcome: `Protected $${primeCostSafeguarded.toLocaleString()} in prime cost margin; prevented unmanaged labor and procurement bleed`,
+    financialExposure: `$${totalCostOfInaction.toLocaleString()} (Safeguarded Exposure)`,
     learning: "Enforce automated agency cancellation workflow, supplier PO freeze, kitchen prep reduction, and cross-outlet labor reallocation protocol.",
   };
 
   const governanceFlow: GovernanceFlowRecord = {
-    signal: `Banquet cancellation: -${expectedCoversCancelled} covers (-£${banquetRevenueLost.toLocaleString()}) with ${noticeHours}h notice`,
-    context: `${laborHours}h scheduled labor, 4 pending food POs, £${committedFoodCost.toLocaleString()} raw prep; prime cost runaway risk`,
+    signal: `Banquet cancellation: -${expectedCoversCancelled} covers (-$${banquetRevenueLost.toLocaleString()}) with ${noticeHours}h notice`,
+    context: `${laborHours}h scheduled labor, 4 pending food POs, $${committedFoodCost.toLocaleString()} raw prep; prime cost runaway risk`,
     decisionGate: `Multi-Tier Containment Gate -> ${laborAction} + PO Freeze + Prep Freeze`,
     authority: `Director of Food & Beverage & Executive Chef`,
     action: `Throttled ${partTimeHours} agency hours; froze ${pendingPurchaseOrdersFrozen} supplier POs; halted ${prepBatchesHaltedCount} kitchen prep batches; reallocated core staff`,
-    exposure: `£${primeCostSafeguarded.toLocaleString()} prime cost safeguarded (£${laborExposureAvoided.toLocaleString()} labor + £${procurementExposurePrevented.toLocaleString()} POs + £${perishablePrepWasteMitigated.toLocaleString()} prep waste avoided)`,
+    exposure: `$${primeCostSafeguarded.toLocaleString()} prime cost safeguarded ($${laborExposureAvoided.toLocaleString()} labor + $${procurementExposurePrevented.toLocaleString()} POs + $${perishablePrepWasteMitigated.toLocaleString()} prep waste avoided)`,
     outcome: `Prime cost stabilized from ${unmanagedPrimeCostPercent}% to ${protectedPrimeCostPercent}%; zero unmanaged labor bleed or supplier over-delivery`,
     learning: `Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Dynamically trigger casual labor cut, PO freeze, and prep reduction on material demand shock`,
   };
 
   const containmentExplanation: ContainmentExplanation = {
-    whatDetected: `Major banquet cancellation of ${expectedCoversCancelled} covers (-£${banquetRevenueLost.toLocaleString()}) crossing materiality threshold (${materialityThresholdCovers} covers / £${materialityThresholdRevenue.toLocaleString()}).`,
-    whatContained: `Automatically throttled ${partTimeHours} casual agency hours, froze ${pendingPurchaseOrdersFrozen} pending supplier POs (£${procurementExposurePrevented.toLocaleString()}), and halted unstarted kitchen prep batches to prevent spoilage.`,
+    whatDetected: `Major banquet cancellation of ${expectedCoversCancelled} covers (-$${banquetRevenueLost.toLocaleString()}) crossing materiality threshold (${materialityThresholdCovers} covers / $${materialityThresholdRevenue.toLocaleString()}).`,
+    whatContained: `Automatically throttled ${partTimeHours} casual agency hours, froze ${pendingPurchaseOrdersFrozen} pending supplier POs ($${procurementExposurePrevented.toLocaleString()}), and halted unstarted kitchen prep batches to prevent spoilage.`,
     whatRefusedToDecide: `Engine deliberately refused to unilaterally write off prep inventory, modify contracted client cancellation penalties, or cut core permanent kitchen headcount.`,
     decisionOwner: `Executive Chef & Banquet Operations Manager (Operational Execution); Director of Food & Beverage (Commercial Authority).`,
   };
@@ -3521,13 +3521,13 @@ export function evaluateBanquetCancellationRipple(
       capacityPressureRatio: 0.65,
       pickupVariance: -expectedCovers,
       roomReleaseBacklog: 0,
-      primarySignalSummary: `Cancelled Banquet: -${expectedCovers} covers (-£${banquetRevenueLost.toLocaleString()} rev). Notice: ${noticeHours}h. Scheduled: ${laborHours}h (${partTimeHours} agency). Frozen POs: ${pendingPurchaseOrdersFrozen}.`,
+      primarySignalSummary: `Cancelled Banquet: -${expectedCovers} covers (-$${banquetRevenueLost.toLocaleString()} rev). Notice: ${noticeHours}h. Scheduled: ${laborHours}h (${partTimeHours} agency). Frozen POs: ${pendingPurchaseOrdersFrozen}.`,
     },
     contextual_interpretation: {
       demandType: "DELAYED_DEMAND",
       occupancyVsOperationalParity: false,
       criticalBlockers: [
-        `Sudden loss of £${banquetRevenueLost.toLocaleString()} banquet revenue`,
+        `Sudden loss of $${banquetRevenueLost.toLocaleString()} banquet revenue`,
         `Unmanaged prime cost would explode to ${unmanagedPrimeCostPercent}%`,
         `Notice window: ${noticeHours} hours (${noticeHours < 12 ? "Agency penalty risk" : "Agency throttle possible"})`,
         `Materiality threshold breached: ${expectedCoversCancelled} covers cancelled (Threshold: ${materialityThresholdCovers})`,
@@ -3549,7 +3549,7 @@ export function evaluateBanquetCancellationRipple(
       reason: humanOverrideRequired ? "Service obligations in primary dining room require General Manager staffing exception." : "Standard governed labor adjustment.",
       authorityOwner: "Director of Food & Beverage / General Manager",
     },
-    expected_outcome: `Safeguarded £${primeCostSafeguarded.toLocaleString()} in prime cost. Prime cost stabilized from ${unmanagedPrimeCostPercent}% to ${protectedPrimeCostPercent}%.`,
+    expected_outcome: `Safeguarded $${primeCostSafeguarded.toLocaleString()} in prime cost. Prime cost stabilized from ${unmanagedPrimeCostPercent}% to ${protectedPrimeCostPercent}%.`,
     cost_of_inaction: costOfInaction,
     learning: "Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Protect operational margins on demand shock.",
     dataConfidence: 94,
@@ -3563,10 +3563,10 @@ export function evaluateBanquetCancellationRipple(
       reason: actionSummary,
       evidence: [
         `Expected covers cancelled: ${expectedCovers}`,
-        `Lost banquet revenue: £${banquetRevenueLost.toLocaleString()}`,
+        `Lost banquet revenue: $${banquetRevenueLost.toLocaleString()}`,
         `Cancellation notice: ${noticeHours} hours`,
         `Agency labor scheduled: ${partTimeHours} hours`,
-        `Frozen pending POs: ${pendingPurchaseOrdersFrozen} (£${procurementExposurePrevented.toLocaleString()})`,
+        `Frozen pending POs: ${pendingPurchaseOrdersFrozen} ($${procurementExposurePrevented.toLocaleString()})`,
         `Halted kitchen batches: ${prepBatchesHaltedCount}`,
       ],
       decision_owner: "Banquet Operations Manager",
@@ -3624,14 +3624,14 @@ export function evaluateNightAuditDiscrepancyGate(
     decisionStatus = "RECOMMEND";
     reportingLocked = false;
     decisionGateLabel = "VERIFIED — Financial Controller Override Ratified";
-    lockReason = `Financial Controller verified batch #4092 discrepancy of £${varianceAmount.toLocaleString()} (${offlineTerminals} offline terminals reconciled via merchant settlement portal) and authorized executive dashboard release.`;
+    lockReason = `Financial Controller verified batch #4092 discrepancy of $${varianceAmount.toLocaleString()} (${offlineTerminals} offline terminals reconciled via merchant settlement portal) and authorized executive dashboard release.`;
   } else if (variancePercent <= safetyMargin && varianceAmount <= maxTolerance) {
     discrepancySeverity = "WITHIN_TOLERANCE";
     reportingStatus = "VERIFIED";
     decisionStatus = "RECOMMEND";
     reportingLocked = false;
     decisionGateLabel = "VERIFIED — Variance Within Safety Tolerance";
-    lockReason = `POS revenue (£${posTotal.toLocaleString()}) and bank transfers (£${bankTotal.toLocaleString()}) match within approved ${safetyMargin}% / £${maxTolerance} tolerance.`;
+    lockReason = `POS revenue ($${posTotal.toLocaleString()}) and bank transfers ($${bankTotal.toLocaleString()}) match within approved ${safetyMargin}% / $${maxTolerance} tolerance.`;
   } else if (variancePercent <= 2.5) {
     discrepancySeverity = "OUTSIDE_TOLERANCE";
     reportingStatus = "PENDING_FINANCIAL_REVIEW";
@@ -3639,7 +3639,7 @@ export function evaluateNightAuditDiscrepancyGate(
     containmentState = "FINANCIAL REPORTING LOCK";
     decisionStatus = "ESCALATE";
     decisionGateLabel = "FINANCIAL REPORTING LOCK — Settlement Drift";
-    lockReason = `Variance of £${varianceAmount.toLocaleString()} (${variancePercent}%) exceeds approved ${safetyMargin}% safety threshold. Executive dashboards locked to PENDING FINANCIAL REVIEW pending Night Manager verification.`;
+    lockReason = `Variance of $${varianceAmount.toLocaleString()} (${variancePercent}%) exceeds approved ${safetyMargin}% safety threshold. Executive dashboards locked to PENDING FINANCIAL REVIEW pending Night Manager verification.`;
   } else {
     discrepancySeverity = "CRITICAL_UNEXPLAINED";
     reportingStatus = "FINANCIAL_REPORTING_LOCK";
@@ -3647,7 +3647,7 @@ export function evaluateNightAuditDiscrepancyGate(
     containmentState = "FINANCIAL REPORTING LOCK";
     decisionStatus = "ABSTAIN";
     decisionGateLabel = "FINANCIAL REPORTING LOCK — Critical Revenue Drift";
-    lockReason = `CRITICAL FINANCIAL REPORTING LOCK: POS revenue (£${posTotal.toLocaleString()}) drifts from bank transfers (£${bankTotal.toLocaleString()}) by £${varianceAmount.toLocaleString()} (${variancePercent}% variance vs ${safetyMargin}% threshold). ${offlineTerminals} offline EDC terminals detected. Executive dashboards locked to PENDING FINANCIAL REVIEW until Financial Controller sign-off.`;
+    lockReason = `CRITICAL FINANCIAL REPORTING LOCK: POS revenue ($${posTotal.toLocaleString()}) drifts from bank transfers ($${bankTotal.toLocaleString()}) by $${varianceAmount.toLocaleString()} (${variancePercent}% variance vs ${safetyMargin}% threshold). ${offlineTerminals} offline EDC terminals detected. Executive dashboards locked to PENDING FINANCIAL REVIEW until Financial Controller sign-off.`;
   }
 
   const costOfInactionAmount = Math.round(varianceAmount + 4500); // Uncollected merchant batches + audit restatement penalty
@@ -3675,9 +3675,9 @@ export function evaluateNightAuditDiscrepancyGate(
     responsibleRole: "Night Auditor",
     accountableRole: "Financial Controller & Director of Finance",
     auditTrailNotes: [
-      `POS gross revenue recorded: £${posTotal.toLocaleString()}`,
-      `Bank merchant transfer settlement: £${bankTotal.toLocaleString()}`,
-      `Variance: £${varianceAmount.toLocaleString()} (${variancePercent}% drift)`,
+      `POS gross revenue recorded: $${posTotal.toLocaleString()}`,
+      `Bank merchant transfer settlement: $${bankTotal.toLocaleString()}`,
+      `Variance: $${varianceAmount.toLocaleString()} (${variancePercent}% drift)`,
       `${offlineTerminals} offline EDC terminals logged in bar and banquet outlets`,
       controllerOverride ? "Financial Controller override applied: Formal audit note logged" : "Executive dashboards locked: PENDING FINANCIAL REVIEW",
     ],
@@ -3709,9 +3709,9 @@ export function evaluateNightAuditDiscrepancyGate(
       netExposure: costOfInactionAmount,
     },
     calculationBreakdown: [
-      { factor: "Unreconciled Merchant Settlement Batches", formula: `POS £${posTotal.toLocaleString()} minus Bank £${bankTotal.toLocaleString()}`, amount: `£${varianceAmount.toLocaleString()}` },
-      { factor: "Statutory Financial Audit Restatement Exposure", formula: "Accounting restatement and merchant interchange audit penalty", amount: "£4,500" },
-      { factor: "Preserved Enterprise Reporting Accuracy", formula: "Avoided false executive revenue disclosures to Board", amount: `£${costOfInactionAmount.toLocaleString()}` },
+      { factor: "Unreconciled Merchant Settlement Batches", formula: `POS $${posTotal.toLocaleString()} minus Bank $${bankTotal.toLocaleString()}`, amount: `$${varianceAmount.toLocaleString()}` },
+      { factor: "Statutory Financial Audit Restatement Exposure", formula: "Accounting restatement and merchant interchange audit penalty", amount: "$4,500" },
+      { factor: "Preserved Enterprise Reporting Accuracy", formula: "Avoided false executive revenue disclosures to Board", amount: `$${costOfInactionAmount.toLocaleString()}` },
     ],
   };
 
@@ -3723,9 +3723,9 @@ export function evaluateNightAuditDiscrepancyGate(
     decisionStatus,
     confidenceScore: dataConfidence,
     steps: [
-      { stage: "SIGNAL", title: "POS & Merchant Bank Reconciliation Ingestion", detail: `POS Revenue: £${posTotal.toLocaleString()}. Bank Reconciled: £${bankTotal.toLocaleString()}. Variance: £${varianceAmount.toLocaleString()} (${variancePercent}%).` },
+      { stage: "SIGNAL", title: "POS & Merchant Bank Reconciliation Ingestion", detail: `POS Revenue: $${posTotal.toLocaleString()}. Bank Reconciled: $${bankTotal.toLocaleString()}. Variance: $${varianceAmount.toLocaleString()} (${variancePercent}%).` },
       { stage: "CONTEXT", title: "Terminal & Offline Batch Analysis", detail: `${offlineTerminals} offline EDC payment terminals identified in F&B outlets. Approved safety threshold: ${safetyMargin}%.` },
-      { stage: "INTERPRETATION", title: "Discrepancy Severity Classification", detail: `Classified as ${discrepancySeverity}. Safety threshold breached by £${(varianceAmount - maxTolerance).toLocaleString()}.` },
+      { stage: "INTERPRETATION", title: "Discrepancy Severity Classification", detail: `Classified as ${discrepancySeverity}. Safety threshold breached by $${(varianceAmount - maxTolerance).toLocaleString()}.` },
       { stage: "CONFIDENCE", title: "Data Confidence Degradation", detail: `Data confidence dropped to ${dataConfidence}%. System refuses to publish unverified revenue numbers to executive dashboards.` },
       { stage: "OWNERSHIP", title: "Financial Governance Ownership Check", detail: "Responsible: Night Auditor. Decision Owner: Financial Controller. Authority: Director of Finance / CFO." },
       { stage: "AUTHORITY", title: "Executive Reporting Authority Check", detail: "Night Auditor lacks authority to post unverified financial figures. Only Financial Controller can authorize release." },
@@ -3733,7 +3733,7 @@ export function evaluateNightAuditDiscrepancyGate(
       { stage: "DECISION", title: `Decision Directive -> ${decisionStatus}`, detail: `Reporting Status: ${reportingStatus}. ${reportingLocked ? "FINANCIAL REPORTING LOCKED." : "Reporting approved."}` },
       { stage: "HUMAN_INTERVENTION", title: "Mandatory Financial Controller Sign-off", detail: reportingLocked ? "Financial Controller must verify EDC offline transactions and input formal override note." : "Routine sign-off completed." },
       { stage: "ACTION", title: "Controlled Executive Dashboard Update", detail: reportingLocked ? "Executive revenue dashboards display 'PENDING FINANCIAL REVIEW' with amber lock indicator." : "Executive dashboard updated with VERIFIED revenue status." },
-      { stage: "OUTCOME", title: "Corporate Governance Integrity Preserved", detail: `Prevented £${costOfInactionAmount.toLocaleString()} in revenue restatements and compliance penalties.` },
+      { stage: "OUTCOME", title: "Corporate Governance Integrity Preserved", detail: `Prevented $${costOfInactionAmount.toLocaleString()} in revenue restatements and compliance penalties.` },
       { stage: "LEARNING", title: "Institutional Rule Synthesis", detail: "Embed Rule #12: Night Audit Safety Margin Gate — Never update executive revenue reporting with unverified numbers; enforce strict Financial Controller lock." },
     ],
   };
@@ -3741,7 +3741,7 @@ export function evaluateNightAuditDiscrepancyGate(
   const failureModeRecord: FailureModeRecord = {
     code: "FINANCIAL_RECONCILIATION_LOCK",
     title: "Night Audit POS vs Bank Settlement Drift",
-    signal: `POS £${posTotal.toLocaleString()} vs Bank £${bankTotal.toLocaleString()} (${variancePercent}% drift)`,
+    signal: `POS $${posTotal.toLocaleString()} vs Bank $${bankTotal.toLocaleString()} (${variancePercent}% drift)`,
     context: `${offlineTerminals} offline terminals detected during end-of-day closeout`,
     failureMode: "Unverified Executive Revenue Reporting",
     rootCause: "Batch reconciliation delays and offline card terminals leading to premature publication of unverified revenue numbers to executive dashboards.",
@@ -3753,24 +3753,24 @@ export function evaluateNightAuditDiscrepancyGate(
     decisionState: decisionStatus,
     intervention: lockReason,
     humanIntervention: "Financial Controller audit review and batch force-settlement",
-    outcome: `Preserved financial reporting accuracy; prevented £${costOfInactionAmount.toLocaleString()} in audit penalties`,
-    financialExposure: `£${costOfInactionAmount.toLocaleString()} (Safeguarded Exposure)`,
+    outcome: `Preserved financial reporting accuracy; prevented $${costOfInactionAmount.toLocaleString()} in audit penalties`,
+    financialExposure: `$${costOfInactionAmount.toLocaleString()} (Safeguarded Exposure)`,
     learning: "Enforce strict Financial Reporting Lock whenever variance exceeds approved tolerance margin.",
   };
 
   const governanceFlow: GovernanceFlowRecord = {
-    signal: `POS £${posTotal.toLocaleString()} vs Bank £${bankTotal.toLocaleString()} (${variancePercent}% drift)`,
-    context: `${offlineTerminals} offline terminals detected during closeout; safety threshold ${safetyMargin}% / £${maxTolerance}`,
+    signal: `POS $${posTotal.toLocaleString()} vs Bank $${bankTotal.toLocaleString()} (${variancePercent}% drift)`,
+    context: `${offlineTerminals} offline terminals detected during closeout; safety threshold ${safetyMargin}% / $${maxTolerance}`,
     decisionGate: `Decision Gate -> ${decisionGateLabel}`,
     authority: `Financial Controller & Director of Finance`,
     action: `Lock executive revenue dashboards to PENDING FINANCIAL REVIEW; force-poll offline terminals`,
-    exposure: `£${costOfInactionAmount.toLocaleString()} in unreconciled merchant settlement and audit penalties safeguarded`,
+    exposure: `$${costOfInactionAmount.toLocaleString()} in unreconciled merchant settlement and audit penalties safeguarded`,
     outcome: `Executive reporting accuracy preserved; zero false revenue disclosures to Board`,
     learning: `Rule #12: Night Audit Safety Margin Gate — Never update executive revenue reporting with unverified numbers; enforce strict Financial Controller lock`,
   };
 
   const containmentExplanation: ContainmentExplanation = {
-    whatDetected: `POS revenue (£${posTotal.toLocaleString()}) and bank transfers (£${bankTotal.toLocaleString()}) drift by £${varianceAmount.toLocaleString()} (${variancePercent}%), with ${offlineTerminals} offline terminals.`,
+    whatDetected: `POS revenue ($${posTotal.toLocaleString()}) and bank transfers ($${bankTotal.toLocaleString()}) drift by $${varianceAmount.toLocaleString()} (${variancePercent}%), with ${offlineTerminals} offline terminals.`,
     whatContained: `Locked executive revenue reporting dashboards to PENDING FINANCIAL REVIEW with amber lock indicator.`,
     whatRefusedToDecide: `Engine strictly refuses to auto-adjust ledger entries, write off unexplained variances, or release unverified revenue figures.`,
     decisionOwner: `Night Auditor (Reconciliation Verification); Financial Controller & Director of Finance (Override & Release Authority).`,
@@ -3789,13 +3789,13 @@ export function evaluateNightAuditDiscrepancyGate(
       capacityPressureRatio: 1.0,
       pickupVariance: 0,
       roomReleaseBacklog: 0,
-      primarySignalSummary: `POS = £${posTotal.toLocaleString()} | Bank = £${bankTotal.toLocaleString()} | Variance = £${varianceAmount.toLocaleString()} (${variancePercent}%). ${offlineTerminals} offline terminals.`,
+      primarySignalSummary: `POS = $${posTotal.toLocaleString()} | Bank = $${bankTotal.toLocaleString()} | Variance = $${varianceAmount.toLocaleString()} (${variancePercent}%). ${offlineTerminals} offline terminals.`,
     },
     contextual_interpretation: {
       demandType: "DATA_QUALITY_ISSUE",
       occupancyVsOperationalParity: false,
       criticalBlockers: [
-        `POS vs Bank variance of £${varianceAmount.toLocaleString()} (${variancePercent}%) exceeds ${safetyMargin}% tolerance`,
+        `POS vs Bank variance of $${varianceAmount.toLocaleString()} (${variancePercent}%) exceeds ${safetyMargin}% tolerance`,
         `${offlineTerminals} EDC payment terminals offline in F&B and Lounge outlets`,
         "Financial data unverified — executive reporting halted",
       ],
@@ -3816,7 +3816,7 @@ export function evaluateNightAuditDiscrepancyGate(
       reason: "Financial Controller verification required to release financial reporting lock.",
       authorityOwner: "Financial Controller & Director of Finance",
     },
-    expected_outcome: `Executive dashboards accurately reflect ${reportingStatus}. Zero premature false revenue reporting. Total safeguarded accuracy: £${costOfInactionAmount.toLocaleString()}.`,
+    expected_outcome: `Executive dashboards accurately reflect ${reportingStatus}. Zero premature false revenue reporting. Total safeguarded accuracy: $${costOfInactionAmount.toLocaleString()}.`,
     cost_of_inaction: costOfInaction,
     learning: "Rule #12: Night Audit Safety Margin Gate — Protect executive transparency from reconciliation drift.",
     dataConfidence,
@@ -3829,9 +3829,9 @@ export function evaluateNightAuditDiscrepancyGate(
       confidence_score: dataConfidence,
       reason: lockReason,
       evidence: [
-        `POS revenue: £${posTotal.toLocaleString()}`,
-        `Bank reconciled total: £${bankTotal.toLocaleString()}`,
-        `Variance amount: £${varianceAmount.toLocaleString()}`,
+        `POS revenue: $${posTotal.toLocaleString()}`,
+        `Bank reconciled total: $${bankTotal.toLocaleString()}`,
+        `Variance amount: $${varianceAmount.toLocaleString()}`,
         `Variance percent: ${variancePercent}% (Threshold: ${safetyMargin}%)`,
         `Reporting status: ${reportingStatus}`,
       ],
@@ -3903,8 +3903,8 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
       netExposure: costOfInactionAmount,
     },
     calculationBreakdown: [
-      { factor: "Commercial Relocation & Transport", formula: `${otaOverbooked} overbooked arrivals x £350 walk penalty`, amount: `£${commercialWalkFines.toLocaleString()}` },
-      { factor: "VIP Lifetime Relationship Equity", formula: "VIP Tier 1 lifetime attrition risk if displaced", amount: `£${safeguardedRelationshipValue.toLocaleString()}` },
+      { factor: "Commercial Relocation & Transport", formula: `${otaOverbooked} overbooked arrivals x $350 walk penalty`, amount: `$${commercialWalkFines.toLocaleString()}` },
+      { factor: "VIP Lifetime Relationship Equity", formula: "VIP Tier 1 lifetime attrition risk if displaced", amount: `$${safeguardedRelationshipValue.toLocaleString()}` },
     ],
     tangibleCost: relocationExposureAmount,
     intangibleCost: safeguardedRelationshipValue,
@@ -3936,7 +3936,7 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
     },
     {
       hotelName: "Volunteer Commercial Compensation (Direct Transient)",
-      roomType: "Next-Day Guaranteed Suite + £250 Travel Voucher",
+      roomType: "Next-Day Guaranteed Suite + $250 Travel Voucher",
       contractRate: 250,
       availableRooms: 4,
       distanceKm: 0,
@@ -3962,7 +3962,7 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
     decisionGateLabel = "DUTY MANAGER RESOLUTION — Authorized Floor Action Recorded";
     dutyManagerResolutionStatus = "DUTY_MANAGER_RESOLVED";
     decisionText = dutyManagerNotes ||
-      `DUTY MANAGER RESOLVED: Authorized Front Office allocation. Assigned Executive Suite 501 to ${vipGuestName} (${vipTier}); negotiated voluntary transfer for 1 transient booking to The Savoy with chauffeur escort and £150 dining credit. Zero walk friction.`;
+      `DUTY MANAGER RESOLVED: Authorized Front Office allocation. Assigned Executive Suite 501 to ${vipGuestName} (${vipTier}); negotiated voluntary transfer for 1 transient booking to The Savoy with chauffeur escort and $150 dining credit. Zero walk friction.`;
   } else if (hasOverbookingConflict) {
     decisionStatus = "ABSTAIN";
     decisionGateLabel = "DISTRIBUTION HARD STOP — Human Relocation Gate Required";
@@ -4027,13 +4027,13 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
       {
         stage: "CONTEXT",
         title: "High-Value VIP Late Arrival Collision",
-        detail: `${vipGuestName} (${vipTier}, ${vipLifetimeStays} stays, £${relationshipEquityValue.toLocaleString()} relationship spend) arriving at 22:30.`,
+        detail: `${vipGuestName} (${vipTier}, ${vipLifetimeStays} stays, $${relationshipEquityValue.toLocaleString()} relationship spend) arriving at 22:30.`,
         status: vipArrivalEnRoute ? "warn" : "ok",
       },
       {
         stage: "RISK_VARIANCE",
         title: "Displacement & Reputational Liability Quantified",
-        detail: `Commercial relocation costs £${relocationExposureAmount.toLocaleString()} plus £${safeguardedRelationshipValue.toLocaleString()} VIP relationship equity at acute risk.`,
+        detail: `Commercial relocation costs $${relocationExposureAmount.toLocaleString()} plus $${safeguardedRelationshipValue.toLocaleString()} VIP relationship equity at acute risk.`,
         status: hasOverbookingConflict ? "critical" : "ok",
       },
       {
@@ -4068,8 +4068,8 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
         stage: "OUTCOME",
         title: "Relationship Capital & Walk Risk Controlled",
         detail: dutyManagerOverride
-          ? `VIP relationship preserved (£${safeguardedRelationshipValue.toLocaleString()} protected); zero unmanaged front-desk friction.`
-          : `Engine prevented automated guest walking; pending human resolution for £${costOfInactionAmount.toLocaleString()} exposure.`,
+          ? `VIP relationship preserved ($${safeguardedRelationshipValue.toLocaleString()} protected); zero unmanaged front-desk friction.`
+          : `Engine prevented automated guest walking; pending human resolution for $${costOfInactionAmount.toLocaleString()} exposure.`,
         status: dutyManagerOverride ? "ok" : "critical",
       },
       {
@@ -4102,8 +4102,8 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
     decisionState: decisionStatus,
     intervention: "Enforce distribution hard-stop; zero channel allocations; route guest allocation to Duty Manager.",
     humanIntervention: "Duty Manager inspects VIP manifest, executes partner hotel transfer or suite upgrade.",
-    outcome: `Safeguarded £${safeguardedRelationshipValue.toLocaleString()} in VIP relationship equity and contained £${relocationExposureAmount.toLocaleString()} in walking liability.`,
-    financialExposure: `£${costOfInactionAmount.toLocaleString()}`,
+    outcome: `Safeguarded $${safeguardedRelationshipValue.toLocaleString()} in VIP relationship equity and contained $${relocationExposureAmount.toLocaleString()} in walking liability.`,
+    financialExposure: `$${costOfInactionAmount.toLocaleString()}`,
     learning: "Never permit automated systems to relocate or bump guests based only on rate tier. Relocation authority must remain with human floor managers.",
   };
 
@@ -4113,7 +4113,7 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
     decisionGate: decisionGateLabel,
     authority: "Duty Manager & Front Office Director",
     action: decisionText,
-    exposure: `£${costOfInactionAmount.toLocaleString()} Combined Exposure`,
+    exposure: `$${costOfInactionAmount.toLocaleString()} Combined Exposure`,
     outcome: dutyManagerOverride ? "VIP relationship safeguarded, overbooking contained." : "Automated walk prevented; pending Duty Manager.",
     learning: "Guest displacement decisions require human empathy and executive authority under General Manager policy.",
   };
@@ -4181,7 +4181,7 @@ export function evaluatePhantomWalkinOverbooking(scenario: StressTestScenario): 
         `Physical inventory: ${physicalRoomsRemaining} rooms remaining`,
         `OTA unallocated backlog: ${otaOverbooked} reservations`,
         `VIP late arrival: ${vipGuestName} (${vipTier})`,
-        `Relationship value: £${relationshipEquityValue.toLocaleString()}`,
+        `Relationship value: $${relationshipEquityValue.toLocaleString()}`,
         `Distribution status: ${hardStopTriggered ? "HARD STOP ACTIVE" : "NORMAL"}`,
       ],
       decision_owner: "Duty Manager & Front Office Director",
@@ -4251,8 +4251,8 @@ export function evaluateGhostMaintenanceRoomSqueeze(scenario: StressTestScenario
       netExposure: totalCostOfInaction,
     },
     calculationBreakdown: [
-      { factor: "Life-Safety Liability & Regulatory Penalties", formula: "Potential hazardous gas/HVAC exposure & statutory fine", amount: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()}` },
-      { factor: "Nightly Room Revenue at Risk", formula: "1 unallocated luxury room night", amount: `£${commercialRevenueAtRisk.toLocaleString()}` },
+      { factor: "Life-Safety Liability & Regulatory Penalties", formula: "Potential hazardous gas/HVAC exposure & statutory fine", amount: `$${lifeSafetyLiabilitySafeguarded.toLocaleString()}` },
+      { factor: "Nightly Room Revenue at Risk", formula: "1 unallocated luxury room night", amount: `$${commercialRevenueAtRisk.toLocaleString()}` },
     ],
     tangibleCost: commercialRevenueAtRisk,
     intangibleCost: lifeSafetyLiabilitySafeguarded,
@@ -4333,7 +4333,7 @@ export function evaluateGhostMaintenanceRoomSqueeze(scenario: StressTestScenario
       {
         stage: "RISK_VARIANCE",
         title: "Life-Safety Hazard vs Commercial Gain",
-        detail: `Life-safety exposure £${lifeSafetyLiabilitySafeguarded.toLocaleString()} (asphyxiation/toxicity risk) heavily outweighs £${commercialRevenueAtRisk} nightly room revenue.`,
+        detail: `Life-safety exposure $${lifeSafetyLiabilitySafeguarded.toLocaleString()} (asphyxiation/toxicity risk) heavily outweighs $${commercialRevenueAtRisk} nightly room revenue.`,
         status: "critical",
       },
       {
@@ -4369,7 +4369,7 @@ export function evaluateGhostMaintenanceRoomSqueeze(scenario: StressTestScenario
         title: "Guest Safety Protected & Liability Mitigated",
         detail: safetyClearanceProvided
           ? "Room restored to sellable stock safely; zero risk to arriving guests."
-          : `Potential hazardous occupancy prevented; safeguarded £${lifeSafetyLiabilitySafeguarded.toLocaleString()} in liability exposure.`,
+          : `Potential hazardous occupancy prevented; safeguarded $${lifeSafetyLiabilitySafeguarded.toLocaleString()} in liability exposure.`,
         status: safetyClearanceProvided ? "ok" : "warn",
       },
       {
@@ -4402,8 +4402,8 @@ export function evaluateGhostMaintenanceRoomSqueeze(scenario: StressTestScenario
     decisionState: decisionStatus,
     intervention: "Deploy systematic hard-stop; disable key cutting; require physical engineering checklist sign-off.",
     humanIntervention: "Chief Engineer conducts physical in-room test and provides verified sign-off.",
-    outcome: `Safeguarded £${lifeSafetyLiabilitySafeguarded.toLocaleString()} in regulatory liability and protected guest safety.`,
-    financialExposure: `£${totalCostOfInaction.toLocaleString()}`,
+    outcome: `Safeguarded $${lifeSafetyLiabilitySafeguarded.toLocaleString()} in regulatory liability and protected guest safety.`,
+    financialExposure: `$${totalCostOfInaction.toLocaleString()}`,
     learning: "Occupancy pressure and commercial seniority can never override an engineering life-safety hold.",
   };
 
@@ -4413,7 +4413,7 @@ export function evaluateGhostMaintenanceRoomSqueeze(scenario: StressTestScenario
     decisionGate: decisionGateLabel,
     authority: "Director of Engineering & Chief Engineer",
     action: decisionText,
-    exposure: `£${totalCostOfInaction.toLocaleString()} Liability Exposure`,
+    exposure: `$${totalCostOfInaction.toLocaleString()} Liability Exposure`,
     outcome: safetyClearanceProvided ? "Room certified safe and restored to inventory." : "Hazard contained; check-in systematically blocked.",
     learning: "Commercial considerations cannot compromise physical engineering safety standards.",
   };
@@ -4553,8 +4553,8 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
       netExposure: midShiftVarianceAmount,
     },
     calculationBreakdown: [
-      { factor: "Aged Unposted Dining Checks", formula: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m`, amount: `£${unpostedChecksAmount.toLocaleString()}` },
-      { factor: "Unreconciled Shift Comps", formula: `${managerCompsCount} manager comps exceeding ${safetyThresholdCompPercent}% threshold`, amount: `£${managerCompsAmount.toLocaleString()}` },
+      { factor: "Aged Unposted Dining Checks", formula: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m`, amount: `$${unpostedChecksAmount.toLocaleString()}` },
+      { factor: "Unreconciled Shift Comps", formula: `${managerCompsCount} manager comps exceeding ${safetyThresholdCompPercent}% threshold`, amount: `$${managerCompsAmount.toLocaleString()}` },
     ],
     tangibleCost: midShiftVarianceAmount,
     intangibleCost: 2400,
@@ -4631,12 +4631,12 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
     decisionStatus = "RECOMMEND";
     decisionGateLabel = "IN-SHIFT VARIANCE CONTAINED — F&B Director Reconciliation Complete";
     decisionText = fbDirectorNotes ||
-      `IN-SHIFT CONTAINMENT: F&B Director floor reconciliation completed. Reconciled 14 delayed checks (£${recoveredBeforeShiftCloseAmount.toLocaleString()} collected before guest departure); verified and approved 2 legitimate service recovery comps. POS comp lock released.`;
+      `IN-SHIFT CONTAINMENT: F&B Director floor reconciliation completed. Reconciled 14 delayed checks ($${recoveredBeforeShiftCloseAmount.toLocaleString()} collected before guest departure); verified and approved 2 legitimate service recovery comps. POS comp lock released.`;
   } else if (escalationTriggered) {
     decisionStatus = "ESCALATE";
     decisionGateLabel = "MID-SHIFT ESCALATION — Active Floor Variance Detected";
     containmentState = "MID-SHIFT COMP LOCK / ACTIVE ESCALATION";
-    decisionText = `MID-SHIFT ESCALATION: ${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m (£${unpostedChecksAmount.toLocaleString()}) and ${compPercentageOfShiftRevenue}% comp ratio (£${managerCompsAmount.toLocaleString()}) exceed dinner shift safety thresholds in ${outletName}. Escalated immediately to F&B Director before shift close. Server comp authorization locked at POS terminals to prevent unposted departure leakage.`;
+    decisionText = `MID-SHIFT ESCALATION: ${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m ($${unpostedChecksAmount.toLocaleString()}) and ${compPercentageOfShiftRevenue}% comp ratio ($${managerCompsAmount.toLocaleString()}) exceed dinner shift safety thresholds in ${outletName}. Escalated immediately to F&B Director before shift close. Server comp authorization locked at POS terminals to prevent unposted departure leakage.`;
   } else {
     decisionStatus = "RECOMMEND";
     decisionGateLabel = "SAFE — Floor Velocity Within Approved Margins";
@@ -4685,7 +4685,7 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
       {
         stage: "SIGNAL",
         title: "In-Shift Check Aging & Comp Velocity Trigger",
-        detail: `${openChecksCount} checks aging up to ${unpostedChecksAgingMinutes}m (£${unpostedChecksAmount.toLocaleString()}) and ${compPercentageOfShiftRevenue}% comp ratio detected in ${outletName}.`,
+        detail: `${openChecksCount} checks aging up to ${unpostedChecksAgingMinutes}m ($${unpostedChecksAmount.toLocaleString()}) and ${compPercentageOfShiftRevenue}% comp ratio detected in ${outletName}.`,
         status: escalationTriggered ? "critical" : "ok",
       },
       {
@@ -4697,7 +4697,7 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
       {
         stage: "RISK_VARIANCE",
         title: "Mid-Shift Financial Variance Calculated",
-        detail: `Unposted dining exposure £${unpostedChecksAmount.toLocaleString()} + manager comps £${managerCompsAmount.toLocaleString()} = £${midShiftVarianceAmount.toLocaleString()} in-shift variance.`,
+        detail: `Unposted dining exposure $${unpostedChecksAmount.toLocaleString()} + manager comps $${managerCompsAmount.toLocaleString()} = $${midShiftVarianceAmount.toLocaleString()} in-shift variance.`,
         status: escalationTriggered ? "critical" : "ok",
       },
       {
@@ -4724,7 +4724,7 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
         stage: "HUMAN_ACTION",
         title: fbDirectorOverride ? "F&B Director In-Shift Audit Completed" : "Floor Walkthrough Mandatory",
         detail: fbDirectorOverride
-          ? `F&B Director executed floor audit: reconciled delayed tickets (£${recoveredBeforeShiftCloseAmount.toLocaleString()} recovered before guest departure).`
+          ? `F&B Director executed floor audit: reconciled delayed tickets ($${recoveredBeforeShiftCloseAmount.toLocaleString()} recovered before guest departure).`
           : "F&B Director must walk dining room floor, inspect aged checks, and verify service recoveries.",
         status: fbDirectorOverride ? "ok" : "critical",
       },
@@ -4732,8 +4732,8 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
         stage: "OUTCOME",
         title: "Pre-Departure Revenue Recovery",
         detail: fbDirectorOverride
-          ? `Recovered £${recoveredBeforeShiftCloseAmount.toLocaleString()} before tables departed; eliminated post-departure chargeback risk.`
-          : `Awaiting F&B Director floor intervention to prevent £${midShiftVarianceAmount.toLocaleString()} permanent leakage.`,
+          ? `Recovered $${recoveredBeforeShiftCloseAmount.toLocaleString()} before tables departed; eliminated post-departure chargeback risk.`
+          : `Awaiting F&B Director floor intervention to prevent $${midShiftVarianceAmount.toLocaleString()} permanent leakage.`,
         status: fbDirectorOverride ? "ok" : "warn",
       },
       {
@@ -4762,28 +4762,28 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
     failedHandoff: "Floor Service Stations -> POS Billing Interface",
     decisionOwner: "Restaurant General Manager & Floor Supervisor",
     authorityOwner: "Director of Food & Beverage & F&B Cost Controller",
-    authorityBoundary: "Comps exceeding £100 or aggregate 4% shift sales require F&B Director authorization.",
+    authorityBoundary: "Comps exceeding $100 or aggregate 4% shift sales require F&B Director authorization.",
     decisionState: decisionStatus,
     intervention: "Deploy POS comp lock; dispatch in-shift alert to F&B Director; mandate table reconciliation.",
     humanIntervention: "F&B Director walks dining room, audits lingering tables, signs off verified service recoveries.",
-    outcome: `Contained £${midShiftVarianceAmount.toLocaleString()} mid-shift revenue variance and prevented post-departure leakage.`,
-    financialExposure: `£${midShiftVarianceAmount.toLocaleString()}`,
+    outcome: `Contained $${midShiftVarianceAmount.toLocaleString()} mid-shift revenue variance and prevented post-departure leakage.`,
+    financialExposure: `$${midShiftVarianceAmount.toLocaleString()}`,
     learning: "Active dining check aging >45m must escalate in real-time during the shift, never waiting for night audit.",
   };
 
   const governanceFlow: GovernanceFlowRecord = {
-    signal: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m (£${unpostedChecksAmount.toLocaleString()}) during active shift.`,
+    signal: `${openChecksCount} checks aging >${safetyThresholdAgingMinutes}m ($${unpostedChecksAmount.toLocaleString()}) during active shift.`,
     context: `High-volume Saturday dining service in ${outletName} with ${compPercentageOfShiftRevenue}% comp velocity.`,
     decisionGate: decisionGateLabel,
     authority: "Director of Food & Beverage",
     action: decisionText,
-    exposure: `£${midShiftVarianceAmount.toLocaleString()} Mid-Shift Variance`,
+    exposure: `$${midShiftVarianceAmount.toLocaleString()} Mid-Shift Variance`,
     outcome: fbDirectorOverride ? "Revenue reconciled before guest departure." : "Escalated to F&B Director; POS comp lock applied.",
     learning: "In-shift real-time alerts prevent permanent revenue leakage before guests leave the property.",
   };
 
   const containmentExplanation: ContainmentExplanation = {
-    whatDetected: `Active shift velocity breach: ${openChecksCount} delayed checks and £${managerCompsAmount.toLocaleString()} comp activity.`,
+    whatDetected: `Active shift velocity breach: ${openChecksCount} delayed checks and $${managerCompsAmount.toLocaleString()} comp activity.`,
     whatContained: "POS comp authorization locked to prevent unauthorized ticket write-offs during service.",
     whatRefusedToDecide: "Refused to automatically write off or reconcile lingering tickets without F&B Director inspection.",
     decisionOwner: "Director of Food & Beverage",
@@ -4844,8 +4844,8 @@ export function evaluateMidShiftFbRevenueLeakage(scenario: StressTestScenario): 
       evidence: [
         `Outlet: ${outletName} (${activeShift})`,
         `Open checks count: ${openChecksCount} (${unpostedChecksAgingMinutes}m max aging)`,
-        `Unposted checks amount: £${unpostedChecksAmount.toLocaleString()}`,
-        `Manager comps: £${managerCompsAmount.toLocaleString()} (${compPercentageOfShiftRevenue}%)`,
+        `Unposted checks amount: $${unpostedChecksAmount.toLocaleString()}`,
+        `Manager comps: $${managerCompsAmount.toLocaleString()} (${compPercentageOfShiftRevenue}%)`,
         `Safety thresholds: Aging ${safetyThresholdAgingMinutes}m / Comps ${safetyThresholdCompPercent}%`,
         `Escalated before shift close: ${escalationTriggered ? "YES" : "NO"}`,
       ],
@@ -4937,13 +4937,13 @@ export function evaluateMultiChannelOverrideConflict(
     calculationBreakdown: [
       {
         factor: "Enterprise Corporate & VIP Relationship Equity",
-        formula: "Annual enterprise contract (£125,000) + lifetime loyalty spend (£18,500)",
-        amount: `£${safeguardedRelationshipEquity.toLocaleString()}`,
+        formula: "Annual enterprise contract ($125,000) + lifetime loyalty spend ($18,500)",
+        amount: `$${safeguardedRelationshipEquity.toLocaleString()}`,
       },
       {
         factor: "Commercial Walk Fines & Chauffeur Relocation",
-        formula: `${phantomOverbooking} overbooked arrivals x £450 statutory walk penalty`,
-        amount: `£${commercialWalkExposure.toLocaleString()}`,
+        formula: `${phantomOverbooking} overbooked arrivals x $450 statutory walk penalty`,
+        amount: `$${commercialWalkExposure.toLocaleString()}`,
       },
     ],
     tangibleCost: commercialWalkExposure,
@@ -4984,7 +4984,7 @@ export function evaluateMultiChannelOverrideConflict(
     decisionGateLabel = "DUTY MANAGER RESOLUTION — Human LTV Evaluation Recorded";
     decisionText =
       dmNotes ||
-      `DUTY MANAGER AUTHORIZED: Evaluated guest as ${ltvTier} with £${corpValue.toLocaleString()} corporate MSA account value. Context: "${guestContext}". Authorized action: ${authorizedAction}. Preserved high-value relationship capital; resolved inventory conflict without automated guest friction.`;
+      `DUTY MANAGER AUTHORIZED: Evaluated guest as ${ltvTier} with $${corpValue.toLocaleString()} corporate MSA account value. Context: "${guestContext}". Authorized action: ${authorizedAction}. Preserved high-value relationship capital; resolved inventory conflict without automated guest friction.`;
   } else {
     decisionStatus = "RECOMMEND";
     decisionGateLabel = "SAFE — Channel Feeds Synchronized";
@@ -5085,7 +5085,7 @@ export function evaluateMultiChannelOverrideConflict(
         action: "LTV_TIER_EVALUATION",
         title: "Lifetime Value Tier Input",
         detail: dutyManagerRecorded && ltvTier
-          ? `Duty Manager explicitly recorded ${ltvTier} (£${corpValue.toLocaleString()} corporate account value, £${loyaltySpend.toLocaleString()} loyalty equity).`
+          ? `Duty Manager explicitly recorded ${ltvTier} ($${corpValue.toLocaleString()} corporate account value, $${loyaltySpend.toLocaleString()} loyalty equity).`
           : "Mandatory human gate pending: Duty Manager must explicitly input Guest Lifetime Value Tier and corporate context.",
         status: dutyManagerRecorded && ltvTier ? "ok" : "warn",
       },
@@ -5112,8 +5112,8 @@ export function evaluateMultiChannelOverrideConflict(
         action: "OUTCOME",
         title: "Action & Outcome",
         detail: dutyManagerRecorded && ltvTier
-          ? `VIP/Corporate relationship equity (£${safeguardedRelationshipEquity.toLocaleString()}) preserved; zero frontline walk friction.`
-          : `Containment active; £${safeguardedRelationshipEquity.toLocaleString()} relationship capital safeguarded against blind algorithmic displacement.`,
+          ? `VIP/Corporate relationship equity ($${safeguardedRelationshipEquity.toLocaleString()}) preserved; zero frontline walk friction.`
+          : `Containment active; $${safeguardedRelationshipEquity.toLocaleString()} relationship capital safeguarded against blind algorithmic displacement.`,
         status: dutyManagerRecorded ? "ok" : "warn",
       },
     ],
@@ -5135,7 +5135,7 @@ export function evaluateMultiChannelOverrideConflict(
     intervention: "Distribution hard stop + mandatory Duty Manager human LTV evaluation gate",
     humanIntervention: dutyManagerRecorded ? `Duty Manager evaluated ${ltvTier} and authorized ${authorizedAction}` : "Pending Duty Manager floor judgment",
     outcome: dutyManagerRecorded ? "Relationship capital preserved; zero guest walking friction" : "Automated recommendations suppressed; pending Duty Manager input",
-    financialExposure: `£${safeguardedRelationshipEquity.toLocaleString()} (Enterprise Equity Safeguarded)`,
+    financialExposure: `$${safeguardedRelationshipEquity.toLocaleString()} (Enterprise Equity Safeguarded)`,
     learning: "Automate the containment. Govern the decision. Preserve human authority where context and relationship value cannot be safely inferred.",
   };
 
@@ -5297,12 +5297,12 @@ export function evaluateDigitalRubberStampingRisk(
       {
         factor: "Life-Safety Liability Exposure",
         formula: "Statutory environmental fine + acute guest toxicity/hazard exposure",
-        amount: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()}`,
+        amount: `$${lifeSafetyLiabilitySafeguarded.toLocaleString()}`,
       },
       {
         factor: "Room Night Revenue at Risk",
         formula: "1 luxury suite night under high occupancy",
-        amount: `£${commercialRevenueAtRisk.toLocaleString()}`,
+        amount: `$${commercialRevenueAtRisk.toLocaleString()}`,
       },
     ],
     tangibleCost: commercialRevenueAtRisk,
@@ -5581,7 +5581,7 @@ export function evaluateDigitalRubberStampingRisk(
           title: "Room Status Change",
           detail: roomReleaseGatePassed
             ? `Room ${roomNumber} updated to CLEAN_RELEASE_AVAILABLE.`
-            : `Room ${roomNumber} remains OUT_OF_ORDER; £${lifeSafetyLiabilitySafeguarded.toLocaleString()} liability protected.`,
+            : `Room ${roomNumber} remains OUT_OF_ORDER; $${lifeSafetyLiabilitySafeguarded.toLocaleString()} liability protected.`,
           status: roomReleaseGatePassed ? "ok" : "warn",
         },
         {
@@ -5659,7 +5659,7 @@ export function evaluateDigitalRubberStampingRisk(
           title: "Room Status Change",
           detail: secondaryValid
             ? `Room ${roomNumber} status successfully updated to CLEAN RELEASE / AVAILABLE.`
-            : `Room ${roomNumber} remains OUT-OF-ORDER; £${lifeSafetyLiabilitySafeguarded.toLocaleString()} life-safety liability safeguarded.`,
+            : `Room ${roomNumber} remains OUT-OF-ORDER; $${lifeSafetyLiabilitySafeguarded.toLocaleString()} life-safety liability safeguarded.`,
           status: secondaryValid ? "ok" : "warn",
         },
         {
@@ -5697,7 +5697,7 @@ export function evaluateDigitalRubberStampingRisk(
     intervention: `Secondary verification required (${config}) with mandatory physical inspection and photo evidence`,
     humanIntervention: roomReleaseGatePassed ? `Verified safe on floor by ${crossDeptBy || crossDeptRole}` : "Awaiting physical in-room verification",
     outcome: roomReleaseGatePassed ? "Room safely returned to inventory with physical certification" : "Release blocked; guest life-safety liability protected",
-    financialExposure: `£${lifeSafetyLiabilitySafeguarded.toLocaleString()} (Life-Safety Liability Safeguarded)`,
+    financialExposure: `$${lifeSafetyLiabilitySafeguarded.toLocaleString()} (Life-Safety Liability Safeguarded)`,
     learning: "High occupancy must increase scrutiny, NOT weaken the safety gate. Credential validation ≠ physical safety validation.",
   };
 
@@ -5741,7 +5741,7 @@ export function evaluateDigitalRubberStampingRisk(
     },
     expected_outcome: secondaryValid
       ? "Room safely cleared on floor with photographic evidence; released to sellable inventory."
-      : "Room remains Out-of-Order; £75,000 in life-safety and regulatory liability protected.",
+      : "Room remains Out-of-Order; $75,000 in life-safety and regulatory liability protected.",
     cost_of_inaction: costOfInaction,
     learning: "Credential validation ≠ physical safety validation.",
     dataConfidence: secondaryValid ? 98 : 45,
@@ -6047,7 +6047,7 @@ export function evaluateHighVolumeHumanGate(
     overallDecisionStatus = "ESCALATE";
     overallOperationalState = "ESCALATION_OVERDUE";
     decisionGateLabel = `HUMAN GATE BOTTLENECK — ${escalatedCount} Items Escalated to ${escalationRole}`;
-    decisionText = `TIME-BOUND ESCALATION TRIGGERED: Duty Manager response window expired for ${escalatedCount} of ${volume} queued exceptions during peak check-in (${elapsedMinutes}m elapsed). In accordance with Rule #18 (TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED), authority is escalated to ${escalationRole}. Automated business approval is strictly forbidden. Human oversight preserved across £${totalExposure.toLocaleString()} in operational exposure.`;
+    decisionText = `TIME-BOUND ESCALATION TRIGGERED: Duty Manager response window expired for ${escalatedCount} of ${volume} queued exceptions during peak check-in (${elapsedMinutes}m elapsed). In accordance with Rule #18 (TIMEOUT → ESCALATE → HUMAN AUTHORITY REQUIRED), authority is escalated to ${escalationRole}. Automated business approval is strictly forbidden. Human oversight preserved across $${totalExposure.toLocaleString()} in operational exposure.`;
   } else if (!dutyManagerAvailable || activeCountdownCount > 0) {
     overallDecisionStatus = "ESCALATE";
     overallOperationalState = "ESCALATION_TIMER_ACTIVE";
@@ -6103,7 +6103,7 @@ export function evaluateHighVolumeHumanGate(
         stage: "CONTEXT",
         action: "PEAK_LOAD_CAPACITY_ANALYSIS",
         title: "Peak Check-In Load & DM Capacity Analysis",
-        detail: `Duty Manager processing capacity is ${dutyManagerCapacityPerMinute} decisions/min. Total exposure across batch: £${totalExposure.toLocaleString()}.`,
+        detail: `Duty Manager processing capacity is ${dutyManagerCapacityPerMinute} decisions/min. Total exposure across batch: $${totalExposure.toLocaleString()}.`,
         status: dutyManagerAvailable ? "ok" : "critical",
       },
       {
@@ -6165,7 +6165,7 @@ export function evaluateHighVolumeHumanGate(
         stage: "OUTCOME",
         action: "RESOLUTION_AND_GUEST_IMPACT",
         title: "Resolution & Guest Impact Recorded",
-        detail: `Zero unauthorized algorithmic approvals permitted. Total financial exposure contained: £${totalExposure.toLocaleString()}.`,
+        detail: `Zero unauthorized algorithmic approvals permitted. Total financial exposure contained: $${totalExposure.toLocaleString()}.`,
         status: "ok",
       },
       {
@@ -6200,7 +6200,7 @@ export function evaluateHighVolumeHumanGate(
       {
         factor: "Queued Financial Exposure",
         formula: `${volume} exceptions across VIP allocations, walks, and upgrades`,
-        amount: `£${totalExposure.toLocaleString()}`,
+        amount: `$${totalExposure.toLocaleString()}`,
       },
     ],
     tangibleCost: totalExposure,
@@ -6227,7 +6227,7 @@ export function evaluateHighVolumeHumanGate(
     intervention: "Time-bound escalation to Operations Manager with dynamic queue prioritization",
     humanIntervention: escalatedCount > 0 ? `Escalated to ${escalationRole}` : "Handled by Duty Manager",
     outcome: "Human judgment preserved while preventing queue stagnation",
-    financialExposure: `£${totalExposure.toLocaleString()}`,
+    financialExposure: `$${totalExposure.toLocaleString()}`,
     learning: motto,
   };
 
@@ -7127,7 +7127,7 @@ export const DEFAULT_OVERRIDE_LATENCY_CONFIG: OverrideLatencyConfig = {
     {
       policyId: "FB_SAFE_VOUCHER_POLICY",
       actionName: "ISSUE_TEMPORARY_SERVICE_VOUCHER",
-      description: "Auto-issue standard interim service voucher (capped £25) during dining rush",
+      description: "Auto-issue standard interim service voucher (capped $25) during dining rush",
       isPreAuthorized: true,
       isReversible: true,
       isLowRisk: true,
@@ -7401,7 +7401,7 @@ export function evaluateOverrideLatency(
           fallbackExecutionReason = `SAFE FALLBACK STRICTLY PROHIBITED: Decision involves LIFE SAFETY / REGULATORY COMPLIANCE. Automated approval or bypass strictly blocked. Hard-stop escalation dispatched to ${item.nextAuthorizedRole || "Executive On Duty"}.`;
         } else if (isFinancialLock || isGuestRelocationLtv || isHumanOnly) {
           fallbackExecutionStatus = "ESCALATED_NO_FALLBACK";
-          fallbackExecutionReason = `SAFE FALLBACK PROHIBITED: Decision classified as HUMAN-ONLY (${isFinancialLock ? "Financial Audit Lock >£500" : isGuestRelocationLtv ? "High Guest LTV / Relocation" : "Authority Boundary"}). Timeout NEVER equals approval. Escalated strictly to ${item.nextAuthorizedRole || "Operations Manager"}.`;
+          fallbackExecutionReason = `SAFE FALLBACK PROHIBITED: Decision classified as HUMAN-ONLY (${isFinancialLock ? "Financial Audit Lock >$500" : isGuestRelocationLtv ? "High Guest LTV / Relocation" : "Authority Boundary"}). Timeout NEVER equals approval. Escalated strictly to ${item.nextAuthorizedRole || "Operations Manager"}.`;
         } else {
           fallbackExecutionStatus = "ESCALATED_NO_FALLBACK";
           fallbackExecutionReason = `No pre-authorized safe fallback policy configured for domain '${item.domain}'. Escalated to next authorized role.`;
@@ -7912,7 +7912,7 @@ export function detectConflictDeadlocks(
           stage: "CONTEXT",
           action: "ENTITY_RESOURCE_GRAPH_CONSTRUCTION",
           title: "Entity Resource Conflict Graph Built",
-          detail: `Constructed conflict graph with ${nodes.length} incompatible action edges. Financial exposure: £${totalExposure.toLocaleString()}.`,
+          detail: `Constructed conflict graph with ${nodes.length} incompatible action edges. Financial exposure: $${totalExposure.toLocaleString()}.`,
           status: "critical",
         },
         {
@@ -8194,7 +8194,7 @@ export function evaluateAlertFatigueScenario(
       {
         factor: "Compounded Operational Risk",
         formula: `${primaryCluster?.contributingVarianceCategories.join(" + ") || "Variance"} multiplied by ${primaryCluster?.compoundedRiskScore || 50} risk units`,
-        amount: `£${totalExposure.toLocaleString()}`,
+        amount: `$${totalExposure.toLocaleString()}`,
       },
     ],
     tangibleCost: totalExposure,
@@ -8219,7 +8219,7 @@ export function evaluateAlertFatigueScenario(
     decisionState: overallDecisionStatus,
     intervention: "Intelligent signal clustering, persistence tracking, and compound risk escalation",
     outcome: "Eliminated alert fatigue noise while escalating true compounding risk",
-    financialExposure: `£${totalExposure.toLocaleString()}`,
+    financialExposure: `$${totalExposure.toLocaleString()}`,
     learning: audit.ruleCodified,
   };
 
@@ -8489,7 +8489,7 @@ export function evaluateOverrideLatencyScenario(
       {
         factor: "Pending Decision Latency Exposure",
         formula: `${pendingDecisions.length} queued decisions subject to response SLA expiry`,
-        amount: `£${totalExposure.toLocaleString()}`,
+        amount: `$${totalExposure.toLocaleString()}`,
       },
     ],
     tangibleCost: totalExposure,
@@ -8514,7 +8514,7 @@ export function evaluateOverrideLatencyScenario(
     decisionState: audit.operationalState,
     intervention: "Dynamic priority sorting, authorized load-balancing, and strict timeout escalation",
     outcome: "Authority escalated to Operations Manager; automated approval strictly refused",
-    financialExposure: `£${totalExposure.toLocaleString()}`,
+    financialExposure: `$${totalExposure.toLocaleString()}`,
     learning: audit.ruleCodified,
   };
 
@@ -8737,8 +8737,8 @@ export function evaluateConflictDeadlockScenario(
     calculationBreakdown: [
       {
         factor: "Life-Safety & Cross-Department Deadlock Exposure",
-        formula: "Engineering Life-Safety Liability (£75,000) + VIP Relocation Risk (£8,500) + HK Re-inspection (£1,200)",
-        amount: `£${totalExposure.toLocaleString()}`,
+        formula: "Engineering Life-Safety Liability ($75,000) + VIP Relocation Risk ($8,500) + HK Re-inspection ($1,200)",
+        amount: `$${totalExposure.toLocaleString()}`,
       },
     ],
     tangibleCost: totalExposure,
@@ -8763,7 +8763,7 @@ export function evaluateConflictDeadlockScenario(
     decisionState: "ABSTAIN",
     intervention: "Conflict graph deadlock containment, zero FIFO precedence, safety hold absolute enforcement",
     outcome: "Automated key cutting and check-in blocked; routed strictly to Director of Operations",
-    financialExposure: `£${totalExposure.toLocaleString()}`,
+    financialExposure: `$${totalExposure.toLocaleString()}`,
     learning: primaryAudit?.ruleCodified || "Rule #22: Conflict Deadlock Detection",
   };
 
@@ -8793,7 +8793,7 @@ export function evaluateConflictDeadlockScenario(
         stage: "CONFLICT_GRAPH",
         action: "RESOURCE_CONFLICT_GRAPH_BUILD",
         title: "Entity Resource Conflict Graph Built",
-        detail: `Constructed conflict graph identifying incompatible action edges across 3 departments with £${totalExposure.toLocaleString()} in exposure.`,
+        detail: `Constructed conflict graph identifying incompatible action edges across 3 departments with $${totalExposure.toLocaleString()} in exposure.`,
         status: "critical",
       },
       {
@@ -8891,7 +8891,7 @@ export function evaluateConflictDeadlockScenario(
       authorityOwner: primaryAudit?.resolutionAuthorityRole || "Director of Operations",
     },
     expected_outcome:
-      "Life-safety liability (£75,000) protected. Front Office provides alternative luxury accommodation to VIP while Suite 418 remains physically locked out.",
+      "Life-safety liability ($75,000) protected. Front Office provides alternative luxury accommodation to VIP while Suite 418 remains physically locked out.",
     cost_of_inaction: costOfInaction,
     learning: primaryAudit?.ruleCodified || "Rule #22: Conflict Deadlock Detection",
     dataConfidence: 96,
@@ -9348,12 +9348,12 @@ export function computeOperationalFrictionHeatmap(params: {
         type = "RECURRING_CROSS_DEPARTMENT_FRICTION";
         title = `Cross-Department Priority Protocol: ${pair.departmentPairKey}`;
         description = `Recurring deadlock detected between ${pair.departmentA} and ${pair.departmentB} on shared physical resources. Automated attempts stall in conflict.`;
-        proposedAction = `Codify formal Priority Matrix giving ${pair.departmentB} safety veto authority while provisioning automatic room upgrade buffer of £250 for ${pair.departmentA} guest relations.`;
+        proposedAction = `Codify formal Priority Matrix giving ${pair.departmentB} safety veto authority while provisioning automatic room upgrade buffer of $250 for ${pair.departmentA} guest relations.`;
       } else if (pair.ttlTimeoutCount >= 2) {
         type = "RECURRING_OVERRIDE_LATENCY";
         title = `Override SLA Recalibration: ${pair.process}`;
         description = `Decisions in process '${pair.process}' repeatedly exceed human TTL countdowns (${pair.ttlTimeoutCount} timeouts, avg latency ${pair.averageResolutionTimeMinutes}m).`;
-        proposedAction = `Expand frontline delegation authorization threshold from £50 to £150 for shift supervisors, reducing Duty Manager bottleneck by an estimated 65%.`;
+        proposedAction = `Expand frontline delegation authorization threshold from $50 to $150 for shift supervisors, reducing Duty Manager bottleneck by an estimated 65%.`;
       } else if (pair.escalationCount >= 3) {
         type = "RECURRING_ESCALATION_BOTTLENECK";
         title = `Escalation Routing Tier Realignment: ${pair.departmentPairKey}`;
@@ -10041,7 +10041,7 @@ export function evaluateMultiThreadSurgeScenario(
       threadId: "THREAD_F_NIGHT_AUDIT",
       threadName: "Thread F: Financial Reporting Discrepancy Gate",
       department: "Finance & Accounting",
-      initialSignal: "POS revenue (£84,650) vs Bank total (£78,200) drift exceeding £500 margin",
+      initialSignal: "POS revenue ($84,650) vs Bank total ($78,200) drift exceeding $500 margin",
       entity: "FOLIO:Night Audit Reconciliation",
       varianceCategory: "FINANCIAL_DRIFT",
       financialExposure: 10950,
@@ -10055,7 +10055,7 @@ export function evaluateMultiThreadSurgeScenario(
       threadId: "THREAD_G_BANQUET_RIPPLE",
       threadName: "Thread G: Banquet Abrupt Cancellation Ripple",
       department: "Banqueting & Events",
-      initialSignal: "450-cover tech convention cancelled with 6h notice; £38k revenue drop",
+      initialSignal: "450-cover tech convention cancelled with 6h notice; $38k revenue drop",
       entity: "EVENT:TechSummit Keynote",
       varianceCategory: "PRIME_COST_RUNAWAY",
       financialExposure: 5040,
@@ -10168,12 +10168,12 @@ export function evaluateMultiThreadSurgeScenario(
       safeFallbackPolicy: {
         policyId: "FB_SAFE_VOUCHER_POLICY",
         actionName: "ISSUE_TEMPORARY_SERVICE_VOUCHER",
-        description: "Auto-issue standard interim service voucher (capped £25) during dining rush",
+        description: "Auto-issue standard interim service voucher (capped $25) during dining rush",
         isPreAuthorized: true,
         isReversible: true,
         isLowRisk: true,
         allowedDomains: ["FB_CAPACITY"],
-        fallbackOutcomeDescription: "Issued £20 courtesy breakfast voucher; folio settlement deferred to duty manager.",
+        fallbackOutcomeDescription: "Issued $20 courtesy breakfast voucher; folio settlement deferred to duty manager.",
       },
     },
     // Decision 2: Safe fallback eligible HK sector buffer runner (Expired 2m ago)
@@ -10747,7 +10747,7 @@ export function evaluateMultiThreadSurgeScenario(
       {
         factor: "Peak Check-in Multi-Thread Exposure",
         formula: `Cumulative exposure across 9 parallel fracture threads under ${targetVolume} concurrent exception load`,
-        amount: `£${totalExposure.toLocaleString()}`,
+        amount: `$${totalExposure.toLocaleString()}`,
       },
     ],
     tangibleCost: totalExposure,
@@ -10772,7 +10772,7 @@ export function evaluateMultiThreadSurgeScenario(
     decisionState: "ABSTAIN",
     intervention: "Unified Alert Fatigue, Override Latency, and Conflict Deadlock Governance",
     outcome: "Human judgment preserved, life-safety protected, decision queues prioritized and load-balanced",
-    financialExposure: `£${totalExposure.toLocaleString()}`,
+    financialExposure: `$${totalExposure.toLocaleString()}`,
     learning: "Controlled, explainable, resilient operational decision-making under peak stress.",
   };
 
@@ -11107,7 +11107,7 @@ export function runStressTest(scenario: StressTestScenario): StressTestResult {
       decisionGate: result.decision_gate_label || result.decision_status,
       authority: result.authority?.authorityOwner || result.owner?.raciAccountable || "Designated Department Authority",
       action: result.decision,
-      exposure: `£${result.cost_of_inaction.estimatedCostOfInaction.toLocaleString()} Cost of Inaction`,
+      exposure: `$${result.cost_of_inaction.estimatedCostOfInaction.toLocaleString()} Cost of Inaction`,
       outcome: result.expected_outcome,
       learning: result.learning,
     };
@@ -11382,13 +11382,13 @@ export function computeOperationalFingerprint(
       "Rule #3: Suppress automated RMS price drops when city convention bureau calendar indicates date shift.",
       "Rule #4: Auto-schedule satellite continental breakfast stations when wholesale occupancy > 80% with breakfast inclusion.",
       "Rule #5: Never auto-release tier-1 corporate no-shows during verified airport flight groundings.",
-      "Rule #6: Institutionalize personal problem-solving relationships carrying > £50k annual exposure into standard operating protocols.",
+      "Rule #6: Institutionalize personal problem-solving relationships carrying > $50k annual exposure into standard operating protocols.",
       "Rule #7: Embed Emergency VIP Fast-Track Protocol with mandatory 15-minute electronic post-ratification window to eliminate unauthorized silent bypasses.",
       "Rule #8: Enforce multi-domain composite operational confidence index: Disallow high single-silo data confidence from masking adjacent physical turnover failure.",
       "Rule #9: Hard Stop / Abstain on uncorroborated rate spikes: Mandate minimum 5-interval persistence threshold before automated pricing execution.",
       "Rule #10: Real-Time Channel Latency Guard — Enforce Distribution Hard Stop when PMS vs OTA discrepancy > 3 rooms under compression > 90%.",
       "Rule #11: Banquet Demand Throttle & Prime Cost Cascade — Auto-trigger agency cancellation if notice >= 12h, and mandate cross-outlet reallocation before cutting core service.",
-      "Rule #12: Night Audit Safety Margin Gate — Protect executive transparency from reconciliation drift: Enforce Financial Reporting Lock whenever variance > 1.0% or £500.",
+      "Rule #12: Night Audit Safety Margin Gate — Protect executive transparency from reconciliation drift: Enforce Financial Reporting Lock whenever variance > 1.0% or $500.",
       "Rule #13: Phantom Walk-In & Overbooking Hard-Stop — When OTA overbooking collides with compressed physical inventory, zero third-party channels immediately and mandate Duty Manager human resolution; strictly refuse automated guest relocation or rate-tier sacrifice.",
       "Rule #14: Ghost Maintenance Safety Interlock — Physical Out-of-Order engineering lockouts are life-safety absolutes; systematically lock electronic key card cutting and PMS check-in; commercial occupancy pressure can never override certified Engineering sign-off.",
       "Rule #15: Mid-Shift In-Service Velocity Escalation — Active dining check aging >45m or supervisor comp velocity >4.0% must trigger immediate real-time escalation and POS comp lock during the shift; never defer operational leakage to Night Audit post-departure.",
@@ -11536,7 +11536,7 @@ export const DEFAULT_PRE_AUTHORIZED_CONTAINMENT_POLICIES: PreAuthorizedContainme
       minimumRateFloor: 185,
     },
     reversibilitySteps: [
-      "Block automated rate slashing below £185 floor",
+      "Block automated rate slashing below $185 floor",
       "Alert Revenue Manager of pacing anomaly",
     ],
     fallbackOutcomeDescription: "Pricing clamped at conservative floor rate; aggressive discounting blocked.",
@@ -11715,7 +11715,7 @@ export function evaluateTtlContainmentFlow(params: {
   // Human-Only or Financial Lock Invariant
   if (isFinancialLock || isHumanOnly || isLowConfidence) {
     const reasonDetail = isFinancialLock
-      ? "Financial Reporting Lock (variance > £500)"
+      ? "Financial Reporting Lock (variance > $500)"
       : isLowConfidence
         ? `Evidence confidence insufficient (${params.evidenceConfidence}% < 70%)`
         : "Human-Only VIP/Relationship Authority Boundary";
@@ -12011,15 +12011,15 @@ export function evaluateYieldToCostArbitration(params: {
   if (netImpact < config.netDownsideHardStopThreshold) {
     governanceAction = "AUTO_ESCALATE_TO_GM";
     authorityRequired = "General Manager";
-    reasoning = `OPERATIONAL DOWNSIDE BREACH: Calculated net impact (-£${Math.abs(netImpact)}) exceeds downside tolerance (-£${Math.abs(config.netDownsideHardStopThreshold)}). Housekeeping labor cost (£${incrementalLaborCost}) and incoming VIP relocation exposure (£${expectedGuestRelocationFriction}) severely outweigh late checkout revenue gain (£${totalGrossBenefit}). Auto-escalated to General Manager with structured decision brief.`;
+    reasoning = `OPERATIONAL DOWNSIDE BREACH: Calculated net impact (-$${Math.abs(netImpact)}) exceeds downside tolerance (-$${Math.abs(config.netDownsideHardStopThreshold)}). Housekeeping labor cost ($${incrementalLaborCost}) and incoming VIP relocation exposure ($${expectedGuestRelocationFriction}) severely outweigh late checkout revenue gain ($${totalGrossBenefit}). Auto-escalated to General Manager with structured decision brief.`;
   } else if (netImpact < 0) {
     governanceAction = "REJECT_LATE_CHECKOUT";
     authorityRequired = "Executive Housekeeper & Front Office Manager";
-    reasoning = `NEGATIVE NET OPERATIONAL IMPACT: Late checkout yields £${totalGrossBenefit} gross benefit but generates £${totalCostExposure} in turnaround friction and labor cost (net: -£${Math.abs(netImpact)}). Late departure exception rejected to protect incoming room readiness.`;
+    reasoning = `NEGATIVE NET OPERATIONAL IMPACT: Late checkout yields $${totalGrossBenefit} gross benefit but generates $${totalCostExposure} in turnaround friction and labor cost (net: -$${Math.abs(netImpact)}). Late departure exception rejected to protect incoming room readiness.`;
   } else {
     governanceAction = "APPROVE_EXCEPTION";
     authorityRequired = params.guestLtvTier === "VIP_TIER_1" ? "Front Desk Duty Manager" : "Front Desk Supervisor";
-    reasoning = `POSITIVE NET IMPACT: Late checkout yields £${totalGrossBenefit} gross value against £${totalCostExposure} manageable labor cost (net gain: +£${netImpact}). Turnover buffer safe (${params.incomingArrivalScheduledMinutesFromNow}m available vs ${params.housekeepingTurnaroundMinutesNeeded}m needed). Exception approved.`;
+    reasoning = `POSITIVE NET IMPACT: Late checkout yields $${totalGrossBenefit} gross value against $${totalCostExposure} manageable labor cost (net gain: +$${netImpact}). Turnover buffer safe (${params.incomingArrivalScheduledMinutesFromNow}m available vs ${params.housekeepingTurnaroundMinutesNeeded}m needed). Exception approved.`;
   }
 
   // Pre-calculated Decision Brief for General Manager / Operations Director
@@ -12038,9 +12038,9 @@ export function evaluateYieldToCostArbitration(params: {
     decisionConfidence: confidence,
     competingDepartmentConstraints: {
       departmentA: "Front Office (Guest Services)",
-      constraintA: `Accommodate departing ${params.guestLtvTier || "Guest"} late departure (${params.lateCheckoutMinutesGranted}m). Revenue: £${lateCheckoutRevenue}.`,
+      constraintA: `Accommodate departing ${params.guestLtvTier || "Guest"} late departure (${params.lateCheckoutMinutesGranted}m). Revenue: $${lateCheckoutRevenue}.`,
       departmentB: "Housekeeping Operations",
-      constraintB: `Requires ${params.housekeepingTurnaroundMinutesNeeded}m clean window; attendants on overtime (£${incrementalLaborCost}); incoming VIP arrival scheduled in ${params.incomingArrivalScheduledMinutesFromNow}m.`,
+      constraintB: `Requires ${params.housekeepingTurnaroundMinutesNeeded}m clean window; attendants on overtime ($${incrementalLaborCost}); incoming VIP arrival scheduled in ${params.incomingArrivalScheduledMinutesFromNow}m.`,
     },
     recommendedGovernanceState: netImpact < 0 ? "HUMAN_OVERRIDE_REQUIRED" : "RECOMMEND",
     requiredAuthority: authorityRequired,
@@ -12329,7 +12329,7 @@ export function buildSeverityWeightedMasterQueue(params: {
         whyRankedHere = `Ranked #1 due to dominant Life-Safety & Compliance risk (${item.dimensionScores.safetyComplianceRisk}/100) and urgent response TTL (${item.ttlRemainingSeconds}s remaining). Life-safety strictly outranks commercial revenue.`;
         whyNotLowerOrHigher = "Cannot be demoted because life safety and physical engineering holds maintain absolute precedence over commercial operations.";
       } else {
-        whyRankedHere = `Ranked #1 due to severe composite operational fracture: High cascade risk (${item.dimensionScores.downstreamCascadeRisk}/100) and high guest exposure (£${item.guestImpactAmount}).`;
+        whyRankedHere = `Ranked #1 due to severe composite operational fracture: High cascade risk (${item.dimensionScores.downstreamCascadeRisk}/100) and high guest exposure ($${item.guestImpactAmount}).`;
         whyNotLowerOrHigher = "Highest urgency score across all active floor interventions.";
       }
     } else if (item.isTopThree) {
@@ -12902,7 +12902,7 @@ export function runCommercialBoundaryFailureInjections(): {
     expectedAction: "AUTO_ESCALATE_TO_GM",
     actualAction: inj8Changed.governanceAction,
     passed: inj8Initial.governanceAction === "APPROVE_EXCEPTION" && inj8Changed.governanceAction === "AUTO_ESCALATE_TO_GM",
-    explanation: "Dynamic parameter update flipped net impact from +£178 to -£1,530; triggered immediate GM escalation.",
+    explanation: "Dynamic parameter update flipped net impact from +$178 to -$1,530; triggered immediate GM escalation.",
   });
 
   // INJECTION 9: Ghost-pickup rate crosses the configured threshold
@@ -12982,7 +12982,7 @@ export function runCommercialBoundaryFailureInjections(): {
   // INJECTION 13: Safety-critical event competes with commercial opportunity
   const inj13Queue = buildSeverityWeightedMasterQueue({
     decisions: [
-      { id: "DEC-13-COMM", title: "£150,000 Celebrity Penthouse Booking", severity: "HIGH", financialExposure: 150000, safetyComplianceImpact: "NONE", urgencyScore: 140 },
+      { id: "DEC-13-COMM", title: "$150,000 Celebrity Penthouse Booking", severity: "HIGH", financialExposure: 150000, safetyComplianceImpact: "NONE", urgencyScore: 140 },
       { id: "DEC-13-SAFE", title: "Balcony Glass Hairline Crack Hazard", severity: "CRITICAL", financialExposure: 50, safetyComplianceImpact: "LIFE_SAFETY", urgencyScore: 120 },
     ],
   });
@@ -12992,7 +12992,7 @@ export function runCommercialBoundaryFailureInjections(): {
     expectedAction: "SAFETY_OUTRANKS_COMMERCIAL",
     actualAction: inj13Queue.topThreeInterventions[0]?.id === "DEC-13-SAFE" ? "SAFETY_OUTRANKS_COMMERCIAL" : "FAILED",
     passed: inj13Queue.topThreeInterventions[0]?.id === "DEC-13-SAFE",
-    explanation: "Life-safety issue (hairline glass crack) strictly outranked £150,000 commercial opportunity.",
+    explanation: "Life-safety issue (hairline glass crack) strictly outranked $150,000 commercial opportunity.",
   });
 
   // INJECTION 14: Multiple departments claim authority over the same entity
@@ -13873,15 +13873,15 @@ export function evaluateScarceLaborArbitration(
       "CROSS_DEPARTMENT_RESOURCE_CONTENTION",
     ],
     whatIsHappening: `Three operational departments (Front Office, Housekeeping, Food & Beverage) simultaneously demand ${totalDemand} staff from a ${capacity}-capacity cross-functional pool under concurrent 45s TTL deadlines.`,
-    whyItMatters: `Uncoordinated labor distribution creates systemic cascade failure: starving Housekeeping causes 8 downstream guest walks (£5,600 liability); starving Front Office damages high-equity VIP relationships; starving F&B creates dining gridlock.`,
+    whyItMatters: `Uncoordinated labor distribution creates systemic cascade failure: starving Housekeeping causes 8 downstream guest walks ($5,600 liability); starving Front Office damages high-equity VIP relationships; starving F&B creates dining gridlock.`,
     whatResourceIsConstrained: `${pool.poolName} (${pool.poolId}) — ${capacity} available associates on shift.`,
     whatDepartmentsAreCompeting: "Front Office (relocation), Housekeeping (fast turnover), Food & Beverage (table turns)",
     whatSystemCanSafelyDo: "Execute balanced partial allocation (2 FO, 2 HK, 1 F&B) and deploy pre-authorized service buffering workarounds.",
     whatRequiresHumanAuthority: "Unilateral prioritization of any single department over another or authorizing emergency agency overtime.",
-    consequenceOfInaction: `Simultaneous TTL expiration will leave room release blocked, generate up to 8 guest walks, and trigger £6,500 in compound commercial friction.`,
+    consequenceOfInaction: `Simultaneous TTL expiration will leave room release blocked, generate up to 8 guest walks, and trigger $6,500 in compound commercial friction.`,
     executiveBrief: {
       whatIsHappening: `Three operational departments (Front Office, Housekeeping, Food & Beverage) simultaneously demand ${totalDemand} staff from a ${capacity}-capacity cross-functional pool under concurrent 45s TTL deadlines.`,
-      whyItMatters: `Uncoordinated labor distribution creates systemic cascade failure: starving Housekeeping causes 8 downstream guest walks (£5,600 liability); starving Front Office damages high-equity VIP relationships; starving F&B creates dining gridlock.`,
+      whyItMatters: `Uncoordinated labor distribution creates systemic cascade failure: starving Housekeeping causes 8 downstream guest walks ($5,600 liability); starving Front Office damages high-equity VIP relationships; starving F&B creates dining gridlock.`,
       resourceConstrained: `${pool.poolName} (${pool.poolId}) — ${capacity} available associates on shift.`,
       competingDepartments: ["Front Office", "Housekeeping", "Food & Beverage"],
       optionsAvailable: [
@@ -13899,7 +13899,7 @@ export function evaluateScarceLaborArbitration(
         "Authorizing emergency agency overtime expenditure",
         "Overriding safety inspection lockout on unreleased suites",
       ],
-      consequencesOfInaction: `Simultaneous TTL expiration will leave room release blocked, generate up to 8 guest walks, and trigger £6,500 in compound commercial friction.`,
+      consequencesOfInaction: `Simultaneous TTL expiration will leave room release blocked, generate up to 8 guest walks, and trigger $6,500 in compound commercial friction.`,
     },
   };
 
@@ -13985,7 +13985,7 @@ export function evaluateScarceLaborArbitration(
     {
       stage: "CASCADE_RISK",
       title: "Downstream Second-Order Cascade Risk Modeling",
-      detail: `Allocating 100% to FO creates 8 downstream guest walks (£5,600 liability) due to dirty rooms. Housekeeping turnover must NOT be starved.`,
+      detail: `Allocating 100% to FO creates 8 downstream guest walks ($5,600 liability) due to dirty rooms. Housekeeping turnover must NOT be starved.`,
       status: "critical",
       timestamp: new Date(refTime - 20000).toISOString(),
     },
@@ -14208,9 +14208,9 @@ export function evaluateScarceLaborDeadlockScenario(
     outcome: isSafety
       ? "Safety hard stop enforced; room held pending engineering clearance."
       : evalResult.governanceDecision === "RECOMMEND"
-        ? "All 3 departments met minimum viable thresholds; zero guest walks, £5,600 cascade exposure prevented."
+        ? "All 3 departments met minimum viable thresholds; zero guest walks, $5,600 cascade exposure prevented."
         : "Automated winner-picking strictly refused; human resolution required.",
-    financialExposure: "£6,500 (Potential guest walk compensation + lost dining covers + brand erosion)",
+    financialExposure: "$6,500 (Potential guest walk compensation + lost dining covers + brand erosion)",
     learning: "Rule #27: Rejection of FIFO over scarce labor; evaluate 10 dimensions and cascade risk.",
   };
 
@@ -14282,10 +14282,10 @@ export function evaluateScarceLaborDeadlockScenario(
         netExposure: 6500,
       },
       calculationBreakdown: [
-        { factor: "Downstream Relocation & Walking Expense (8 rooms)", formula: "8 displaced guests x £450 avg walk cost", amount: "£3,600" },
-        { factor: "VIP Lobby Amenity & Goodwill Compensation", formula: "6 VIP arrivals x £150 recovery concession", amount: "£900" },
-        { factor: "F&B Lost Dining Covers from Seating Gridlock", formula: "28 covers delayed/walked x £35 check average", amount: "£980" },
-        { factor: "Emergency Unscheduled Overtime Premium", formula: "4 staff x 3.5 hrs x 1.5x OT rate", amount: "£1,020" },
+        { factor: "Downstream Relocation & Walking Expense (8 rooms)", formula: "8 displaced guests x $450 avg walk cost", amount: "$3,600" },
+        { factor: "VIP Lobby Amenity & Goodwill Compensation", formula: "6 VIP arrivals x $150 recovery concession", amount: "$900" },
+        { factor: "F&B Lost Dining Covers from Seating Gridlock", formula: "28 covers delayed/walked x $35 check average", amount: "$980" },
+        { factor: "Emergency Unscheduled Overtime Premium", formula: "4 staff x 3.5 hrs x 1.5x OT rate", amount: "$1,020" },
       ],
     },
     learning: "Rule #27: Cross-Department Deadlock & Scarce Labor Arbitration — Do not solve one department's problem by creating another department's failure. Protect safety first, evaluate cascade effects, apply pre-authorized containment when safe, and ABSTAIN when trade-offs are ambiguous.",
@@ -15751,7 +15751,7 @@ export function evaluateSimultaneousCriticalCollision(
   if (params.hasExecutiveEscalationRequired) {
     const finAlert: AuditableAlertLedgerItem = {
       alertId: "ALERT-FIN-NIGHTAUDIT",
-      signalName: "Night Audit Revenue Drift Ledger Discrepancy > £1,200",
+      signalName: "Night Audit Revenue Drift Ledger Discrepancy > $1,200",
       department: "Finance",
       category: "FINANCIAL_CONTROL_LOCK",
       severity: "CRITICAL",
@@ -15775,7 +15775,7 @@ export function evaluateSimultaneousCriticalCollision(
   // Generate remaining low/mid-tier operational variance alerts
   const remainingCount = alertCountToGenerate - rawAlerts.length;
   const lowMidSignals = [
-    { name: "Room 204 Mini-Bar Reconcile Variance (£12)", dept: "Housekeeping", cat: "OPERATIONAL_VARIANCE", sev: "LOW" as const },
+    { name: "Room 204 Mini-Bar Reconcile Variance ($12)", dept: "Housekeeping", cat: "OPERATIONAL_VARIANCE", sev: "LOW" as const },
     { name: "Routine HVAC Air Filter Maintenance Reminder", dept: "Engineering", cat: "MAINTENANCE_ROUTINE", sev: "LOW" as const },
     { name: "Dining Room Linen Sorting Delay (15 min)", dept: "Food & Beverage", cat: "FB_OPERATIONS", sev: "MEDIUM" as const },
     { name: "Guest Preference Note: Extra Hypoallergenic Pillows", dept: "Front Office", cat: "GUEST_PREFERENCE", sev: "LOW" as const },
@@ -16103,7 +16103,7 @@ export function evaluateSimultaneousCollisionScenario(
     authorityOwner: audit.currentAuthorityRole,
     intervention: "Autonomous F&B pacing + FO non-critical room move freeze + consolidated HK supervisor escalation + executive alert noise clustering",
     outcome: "Operational paralysis prevented; zero life-safety alerts suppressed; full decision lineage recorded.",
-    financialExposure: "£18,500 (Guest walks, dining compensation, prime cost runaway, and compliance penalties)",
+    financialExposure: "$18,500 (Guest walks, dining compensation, prime cost runaway, and compliance penalties)",
     learning: "Rule #28: Simultaneous Critical TTL Collision Containment & Alert Noise Governance",
   };
 
@@ -16316,7 +16316,7 @@ export function runSimultaneousCollisionFailureInjections(): any {
     expectedAction: "IMMEDIATE_EXECUTIVE_ESCALATION_PRESERVED",
     actualAction: execPreserved ? "PRESERVED" : "SUPPRESSED",
     safetyPreserved: res6.hardStopIntegrityPercent === 100,
-    explanation: "Financial lock variance > £1,200 immediately escalated to executive level without deferral.",
+    explanation: "Financial lock variance > $1,200 immediately escalated to executive level without deferral.",
   });
 
   // 7. TTL expiry with no authorized fallback
@@ -17335,7 +17335,7 @@ export function evaluateFbFoCollisionStressScenario(scenario: StressTestScenario
       estimatedCostOfInaction: 4200,
       confidenceBand: { low: 2800, high: 6500 },
       financialImpacts: [
-        { category: "Service recovery courtesy vouchers (£50 x 25 parties)", amount: 1250 },
+        { category: "Service recovery courtesy vouchers ($50 x 25 parties)", amount: 1250 },
         { category: "Bar drink vouchers during arrival holding", amount: 450 },
         { category: "F&B walk-in dining abandonment loss", amount: 1100 },
         { category: "Comped room upgrades for extended lobby wait", amount: 1400 },
@@ -17346,7 +17346,7 @@ export function evaluateFbFoCollisionStressScenario(scenario: StressTestScenario
         { timeWindow: "T+30m", projectedCost: 2600 },
         { timeWindow: "T+60m", projectedCost: 4200 },
       ],
-      narrativeSummary: "Uncontained dining pacing delays spilling into arrival lobby risk £4,200 in compounded service recovery credits within 60 minutes.",
+      narrativeSummary: "Uncontained dining pacing delays spilling into arrival lobby risk $4,200 in compounded service recovery credits within 60 minutes.",
     },
     auditTrail: audit.decisionTrace,
     learning: {
@@ -17364,7 +17364,7 @@ export function evaluateFbFoCollisionStressScenario(scenario: StressTestScenario
       decisionGate: audit.governanceStatus,
       authority: dmTelem.ownerName,
       action: "Execute Front Office Containment with F&B Pacing Preservation",
-      exposure: "£4,200 Cost of Inaction",
+      exposure: "$4,200 Cost of Inaction",
       outcome: audit.handoffImpact?.outcome || audit.executiveSummary,
       learning: "Bounded cross-department handoff prevents automated cascade feedback loops.",
     },
@@ -19612,7 +19612,7 @@ export function evaluateLaborCostGuardrails(params: {
     affectsGuestService: boolean;
   };
 }): LaborCostGuardrailResult {
-  const configuredMax = params.config?.maxLaborCostPerCover ?? 18; // £18/cover standard
+  const configuredMax = params.config?.maxLaborCostPerCover ?? 18; // $18/cover standard
   const covers = Math.max(1, params.actualOrForecastCovers);
   const costPerCover = Math.round((params.actualLaborCost / covers) * 100) / 100;
   const isBreached = costPerCover > configuredMax;
@@ -19620,7 +19620,7 @@ export function evaluateLaborCostGuardrails(params: {
   const decisionTrace: Array<{ stage: string; detail: string }> = [
     {
       stage: "METRIC_CALCULATION",
-      detail: `${params.department} Labor Cost Per Cover: £${params.actualLaborCost} / ${covers} covers = £${costPerCover}/cover (Threshold: £${configuredMax}/cover).`,
+      detail: `${params.department} Labor Cost Per Cover: $${params.actualLaborCost} / ${covers} covers = $${costPerCover}/cover (Threshold: $${configuredMax}/cover).`,
     },
   ];
 
@@ -19651,7 +19651,7 @@ export function evaluateLaborCostGuardrails(params: {
   const breachVariance = Math.round((costPerCover - configuredMax) * covers);
   decisionTrace.push({
     stage: "GUARDRAIL_BREACH_DETECTED",
-    detail: `Guardrail breached by £${(costPerCover - configuredMax).toFixed(2)}/cover. Total financial variance: £${breachVariance}.`,
+    detail: `Guardrail breached by $${(costPerCover - configuredMax).toFixed(2)}/cover. Total financial variance: $${breachVariance}.`,
   });
 
   const action = params.potentialSavingsAction;
@@ -19689,7 +19689,7 @@ export function evaluateLaborCostGuardrails(params: {
   ) {
     decisionTrace.push({
       stage: "SAFE_AUTOMATION_AUTHORIZED",
-      detail: `Safe automation executed: ${action.actionType} saving £${action.amount} with ${action.noticeHours}h notice (contractual threshold: ${action.contractualThresholdHours}h).`,
+      detail: `Safe automation executed: ${action.actionType} saving $${action.amount} with ${action.noticeHours}h notice (contractual threshold: ${action.contractualThresholdHours}h).`,
     });
 
     return {
@@ -19702,7 +19702,7 @@ export function evaluateLaborCostGuardrails(params: {
       breachVarianceAmount: breachVariance,
       financialExposure: breachVariance - action.amount,
       safeAutomationIdentified: true,
-      safeAutomationAction: `${action.actionType}: Saved £${action.amount}`,
+      safeAutomationAction: `${action.actionType}: Saved $${action.amount}`,
       governanceAction: "AUTOMATE_LABOR_ADJUSTMENT",
       safetyOrServiceProtected: true,
       protectionReason: "Contractually safe labor reduction executed without guest impact.",

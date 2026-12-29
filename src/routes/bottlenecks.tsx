@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { summarizeLabels } from "@/lib/findings/labels";
 import {
   getDbState,
   toggleBottleneckResolved,
@@ -268,7 +269,7 @@ function Bottlenecks() {
   if (duplicateApprovals.length > 0) {
     autoBottlenecks.push({
       id: "auto-dup-approval",
-      title: `Redundant approval points in workflow: ${duplicateApprovals.map((n) => n.label).join(", ")}`,
+      title: `Redundant approval points in workflow: ${summarizeLabels(duplicateApprovals.map((n) => n.label))}`,
       category: "Repeated approvals",
       impact: "Creates friction in flow time; steps are blocked waiting for duplicate review.",
       priority: "Critical",
@@ -332,7 +333,7 @@ function Bottlenecks() {
   if (delays.length > 0) {
     autoBottlenecks.push({
       id: "auto-delays",
-      title: `Process delays mapped: ${delays.map((n) => n.label).join(", ")}`,
+      title: `Process delays mapped: ${summarizeLabels(delays.map((n) => n.label))}`,
       category: "Information delays",
       impact: "Process stalls; downstream tasks wait for notifications or document matching.",
       priority: "High",
@@ -390,19 +391,20 @@ function Bottlenecks() {
       signal: `Operational Bottleneck: ${b.title} [${b.priority}]`,
       category: b.category === "Repeated approvals" ? "UNRESOLVED_DECISION" : "OPERATIONAL_RISK",
       severity: b.priority === "Critical" ? "Critical" : b.priority === "High" ? "High" : "Medium",
-      sourceEvidence: `Bottleneck Diagnostic: "${b.title}". Category: ${b.category}. Root Cause: ${b.rootCause}. Impact: ${b.impact}. Lost Capacity: ${kpis.hoursLost} hrs/wk. Financial Drag: £${kpis.financialImpact.toLocaleString()}/yr.`,
-      businessImpact: `${b.impact} (£${kpis.financialImpact.toLocaleString()}/yr exposure, ${kpis.hoursLost} hrs lost weekly).`,
+      sourceEvidence: `Bottleneck Diagnostic: "${b.title}". Category: ${b.category}. Root Cause: ${b.rootCause}. Impact: ${b.impact}. Lost Capacity: ${kpis.hoursLost} hrs/wk. Financial Drag: $${kpis.financialImpact.toLocaleString()}/yr.`,
+      businessImpact: `${b.impact} ($${kpis.financialImpact.toLocaleString()}/yr exposure, ${kpis.hoursLost} hrs lost weekly).`,
       owner: kpis.departments[0] || "Operations Lead",
       decisionOwner: "Operations Director",
       decisionRight: `Sanction workflow realignment and remove redundant review gates for "${b.title}".`,
       action: b.recommendation,
       status: "DECISION_REQUIRED",
       targetResolutionDate: day30,
+      costOfInactionAnnual: kpis.financialImpact,
       escalationGovernance: {
         isEscalated: b.priority === "Critical",
         escalationThreshold: `Process cycle exceeds SLA by > 48 hours`,
         mandatoryHumanBoundary: `Mandatory operational lead sign-off required for changes affecting ${kpis.departments.join(" and ")}`,
-        unresolvedConsequence: `Continued loss of ${kpis.hoursLost} hrs/wk and £${kpis.financialImpact.toLocaleString()} annual drag`,
+        unresolvedConsequence: `Continued loss of ${kpis.hoursLost} hrs/wk and $${kpis.financialImpact.toLocaleString()} annual drag`,
       },
       targetOutcome: `Eliminate bottleneck friction; restore throughput and recover ${kpis.hoursLost} wasted hours weekly within 60 days.`,
       actualOutcome: "",
@@ -424,7 +426,7 @@ function Bottlenecks() {
           name: "Baseline",
           dueDate: today,
           status: "COMPLETED",
-          evidenceNotes: `Initial baseline: ${kpis.hoursLost} hrs/week lost, £${kpis.financialImpact.toLocaleString()}/yr drag.`,
+          evidenceNotes: `Initial baseline: ${kpis.hoursLost} hrs/week lost, $${kpis.financialImpact.toLocaleString()}/yr drag.`,
           metricSnapshot: "Baseline established",
         },
         {
@@ -519,7 +521,7 @@ function Bottlenecks() {
             </div>
             <div className="mt-4">
               <span className="text-2xl font-bold font-mono text-signal-bad">
-                £{(totalFinancialImpact / 1000).toFixed(0)}k
+                ${(totalFinancialImpact / 1000).toFixed(0)}k
               </span>
               <span className="text-[10px] text-muted-foreground ml-1">/yr</span>
             </div>
@@ -714,7 +716,7 @@ function Bottlenecks() {
                     <div className="flex flex-col text-right">
                       <span className="text-[10px] label-eyebrow">Impact</span>
                       <span className="font-mono text-xs font-semibold text-foreground">
-                        £{(kpis.financialImpact / 1000).toFixed(0)}k/yr
+                        ${(kpis.financialImpact / 1000).toFixed(0)}k/yr
                       </span>
                     </div>
                     <div className="flex flex-col text-right">

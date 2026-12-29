@@ -1384,8 +1384,8 @@ export function HospitalityMasterQueue({
             )}
 
             <div className="px-3 py-1.5 rounded-xl bg-secondary/80 border border-border text-xs font-mono font-medium text-foreground flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>TELEMETRY: REAL PMS/POS</span>
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              <span>TELEMETRY: DEMO DATA</span>
             </div>
 
             {/* Offline-First Operational Resilience Status */}
@@ -1683,8 +1683,8 @@ export function HospitalityMasterQueue({
                         </div>
                         <div className="grid grid-cols-3 gap-1 pt-1 text-[10px] text-muted-foreground font-mono">
                           <div>Safety: {item.dimensionScores.safetyCompliance}</div>
-                          <div>Guest: £{item.dimensionScores.guestImpact}</div>
-                          <div>Fin: £{item.dimensionScores.financialExposure}</div>
+                          <div>Guest: ${item.dimensionScores.guestImpact}</div>
+                          <div>Fin: ${item.dimensionScores.financialExposure}</div>
                         </div>
                       </div>
 
@@ -2267,7 +2267,7 @@ export function HospitalityMasterQueue({
               <div className="space-y-2">
                 <label className="text-xs font-bold text-foreground flex justify-between">
                   <span>Extension Fee</span>
-                  <span className="font-mono text-emerald-400">£{ytcFee}</span>
+                  <span className="font-mono text-emerald-400">${ytcFee}</span>
                 </label>
                 <input
                   type="range"
@@ -2341,11 +2341,11 @@ export function HospitalityMasterQueue({
                   Gross Commercial Benefit
                 </div>
                 <div className="text-2xl font-mono font-bold text-emerald-400">
-                  +£{(ytcResult.grossBenefit ?? 0).toLocaleString()}
+                  +${(ytcResult.grossBenefit ?? 0).toLocaleString()}
                 </div>
                 <div className="text-[11px] text-muted-foreground space-y-1">
-                  <div>Fee: £{((ytcResult as any).benefitBreakdown?.lateCheckoutFee ?? ytcResult.benefit?.lateCheckoutRevenue ?? 0)}</div>
-                  <div>Relationship Goodwill: £{((ytcResult as any).benefitBreakdown?.relationshipLtvBuffer ?? ytcResult.benefit?.relationshipGuestValue ?? 0)}</div>
+                  <div>Fee: ${((ytcResult as any).benefitBreakdown?.lateCheckoutFee ?? ytcResult.benefit?.lateCheckoutRevenue ?? 0)}</div>
+                  <div>Relationship Goodwill: ${((ytcResult as any).benefitBreakdown?.relationshipLtvBuffer ?? ytcResult.benefit?.relationshipGuestValue ?? 0)}</div>
                 </div>
               </div>
 
@@ -2354,11 +2354,11 @@ export function HospitalityMasterQueue({
                   Operational Cost Exposure
                 </div>
                 <div className="text-2xl font-mono font-bold text-rose-400">
-                  -£{(ytcResult.costExposure ?? 0).toLocaleString()}
+                  -${(ytcResult.costExposure ?? 0).toLocaleString()}
                 </div>
                 <div className="text-[11px] text-muted-foreground space-y-1">
-                  <div>Housekeeping Labor: £{((ytcResult as any).costBreakdown?.housekeepingLaborCost ?? ytcResult.cost?.incrementalLaborCost ?? 0)}</div>
-                  <div>VIP Relocation Friction: £{((ytcResult as any).costBreakdown?.guestRelocationFriction ?? ytcResult.cost?.expectedGuestRelocationFriction ?? 0)}</div>
+                  <div>Housekeeping Labor: ${((ytcResult as any).costBreakdown?.housekeepingLaborCost ?? ytcResult.cost?.incrementalLaborCost ?? 0)}</div>
+                  <div>VIP Relocation Friction: ${((ytcResult as any).costBreakdown?.guestRelocationFriction ?? ytcResult.cost?.expectedGuestRelocationFriction ?? 0)}</div>
                 </div>
               </div>
 
@@ -2371,7 +2371,7 @@ export function HospitalityMasterQueue({
                     ytcResult.netImpact >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}
                 >
-                  {ytcResult.netImpact >= 0 ? "+" : ""}£{(ytcResult.netImpact ?? 0).toLocaleString()}
+                  {ytcResult.netImpact >= 0 ? "+" : ""}${(ytcResult.netImpact ?? 0).toLocaleString()}
                 </div>
                 <div className="flex items-center gap-2 mt-2">
                   <span
@@ -2417,7 +2417,7 @@ export function HospitalityMasterQueue({
                     <div>
                       <span className="text-muted-foreground">Net Downside Breach: </span>
                       <span className="font-mono font-bold text-rose-400">
-                        £{(ytcResult.gmDecisionBrief.netFinancialExposure ?? 0).toLocaleString()}
+                        ${(ytcResult.gmDecisionBrief.netFinancialExposure ?? 0).toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -3187,7 +3187,7 @@ export function HospitalityMasterQueue({
                     <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground pt-1 border-t border-border/40">
                       <span>Projected Delay: <strong className="text-foreground">{cascade.projectedDelayMinutes} mins</strong></span>
                       <span>Queue Growth: <strong className="text-foreground">+{cascade.projectedQueueGrowthCount} items</strong></span>
-                      <span>Financial Exposure: <strong className="text-amber-400">£{cascade.projectedFinancialExposure}</strong></span>
+                      <span>Financial Exposure: <strong className="text-amber-400">${cascade.projectedFinancialExposure}</strong></span>
                     </div>
                   </div>
                 ))}
@@ -4539,7 +4539,7 @@ export function HospitalityMasterQueue({
               <div className="p-3 rounded-xl bg-secondary/30 border border-border/50">
                 <div className="text-[10px] text-muted-foreground font-mono">Labor Cost / Cover</div>
                 <div className="text-sm font-bold text-rose-400 mt-0.5">
-                  £{(laborCostGuardrailResult?.laborCostPerCover ?? 0).toFixed(2)}
+                  ${(laborCostGuardrailResult?.laborCostPerCover ?? 0).toFixed(2)}
                 </div>
               </div>
             </div>
@@ -5181,10 +5181,10 @@ export function HospitalityMasterQueue({
               <div className="p-3.5 rounded-xl bg-secondary/30 border border-border/60 space-y-1">
                 <span className="font-mono text-muted-foreground">Cost Per Cover</span>
                 <div className="text-lg font-bold font-mono text-rose-400">
-                  £{(laborCostGuardrailResult?.laborCostPerCover ?? 0).toFixed(2)}
+                  ${(laborCostGuardrailResult?.laborCostPerCover ?? 0).toFixed(2)}
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Threshold: £{(laborCostGuardrailResult?.configuredMaxCostPerCover ?? laborCostGuardrailMaxPerCover ?? 0).toFixed(2)}
+                  Threshold: ${(laborCostGuardrailResult?.configuredMaxCostPerCover ?? laborCostGuardrailMaxPerCover ?? 0).toFixed(2)}
                 </div>
               </div>
 
@@ -5194,7 +5194,7 @@ export function HospitalityMasterQueue({
                   {laborCostGuardrailResult?.governanceAction?.replace(/_/g, " ") ?? "MAINTAIN CURRENT ROSTER"}
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Variance: £{laborCostGuardrailResult?.breachVarianceAmount ?? 0}
+                  Variance: ${laborCostGuardrailResult?.breachVarianceAmount ?? 0}
                 </div>
               </div>
             </div>

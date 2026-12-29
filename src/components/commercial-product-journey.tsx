@@ -130,7 +130,7 @@ export function CommercialProductJourney({ dbState, computedMetrics }: Commercia
       step: 8,
       title: "Readiness Gate Assessment",
       category: "Governance",
-      question: "Is this process genuinely ready for AI or automation (Gate >= 65)?",
+      question: "Is this process genuinely ready for AI or automation (Gate >= 75)?",
       route: "/readiness",
       isReady: isGatePassed,
       statusText: `Readiness Score: ${computedMetrics.readinessScore}/100 (${isGatePassed ? "GATE OPEN" : "GATE BLOCKED"})`,

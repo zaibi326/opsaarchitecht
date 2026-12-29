@@ -209,7 +209,7 @@ async function runOpsArchitect2ProductizationTests() {
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)`,
     [
       fId1, testOrg1, "Floor audit evidence", "Enterprise", "Customer Quoting", "Signal 1",
-      "UNCLEAR_AUTHORITY", "Critical", "£85k latency cost", "Alice", "Operations Lead", "Full authority",
+      "UNCLEAR_AUTHORITY", "Critical", "$85k latency cost", "Alice", "Operations Lead", "Full authority",
       "Assign single-threaded owner", "NEW", "2026-10-30", JSON.stringify({ isEscalated: true }),
       "Cut latency by 50%", "", 0, "BASELINE_CAPTURED", "", "",
       JSON.stringify([{ timestamp: new Date().toISOString(), actor: "System", action: "Created finding" }]),
@@ -230,7 +230,7 @@ async function runOpsArchitect2ProductizationTests() {
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)`,
     [
       fId2, testOrg2, "Clinical ward evidence", "Healthcare", "Patient Discharge", "Signal 2",
-      "BOTTLENECK", "High", "£50k bed delay", "Bob", "Clinical Director", "Full authority",
+      "BOTTLENECK", "High", "$50k bed delay", "Bob", "Clinical Director", "Full authority",
       "Codify pharmacy SLA", "NEW", "2026-10-30", JSON.stringify({ isEscalated: false }),
       "Cut discharge delay", "", 0, "BASELINE_CAPTURED", "", "",
       JSON.stringify([{ timestamp: new Date().toISOString(), actor: "System", action: "Created finding" }]),

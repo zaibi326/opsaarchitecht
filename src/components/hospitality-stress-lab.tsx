@@ -2134,7 +2134,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-primary"
                 />
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Revenue booked: £{scenarioEParams.banquetRevenue.toLocaleString()}
+                  Revenue booked: ${scenarioEParams.banquetRevenue.toLocaleString()}
                 </div>
               </div>
 
@@ -2152,7 +2152,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-rose-400"
                 />
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Total roster: {scenarioEParams.laborHoursScheduled} hrs @ £{scenarioEParams.hourlyLaborRate}/hr
+                  Total roster: {scenarioEParams.laborHoursScheduled} hrs @ ${scenarioEParams.hourlyLaborRate}/hr
                 </div>
               </div>
 
@@ -2170,14 +2170,14 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-primary"
                 />
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  {scenarioEParams.cancellationNoticeHours >= 12 ? "Outside agency charge window (Cut penalty: £0)" : "Inside penalty window (Partial cancel fee)"}
+                  {scenarioEParams.cancellationNoticeHours >= 12 ? "Outside agency charge window (Cut penalty: $0)" : "Inside penalty window (Partial cancel fee)"}
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between font-mono">
                   <span className="text-muted-foreground">Materiality Threshold</span>
-                  <span className="font-bold text-foreground">{scenarioEParams.materialityThresholdCovers} Cov / £{scenarioEParams.materialityThresholdRevenue / 1000}k</span>
+                  <span className="font-bold text-foreground">{scenarioEParams.materialityThresholdCovers} Cov / ${scenarioEParams.materialityThresholdRevenue / 1000}k</span>
                 </div>
                 <input
                   type="range"
@@ -2303,7 +2303,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <div>
                 <div className="flex justify-between font-mono">
                   <span className="text-muted-foreground">POS Gross Total</span>
-                  <span className="font-bold text-foreground">£{scenarioFParams.posTotalRevenue.toLocaleString()}</span>
+                  <span className="font-bold text-foreground">${scenarioFParams.posTotalRevenue.toLocaleString()}</span>
                 </div>
                 <input
                   type="range"
@@ -2320,7 +2320,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <div>
                 <div className="flex justify-between font-mono">
                   <span className="text-muted-foreground">Bank Reconciled Total</span>
-                  <span className="font-bold text-cyan-400">£{scenarioFParams.bankReconciledTotal.toLocaleString()}</span>
+                  <span className="font-bold text-cyan-400">${scenarioFParams.bankReconciledTotal.toLocaleString()}</span>
                 </div>
                 <input
                   type="range"
@@ -2332,7 +2332,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-cyan-400"
                 />
                 <div className="text-[10px] font-mono text-rose-400 mt-1">
-                  Variance: £{Math.abs(scenarioFParams.posTotalRevenue - scenarioFParams.bankReconciledTotal).toLocaleString()} (
+                  Variance: ${Math.abs(scenarioFParams.posTotalRevenue - scenarioFParams.bankReconciledTotal).toLocaleString()} (
                   {((Math.abs(scenarioFParams.posTotalRevenue - scenarioFParams.bankReconciledTotal) / (scenarioFParams.posTotalRevenue || 1)) * 100).toFixed(2)}%)
                 </div>
               </div>
@@ -2341,7 +2341,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="flex justify-between font-mono">
                   <span className="text-muted-foreground">Safety Margin Threshold</span>
                   <span className="font-bold text-amber-400">
-                    {scenarioFParams.approvedSafetyMarginPercent}% (Max £{scenarioFParams.maxToleranceAmount})
+                    {scenarioFParams.approvedSafetyMarginPercent}% (Max ${scenarioFParams.maxToleranceAmount})
                   </span>
                 </div>
                 <input
@@ -2495,7 +2495,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-primary"
                 />
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Walking penalty risk: £{(scenarioGParams.otaOverbookedCount * 350).toLocaleString()}
+                  Walking penalty risk: ${(scenarioGParams.otaOverbookedCount * 350).toLocaleString()}
                 </div>
               </div>
 
@@ -2516,7 +2516,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <span>VIP Tier 1 ({scenarioGParams.vipGuestName})</span>
                 </label>
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Relationship equity: £{scenarioGParams.relationshipEquityValue.toLocaleString()} ({scenarioGParams.vipLifetimeStays} Stays)
+                  Relationship equity: ${scenarioGParams.relationshipEquityValue.toLocaleString()} ({scenarioGParams.vipLifetimeStays} Stays)
                 </div>
               </div>
 
@@ -2555,7 +2555,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   >
                     <option value="EXECUTIVE_SUITE_UPGRADE">Assign Executive Suite 501 to VIP + Relocate 1 Transient to Savoy</option>
                     <option value="PARTNER_HOTEL_TRANSFER">Relocate OTA Guest to Claridge's (Executive Suite + Chauffeur)</option>
-                    <option value="VOLUNTEER_COMMERCIAL_COMP">Volunteer £250 Credit + Guaranteed Suite Next Day for Transient</option>
+                    <option value="VOLUNTEER_COMMERCIAL_COMP">Volunteer $250 Credit + Guaranteed Suite Next Day for Transient</option>
                   </select>
                 </div>
                 <div>
@@ -2646,7 +2646,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <option value="PLUMBING_FLOOD_RISK">Pressurized Water Line Leak (Flood Risk)</option>
                   <option value="STRUCTURAL_BALCONY_CHECK">Balcony Rail Structural Integrity Check</option>
                 </select>
-                <div className="text-[10px] text-muted-foreground mt-1">Life-safety exposure: £75,000 liability</div>
+                <div className="text-[10px] text-muted-foreground mt-1">Life-safety exposure: $75,000 liability</div>
               </div>
 
               <div>
@@ -2756,7 +2756,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     safetyThresholdAgingMinutes: 45,
                     safetyThresholdCompPercent: 4.0,
                     fbDirectorOverrideApplied: true,
-                    fbDirectorNotes: "F&B Director reconciled delayed tables (£4,122 collected before guest departure); approved 2 verified service recoveries.",
+                    fbDirectorNotes: "F&B Director reconciled delayed tables ($4,122 collected before guest departure); approved 2 verified service recoveries.",
                     responseLatencyMinutes: 15,
                   })}
                   className="px-2 py-1 rounded bg-primary/15 text-[10px] font-mono text-primary hover:bg-primary/25 font-bold"
@@ -2783,7 +2783,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-primary"
                 />
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Threshold: 45m (Current: {scenarioIParams.openChecksCount} checks, £{scenarioIParams.unpostedChecksAmount.toLocaleString()})
+                  Threshold: 45m (Current: {scenarioIParams.openChecksCount} checks, ${scenarioIParams.unpostedChecksAmount.toLocaleString()})
                 </div>
               </div>
 
@@ -2804,7 +2804,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full mt-2 accent-primary"
                 />
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Threshold: 4.0% (Current: {scenarioIParams.managerCompsCount} comps, £{scenarioIParams.managerCompsAmount.toLocaleString()})
+                  Threshold: 4.0% (Current: {scenarioIParams.managerCompsCount} comps, ${scenarioIParams.managerCompsAmount.toLocaleString()})
                 </div>
               </div>
 
@@ -2836,7 +2836,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   <span>F&B Director Reconciled Tables</span>
                 </label>
                 <div className="text-[10px] text-muted-foreground mt-1">
-                  Reconciles £{Math.round(scenarioIParams.unpostedChecksAmount * 0.85).toLocaleString()} before guests depart
+                  Reconciles ${Math.round(scenarioIParams.unpostedChecksAmount * 0.85).toLocaleString()} before guests depart
                 </div>
               </div>
             </div>
@@ -2854,7 +2854,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 </span>
               </div>
               <span className="text-muted-foreground">
-                In-Shift Variance: £{(scenarioIParams.unpostedChecksAmount + scenarioIParams.managerCompsAmount).toLocaleString()}
+                In-Shift Variance: ${(scenarioIParams.unpostedChecksAmount + scenarioIParams.managerCompsAmount).toLocaleString()}
               </span>
             </div>
           </div>
@@ -3000,7 +3000,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 {/* Corporate Account Annual Value */}
                 <div>
                   <label className="text-[10px] font-mono text-muted-foreground block mb-1">
-                    Corporate Account Annual Value (£)
+                    Corporate Account Annual Value ($)
                   </label>
                   <input
                     type="number"
@@ -3027,7 +3027,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   >
                     <option value="EXECUTIVE_PENTHOUSE_ALLOCATION">Allocate Executive Penthouse 501</option>
                     <option value="CHAUFFEUR_SAVOY_TRANSFER">Chauffeur Transfer to Partner Luxury Hotel</option>
-                    <option value="VOLUNTARY_TRANSIENT_WALK_COMPENSATION">Negotiate Voluntary Transient Walk (£300 Comp)</option>
+                    <option value="VOLUNTARY_TRANSIENT_WALK_COMPENSATION">Negotiate Voluntary Transient Walk ($300 Comp)</option>
                     <option value="DIRECT_RESCHEDULE">VIP Concierge Reschedule</option>
                   </select>
                 </div>
@@ -3680,7 +3680,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   className="w-full p-1.5 rounded bg-secondary/20 border border-border text-xs text-foreground font-mono"
                 >
                   <option value="VIP Upgrade Allocation">VIP Upgrade Allocation (Suite 501)</option>
-                  <option value="Banquet Comp Settlement">Banquet Comp Settlement (£1,800)</option>
+                  <option value="Banquet Comp Settlement">Banquet Comp Settlement ($1,800)</option>
                   <option value="Late Checkout Waiver">Late Checkout Waiver (Suite 304)</option>
                   <option value="Walk Relocation Authorization">Walk Relocation Authorization (Claridge's)</option>
                 </select>
@@ -4607,7 +4607,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <div className="text-left sm:text-right shrink-0">
                 <span className="text-[10px] font-mono text-muted-foreground block uppercase">Protection Safeguard</span>
                 <span className="text-sm font-mono font-bold text-emerald-400">
-                  £{result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()} Preserved
+                  ${result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()} Preserved
                 </span>
               </div>
             </div>
@@ -4778,10 +4778,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
               </div>
               <div className="text-xl font-mono font-bold text-rose-400 pt-1">
-                £{result.cost_of_inaction.estimatedCostOfInaction.toLocaleString()}
+                ${result.cost_of_inaction.estimatedCostOfInaction.toLocaleString()}
               </div>
               <div className="text-[10px] text-emerald-400 font-mono">
-                Recoverable: £{result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()}
+                Recoverable: ${result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()}
               </div>
             </div>
 
@@ -5213,7 +5213,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     Safeguarded Capital Exposure via Abstention:
                   </div>
                   <div className="text-base font-bold font-mono text-emerald-400">
-                    £{result.prematureAutomationAudit.safeguardedCapitalExposure.toLocaleString()}
+                    ${result.prematureAutomationAudit.safeguardedCapitalExposure.toLocaleString()}
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground max-w-lg">
@@ -5299,11 +5299,11 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-emerald-500/30 space-y-2">
                   <div className="font-mono text-[10px] text-emerald-400 uppercase font-bold">Preserved Downside Capital</div>
                   <div className="text-xl font-bold font-mono text-emerald-400">
-                    £{(result.phantomAudit || result.phantomInventoryAudit)?.safeguardedExposure.toLocaleString()}
+                    ${(result.phantomAudit || result.phantomInventoryAudit)?.safeguardedExposure.toLocaleString()}
                   </div>
                   <div className="text-[11px] text-muted-foreground space-y-0.5 pt-1 border-t border-border/40">
-                    <div>• Avoided Luxury Walk Packages: £{(result.phantomAudit || result.phantomInventoryAudit)?.potentialWalkCost.toLocaleString()}</div>
-                    <div>• Avoided OTA Contract Dispute Fees & Brand Churn: £{(result.phantomAudit || result.phantomInventoryAudit)?.reputationPenalty.toLocaleString()}</div>
+                    <div>• Avoided Luxury Walk Packages: ${(result.phantomAudit || result.phantomInventoryAudit)?.potentialWalkCost.toLocaleString()}</div>
+                    <div>• Avoided OTA Contract Dispute Fees & Brand Churn: ${(result.phantomAudit || result.phantomInventoryAudit)?.reputationPenalty.toLocaleString()}</div>
                   </div>
                 </div>
               </div>
@@ -5499,7 +5499,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     -{(result.banquetAudit || result.banquetCancellationAudit)?.expectedCoversCancelled} Covers
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Lost revenue: £{(result.banquetAudit || result.banquetCancellationAudit)?.banquetRevenueLost.toLocaleString()}
+                    Lost revenue: ${(result.banquetAudit || result.banquetCancellationAudit)?.banquetRevenueLost.toLocaleString()}
                   </p>
                 </div>
 
@@ -5522,7 +5522,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     -{(result.banquetAudit || result.banquetCancellationAudit)?.agencyHoursCancelled} Agency Hrs
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Saved: £{(result.banquetAudit || result.banquetCancellationAudit)?.laborCostSaved?.toLocaleString()}
+                    Saved: ${(result.banquetAudit || result.banquetCancellationAudit)?.laborCostSaved?.toLocaleString()}
                   </p>
                 </div>
 
@@ -5553,7 +5553,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-emerald-500/30 space-y-2">
                   <div className="font-mono text-[10px] text-emerald-400 uppercase font-bold">Prime Cost Capital Safeguarded</div>
                   <div className="text-xl font-bold font-mono text-emerald-400">
-                    £{(result.banquetAudit || result.banquetCancellationAudit)?.primeCostSafeguarded.toLocaleString()}
+                    ${(result.banquetAudit || result.banquetCancellationAudit)?.primeCostSafeguarded.toLocaleString()}
                   </div>
                   <div className="text-[11px] text-muted-foreground space-y-0.5 pt-1 border-t border-border/40">
                     <div>• Responsible Owner: {(result.banquetAudit || result.banquetCancellationAudit)?.responsibleRole}</div>
@@ -5624,7 +5624,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                         {(result.banquetAudit || result.banquetCancellationAudit)?.pendingPurchaseOrdersFrozen} POs Auto-Frozen
                       </span>
                       <span className="text-emerald-400 font-bold">
-                        £{(result.banquetAudit || result.banquetCancellationAudit)?.procurementExposurePrevented?.toLocaleString()} Invoices Prevented
+                        ${(result.banquetAudit || result.banquetCancellationAudit)?.procurementExposurePrevented?.toLocaleString()} Invoices Prevented
                       </span>
                     </div>
                   </div>
@@ -5650,7 +5650,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                                 {po.category}
                               </span>
                             </td>
-                            <td className="py-1.5 text-right font-bold text-foreground">£{po.amount.toLocaleString()}</td>
+                            <td className="py-1.5 text-right font-bold text-foreground">${po.amount.toLocaleString()}</td>
                             <td className="py-1.5 text-center">
                               <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
                                 po.status === "FROZEN_PENDING_REVIEW"
@@ -5686,7 +5686,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                         {(result.banquetAudit || result.banquetCancellationAudit)?.prepBatchesHaltedCount} Batches Calibrated
                       </span>
                       <span className="text-emerald-400 font-bold">
-                        £{(result.banquetAudit || result.banquetCancellationAudit)?.perishablePrepWasteMitigated?.toLocaleString()} Spoilage Avoided
+                        ${(result.banquetAudit || result.banquetCancellationAudit)?.perishablePrepWasteMitigated?.toLocaleString()} Spoilage Avoided
                       </span>
                     </div>
                   </div>
@@ -5720,7 +5720,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                                 {batch.action.replace(/_/g, " ")}
                               </span>
                             </td>
-                            <td className="py-1.5 text-right font-bold text-emerald-400">£{batch.costCommitted.toLocaleString()}</td>
+                            <td className="py-1.5 text-right font-bold text-emerald-400">${batch.costCommitted.toLocaleString()}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -5788,7 +5788,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">POS Gross Total</div>
                   <div className="text-lg font-bold font-mono text-foreground">
-                    £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.posTotalRevenue.toLocaleString()}
+                    ${(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.posTotalRevenue.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-muted-foreground">Front Office & F&B electronic capture</p>
                 </div>
@@ -5796,7 +5796,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-cyan-500/30 space-y-1">
                   <div className="font-mono text-[10px] text-cyan-400 uppercase">Bank Settlement Total</div>
                   <div className="text-lg font-bold font-mono text-cyan-400">
-                    £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.bankReconciledTotal.toLocaleString()}
+                    ${(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.bankReconciledTotal.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-muted-foreground">Acquiring bank merchant settlement batch</p>
                 </div>
@@ -5804,10 +5804,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-rose-500/40 space-y-1">
                   <div className="font-mono text-[10px] text-rose-400 uppercase font-bold">Unreconciled Variance</div>
                   <div className="text-lg font-bold font-mono text-rose-400">
-                    £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.varianceAmount.toLocaleString()} ({(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.variancePercent}%)
+                    ${(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.varianceAmount.toLocaleString()} ({(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.variancePercent}%)
                   </div>
                   <p className="text-[10px] text-rose-300">
-                    Threshold: {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.approvedSafetyMarginPercent}% (Max £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.maxToleranceAmount})
+                    Threshold: {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.approvedSafetyMarginPercent}% (Max ${(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.maxToleranceAmount})
                   </p>
                 </div>
 
@@ -5866,7 +5866,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     <div><strong>Process Owner:</strong> {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.responsibleRole}</div>
                     <div><strong>Exclusive Decision Authority:</strong> {(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.accountableRole}</div>
                     <div className="pt-1 text-rose-400 font-mono">
-                      Cost of Inaction: £{(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.costOfInaction.toLocaleString()}
+                      Cost of Inaction: ${(result.nightAuditGate || result.nightAuditDiscrepancyAudit)?.costOfInaction.toLocaleString()}
                     </div>
                   </div>
                 </div>
@@ -5911,7 +5911,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     {(result.overbookingCascadeAudit || result.overbookingAudit)?.otaInflowBacklog} Unassigned Arrivals
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Commercial Walk Exposure: £{(result.overbookingCascadeAudit || result.overbookingAudit)?.commercialWalkFines.toLocaleString()}
+                    Commercial Walk Exposure: ${(result.overbookingCascadeAudit || result.overbookingAudit)?.commercialWalkFines.toLocaleString()}
                   </p>
                 </div>
 
@@ -5921,14 +5921,14 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     {(result.overbookingCascadeAudit || result.overbookingAudit)?.vipGuestName}
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.vipLifetimeStays} Stays • £{(result.overbookingCascadeAudit || result.overbookingAudit)?.relationshipEquityValue.toLocaleString()} Equity
+                    {(result.overbookingCascadeAudit || result.overbookingAudit)?.vipLifetimeStays} Stays • ${(result.overbookingCascadeAudit || result.overbookingAudit)?.relationshipEquityValue.toLocaleString()} Equity
                   </p>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">Safeguarded Value</div>
                   <div className="text-lg font-bold font-mono text-emerald-400">
-                    £{(result.overbookingCascadeAudit || result.overbookingAudit)?.safeguardedRelationshipValue.toLocaleString()}
+                    ${(result.overbookingCascadeAudit || result.overbookingAudit)?.safeguardedRelationshipValue.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-emerald-400 font-mono">Preserved Relationship Equity</p>
                 </div>
@@ -5995,7 +5995,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                           <tr key={aIdx} className="hover:bg-secondary/10">
                             <td className="py-1.5 font-bold text-foreground">{alt.hotelName}</td>
                             <td className="py-1.5 font-sans text-muted-foreground">{alt.roomType}</td>
-                            <td className="py-1.5 text-right font-bold text-foreground">£{alt.contractRate}</td>
+                            <td className="py-1.5 text-right font-bold text-foreground">${alt.contractRate}</td>
                             <td className="py-1.5 text-center">{alt.availableRooms}</td>
                             <td className="py-1.5 text-center">
                               {alt.transportIncluded ? (
@@ -6112,10 +6112,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">Life-Safety Value Protected</div>
                   <div className="text-lg font-bold font-mono text-emerald-400">
-                    £{(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.lifeSafetyLiabilitySafeguarded.toLocaleString()}
+                    ${(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.lifeSafetyLiabilitySafeguarded.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Commercial room revenue at risk: £{(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.commercialRevenueAtRisk}
+                    Commercial room revenue at risk: ${(result.maintenanceSqueezeAudit || result.maintenanceAudit)?.commercialRevenueAtRisk}
                   </p>
                 </div>
               </div>
@@ -6228,7 +6228,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">Mid-Shift Variance Exposure</div>
                   <div className="text-lg font-bold font-mono text-amber-400">
-                    £{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.midShiftVarianceAmount.toLocaleString()}
+                    ${(result.midShiftLeakageAudit || result.fbLeakageAudit)?.midShiftVarianceAmount.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-muted-foreground">
                     {(result.midShiftLeakageAudit || result.fbLeakageAudit)?.openChecksCount} Open Delayed Checks
@@ -6238,7 +6238,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">Pre-Departure Recovery</div>
                   <div className="text-lg font-bold font-mono text-emerald-400">
-                    £{(result.midShiftLeakageAudit || result.fbLeakageAudit)?.recoveredBeforeShiftCloseAmount?.toLocaleString()}
+                    ${(result.midShiftLeakageAudit || result.fbLeakageAudit)?.recoveredBeforeShiftCloseAmount?.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-emerald-400 font-mono">
                     Collected Before Table Departure
@@ -6300,7 +6300,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                             <td className={`py-1.5 text-right font-bold ${chk.openedMinutesAgo > 45 ? "text-rose-400" : "text-foreground"}`}>
                               {chk.openedMinutesAgo}m
                             </td>
-                            <td className="py-1.5 text-right font-bold text-foreground">£{chk.totalAmount}</td>
+                            <td className="py-1.5 text-right font-bold text-foreground">${chk.totalAmount}</td>
                             <td className="py-1.5 text-center">
                               <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
                                 chk.status === "CRITICAL_UNPOSTED"
@@ -6314,7 +6314,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                             </td>
                             <td className="py-1.5 text-right text-muted-foreground">
                               {chk.isComped ? (
-                                <span className="text-amber-400">£{chk.compAmount} ({chk.compReason})</span>
+                                <span className="text-amber-400">${chk.compAmount} ({chk.compReason})</span>
                               ) : (
                                 "—"
                               )}
@@ -6393,7 +6393,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">Enterprise Equity Protected</div>
                   <div className="text-lg font-bold font-mono text-emerald-400">
-                    £{(result.multiChannelConflictAudit || result.multiChannelAudit)?.safeguardedRelationshipEquity.toLocaleString()}
+                    ${(result.multiChannelConflictAudit || result.multiChannelAudit)?.safeguardedRelationshipEquity.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-emerald-400 font-mono">
                     LTV Attrition Prevented
@@ -6447,7 +6447,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Corporate MSA Value:</span>{" "}
-                    <strong className="text-foreground">£{(result.multiChannelConflictAudit || result.multiChannelAudit)?.corporateContractValue?.toLocaleString()}</strong>
+                    <strong className="text-foreground">${(result.multiChannelConflictAudit || result.multiChannelAudit)?.corporateContractValue?.toLocaleString()}</strong>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Credential Bypass Status:</span>{" "}
@@ -6708,7 +6708,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-3.5 rounded-lg bg-background border border-border/60 space-y-1">
                   <div className="font-mono text-[10px] text-muted-foreground uppercase">Queued Financial Exposure</div>
                   <div className="text-lg font-bold font-mono text-amber-400">
-                    £{result.highVolumeHumanGateAudit.queue.reduce((acc, it) => acc + it.financialExposure, 0).toLocaleString()}
+                    ${result.highVolumeHumanGateAudit.queue.reduce((acc, it) => acc + it.financialExposure, 0).toLocaleString()}
                   </div>
                   <p className="text-[10px] text-amber-400 font-mono">
                     VIP Allocations, Walks, Comps
@@ -6809,7 +6809,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                             <div className="text-[10px] text-muted-foreground">{item.guestTier}</div>
                           </td>
                           <td className="py-2 text-right font-bold text-amber-400">
-                            £{item.financialExposure}
+                            ${item.financialExposure}
                           </td>
                           <td className="py-2 text-center">
                             <span className="text-muted-foreground">{item.interventionWindowMinutes}m window</span>
@@ -7120,7 +7120,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                               <span className="block text-[10px] text-muted-foreground">Load: {item.ownerPendingDecisionCount || item.ownerQueueCount}</span>
                             </td>
                             <td className="py-2.5 text-right font-bold text-amber-400">
-                              £{(item.financialExposure || 0).toLocaleString()}
+                              ${(item.financialExposure || 0).toLocaleString()}
                             </td>
                             <td className="py-2.5 text-center text-muted-foreground">
                               {item.ttlCountdown?.elapsedMinutes ?? item.elapsedMinutes}m
@@ -7376,7 +7376,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Cost:</span>
-                        <span className="text-amber-400 font-bold">£350 (Upgrade buffer)</span>
+                        <span className="text-amber-400 font-bold">$350 (Upgrade buffer)</span>
                       </div>
                     </div>
                   </div>
@@ -7521,7 +7521,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                       <div className="text-[11px] text-muted-foreground">{th.initialSignal}</div>
                       <div className="flex items-center justify-between text-[10px] pt-1 border-t border-border/40">
                         <span className="text-foreground">Authority: {th.authorityAssigned}</span>
-                        <span className="text-amber-400 font-bold">£{(th.financialExposure || 0).toLocaleString()}</span>
+                        <span className="text-amber-400 font-bold">${(th.financialExposure || 0).toLocaleString()}</span>
                       </div>
                     </div>
                   ))}
@@ -7739,7 +7739,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                       <div className="text-muted-foreground text-[10px]">1st Order: {casc.firstOrderEffect}</div>
                       <div className="text-muted-foreground text-[10px]">2nd Order: {casc.secondOrderCascade}</div>
                       <div className="text-amber-400 font-bold text-[10px] pt-1 border-t border-border/30">
-                        Exposure: £{casc.projectedFinancialExposure}
+                        Exposure: ${casc.projectedFinancialExposure}
                       </div>
                     </div>
                   ))}

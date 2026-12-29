@@ -166,11 +166,11 @@ async function runCommercialBoundaryTests() {
   assert(safetyTimeoutAudit.fallbackEligibility === false, "Fallback strictly prohibited for Life Safety");
   assert(safetyTimeoutAudit.containmentReason.includes("Timeout NEVER equals approval"), "Audit explicitly confirms Timeout NEVER equals approval");
 
-  // Subtest 1.6: Timeout MUST NEVER equal approval (Financial Reporting Lock > £500)
+  // Subtest 1.6: Timeout MUST NEVER equal approval (Financial Reporting Lock > $500)
   const financialTimeoutAudit = evaluateTtlContainmentFlow({
     decisionId: "DEC-FINANCIAL-LOCK",
     entity: "LEDGER:Night Audit Discrepancy",
-    signal: "Unreconciled POS revenue variance of £1,840",
+    signal: "Unreconciled POS revenue variance of $1,840",
     context: "End of day batch closing",
     domain: "FINANCIAL_AUDIT",
     process: "Night Audit Reconciliation",
@@ -184,7 +184,7 @@ async function runCommercialBoundaryTests() {
     humanResponseReceived: false,
   });
 
-  assert(financialTimeoutAudit.resolutionMechanism === "ABSTENTION", "Financial audit discrepancy > £500 results in ABSTENTION");
+  assert(financialTimeoutAudit.resolutionMechanism === "ABSTENTION", "Financial audit discrepancy > $500 results in ABSTENTION");
   assert(financialTimeoutAudit.resultingState === "ESCALATION_OVERDUE", "Financial state is ESCALATION_OVERDUE");
   assert(financialTimeoutAudit.fallbackEligibility === false, "Fallback prohibited on financial reporting locks");
 
@@ -207,8 +207,8 @@ async function runCommercialBoundaryTests() {
     isOvertimeRequired: false,
   });
 
-  assert(positiveYtc.grossBenefit > 0, "Calculates positive gross benefit (£" + positiveYtc.grossBenefit + ")");
-  assert(positiveYtc.netImpact > 0, "Calculates positive net impact (£" + positiveYtc.netImpact + ")");
+  assert(positiveYtc.grossBenefit > 0, "Calculates positive gross benefit ($" + positiveYtc.grossBenefit + ")");
+  assert(positiveYtc.netImpact > 0, "Calculates positive net impact ($" + positiveYtc.netImpact + ")");
   assert(positiveYtc.governanceAction === "APPROVE_EXCEPTION", "Approves exception when net impact is positive");
   assert(positiveYtc.authorityRequired === "Front Desk Supervisor", "Authority assigned to Front Desk Supervisor");
 
@@ -228,8 +228,8 @@ async function runCommercialBoundaryTests() {
     isOvertimeRequired: true,
   });
 
-  assert(downsideBreachYtc.costExposure > downsideBreachYtc.grossBenefit, "Cost exposure (£" + downsideBreachYtc.costExposure + ") exceeds gross benefit (£" + downsideBreachYtc.grossBenefit + ")");
-  assert(downsideBreachYtc.netImpact < -500, "Calculates net downside breach (£" + downsideBreachYtc.netImpact + " < -£500)");
+  assert(downsideBreachYtc.costExposure > downsideBreachYtc.grossBenefit, "Cost exposure ($" + downsideBreachYtc.costExposure + ") exceeds gross benefit ($" + downsideBreachYtc.grossBenefit + ")");
+  assert(downsideBreachYtc.netImpact < -500, "Calculates net downside breach ($" + downsideBreachYtc.netImpact + " < -$500)");
   assert(downsideBreachYtc.governanceAction === "AUTO_ESCALATE_TO_GM", "Auto-escalates to General Manager upon downside breach");
   assert(downsideBreachYtc.authorityRequired === "General Manager", "Authority required is strictly General Manager");
 
@@ -239,7 +239,7 @@ async function runCommercialBoundaryTests() {
   assert(brief!.affectedRoomOrEntity === "Penthouse 501", "GM Brief specifies affected room");
   assert(brief!.expectedRevenueBenefit > 0, "GM Brief specifies expected revenue benefit");
   assert(brief!.laborCost > 0, "GM Brief specifies labor cost");
-  assert(brief!.relocationFrictionExposure >= 1600, "GM Brief includes VIP relocation friction exposure (£" + brief!.relocationFrictionExposure + ")");
+  assert(brief!.relocationFrictionExposure >= 1600, "GM Brief includes VIP relocation friction exposure ($" + brief!.relocationFrictionExposure + ")");
   assert(brief!.competingDepartmentConstraints.departmentA.includes("Front Office"), "Brief details Front Office constraints");
   assert(brief!.competingDepartmentConstraints.departmentB.includes("Housekeeping"), "Brief details Housekeeping constraints");
   assert(brief!.humanAuthorityPreserved === true, "Brief strictly preserves human final authority");
@@ -248,7 +248,7 @@ async function runCommercialBoundaryTests() {
   const safetyHoldYtc = evaluateYieldToCostArbitration({
     entity: "Penthouse 501",
     lateCheckoutMinutesGranted: 120,
-    lateCheckoutFeePerRoom: 1000, // Even £1,000 fee cannot override safety
+    lateCheckoutFeePerRoom: 1000, // Even $1,000 fee cannot override safety
     guestLtvTier: "VIP_TIER_1",
     incomingArrivalScheduledMinutesFromNow: 120,
     housekeepingTurnaroundMinutesNeeded: 45,
@@ -350,8 +350,8 @@ async function runCommercialBoundaryTests() {
   console.log("\n--- TEST SUITE 4: SEVERITY-WEIGHTED MASTER QUEUE ---");
 
   const mixedDecisions = [
-    { id: "DEC-MINIBAR-1", title: "Minibar variance room 102 (£12)", severity: "LOW", urgencyScore: 10, safetyComplianceImpact: "NONE", guestImpactScore: 5 },
-    { id: "DEC-MINIBAR-2", title: "Minibar variance room 204 (£18)", severity: "LOW", urgencyScore: 12, safetyComplianceImpact: "NONE", guestImpactScore: 5 },
+    { id: "DEC-MINIBAR-1", title: "Minibar variance room 102 ($12)", severity: "LOW", urgencyScore: 10, safetyComplianceImpact: "NONE", guestImpactScore: 5 },
+    { id: "DEC-MINIBAR-2", title: "Minibar variance room 204 ($18)", severity: "LOW", urgencyScore: 12, safetyComplianceImpact: "NONE", guestImpactScore: 5 },
     { id: "DEC-FB-RUSH", title: "F&B Dining Room Capacity Breach (380 covers)", severity: "HIGH", urgencyScore: 160, safetyComplianceImpact: "NONE", guestImpactScore: 85, domain: "FB_CAPACITY" },
     { id: "DEC-SAFETY-GAS", title: "Boiler Room Methane Sensor Trigger", severity: "CRITICAL", urgencyScore: 195, safetyComplianceImpact: "LIFE_SAFETY", guestImpactScore: 0, domain: "MAINTENANCE" },
     { id: "DEC-HK-VIP-CLASH", title: "14 VIP Check-In vs Late Checkout Collision", severity: "HIGH", urgencyScore: 150, safetyComplianceImpact: "NONE", guestImpactScore: 92, domain: "HOUSEKEEPING_TURNOVER" },
@@ -449,7 +449,7 @@ async function runCommercialBoundaryTests() {
     ownership: "Process Owner: Breakfast Manager; Decision Owner: F&B Director",
     authority: "Authority required to reallocate banquet staff across cost centers",
     routing: "Escalated to Operations Manager; load-balanced to duty peer",
-    arbitration: "Yield-to-cost trade-off: Staff reallocation (£120 OT) vs wait-time churn (£2,400)",
+    arbitration: "Yield-to-cost trade-off: Staff reallocation ($120 OT) vs wait-time churn ($2,400)",
     humanDecision: "Duty Manager pending review (Response timer: 300s TTL countdown)",
     ttlRemainingSeconds: 0,
     escalation: "Escalation timer expired; authority evaluated for pre-authorized containment",
@@ -458,7 +458,7 @@ async function runCommercialBoundaryTests() {
     outcome: "Queue dispersal achieved; table waiting latency curtailed from 22m to 5.5m",
     learning: "Rule #23 Codified: Auto-trigger pre-authorized staffing containment on 5m TTL expiry",
     answers: {
-      whyDidSystemAct: "Dining room physical throughput was exceeded by 152%, creating £2,400 guest churn risk.",
+      whyDidSystemAct: "Dining room physical throughput was exceeded by 152%, creating $2,400 guest churn risk.",
       whyDidSystemEscalate: "F&B Director failed to respond within 5-minute time-bound response TTL.",
       whyDidSystemStop: "Automation stopped before taking non-reversible actions; life-safety checks clear.",
       whyIsThisInterventionTopRanked: "Surged to #1 floor priority due to 0s TTL remaining and active queue fracture.",

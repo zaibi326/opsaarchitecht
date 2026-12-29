@@ -150,10 +150,10 @@ export function evaluateInterventionPermission(
     dimensions.push({
       dimension: "Authority Boundaries",
       status: "FAIL",
-      rationale: `Financial exposure (£${exposure.toLocaleString()}) exceeds single operational authority threshold. Requires C-suite sign-off.`,
+      rationale: `Financial exposure ($${exposure.toLocaleString()}) exceeds single operational authority threshold. Requires C-suite sign-off.`,
       prerequisiteRemediation: "Escalate to CFO or Executive Risk Committee for boundary extension.",
     });
-    missingConditions.push("Executive authority required for financial exposure > £500,000.");
+    missingConditions.push("Executive authority required for financial exposure > $500,000.");
     requiredRemediations.push("Escalate to executive risk committee.");
     reasons.push("Delegated financial boundary exceeded.");
   } else {

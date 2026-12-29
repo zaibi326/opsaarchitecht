@@ -34,7 +34,7 @@ export interface ProcessStepComparison {
   whyItHappens: string;
   operationalConsequence: string;
   decisionConsequence: string;
-  financialConsequence: number; // in £/yr or $/yr
+  financialConsequence: number; // in $/yr or $/yr
   recommendedRemediation: string;
   evidence: EvidenceMetadata;
 }

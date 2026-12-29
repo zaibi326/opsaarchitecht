@@ -1026,10 +1026,10 @@ export function HospitalityPage() {
                         Cost of Inaction
                       </div>
                       <div className="text-sm font-semibold text-rose-400">
-                        £{currentCase.evaluation.costOfInaction.estimatedCostOfInaction.toLocaleString()}
+                        ${currentCase.evaluation.costOfInaction.estimatedCostOfInaction.toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        Recovery: £{currentCase.evaluation.costOfInaction.expectedRecoveryAmount.toLocaleString()} in {currentCase.evaluation.costOfInaction.interventionWindowHours}h window
+                        Recovery: ${currentCase.evaluation.costOfInaction.expectedRecoveryAmount.toLocaleString()} in {currentCase.evaluation.costOfInaction.interventionWindowHours}h window
                       </div>
                     </div>
                   </div>
@@ -1686,7 +1686,7 @@ export function HospitalityPage() {
                               Handoff Fractures Detected ({liveResult.handoffFracturesIdentified.length})
                             </span>
                             <span className="font-mono text-[11px]">
-                              Total COI: £{liveResult.handoffFracturesIdentified.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
+                              Total COI: ${liveResult.handoffFracturesIdentified.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
                             </span>
                           </div>
                           <div className="space-y-2 pt-1">
@@ -1714,7 +1714,7 @@ export function HospitalityPage() {
                           <span className="font-semibold text-foreground">Dynamic Financial Exposure:</span>
                           <span className="font-mono font-bold text-rose-400">
                             {liveResult.financialExposure.calculable
-                              ? `£${liveResult.financialExposure.estimatedExposure.toLocaleString()}`
+                              ? `$${liveResult.financialExposure.estimatedExposure.toLocaleString()}`
                               : "Uncalculated"}
                           </span>
                         </div>
@@ -2263,7 +2263,7 @@ export function HospitalityPage() {
                             </span>
                           </td>
                           <td className="py-2.5 text-right font-bold text-amber-400">
-                            £{(item.financialExposure || 0).toLocaleString()}
+                            ${(item.financialExposure || 0).toLocaleString()}
                           </td>
                           <td className="py-2.5 text-center text-muted-foreground">
                             {item.elapsedMinutes}m / {item.ttl?.ttl_duration_minutes || 15}m TTL
@@ -2563,7 +2563,7 @@ export function HospitalityPage() {
                                   <div className="space-y-2 pt-2 border-t border-border/40 text-[10px] font-mono">
                                     <div className="flex justify-between">
                                       <span className="text-muted-foreground">Projected Cost:</span>
-                                      <span className="font-bold text-amber-400">£{option.projectedCost}</span>
+                                      <span className="font-bold text-amber-400">${option.projectedCost}</span>
                                     </div>
                                     <div className="flex justify-between">
                                       <span className="text-muted-foreground">Risk Level:</span>
@@ -3107,7 +3107,7 @@ export function HospitalityPage() {
                         <div className="text-[10px] font-mono text-muted-foreground pt-1 flex items-center gap-3">
                           <span>Owner: <strong className="text-foreground">{bundle.ownerName}</strong> ({bundle.ownerRole})</span>
                           <span>TTL Window: <strong className="text-amber-400">{bundle.maxTtlMinutesRemaining}m remaining</strong></span>
-                          <span>Exposure: <strong className="text-foreground">£{bundle.totalFinancialExposure}</strong></span>
+                          <span>Exposure: <strong className="text-foreground">${bundle.totalFinancialExposure}</strong></span>
                         </div>
                       </div>
 
@@ -3500,7 +3500,7 @@ export function HospitalityPage() {
                           departmentB: "Executive Operations",
                           title: "Duty Manager Cognitive Load Bottleneck During Check-In Surges",
                           evidenceBasis: "Duty Manager Marcus Vance experienced 5.4x concurrent overload during peak arrival surges (27 decisions vs capacity of 5), yielding 19 TTL timeouts.",
-                          proposedGovernanceAction: "Authorize Front Desk Floor Supervisors for routine room readiness extensions up to £50, or deploy a second concurrent Duty Manager during high-velocity arrival windows.",
+                          proposedGovernanceAction: "Authorize Front Desk Floor Supervisors for routine room readiness extensions up to $50, or deploy a second concurrent Duty Manager during high-velocity arrival windows.",
                           requiresHumanApproval: true,
                           approvalStatus: "PENDING_EXECUTIVE_REVIEW",
                         },
@@ -3644,7 +3644,7 @@ export function HospitalityPage() {
                     Total Cost of Inaction (COI)
                   </div>
                   <div className="text-xl font-bold font-mono text-rose-400 mt-1">
-                    £{handoffFracturesData.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
+                    ${handoffFracturesData.reduce((acc: number, f: HandoffFractureRecord) => acc + f.costOfInaction, 0).toLocaleString()}
                   </div>
                   <div className="text-[10px] text-muted-foreground mt-0.5">Aggregated floor exposure</div>
                 </div>
@@ -3775,7 +3775,7 @@ export function HospitalityPage() {
                             {fracture.sourceDepartment} → {fracture.destinationDepartment}
                           </span>
                           <span className="text-rose-400 font-bold">
-                            COI: £{fracture.costOfInaction.toLocaleString()}
+                            COI: ${fracture.costOfInaction.toLocaleString()}
                           </span>
                           <span className="text-amber-400">
                             {fracture.estimatedLatencyMinutes}m latency
@@ -3851,7 +3851,7 @@ export function HospitalityPage() {
                           {silo.operationalConsequence}
                         </div>
                         <div className="text-rose-400 font-mono text-[11px]">
-                          <strong>Financial Exposure:</strong> £{(silo.estimatedFinancialExposure ?? 0).toLocaleString()}
+                          <strong>Financial Exposure:</strong> ${(silo.estimatedFinancialExposure ?? 0).toLocaleString()}
                         </div>
                       </div>
 
@@ -4568,7 +4568,7 @@ export function HospitalityPage() {
                     type="text"
                     value={feedbackNote}
                     onChange={(e) => setFeedbackNote(e.target.value)}
-                    placeholder="Observed outcome (e.g. Cleared wait queue in 4 mins, saved £800 overtime)"
+                    placeholder="Observed outcome (e.g. Cleared wait queue in 4 mins, saved $800 overtime)"
                     className="px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground"
                   />
                 </div>

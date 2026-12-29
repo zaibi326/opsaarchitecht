@@ -360,7 +360,7 @@ export function OperationalAttentionQueue({
           <div className="p-3 rounded-lg bg-secondary/30 border border-border/60">
             <div className="text-[11px] font-mono text-muted-foreground uppercase">Unresolved Inaction Cost</div>
             <div className="text-xl font-bold font-mono text-rose-400 mt-1">
-              £{(totalCostInaction / 1000).toFixed(0)}k/yr
+              ${(totalCostInaction / 1000).toFixed(0)}k/yr
             </div>
             <div className="text-[10px] text-muted-foreground mt-0.5">Annualized operating drag</div>
           </div>
@@ -586,7 +586,7 @@ export function OperationalAttentionQueue({
                         <p className="text-foreground font-medium">{finding.businessImpact}</p>
                         {finding.costOfInactionAnnual ? (
                           <div className="text-[11px] font-mono text-rose-400">
-                            Quantifiable Inaction Cost: £{finding.costOfInactionAnnual.toLocaleString()}/yr
+                            Quantifiable Inaction Cost: ${finding.costOfInactionAnnual.toLocaleString()}/yr
                           </div>
                         ) : null}
                       </div>
@@ -706,7 +706,7 @@ export function OperationalAttentionQueue({
                     <div>
                       <div className="text-[10px] font-mono uppercase text-muted-foreground">Inaction Cost</div>
                       <div className="text-lg font-bold font-mono text-rose-400">
-                        £{((finding.costOfInactionAnnual || 0) / 1000).toFixed(0)}k/year
+                        ${((finding.costOfInactionAnnual || 0) / 1000).toFixed(0)}k/year
                       </div>
                       <div className="text-[10px] text-muted-foreground mt-0.5">
                         Due: {finding.dueDate || "In 14 days"}
@@ -999,7 +999,7 @@ export function OperationalAttentionQueue({
                     <p className="text-muted-foreground">{activeFinding.sourceEvidence}</p>
                   </div>
                   <div className="pt-2 border-t border-border/50 font-mono text-[11px] text-rose-300">
-                    Baseline Inaction Cost: £{(activeFinding.costOfInactionAnnual || 0).toLocaleString()}/yr
+                    Baseline Inaction Cost: ${(activeFinding.costOfInactionAnnual || 0).toLocaleString()}/yr
                   </div>
                 </div>
 

@@ -351,12 +351,12 @@ export const SAMPLE_DECISION_LEDGER_ENTRIES: DecisionLedgerEntry[] = [
   {
     decisionId: "DEC-ENT-001",
     timestamp: "2026-08-14T10:30:00.000Z",
-    decision: "Grant Regional Sales Director sole sign-off authority on enterprise bids up to £50k with gross margin >32%",
+    decision: "Grant Regional Sales Director sole sign-off authority on enterprise bids up to $50k with gross margin >32%",
     processContext: "Commercial Quote & Custom Discount Approval Matrix",
     decisionOwner: "Regional Sales Director",
     processOwner: "Commercial Sales Operations Lead",
     decisionAuthority: "Chief Commercial Officer & Finance Controller",
-    authorityLevelBoundary: "Delegated Matrix Band B: £0 to £50,000 deal size with strict margin floor >= 32.0%",
+    authorityLevelBoundary: "Delegated Matrix Band B: $0 to $50,000 deal size with strict margin floor >= 32.0%",
     evidenceAvailable: [
       "CRM 180-day audit: 340 opportunities evaluated",
       "Historical win-rate: 38% under 24h vs 22% over 96h quote latency",
@@ -374,7 +374,7 @@ export const SAMPLE_DECISION_LEDGER_ENTRIES: DecisionLedgerEntry[] = [
       "Credit terms Grade A confirmed",
     ],
     policyGovernanceRule: "Enterprise Delegated Commercial Authority Framework Rule 4.1",
-    riskAtDecisionTime: "Medium deal slippage risk (£72,000/yr friction loss) if dual-signature bottleneck persists",
+    riskAtDecisionTime: "Medium deal slippage risk ($72,000/yr friction loss) if dual-signature bottleneck persists",
     financialExposureAtDecisionTime: 72000,
     authorizedAction: "Publish Delegated Authority Matrix with automated CRM margin floor guardrails and remove secondary controller sign-off.",
     actualActionTaken: "Delegated authority matrix codified into Salesforce CPQ; Sales Director signed off first 12 bids directly.",

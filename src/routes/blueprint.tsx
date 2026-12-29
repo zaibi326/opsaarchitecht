@@ -54,7 +54,7 @@ const roadmapPhases = [
       "Friction loops removed. Collapses pricing approvals to a single step and resolves Salesforce-to-SAP transcription bottlenecks.",
     impactRating: "Very High",
     risk: "Medium (Requires alignment on values grid)",
-    roi: "Reduces quote delay from 4.2 days to <1.5 days; £45,000/yr saved.",
+    roi: "Reduces quote delay from 4.2 days to <1.5 days; $45,000/yr saved.",
     keyActions: [
       "Consolidate pricing approvals",
       "Document exception pathways",
@@ -84,7 +84,7 @@ const roadmapPhases = [
       "Direct digital connections. n8n pipelines copy customer objects; automated PO validation active.",
     impactRating: "Critical",
     risk: "High (Integration code config)",
-    roi: "£96,000/yr saved; 61 hours/week returned to Operations team.",
+    roi: "$96,000/yr saved; 61 hours/week returned to Operations team.",
     keyActions: [
       "Deploy n8n CRM-ERP contracts",
       "Configure auto invoice matching",

@@ -70,7 +70,7 @@ export interface EnterpriseFinancialSummary {
  * Standard enterprise hourly rate and working calendar definitions.
  */
 export const STANDARD_FINANCIAL_CONSTANTS = {
-  BLENDED_HOURLY_LABOR_RATE_GBP: 45,
+  BLENDED_HOURLY_LABOR_RATE: 45,
   WEEKS_PER_OPERATING_YEAR: 52,
   DEFAULT_ENTERPRISE_HEADCOUNT: 480,
   TARGET_REDUCTION_COEFFICIENT: 0.65, // Expected addressable friction recoverable via governance without software purchase
@@ -124,12 +124,12 @@ export function computeEnterpriseFinancials(dbState: any): EnterpriseFinancialSu
     weeklyHoursFriction = Math.round(
       (totalFindingInaction /
         (FINANCIAL_CONSTANTS.WEEKS_PER_OPERATING_YEAR *
-          FINANCIAL_CONSTANTS.BLENDED_HOURLY_LABOR_RATE_GBP)) *
+          FINANCIAL_CONSTANTS.BLENDED_HOURLY_LABOR_RATE)) *
         headcountMultiplier
     );
   }
 
-  const blendedRate = FINANCIAL_CONSTANTS.BLENDED_HOURLY_LABOR_RATE_GBP;
+  const blendedRate = FINANCIAL_CONSTANTS.BLENDED_HOURLY_LABOR_RATE;
   const weeklyFrictionEstimate = weeklyHoursFriction * blendedRate;
   let annualCostOfFriction = weeklyFrictionEstimate * FINANCIAL_CONSTANTS.WEEKS_PER_OPERATING_YEAR;
 
@@ -190,7 +190,7 @@ export function computeEnterpriseFinancials(dbState: any): EnterpriseFinancialSu
     unverifiedSavingsGap,
     blendedHourlyRate: blendedRate,
     headcount,
-    currencySymbol: "£",
+    currencySymbol: "$",
     confidenceScore: activeBottlenecks.length > 0 ? 82 : 94,
     isEstimateOnly: validatedRealizedSavings === 0,
     totalEstimatedExposure: annualCostOfFriction,
@@ -250,7 +250,7 @@ export function inspectFinancialCalculation(
       evidenceAvailable: true,
       evidenceSource: "Dynamic parameter engine",
       confidence: "HIGH",
-      currencySymbol: "£",
+      currencySymbol: "$",
       isDemoData: false,
     };
   }
@@ -267,9 +267,9 @@ export function inspectFinancialCalculation(
       validatedImpact: ent.validatedRealizedSavings,
       unverifiedExposureGap: ent.unverifiedSavingsGap,
       result: ent.annualCostOfFriction,
-      primaryFormula: "Annual Friction = Weekly Friction Hours × 52 Weeks × £45/hr Blended Labor Rate",
+      primaryFormula: "Annual Friction = Weekly Friction Hours × 52 Weeks × $45/hr Blended Labor Rate",
       primaryAssumptions: [
-        "Blended labor cost across knowledge workers: £45/hour",
+        "Blended labor cost across knowledge workers: $45/hour",
         "52 operating weeks per year",
         "Duplicate approval nodes consume 12 hours/week per occurrence",
         "Data re-entry bottlenecks consume 24 hours/week per occurrence",
@@ -278,23 +278,23 @@ export function inspectFinancialCalculation(
       calculationSteps: [
         {
           input: `Headcount: ${ent.headcount} | Active Bottlenecks & RACI disconnects`,
-          assumption: "Standard labor cost £45/hr across 52 weeks",
-          formula: "Weekly Friction Hours × 52 Weeks × £45/hr",
-          calculation: `${ent.weeklyFrictionEstimate / ent.blendedHourlyRate} hrs/wk × 52 wks × £45/hr = £${ent.annualCostOfFriction.toLocaleString()}`,
+          assumption: "Standard labor cost $45/hr across 52 weeks",
+          formula: "Weekly Friction Hours × 52 Weeks × $45/hr",
+          calculation: `${ent.weeklyFrictionEstimate / ent.blendedHourlyRate} hrs/wk × 52 wks × $45/hr = $${ent.annualCostOfFriction.toLocaleString()}`,
           resultNumber: ent.annualCostOfFriction,
-          resultFormatted: `£${ent.annualCostOfFriction.toLocaleString()}`,
+          resultFormatted: `$${ent.annualCostOfFriction.toLocaleString()}`,
           scope: "Annualized Projection",
           confidence: "HIGH",
           validationStatus: "ESTIMATED",
           evidenceNotes: "Diagnostic estimate prior to resolution; not yet cash-in-bank realized.",
         },
         {
-          input: `Weekly labor hours × £45/hr blended rate`,
+          input: `Weekly labor hours × $45/hr blended rate`,
           assumption: "Standard 52-week operating cycle",
-          formula: "Weekly Hours × £45/hr × 52 Weeks",
-          calculation: `${Math.round(ent.weeklyFrictionEstimate / ent.blendedHourlyRate)} hrs × £45 × 52 = £${ent.annualCostOfFriction.toLocaleString()}`,
+          formula: "Weekly Hours × $45/hr × 52 Weeks",
+          calculation: `${Math.round(ent.weeklyFrictionEstimate / ent.blendedHourlyRate)} hrs × $45 × 52 = $${ent.annualCostOfFriction.toLocaleString()}`,
           resultNumber: ent.annualCostOfFriction,
-          resultFormatted: `£${ent.annualCostOfFriction.toLocaleString()}/yr`,
+          resultFormatted: `$${ent.annualCostOfFriction.toLocaleString()}/yr`,
           scope: "Annualized Projection",
           confidence: "HIGH",
           validationStatus: "ESTIMATED",
@@ -304,7 +304,7 @@ export function inspectFinancialCalculation(
       evidenceAvailable: true,
       evidenceSource: "Workflow diagnostic maps, RACI matrix audit, and active bottleneck logs",
       confidence: "HIGH",
-      currencySymbol: "£",
+      currencySymbol: "$",
       isDemoData: false,
     };
   }
@@ -365,9 +365,9 @@ export function inspectFinancialCalculation(
         input: "Active diagnostic bottlenecks and RACI friction",
         assumption: "Estimated exposure prior to verified intervention",
         formula: "Annualized cost of inaction across active bottlenecks",
-        calculation: `£${ent.annualCostOfFriction.toLocaleString()}`,
+        calculation: `$${ent.annualCostOfFriction.toLocaleString()}`,
         resultNumber: ent.annualCostOfFriction,
-        resultFormatted: `£${ent.annualCostOfFriction.toLocaleString()}`,
+        resultFormatted: `$${ent.annualCostOfFriction.toLocaleString()}`,
         scope: "Annualized Projection",
         confidence: "MEDIUM",
         validationStatus: ent.validatedRealizedSavings > 0 ? "VALIDATED" : "ESTIMATED",
@@ -377,7 +377,7 @@ export function inspectFinancialCalculation(
     evidenceAvailable: true,
     evidenceSource: "Enterprise Diagnostic Engine",
     confidence: "MEDIUM",
-    currencySymbol: "£",
+    currencySymbol: "$",
     isDemoData: false,
   };
 }

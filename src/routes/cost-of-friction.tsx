@@ -80,7 +80,7 @@ export function CostOfFrictionPage() {
               <DollarSign className="size-4 text-signal-bad" />
             </div>
             <div className="text-3xl font-bold font-mono text-signal-bad">
-              £{(frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k / yr
+              ${(frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k / yr
             </div>
             <p className="text-[11px] text-muted-foreground">
               Total measured cost of operational friction across all categories.
@@ -109,7 +109,7 @@ export function CostOfFrictionPage() {
               Decision Delay
             </div>
             <p className="text-[11px] text-muted-foreground">
-              £72,000/yr lost from 4.2 days quote turnaround lag.
+              $72,000/yr lost from 4.2 days quote turnaround lag.
             </p>
           </div>
 
@@ -119,7 +119,7 @@ export function CostOfFrictionPage() {
               <TrendingDown className="size-4 text-accent" />
             </div>
             <div className="text-xl font-bold text-accent">
-              -£182k in 90 Days
+              -$182k in 90 Days
             </div>
             <p className="text-[11px] text-muted-foreground">
               Target reduction without buying new software licenses.
@@ -187,7 +187,7 @@ export function CostOfFrictionPage() {
                   <div className="flex items-center gap-6">
                     <div className="text-right font-mono">
                       <span className="text-lg font-bold text-signal-bad block">
-                        £{item.amount.toLocaleString()}/yr
+                        ${item.amount.toLocaleString()}/yr
                       </span>
                       <span className="text-[10px] text-muted-foreground">Annual Drag</span>
                     </div>

@@ -450,7 +450,7 @@ function Recommendations() {
               <h3 className="text-sm font-semibold text-foreground">Connected Measurable Outcomes</h3>
             </div>
             <span className="text-xs font-mono text-signal-good font-bold">
-              Est. £{(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k Annual Impact
+              Est. ${(outcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k Annual Impact
             </span>
           </div>
 
@@ -479,7 +479,7 @@ function Recommendations() {
             <div className="label-eyebrow">Constraint active</div>
             <p className="mt-2 text-sm text-foreground">
               AI and automation recommendations are locked in the blueprint until readiness clears
-              the threshold of 65. Complete the action items below to resolve process gaps.
+              the threshold of 75. Complete the action items below to resolve process gaps.
             </p>
           </div>
         )}

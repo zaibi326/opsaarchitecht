@@ -95,8 +95,8 @@ export function SignalIntelligencePage() {
       signal: `Signal Disconnect: ${sig.signalName} (${sig.hasDirectAuthority ? "Aligned" : "Authority Mismatch"})`,
       category: sig.hasDirectAuthority ? "OPERATIONAL_RISK" : "AUTHORITY_AMBIGUITY",
       severity: sig.latencyGapHours > 24 ? "Critical" : "High",
-      sourceEvidence: `Signal Intelligence: Detected by "${sig.signalOwnerRole}" with ${sig.actualResponseTimeHours}h actual response time vs ${sig.expectedResponseTimeHours}h expected (+${sig.latencyGapHours}h latency). Escalation: ${sig.escalationPath}. Daily Cost of Delay: £${sig.costOfDelayPerDay.toLocaleString()}/day.`,
-      businessImpact: `${sig.impactOfDelay}. Monthly latency friction: £${(sig.costOfDelayPerDay * 30).toLocaleString()}/month.`,
+      sourceEvidence: `Signal Intelligence: Detected by "${sig.signalOwnerRole}" with ${sig.actualResponseTimeHours}h actual response time vs ${sig.expectedResponseTimeHours}h expected (+${sig.latencyGapHours}h latency). Escalation: ${sig.escalationPath}. Daily Cost of Delay: $${sig.costOfDelayPerDay.toLocaleString()}/day.`,
+      businessImpact: `${sig.impactOfDelay}. Monthly latency friction: $${(sig.costOfDelayPerDay * 30).toLocaleString()}/month.`,
       owner: sig.signalOwnerRole,
       decisionOwner: sig.decisionOwnerRole,
       decisionRight: `Sanction direct decision right to ${sig.signalOwnerRole} to eliminate ${sig.latencyGapHours}h delay loop. Escalation boundary: ${sig.authorityLevel}.`,
@@ -106,7 +106,7 @@ export function SignalIntelligencePage() {
       escalationGovernance: {
         isEscalated: !sig.hasDirectAuthority && sig.latencyGapHours > 24,
         escalationThreshold: `SLA delay exceeding ${sig.expectedResponseTimeHours} hours`,
-        mandatoryHumanBoundary: `Mandatory managerial approval required if impact exceeds £${(sig.costOfDelayPerDay * 7).toLocaleString()}`,
+        mandatoryHumanBoundary: `Mandatory managerial approval required if impact exceeds $${(sig.costOfDelayPerDay * 7).toLocaleString()}`,
         unresolvedConsequence: sig.impactOfDelay,
       },
       targetOutcome: `Reduce signal-to-decision response latency from ${sig.actualResponseTimeHours} hrs to under ${sig.expectedResponseTimeHours} hrs.`,
@@ -129,7 +129,7 @@ export function SignalIntelligencePage() {
           name: "Baseline",
           dueDate: today,
           status: "COMPLETED",
-          evidenceNotes: `Baseline latency gap: ${sig.latencyGapHours} hours. Daily friction: £${sig.costOfDelayPerDay.toLocaleString()}/day.`,
+          evidenceNotes: `Baseline latency gap: ${sig.latencyGapHours} hours. Daily friction: $${sig.costOfDelayPerDay.toLocaleString()}/day.`,
           metricSnapshot: "Baseline established",
         },
         {
@@ -224,7 +224,7 @@ export function SignalIntelligencePage() {
               <DollarSign className="size-4 text-signal-bad" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-bad">
-              £{totalDailyCostOfDelay.toLocaleString()}/day
+              ${totalDailyCostOfDelay.toLocaleString()}/day
             </div>
             <p className="text-[11px] text-muted-foreground">
               Cumulative financial friction caused by approval queues.
@@ -366,7 +366,7 @@ export function SignalIntelligencePage() {
                   <div className="p-3 rounded bg-background/60 border border-border">
                     <span className="text-muted-foreground block text-[10px]">COST OF DELAY / DAY</span>
                     <span className="text-xl font-bold text-signal-bad mt-1 block">
-                      £{selectedItem.costOfDelayPerDay.toLocaleString()}
+                      ${selectedItem.costOfDelayPerDay.toLocaleString()}
                     </span>
                   </div>
                 </div>

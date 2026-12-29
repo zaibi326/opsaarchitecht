@@ -83,7 +83,7 @@ function ProcessRealityPage() {
               <Clock className="size-4 text-signal-warn" />
             </div>
             <div className="text-2xl font-bold font-mono text-signal-warn">
-              £{(realityData.totalAnnualCompensationCost / 1000).toFixed(0)}k / year
+              ${(realityData.totalAnnualCompensationCost / 1000).toFixed(0)}k / year
             </div>
             <p className="text-[11px] text-muted-foreground">
               Labor drag: employees compensating with time to manually bridge broken handoffs.
@@ -144,7 +144,7 @@ function ProcessRealityPage() {
                 1. Labor Workaround Friction (Compensating Labor)
               </span>
               <p className="text-muted-foreground leading-relaxed">
-                The manual time, friction, and heroic effort employees expend (£142k/yr) to keep broken handoffs moving when enterprise tools fail. Framed as operational debt, not worker error.
+                The manual time, friction, and heroic effort employees expend ($142k/yr) to keep broken handoffs moving when enterprise tools fail. Framed as operational debt, not worker error.
               </p>
             </div>
             <div className="space-y-1 border-l-2 border-l-accent pl-3">
@@ -196,7 +196,7 @@ function ProcessRealityPage() {
                 </div>
                 <div>
                   <strong className="text-signal-bad block text-[10px] uppercase font-mono">Operational Outcome:</strong>
-                  <p className="text-foreground font-semibold">£180k/yr billing rework, unapproved SLAs, and 6.2% gross margin erosion.</p>
+                  <p className="text-foreground font-semibold">$180k/yr billing rework, unapproved SLAs, and 6.2% gross margin erosion.</p>
                 </div>
               </div>
             </div>
@@ -248,7 +248,7 @@ function ProcessRealityPage() {
                 </div>
                 <div>
                   <strong className="text-signal-bad block text-[10px] uppercase font-mono">Operational Outcome:</strong>
-                  <p className="text-foreground font-semibold">Review scores remain green, but £68k/yr phantom inventory discrepancy and housekeeping schedule chaos.</p>
+                  <p className="text-foreground font-semibold">Review scores remain green, but $68k/yr phantom inventory discrepancy and housekeeping schedule chaos.</p>
                 </div>
               </div>
             </div>
@@ -354,7 +354,7 @@ function ProcessRealityPage() {
                     <div className="text-right font-mono">
                       <span className="text-[10px] text-muted-foreground uppercase block">Annual Friction Impact</span>
                       <span className="text-base font-bold text-signal-bad">
-                        £{step.financialConsequence.toLocaleString()}/yr
+                        ${step.financialConsequence.toLocaleString()}/yr
                       </span>
                     </div>
                   </div>
