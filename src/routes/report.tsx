@@ -244,7 +244,7 @@ function Report() {
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-warn uppercase font-bold block">4. What Does It Cost?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  Est. <strong className="text-foreground">£{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> across delay, rework, and labor duplication.
+                  Est. <strong className="text-foreground">${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> across delay, rework, and labor duplication.
                 </p>
                 <span className="inline-block px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 font-mono text-[8px] font-bold uppercase border border-amber-500/20">
                   ESTIMATED ANNUAL FRICTION
@@ -282,7 +282,7 @@ function Report() {
               <div className="p-3.5 rounded-lg bg-background/60 border border-border space-y-1.5">
                 <span className="font-mono text-[10px] text-signal-good uppercase font-bold block">9. Expected Outcome?</span>
                 <p className="text-muted-foreground text-xs leading-snug">
-                  £{(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k savings, {computed.measurableOutcomes.decisionTimeReductionDays}d turnaround compression, {computed.measurableOutcomes.riskReductionPercent}% risk reduction.
+                  ${(computed.measurableOutcomes.estimatedAnnualCostReduction / 1000).toFixed(0)}k savings, {computed.measurableOutcomes.decisionTimeReductionDays}d turnaround compression, {computed.measurableOutcomes.riskReductionPercent}% risk reduction.
                 </p>
               </div>
 
@@ -432,7 +432,7 @@ function Report() {
             <div className="text-right font-mono">
               <span className="text-[10px] text-muted-foreground uppercase block">Total Estimated Annual Friction</span>
               <span className="text-2xl font-bold text-signal-bad">
-                £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}
+                ${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}
               </span>
             </div>
           </div>
@@ -465,7 +465,7 @@ function Report() {
                     </div>
 
                     <div className="flex items-center gap-4 font-mono">
-                      <span className="font-bold text-foreground text-sm">£{item.amount.toLocaleString()}</span>
+                      <span className="font-bold text-foreground text-sm">${item.amount.toLocaleString()}</span>
                       {isExpanded ? <ChevronUp className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
                     </div>
                   </button>
@@ -575,7 +575,7 @@ function Report() {
               <strong className="text-signal-good text-xs block">Measure &amp; Gate Automation</strong>
               <ul className="space-y-2 text-muted-foreground text-[11px] list-disc list-inside">
                 <li>Re-run AI Readiness Assessment (Target &gt;65).</li>
-                <li>Validate £180k+ in recovered decision time.</li>
+                <li>Validate $180k+ in recovered decision time.</li>
                 <li>Evaluate 10-dimension Risk Gate for automation candidates.</li>
                 <li>Commission pilot automation on clean processes only.</li>
               </ul>
@@ -736,9 +736,9 @@ function Report() {
                             ESTIMATED VS. OBSERVED FINANCIAL IMPACT:
                           </span>
                           <p className="text-foreground leading-relaxed">
-                            Estimated friction was £{((item.estimated_friction_annual || item.estimatedFrictionAnnual || 0) / 1000).toFixed(0)}k/yr.
+                            Estimated friction was ${((item.estimated_friction_annual || item.estimatedFrictionAnnual || 0) / 1000).toFixed(0)}k/yr.
                             {item.observed_friction_reduction || item.observedFrictionReduction
-                              ? ` Observed reduction during measurement period verified at £${(((item.observed_friction_reduction || item.observedFrictionReduction) as number) / 1000).toFixed(0)}k.`
+                              ? ` Observed reduction during measurement period verified at $${(((item.observed_friction_reduction || item.observedFrictionReduction) as number) / 1000).toFixed(0)}k.`
                               : " Observed savings awaiting ledger sign-off."}
                           </p>
                           <div className="pt-1 text-[10px] font-mono text-muted-foreground">

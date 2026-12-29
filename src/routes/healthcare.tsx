@@ -551,7 +551,7 @@ function HealthcarePage() {
               <div className="p-3 rounded-lg bg-background/60 border border-accent/40 space-y-1">
                 <span className="text-[9px] text-accent uppercase font-bold block">2. DECISION RIGHTS</span>
                 <p className="font-semibold text-foreground text-[11px] font-sans">Nurse Executive Authority</p>
-                <p className="text-[10px] text-muted-foreground font-sans">Bed Board Duty Manager holds immediate agency nurse call-in authority up to £15k/shift without counter-sign.</p>
+                <p className="text-[10px] text-muted-foreground font-sans">Bed Board Duty Manager holds immediate agency nurse call-in authority up to $15k/shift without counter-sign.</p>
               </div>
 
               {/* Step 3 */}

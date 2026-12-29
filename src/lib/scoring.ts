@@ -351,7 +351,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
   const readinessScore = Math.round(
     dimensions.reduce((acc, d) => acc + d.score, 0) / dimensions.length,
   );
-  const READINESS_THRESHOLD = 65;
+  const READINESS_THRESHOLD = 75;
   const isAiReady = readinessScore >= READINESS_THRESHOLD;
 
   // Blockers list
@@ -362,12 +362,12 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
   if (workflowScore < 65)
     blockers.push("Workflow contains manual re-keying and delay bottlenecks.");
   if (blockers.length === 0 && !isAiReady) {
-    blockers.push("Overall readiness score remains below the 65 threshold.");
+    blockers.push("Overall readiness score remains below the 75 threshold.");
   }
 
   // Automation Potential
   const automationScore = isAiReady
-    ? Math.round(70 + (readinessScore - 65) * 0.85)
+    ? Math.round(70 + (readinessScore - 75) * 0.85)
     : Math.round(30 + readinessScore * 0.6);
 
   // Operational Health Score
@@ -521,7 +521,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       affectedDepartment: "Operations & Sales",
       owner: "COO / Operations Manager",
       recommendedAction: "Assign named process and decision owners across all unowned steps in RACI grid.",
-      costOfInaction: `£${Math.round(headcount * 180 * unownedCount).toLocaleString()}/year in productivity friction`,
+      costOfInaction: `$${Math.round(headcount * 180 * unownedCount).toLocaleString()}/year in productivity friction`,
       trend: "Stable",
     });
   }
@@ -537,7 +537,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       affectedDepartment: "Finance & Sales",
       owner: "Finance Controller",
       recommendedAction: "Collapse redundant finance re-approval steps into single delegated sign-off limits.",
-      costOfInaction: `£${Math.round(headcount * 310 * duplicateNodeFlags).toLocaleString()}/year in delayed revenue`,
+      costOfInaction: `$${Math.round(headcount * 310 * duplicateNodeFlags).toLocaleString()}/year in delayed revenue`,
       trend: "Increasing",
     });
   }
@@ -553,7 +553,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       affectedDepartment: (b.category || "").includes("Sales") ? "Sales" : "Operations",
       owner: "Department Lead",
       recommendedAction: b.recommendation || "Remediate bottleneck",
-      costOfInaction: `£${Math.round(headcount * 220).toLocaleString()}/year operational impact`,
+      costOfInaction: `$${Math.round(headcount * 220).toLocaleString()}/year operational impact`,
       trend: b.priority === "Critical" ? "Increasing" : "Stable",
     });
   });
@@ -585,7 +585,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       whoOwnsIt: `COO and Department Leads assigned; ${openOwnershipIssues} RACI gaps remain to be assigned.`,
       whatHasBeenDone: `${resolvedBottlenecksCount} bottlenecks resolved; ${resolvedRemediationsCount} remediation actions completed.`,
       whatRemains: `${activeCustomBottlenecks.length} operational bottlenecks remain open for executive action.`,
-      businessImpact: `Total estimated cost of operational friction is £${Math.round(headcount * (100 - healthScore) * 140).toLocaleString()}/year.`,
+      businessImpact: `Total estimated cost of operational friction is $${Math.round(headcount * (100 - healthScore) * 140).toLocaleString()}/year.`,
     },
     criticalRisksCount,
     unresolvedOwnershipCount: openOwnershipIssues,
@@ -597,7 +597,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
   const roleInsights: Record<RoleKey, RoleInsight> = {
     CEO: {
       title: "CEO Executive Intelligence Perspective",
-      summary: `Enterprise Operational Health is ${healthScore}/100. Operational exposure estimated at £${Math.round(headcount * (100 - healthScore) * 140).toLocaleString()}/year across ${company.departments} departments.`,
+      summary: `Enterprise Operational Health is ${healthScore}/100. Operational exposure estimated at $${Math.round(headcount * (100 - healthScore) * 140).toLocaleString()}/year across ${company.departments} departments.`,
       focusAreas: [
         "Strategic Risk Exposure & Governance",
         "Enterprise Decision Velocity",
@@ -610,7 +610,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       ],
       keyMetrics: [
         { label: "Operational Health", value: `${healthScore}/100`, subtext: "Enterprise Baseline" },
-        { label: "Financial Impact", value: `£${Math.round(headcount * (100 - healthScore) * 140 / 1000)}k`, subtext: "Est. Annual Friction" },
+        { label: "Financial Impact", value: `$${Math.round(headcount * (100 - healthScore) * 140 / 1000)}k`, subtext: "Est. Annual Friction" },
         { label: "Decision Quality", value: `${decisionScore}/100`, subtext: "Authority & Velocity" },
       ],
     },
@@ -630,7 +630,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       keyMetrics: [
         { label: "Ownership Coverage", value: `${ownershipPercentage}%`, subtext: "RACI Named Owners" },
         { label: "Active Bottlenecks", value: activeCustomBottlenecks.length, subtext: "Open Operational Issues" },
-        { label: "AI Readiness", value: `${readinessScore}/100`, subtext: "Threshold: 65" },
+        { label: "AI Readiness", value: `${readinessScore}/100`, subtext: "Threshold: 75" },
       ],
     },
     "Operations Manager": {
@@ -718,11 +718,11 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
 
   // Measurable Outcomes & ROI Calculation (Transparent math from real org inputs)
   const estHoursSavedPerWeek = Math.round((duplicateNodeFlags * 12) + (dataBottlenecks * 24) + (unownedCount * 8));
-  const estAnnualCostReduction = Math.round(estHoursSavedPerWeek * 52 * 45); // £45/hr blended rate
+  const estAnnualCostReduction = Math.round(estHoursSavedPerWeek * 52 * 45); // $45/hr blended rate
   const riskReductionPercent = Math.min(85, Math.round((ownershipScore * 0.4) + ((100 - duplicateNodeFlags * 15) * 0.4)));
   const decisionTimeReductionDays = duplicateNodeFlags > 0 ? 3.5 : 1.2;
   const workflowEfficiencyGainPercent = Math.min(60, Math.round((100 - workflowScore) * 0.7));
-  const aiReadinessGain = Math.max(0, 65 - readinessScore);
+  const aiReadinessGain = Math.max(0, 75 - readinessScore);
 
   const measurableOutcomes: OutcomeMetrics = {
     estimatedHoursSavedPerWeek: estHoursSavedPerWeek,
@@ -739,8 +739,8 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       },
       {
         factor: "Financial Friction Reduction",
-        math: `${estHoursSavedPerWeek} hours saved/wk × 52 weeks × £45 average blended enterprise hourly rate`,
-        impact: `£${estAnnualCostReduction.toLocaleString()} estimated annual cost reduction`,
+        math: `${estHoursSavedPerWeek} hours saved/wk × 52 weeks × $45 average blended enterprise hourly rate`,
+        impact: `$${estAnnualCostReduction.toLocaleString()} estimated annual cost reduction`,
       },
       {
         factor: "Decision Velocity Gain",
@@ -749,7 +749,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       },
       {
         factor: "AI Readiness Pathway",
-        math: `Target score 65 minus current score ${readinessScore}`,
+        math: `Target score 75 minus current score ${readinessScore}`,
         impact: `${aiReadinessGain} points gain needed to safely automate without encoding chaos`,
       },
     ],
@@ -818,7 +818,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
           { label: "2. Diagnostics Audit", value: `${completedDiagnostics}/${totalDiagnostics} Sections`, colorClass: "text-accent" },
           { label: "3. RACI Grid Rows", value: `${totalRaciSteps} Configured`, colorClass: "text-foreground" },
           { label: "4. System Audit Log", value: "Clean & Active", colorClass: "text-foreground" },
-          { label: "5. AI Gate Status", value: isAiReady ? "Passed (>=65)" : "Blocked (<65)", colorClass: isAiReady ? "text-signal-good" : "text-signal-bad" },
+          { label: "5. AI Gate Status", value: isAiReady ? "Passed (>=75)" : "Blocked (<75)", colorClass: isAiReady ? "text-signal-good" : "text-signal-bad" },
         ],
         pillarFocus: "AI Readiness & Governance",
         prioritizedRisks: [...operationalRisks].sort((a, b) => (a.category === "Compliance" || a.category === "Governance" ? -1 : 1)),
@@ -834,7 +834,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
         bannerMetrics: [
           { label: "1. Operational Health", value: `${healthScore}/100`, colorClass: "text-foreground" },
           { label: "2. Strategic Risks", value: `${criticalRisksCount} High Risk Areas`, colorClass: "text-signal-bad" },
-          { label: "3. Financial Friction", value: `£${(estAnnualCostReduction / 1000).toFixed(0)}k/yr`, colorClass: "text-signal-warn" },
+          { label: "3. Financial Friction", value: `$${(estAnnualCostReduction / 1000).toFixed(0)}k/yr`, colorClass: "text-signal-warn" },
           { label: "4. Executive Mandates", value: `${criticalRisksCount} Actions Needed`, colorClass: "text-accent" },
           { label: "5. Governance Target", value: `${governanceSummary.healthScore}/100`, colorClass: "text-signal-good" },
         ],
@@ -874,7 +874,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       owner: "Regional Sales Director",
       authority: "Finance Controller (Dual Approval Matrix)",
       risk: "Critical" as const,
-      impact: "£72,000/yr in deal slippage & lost margin; 18% quarterly conversion drop.",
+      impact: "$72,000/yr in deal slippage & lost margin; 18% quarterly conversion drop.",
       timeSensitivity: "Immediate (<4h)" as const,
       recommendedAction: "Publish delegated authority matrix granting Sales Director sole sign-off above 32% margin.",
     },
@@ -909,7 +909,7 @@ export function computeMetrics(dbState: any, activeRole: RoleKey = "CEO"): Compu
       risk: "High" as const,
       impact: "Unrecorded financial liability and uncoordinated inventory pulls.",
       timeSensitivity: "Within 48h" as const,
-      recommendedAction: "Establish sanctioned rapid-procurement expedite lane with £2,500 emergency p-card authority.",
+      recommendedAction: "Establish sanctioned rapid-procurement expedite lane with $2,500 emergency p-card authority.",
     },
   ];
 
@@ -1197,7 +1197,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
     };
   }
 
-  // 3. COST OF FRICTION ($ / £ quantified annual operational friction)
+  // 3. COST OF FRICTION ($ / $ quantified annual operational friction)
   if (rawKey.includes("friction") || rawKey.includes("cost")) {
     const annualFriction = metrics.operatingModelHealth?.costOfFriction || 284000;
     const isHighFriction = annualFriction > 100000;
@@ -1236,12 +1236,12 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
     return {
       metricKey: "costOfFriction",
       metricLabel: "Cost of Operational Friction",
-      currentScore: `£${Math.round(annualFriction).toLocaleString()}/yr`,
+      currentScore: `$${Math.round(annualFriction).toLocaleString()}/yr`,
       band: isHighFriction ? "bad" : "warn",
-      threshold: "£100,000 / yr Inaction Ceiling",
+      threshold: "$100,000 / yr Inaction Ceiling",
       whyThresholdMatters:
-        "OpsArchitect methodology benchmarks organizational friction against an annual loss ceiling of £100,000. Annualized waste above £100k indicates structural failure where frontline labor is consumed compensating for broken workflows instead of driving customer value.",
-      plainEnglishExplanation: `Quantified annualized operating friction is £${Math.round(annualFriction).toLocaleString()}/yr, driven by ${activeBottlenecks.length} active process bottlenecks, manual spreadsheet data duplication, and delayed decision approvals.`,
+        "OpsArchitect methodology benchmarks organizational friction against an annual loss ceiling of $100,000. Annualized waste above $100k indicates structural failure where frontline labor is consumed compensating for broken workflows instead of driving customer value.",
+      plainEnglishExplanation: `Quantified annualized operating friction is $${Math.round(annualFriction).toLocaleString()}/yr, driven by ${activeBottlenecks.length} active process bottlenecks, manual spreadsheet data duplication, and delayed decision approvals.`,
       mathematicalFormula: "Cost of Friction = Sum(Decision Delay + Labor Duplication + Rework Loss + Shadow Channel Labor Overhead)",
       factors,
       contributingEvidence: activeBottlenecks.map((b) => ({
@@ -1256,7 +1256,7 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       decisionAuthorityConflicts: decisionConflicts,
       relevantSignalsOrCases: [
         `Active bottlenecks: ${activeBottlenecks.length}`,
-        `Annualized friction estimate: £${Math.round(annualFriction).toLocaleString()}`,
+        `Annualized friction estimate: $${Math.round(annualFriction).toLocaleString()}`,
       ],
       loweringFactors: activeBottlenecks.map((b) => ({
         issue: b.title,
@@ -1266,12 +1266,12 @@ export function explainScoreTrace(metricKey: string, dbState: any): ScoreEvidenc
       improvingFactors: [
         {
           action: "Deploy automated pricing and margin validation rules in CRM/ERP",
-          potentialLiftText: "Recover £54,600/yr in labor duplication within 45 days",
+          potentialLiftText: "Recover $54,600/yr in labor duplication within 45 days",
           priority: "High" as const,
         },
         {
           action: "Codify delegated approval thresholds for operational leads",
-          potentialLiftText: "Recover £72,000/yr in decision turnaround delay",
+          potentialLiftText: "Recover $72,000/yr in decision turnaround delay",
           priority: "High" as const,
         },
       ],

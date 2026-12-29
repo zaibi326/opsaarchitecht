@@ -41,7 +41,7 @@ const testOperationalFindings = [
     businessImpact: "Annual deal slippage and commercial friction",
     owner: "Commercial Deal Desk Lead",
     decisionOwner: "VP of Commercial Operations",
-    decisionRight: "Sole sign-off on deals up to £50k with gross margin >= 32%",
+    decisionRight: "Sole sign-off on deals up to $50k with gross margin >= 32%",
     requiredAction: "Codify delegated authority limits into CRM",
     status: "IDENTIFIED",
     validationStatus: "PENDING_VALIDATION",

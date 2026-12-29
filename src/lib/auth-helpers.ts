@@ -1,7 +1,7 @@
 import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { query } from "./db-postgres";
+import { clearDbCache, query } from "./db-postgres";
 
 export interface AuthenticatedContext {
   user: {
@@ -19,13 +19,11 @@ export function normalizeEmail(email: string): string {
 
 // Enterprise bcrypt password hashing helper (10 rounds salt)
 export function hashPassword(password: string): string {
-  console.log("[AUTH_HASH] Hashing password with bcrypt (10 rounds salt)...");
   return bcrypt.hashSync(password, 10);
 }
 
 // Enterprise bcrypt password verification helper
 export function comparePassword(password: string, hash: string): boolean {
-  console.log("[AUTH_VERIFY] Comparing password hash via bcrypt.compareSync...");
   return bcrypt.compareSync(password, hash);
 }
 
@@ -63,12 +61,18 @@ export async function getAuthenticatedContext(explicitToken?: string): Promise<A
     }
 
     if (sessionToken) {
-      console.log(`[AUTH_SESSION_CHECK] Validating session token in database: ${sessionToken.substring(0, 10)}...`);
-
-      const sessionRes = await query(
-        "SELECT s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.id = $1",
-        [sessionToken],
-      );
+      const findSession = () =>
+        query(
+          "SELECT s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.id = $1",
+          [sessionToken],
+        );
+      let sessionRes = await findSession();
+      if ((sessionRes.rowCount ?? 0) === 0) {
+        // The session may have been created on another server instance after this
+        // instance cached the state. Re-read once; never fall back to another session.
+        clearDbCache();
+        sessionRes = await findSession();
+      }
 
       if ((sessionRes.rowCount ?? 0) > 0) {
         const session = sessionRes.rows[0];
@@ -81,8 +85,6 @@ export async function getAuthenticatedContext(explicitToken?: string): Promise<A
           );
 
           const organizationId = (orgRes.rowCount ?? 0) > 0 ? orgRes.rows[0].organization_id : "";
-
-          console.log(`[AUTH_SESSION_SUCCESS] Verified session for user: ${session.email} | Org: ${organizationId}`);
 
           return {
             user: {

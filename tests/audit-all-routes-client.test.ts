@@ -68,7 +68,7 @@ console.log("\n--- 2. READINESS SCORE CALCULATION AUDIT ---");
 const baseMetrics = computeMetrics(testDbState);
 check("Readiness score is numerical", typeof baseMetrics.readinessScore === "number" && !isNaN(baseMetrics.readinessScore));
 check("Readiness score between 0 and 100", baseMetrics.readinessScore >= 0 && baseMetrics.readinessScore <= 100, `Score was ${baseMetrics.readinessScore}`);
-check("IsAiReady boolean is consistent with threshold (>= 65)", baseMetrics.isAiReady === (baseMetrics.readinessScore >= 65));
+check("IsAiReady boolean is consistent with threshold (>= 75)", baseMetrics.isAiReady === (baseMetrics.readinessScore >= 75));
 check("Dimensions count equals 8", baseMetrics.dimensions.length === 8);
 check("Operational Health Score computed", typeof baseMetrics.healthScore === "number");
 

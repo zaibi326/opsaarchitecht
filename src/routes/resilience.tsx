@@ -93,7 +93,7 @@ export function ResiliencePage() {
         name: "Baseline",
         dueDate: today,
         status: "COMPLETED" as const,
-        evidenceNotes: `Initial baseline: £${item.costOfRescueAnnually.toLocaleString()}/yr rescue cost. Tribal knowledge dependency in ${item.keyRoleInvolved}.`,
+        evidenceNotes: `Initial baseline: $${item.costOfRescueAnnually.toLocaleString()}/yr rescue cost. Tribal knowledge dependency in ${item.keyRoleInvolved}.`,
         metricSnapshot: "Baseline established",
       },
       {
@@ -139,8 +139,8 @@ export function ResiliencePage() {
       signal: `Fragility Alert: ${item.title} (${item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "Rescued by People" : "Fragile Process Dependency"})`,
       category: item.capabilityStatus === "RESCUED_BY_INDIVIDUAL" ? "SINGLE_PERSON_DEPENDENCY" : "OPERATIONAL_RISK",
       severity: item.severity === "CRITICAL" ? "Critical" : item.severity === "HIGH" ? "High" : "Medium",
-      sourceEvidence: `Resilience Fragility Audit: "${item.rescuePattern}". Process Defect: "${item.underlyingProcessDefect}". Risk If Absent: "${item.riskIfPersonUnavailable}". Annual Cost of Rescue: £${item.costOfRescueAnnually.toLocaleString()}/yr.`,
-      businessImpact: `Annual operational friction £${item.costOfRescueAnnually.toLocaleString()}/yr. ${item.riskIfPersonUnavailable}`,
+      sourceEvidence: `Resilience Fragility Audit: "${item.rescuePattern}". Process Defect: "${item.underlyingProcessDefect}". Risk If Absent: "${item.riskIfPersonUnavailable}". Annual Cost of Rescue: $${item.costOfRescueAnnually.toLocaleString()}/yr.`,
+      businessImpact: `Annual operational friction $${item.costOfRescueAnnually.toLocaleString()}/yr. ${item.riskIfPersonUnavailable}`,
       owner: item.keyRoleInvolved,
       decisionOwner: item.backupRole || "Operations Director",
       decisionRight: `Formalize institutional handover and codify standard operating procedure. Sanction designated backup decision authority for ${item.backupRole || "alternate operational lead"}.`,
@@ -286,7 +286,7 @@ export function ResiliencePage() {
               <DollarSign className="size-4 text-signal-warn" />
             </div>
             <div className="text-3xl font-bold font-mono text-signal-warn">
-              £{(analysis.totalRescueCost / 1000).toFixed(0)}k / yr
+              ${(analysis.totalRescueCost / 1000).toFixed(0)}k / yr
             </div>
             <p className="text-[11px] text-muted-foreground">
               Overtime, emergency expedites, and rework to save broken workflows.
@@ -456,7 +456,7 @@ export function ResiliencePage() {
                 <div className="p-3 rounded bg-background/60 border border-border">
                   <span className="text-muted-foreground block text-[9px]">ANNUAL RESCUE COST</span>
                   <span className="text-lg font-bold text-signal-warn mt-1 block">
-                    £{selectedItem.costOfRescueAnnually.toLocaleString()}/yr
+                    ${selectedItem.costOfRescueAnnually.toLocaleString()}/yr
                   </span>
                 </div>
                 <div className="p-3 rounded bg-background/60 border border-border">

@@ -26,7 +26,7 @@ export const DEFAULT_DECISION_OBJECTS: DecisionObject[] = [
       {
         id: "opt-1",
         label: "Publish Delegated Authority Matrix by Spend Band",
-        description: "Allow Sales Director sole sign-off on deals with GM >32% up to £50k without Finance re-check.",
+        description: "Allow Sales Director sole sign-off on deals with GM >32% up to $50k without Finance re-check.",
         riskOfAction: "Low — protected by hard floor margin guardrail.",
         financialCost: 0,
         expectedOutcome: "Quote turnaround reduced from 4.2 days to under 4 hours.",
@@ -43,7 +43,7 @@ export const DEFAULT_DECISION_OBJECTS: DecisionObject[] = [
       },
     ],
     recommendedAction: "Establish Delegated Authority Matrix with automated CRM margin floor guardrails.",
-    riskOfDelay: "Loss of £380k in high-margin enterprise pipeline to agile competitors.",
+    riskOfDelay: "Loss of $380k in high-margin enterprise pipeline to agile competitors.",
     riskOfWrongDecision: "Sub-30% margin deals booked without executive visibility.",
     downstreamImpact: {
       customerOrPatient: "Customer experiences poor responsiveness and seeks alternative suppliers.",
@@ -65,20 +65,20 @@ export const DEFAULT_DECISION_OBJECTS: DecisionObject[] = [
       confidence: "HIGH",
       type: "Measured",
       source: "CRM audit of 340 opportunities over 6 months",
-      assumptions: ["Average deal size £42k"],
+      assumptions: ["Average deal size $42k"],
     },
   },
   {
     id: "dec-2",
     strategicObjective: "Eliminate Unplanned Production Downtime & Maintain OTIF >95%",
-    operationalSignal: "Shop Floor Machine Hold Waiting on £450 Sensor Replacement",
+    operationalSignal: "Shop Floor Machine Hold Waiting on $450 Sensor Replacement",
     signalSeverity: "HIGH",
     decisionPoint: "Emergency Spare Parts Purchasing Authorization",
     decisionOwner: "Plant Shift Supervisor",
     decisionAuthority: "Central Procurement Director (Requires 5 Signatures)",
     authorityMatch: false,
     requiredInformation: [
-      "Machinery downtime cost per hour (£850/hr)",
+      "Machinery downtime cost per hour ($850/hr)",
       "Supplier stock availability and delivery lead time",
       "Maintenance technician diagnostic confirmation",
     ],
@@ -86,17 +86,17 @@ export const DEFAULT_DECISION_OBJECTS: DecisionObject[] = [
     availableOptions: [
       {
         id: "opt-3",
-        label: "Empower Plant Lead with £2,500 Emergency Purchase Card Authority",
+        label: "Empower Plant Lead with $2,500 Emergency Purchase Card Authority",
         description: "Allow immediate procurement of critical spare parts with post-event audit reconciliation.",
         riskOfAction: "Low — audited weekly by Finance.",
         financialCost: 0,
-        expectedOutcome: "Immediate repair; eliminates £15,300 in downtime per incident.",
+        expectedOutcome: "Immediate repair; eliminates $15,300 in downtime per incident.",
         isRecommended: true,
       },
     ],
     recommendedAction: "Issue sanctioned emergency purchasing authority to Plant Lead with 4-hour reconciliation.",
-    riskOfDelay: "Line stoppage causing £20k+ in delayed order delivery penalties.",
-    riskOfWrongDecision: "Minor spend variance (<£500) which is far outweighed by downtime costs.",
+    riskOfDelay: "Line stoppage causing $20k+ in delayed order delivery penalties.",
+    riskOfWrongDecision: "Minor spend variance (<$500) which is far outweighed by downtime costs.",
     downstreamImpact: {
       customerOrPatient: "Orders delayed, missing customer OTIF delivery SLA.",
       operational: "Production operators idle while waiting for maintenance parts.",
@@ -111,7 +111,7 @@ export const DEFAULT_DECISION_OBJECTS: DecisionObject[] = [
       confidence: "HIGH",
       type: "Measured",
       source: "Plant ERP telemetry logs and maintenance tickets",
-      assumptions: ["Downtime cost £850/hr"],
+      assumptions: ["Downtime cost $850/hr"],
     },
   },
 ];
@@ -268,7 +268,7 @@ export const DEFAULT_IMPACT_GRAPH: ImpactGraphData = {
       authority: "Board",
       severity: "critical",
       description: "Direct revenue leakage, uncompensated care write-offs, and duplicate labor.",
-      impactMetrics: "£284,000/yr estimated loss",
+      impactMetrics: "$284,000/yr estimated loss",
       actionRequired: "Remediate operating model",
     },
     {
@@ -340,7 +340,7 @@ export const DEFAULT_STRATEGY_BRIDGES: StrategyToFrontlineBridge[] = [
     frontlineAction:
       "Execute staggered early release for 6 banquet service staff as event wraps up.",
     measurableOutcome:
-      "£1,840 in unbudgeted labor friction prevented on a single banquet shift; property GOP protected.",
+      "$1,840 in unbudgeted labor friction prevented on a single banquet shift; property GOP protected.",
     feedbackLoop:
       "Shift scheduling engine logs real departure curve to update tomorrow's banquet staffing roster.",
     learningGenerated:
@@ -365,7 +365,7 @@ export const DEFAULT_STRATEGY_BRIDGES: StrategyToFrontlineBridge[] = [
     frontlineAction:
       "Sign off on proposal terms within CRM and deliver finalized commercial agreement to client within 4 hours.",
     measurableOutcome:
-      "Deal cycle compressed from 96 hours to 3.8 hours; £380k contract signed within the quarter; pipeline slip eliminated.",
+      "Deal cycle compressed from 96 hours to 3.8 hours; $380k contract signed within the quarter; pipeline slip eliminated.",
     feedbackLoop:
       "Weekly revenue governance meeting reviews all delegated margin exceptions against post-sale implementation profitability.",
     learningGenerated:

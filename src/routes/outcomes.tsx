@@ -1223,7 +1223,7 @@ export function OperationalValidationPage() {
                 <div className="p-4 rounded bg-background/60 border border-border space-y-1">
                   <span className="text-[10px] text-muted-foreground block uppercase font-bold">1. ESTIMATED FRICTION</span>
                   <div className="text-2xl font-bold text-foreground">
-                    £{(selectedIntervention.estimatedFrictionAnnual / 1000).toFixed(0)}k / yr
+                    ${(selectedIntervention.estimatedFrictionAnnual / 1000).toFixed(0)}k / yr
                   </div>
                   <p className="text-[10px] text-muted-foreground">Theoretical annual cost of inaction modeled in Layer 1.</p>
                 </div>
@@ -1232,7 +1232,7 @@ export function OperationalValidationPage() {
                   <span className="text-[10px] text-muted-foreground block uppercase font-bold">2. OBSERVED REDUCTION</span>
                   <div className="text-2xl font-bold text-signal-good">
                     {selectedIntervention.observedFrictionReduction !== null
-                      ? `£${(selectedIntervention.observedFrictionReduction / 1000).toFixed(0)}k in window`
+                      ? `$${(selectedIntervention.observedFrictionReduction / 1000).toFixed(0)}k in window`
                       : "Awaiting measurement"}
                   </div>
                   <p className="text-[10px] text-muted-foreground">Empirical savings recorded in telemetry window.</p>
@@ -1242,7 +1242,7 @@ export function OperationalValidationPage() {
                   <span className="text-[10px] text-signal-good block uppercase font-bold">3. VALIDATED RUN-RATE</span>
                   <div className="text-2xl font-bold text-signal-good">
                     {frictionComparison.annualizedRunRate !== null
-                      ? `£${(frictionComparison.annualizedRunRate / 1000).toFixed(0)}k / yr`
+                      ? `$${(frictionComparison.annualizedRunRate / 1000).toFixed(0)}k / yr`
                       : "Not yet validated"}
                   </div>
                   <p className="text-[10px] text-muted-foreground">{frictionComparison.status}</p>

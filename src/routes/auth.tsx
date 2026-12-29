@@ -36,7 +36,7 @@ function AuthPortal() {
 
   // Redirect to dashboard if user is already authenticated
   useEffect(() => {
-    if (dbState?.authenticated) {
+    if (dbState?.authenticated && !dbState.isGuest) {
       navigate({ to: "/dashboard", replace: true });
     }
   }, [dbState, navigate]);

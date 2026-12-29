@@ -81,7 +81,7 @@ export const metrics: Metric[] = [
     label: "AI Readiness Score",
     score: 38,
     delta: 0,
-    note: "Below the 65 threshold required to begin automation.",
+    note: "Below the 75 threshold required to begin automation.",
   },
   {
     key: "automation",
@@ -92,7 +92,7 @@ export const metrics: Metric[] = [
   },
 ];
 
-export const READINESS_THRESHOLD = 65;
+export const READINESS_THRESHOLD = 75;
 export const readinessScore = 38;
 export const isAiReady = readinessScore >= READINESS_THRESHOLD;
 
@@ -149,7 +149,7 @@ export const diagnosticSections: DiagnosticSection[] = [
   {
     id: "approval-chains",
     title: "Approval Chains",
-    question: "Walk through the approval chain for a £25k purchase order.",
+    question: "Walk through the approval chain for a $25k purchase order.",
     captured: ["Requester → Ops Manager → Controller → COO → Finance re-check"],
     status: "partial",
   },

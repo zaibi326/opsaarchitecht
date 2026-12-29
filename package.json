@@ -1,5 +1,5 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "opsarchitect-ai",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "npx tsx tests/hospitality-decision-intelligence.test.ts && npx tsx tests/healthcare-revenue-cycle-intelligence.test.ts",
+    "test": "for f in tests/*.test.ts; do npx tsx \"$f\" || exit 1; done",
     "test:healthcare": "npx tsx tests/healthcare-revenue-cycle-intelligence.test.ts"
   },
   "dependencies": {
@@ -75,7 +75,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-tanstack-config": "2.23.1",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

@@ -123,24 +123,24 @@ export const SCENARIOS: ScenarioImpact[] = [
     risk: "Potential margin leakage on complex custom delivery services if bill-of-materials is miscalculated.",
     dependency: "Automated BOM margin validation script in CRM.",
     decisionAuthority: "Commercial Finance Controller & CFO",
-    expectedOutcome: "18% increase in Tier-1 deal win rate, £72,000/yr friction eliminated.",
+    expectedOutcome: "18% increase in Tier-1 deal win rate, $72,000/yr friction eliminated.",
     assumptions: ["Standard service margin costs are pre-calculated in ERP."],
     nextAction: "Codify 32% gross margin floor guardrail in CRM quote approval rule set.",
     scoreDeltas: { decision: 30, workflow: 20 },
   },
   {
     id: "sc-4",
-    name: "Empower Plant Shift Supervisors with £2,500 Emergency Card",
+    name: "Empower Plant Shift Supervisors with $2,500 Emergency Card",
     category: "Authority Change",
     currentState: "Emergency spare part procurement requires 5 executive sign-offs, keeping machinery idled for 18 hours.",
-    proposedIntervention: "Issue emergency purchasing cards capped at £2,500 with mandatory 4-hour post-event reconciliation.",
-    expectedImpact: "+30 Decision Velocity, saves £15,300 in downtime per sensor failure incident.",
-    risk: "Small spend variance if unauthorized purchases are made (<£500 audit risk).",
+    proposedIntervention: "Issue emergency purchasing cards capped at $2,500 with mandatory 4-hour post-event reconciliation.",
+    expectedImpact: "+30 Decision Velocity, saves $15,300 in downtime per sensor failure incident.",
+    risk: "Small spend variance if unauthorized purchases are made (<$500 audit risk).",
     dependency: "Weekly Finance audit reconciliation contract.",
     decisionAuthority: "Plant Lead with post-event Finance Controller review",
     expectedOutcome: "Repair completed in under 1 hour; downtime penalty claims reduced to zero.",
     assumptions: ["Spare parts supplier maintains local courier delivery capability."],
-    nextAction: "Issue £2,500 capped emergency purchasing cards to Plant Supervisors with weekly Finance audit protocol.",
+    nextAction: "Issue $2,500 capped emergency purchasing cards to Plant Supervisors with weekly Finance audit protocol.",
     scoreDeltas: { decision: 25, stability: 25 },
   },
   {
@@ -149,7 +149,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     category: "Staffing / Resource Change",
     currentState: "F&B cover surges cause meal pacing delays while Front Desk idle capacity exists during midday lulls.",
     proposedIntervention: "Establish cross-department surge protocol: Front Desk runners deployed to dining room during peak windows.",
-    expectedImpact: "+20 Resilience, saves £1,800 per weekend in emergency agency overtime.",
+    expectedImpact: "+20 Resilience, saves $1,800 per weekend in emergency agency overtime.",
     risk: "Transient fatigue if shifts are scheduled consecutively without breaks.",
     dependency: "Cross-training certification completed for 6 front-of-house staff.",
     decisionAuthority: "Operations Duty Manager",
@@ -164,7 +164,7 @@ export const SCENARIOS: ScenarioImpact[] = [
     category: "Bottleneck Removal",
     currentState: "4 analysts spend 61 hours/week manually re-typing closed won deals from CRM into SAP.",
     proposedIntervention: "Implement real-time API sync between CRM deal objects and ERP sales orders with field-level schema contract.",
-    expectedImpact: "+30 Workflow Clarity, eliminates £54,600/yr in pure labor duplication.",
+    expectedImpact: "+30 Workflow Clarity, eliminates $54,600/yr in pure labor duplication.",
     risk: "Data corruption if field mapping contracts are altered without change control.",
     dependency: "IT enterprise architecture data dictionary sign-off.",
     decisionAuthority: "Head of IT & COO",
@@ -388,7 +388,7 @@ function Readiness() {
             <div className="space-y-0.5">
               <span className="font-semibold text-foreground">Score as Navigation Signal — Not a Vanity Metric:</span>
               <p className="text-muted-foreground leading-relaxed">
-                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} automations are blocked</strong> from rollout, <strong className="text-foreground">£{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> in quantifiable friction is occurring across rework and latency, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
+                This score of <strong className="text-foreground">{readinessScore}/100</strong> is an operational compass pointing directly to friction and exposure. It signals that <strong className="text-signal-warn">{gateData.blockedCount} automations are blocked</strong> from rollout, <strong className="text-foreground">${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr</strong> in quantifiable friction is occurring across rework and latency, and <strong className="text-foreground">{unownedCount} workflow steps</strong> lack single-threaded human decision authority. Fix the operating model before introducing AI.
               </p>
             </div>
           </div>
@@ -444,7 +444,7 @@ function Readiness() {
                 <span className="label-eyebrow text-signal-bad">WHAT IS THE BUSINESS CONSEQUENCE?</span>
               </div>
               <p className="text-foreground font-semibold text-sm">
-                £{frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr in Friction Loss
+                ${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()}/yr in Friction Loss
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 Measurable annual loss concentrated in rework, manual duplicate data entry ({Math.round(frictionSummary.breakdown.find(b => b.category === "Labor Duplication")?.amount || 54600).toLocaleString()}/yr), pricing approval delay, and coordination drag across frontline teams.

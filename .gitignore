@@ -33,3 +33,8 @@ dist-ssr
 
 db_multitenant.json
 .pgdata
+
+# Environment
+.env
+.env.*
+!.env.example

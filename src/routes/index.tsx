@@ -472,7 +472,7 @@ function Landing() {
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />
-                <span className="text-foreground"><strong>Cost of Friction:</strong> Defensible £/yr run-rate quantifying delay and rework.</span>
+                <span className="text-foreground"><strong>Cost of Friction:</strong> Defensible $/yr run-rate quantifying delay and rework.</span>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="size-4 text-accent shrink-0 mt-0.5" />

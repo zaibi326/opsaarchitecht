@@ -206,7 +206,7 @@ export const DEFAULT_AUTOMATION_CANDIDATES: AutomationCandidateProcess[] = [
     potentialBenefit: "Automated OCR matching of PO, Goods Receipt, and Supplier Invoice.",
     blockedReasons: [],
     requiredRemediations: [],
-    humanOversightPolicy: "Exception threshold: Flag to AP clerk if line variance exceeds £50 or 2%.",
+    humanOversightPolicy: "Exception threshold: Flag to AP clerk if line variance exceeds $50 or 2%.",
     dimensions: [
       {
         name: "Process Criticality",

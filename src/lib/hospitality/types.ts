@@ -1248,7 +1248,7 @@ export interface PendingDecisionTracking {
   operationalZone: string;
   severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   guestImpactScore: number; // 0-100
-  financialExposure: number; // £
+  financialExposure: number; // $
   safetyComplianceImpact: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "LIFE_SAFETY";
   currentDecisionOwner: string;
   ownerPendingDecisionCount: number;
@@ -3767,7 +3767,7 @@ export interface DynamicLaborDemandResult {
 
 // Labor Cost Guardrails Types
 export interface LaborCostGuardrailConfig {
-  maxLaborCostPerCover: number; // £/cover
+  maxLaborCostPerCover: number; // $/cover
   targetLaborCostPercentOfRevenue: number; // e.g. 28%
   maxAgencyLaborPercent: number; // e.g. 20%
   organizationId?: string;

@@ -533,13 +533,13 @@ async function runHospitalityFieldReadinessAndResilienceTests() {
   console.log("\n--- [TEST F] LABOR COST GUARDRAILS & SAFETY INVARIANTS ---");
 
   const guardrailConfig: LaborCostGuardrailConfig = {
-    maxLaborCostPerCover: 22.50, // £22.50 / cover
+    maxLaborCostPerCover: 22.50, // $22.50 / cover
     targetLaborCostPercentOfRevenue: 28,
     maxAgencyLaborPercent: 20,
     department: "FOOD_AND_BEVERAGE",
   };
 
-  // 1. Normal Cost per Cover (£9,400 / 470 covers = £20.00 <= £22.50)
+  // 1. Normal Cost per Cover ($9,400 / 470 covers = $20.00 <= $22.50)
   const gNominal = evaluateLaborCostGuardrails({
     department: "FOOD_AND_BEVERAGE",
     actualLaborCost: 9400,
@@ -550,10 +550,10 @@ async function runHospitalityFieldReadinessAndResilienceTests() {
     gNominal.laborCostPerCover === 20.00 &&
     gNominal.isGuardrailBreached === false &&
     gNominal.governanceAction === "MAINTAIN_CURRENT_ROSTER",
-    "F1: £20.00 / cover is within £22.50 threshold (MAINTAIN_CURRENT_ROSTER)"
+    "F1: $20.00 / cover is within $22.50 threshold (MAINTAIN_CURRENT_ROSTER)"
   );
 
-  // 2. Threshold Breach (£11,850 / 470 covers = £25.21 > £22.50)
+  // 2. Threshold Breach ($11,850 / 470 covers = $25.21 > $22.50)
   const gBreach = evaluateLaborCostGuardrails({
     department: "FOOD_AND_BEVERAGE",
     actualLaborCost: 11850,
@@ -565,7 +565,7 @@ async function runHospitalityFieldReadinessAndResilienceTests() {
     gBreach.laborCostPerCover === 25.21 &&
     gBreach.financialExposure > 1200 &&
     gBreach.governanceAction === "ESCALATE_HUMAN_OVERRIDE_REQUIRED",
-    "F2: £25.21 / cover breaches £22.50 guardrail (£1,274 financial variance, ESCALATE_HUMAN_OVERRIDE_REQUIRED)"
+    "F2: $25.21 / cover breaches $22.50 guardrail ($1,274 financial variance, ESCALATE_HUMAN_OVERRIDE_REQUIRED)"
   );
 
   // 3. Invariant: Never automatically cut labor if it compromises guest service or safety

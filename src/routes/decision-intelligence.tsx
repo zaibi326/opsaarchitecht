@@ -279,7 +279,7 @@ function DecisionIntelligencePage() {
                   <div className="text-right font-mono">
                     <span className="text-[10px] text-muted-foreground uppercase block">Downstream Financial Risk</span>
                     <span className="text-2xl font-bold text-signal-bad">
-                      £{selectedDecision.downstreamImpact.financial.toLocaleString()}
+                      ${selectedDecision.downstreamImpact.financial.toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -508,7 +508,7 @@ function DecisionIntelligencePage() {
                         <span className="label-eyebrow text-signal-bad">Impact of Delay</span>
                         <p className="text-muted-foreground leading-relaxed text-[11px]">{item.impactOfDelay}</p>
                         <span className="text-[10px] font-mono text-signal-bad font-semibold block pt-1">
-                          Cost of Delay: £{item.costOfDelayPerDay}/day
+                          Cost of Delay: ${item.costOfDelayPerDay}/day
                         </span>
                       </div>
 
@@ -581,7 +581,7 @@ function DecisionIntelligencePage() {
                   </div>
                   <div className="p-3 rounded bg-card/70 border border-border space-y-1">
                     <span className="text-[10px] text-muted-foreground uppercase block">Daily Friction Drag</span>
-                    <span className="font-mono text-base font-bold text-signal-bad">£{alignmentScore.totalCostOfDelayPerDay.toLocaleString()}/day</span>
+                    <span className="font-mono text-base font-bold text-signal-bad">${alignmentScore.totalCostOfDelayPerDay.toLocaleString()}/day</span>
                     <span className="text-[10px] text-muted-foreground block">Cost of Inaction &amp; Delay</span>
                   </div>
                 </div>

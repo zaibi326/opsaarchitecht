@@ -1,3 +1,5 @@
+import { collapseRepeatedLabels } from "./findings/labels";
+
 export interface DbSchema {
   company: {
     name: string;
@@ -67,7 +69,7 @@ export interface DbSchema {
   decision_ledger?: any[];
 }
 
-// Local fallback is memory-only; production persistence uses Lovable Cloud.
+// Local fallback is memory-only; production persistence uses Supabase (app_state table).
 let memoryDb: any = null;
 // Durable cloud persistence: serverless isolates lose in-memory/file state,
 // which silently destroyed accounts + sessions between requests.
@@ -88,6 +90,7 @@ export function clearDbCache() {
 // Groups many writes into a single cloud round-trip. Without this, flows like
 // signup (30+ sequential writes) take many seconds and appear to hang.
 export async function runBatched<T>(fn: () => Promise<T>): Promise<T> {
+  if (batchDepth === 0) clearDbCache();
   batchDepth++;
   try {
     return await fn();
@@ -210,8 +213,11 @@ async function saveJsonDb(data: any) {
 }
 
 async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
-  const db = (await readCloudDb()) ?? readJsonDb();
   const cleanSql = text.trim();
+  // The whole state is one document, so a write made from a stale snapshot would
+  // undo changes made by another server instance. Always write from a fresh read.
+  if (batchDepth === 0 && !cleanSql.toUpperCase().startsWith("SELECT")) clearDbCache();
+  const db = (await readCloudDb()) ?? readJsonDb();
 
   // 1. SELECT Dispatcher
   if (cleanSql.toUpperCase().startsWith("SELECT")) {
@@ -224,12 +230,6 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
         let sess: any;
         if (params.length > 0 && params[0]) {
           sess = db.sessions.find((s: any) => s.id === params[0]);
-        }
-        if (!sess) {
-          const activeSessions = db.sessions.filter((s: any) => new Date(s.expires_at).getTime() > Date.now());
-          if (activeSessions.length > 0) {
-            sess = activeSessions[activeSessions.length - 1];
-          }
         }
         if (!sess) return { rows: [], rowCount: 0 };
         const u = db.users.find((x: any) => x.id === sess.user_id);
@@ -336,21 +336,21 @@ async function queryJson(text: string, params: any[] = []): Promise<{ rows: any[
             id: r.id,
             organizationId: r.organization_id || r.organizationId,
             organization_id: r.organization_id || r.organizationId,
-            sourceEvidence: r.source_evidence || r.sourceEvidence || "",
-            source_evidence: r.source_evidence || r.sourceEvidence || "",
+            sourceEvidence: collapseRepeatedLabels(r.source_evidence || r.sourceEvidence || ""),
+            source_evidence: collapseRepeatedLabels(r.source_evidence || r.sourceEvidence || ""),
             operatingContext: r.operating_context || r.operatingContext || "Core Enterprise",
             operating_context: r.operating_context || r.operatingContext || "Core Enterprise",
-            process: r.process || "",
-            signal: r.signal || "",
+            process: collapseRepeatedLabels(r.process || ""),
+            signal: collapseRepeatedLabels(r.signal || ""),
             category: r.category || "UNCLEAR_AUTHORITY",
             severity: r.severity || "High",
-            businessImpact: r.business_impact || r.businessImpact || "",
-            business_impact: r.business_impact || r.businessImpact || "",
+            businessImpact: collapseRepeatedLabels(r.business_impact || r.businessImpact || ""),
+            business_impact: collapseRepeatedLabels(r.business_impact || r.businessImpact || ""),
             owner: r.owner || "—",
             decisionOwner: r.decision_owner || r.decisionOwner || "—",
             decision_owner: r.decision_owner || r.decisionOwner || "—",
-            decisionRight: r.decision_right || r.decisionRight || "—",
-            decision_right: r.decision_right || r.decisionRight || "—",
+            decisionRight: collapseRepeatedLabels(r.decision_right || r.decisionRight || "—"),
+            decision_right: collapseRepeatedLabels(r.decision_right || r.decisionRight || "—"),
             requiredAction: r.required_action || r.requiredAction || "",
             required_action: r.required_action || r.requiredAction || "",
             status: r.status || "OPEN",
@@ -1246,16 +1246,14 @@ export async function query(text: string, params?: unknown[]) {
     // Always use the durable HTTP-backed cloud state adapter instead.
     const result = await queryJson(text, params);
     const duration = Date.now() - start;
-    console.log(
-      `[DB_QUERY] CLOUD_STATE (${duration}ms) - Query: ${text.trim().substring(0, 120)}... | Params:`,
-      params,
-    );
+    // Never log params: they contain password hashes, session tokens and customer data.
+    if (duration > 1000) {
+      console.warn(`[DB_SLOW] ${duration}ms: ${text.trim().substring(0, 120)}`);
+    }
     return result;
   } catch (error: any) {
     console.error(
-      `[DB_ERROR] Error running query: ${error.message} | Query: ${text} | Params:`,
-      params,
-    );
+      `[DB_ERROR] Error running query: ${error.message} | Query: ${text}`);
     throw error;
   }
 }

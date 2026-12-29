@@ -350,7 +350,7 @@ function Ownership() {
       category: "AUTHORITY_AMBIGUITY",
       severity: issue === "no-owner" || issue === "multiple-accountable" ? "Critical" : "High",
       sourceEvidence: `RACI Matrix Audit: Step "${r.step}" has status "${ownershipIssueLabel[issue]}". Process Owner: ${r.processOwner || "None"}. Decision Owner: ${r.decisionOwner || "None"}. Data: ${r.dataOwner || "None"}. KPI: ${r.kpiOwner || "None"}. AI: ${r.aiOwner || "None"}.`,
-      businessImpact: `Unowned or conflicting authority creates manual rework and unmonitored execution. Estimated friction drag: £45,000/yr.`,
+      businessImpact: `Unowned or conflicting authority creates manual rework and unmonitored execution. Estimated friction drag: $45,000/yr.`,
       owner: r.processOwner !== "—" && r.processOwner ? r.processOwner : "Operations Lead",
       decisionOwner: r.decisionOwner !== "—" && r.decisionOwner ? r.decisionOwner : "Department Director",
       decisionRight: `Assign single accountable owner (A) with full decision rights. Eliminate overlapping or orphaned authority.`,

@@ -7,10 +7,9 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -38,9 +37,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -92,23 +88,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Determine whether your organisation is genuinely ready for AI before automating anything.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "OpsArchitect AI — Operational Diagnostics" },
       {
         name: "twitter:description",
         content:
           "Determine whether your organisation is genuinely ready for AI before automating anything.",
-      },
-      {
-        property: "og:image",
-        content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b7fa8729-503f-43aa-9462-3e3ff6ae9644/id-preview-4075d8b4--f3792a3f-fcfa-4a05-b02d-1ba93bf9b7b8.lovable.app-1785408253845.png",
-      },
-      {
-        name: "twitter:image",
-        content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b7fa8729-503f-43aa-9462-3e3ff6ae9644/id-preview-4075d8b4--f3792a3f-fcfa-4a05-b02d-1ba93bf9b7b8.lovable.app-1785408253845.png",
       },
     ],
     links: [

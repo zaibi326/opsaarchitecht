@@ -403,6 +403,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <div className="border-t border-border pt-2 flex items-center justify-between">
               <span className="label-eyebrow text-muted-foreground text-[9px]">Session</span>
+              {dbState?.isGuest ? (
+                <Link to="/auth" className="text-[10px] text-accent hover:underline">
+                  Sign in
+                </Link>
+              ) : (
               <button
                 disabled={isSigningOut}
                 onClick={async () => {
@@ -427,6 +432,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <LogOut className="size-3" />
                 <span>Sign Out</span>
               </button>
+              )}
             </div>
           </div>
         </aside>

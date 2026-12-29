@@ -34,7 +34,7 @@ async function initializeOrgTemplates(orgId: string) {
     {
       id: "approval-chains",
       title: "Approval Chains",
-      question: "Walk through the approval chain for a £25k purchase order.",
+      question: "Walk through the approval chain for a $25k purchase order.",
     },
     {
       id: "kpis",
@@ -408,8 +408,6 @@ export const loginDemoUser = createServerFn({ method: "POST" }).handler(async ()
     }
 
     const token = await createSession(userId);
-    console.log(`[AUTH_DEMO_SUCCESS] Demo session token issued: ${token.substring(0, 10)}...`);
-
     return {
       error: null,
       id: userId,
@@ -435,37 +433,32 @@ export const getUserSession = createServerFn({ method: "GET" }).handler(async ()
 // CORE STATE SERVER FUNCTIONS
 // ==========================================
 
+const GUEST_DEMO_ORG_ID = "org-public-demo";
+
+async function ensureGuestDemoOrganization() {
+  const existing = await query("SELECT id FROM organizations WHERE id = $1", [GUEST_DEMO_ORG_ID]);
+  if ((existing.rowCount ?? 0) > 0) return;
+  await runBatched(async () => {
+    await query(
+      "INSERT INTO organizations (id, name, headcount, departments, analyst, assessed_on) VALUES ($1, $2, $3, $4, $5, $6)",
+      [GUEST_DEMO_ORG_ID, "Grand Opus Enterprise (Demo)", 250, 6, "OpsArchitect Lead", "23 September 2026"],
+    );
+    await initializeOrgTemplates(GUEST_DEMO_ORG_ID);
+  });
+}
+
 export const getDbState = createServerFn({ method: "GET" })
   .validator((d?: { token?: string }) => d)
   .handler(async ({ data }) => {
     let ctx = await getAuthenticatedContext(data?.token);
 
-    // If not authenticated via token/cookie, use fallback organization so demo and intelligence pages never get blocked in a redirect loop
+    // Visitors who are not signed in only ever see the public demo organization.
+    // Never fall back to a customer's organization here.
     if (!ctx) {
-      let anyOrgRes = await query(
-        "SELECT id, name, headcount, departments, analyst, assessed_on FROM organizations ORDER BY assessed_on DESC LIMIT 1",
-      );
-      if ((anyOrgRes.rowCount ?? 0) === 0) {
-        await query(
-          "INSERT INTO organizations (name, headcount, departments, analyst, assessed_on) VALUES ('Grand Opus Enterprise', 250, 6, 'OpsArchitect Lead', '23 September 2026') ON CONFLICT DO NOTHING",
-        );
-        anyOrgRes = await query(
-          "SELECT id, name, headcount, departments, analyst, assessed_on FROM organizations ORDER BY assessed_on DESC LIMIT 1",
-        );
-      }
-      if ((anyOrgRes.rowCount ?? 0) > 0) {
-        const fallbackOrg = anyOrgRes.rows[0];
-        ctx = {
-          user: { id: "guest-user", email: "guest@opsarchitect.ai", role: "Observer" },
-          organizationId: fallbackOrg.id,
-        };
-      }
-    }
-
-    if (!ctx) {
+      await ensureGuestDemoOrganization();
       ctx = {
         user: { id: "guest-user", email: "guest@opsarchitect.ai", role: "Observer" },
-        organizationId: "org-default-preview",
+        organizationId: GUEST_DEMO_ORG_ID,
       };
     }
 
@@ -665,6 +658,7 @@ export const getDbState = createServerFn({ method: "GET" })
   }
 
   return {
+    isGuest: ctx.user.id === "guest-user",
     authenticated: true,
     company: {
       name: org.name,

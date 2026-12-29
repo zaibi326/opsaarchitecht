@@ -543,7 +543,7 @@ async function runHospitalitySimultaneousStressTest() {
   assert(engSafety.decisionStatus === "ESCALATE", "Prohibited Fallback: Status escalated to ESCALATE (timeout != approval)");
 
   const finLock = queue.find((d) => d.id === "DEC-P-FIN-AUDIT")!;
-  assert(finLock.fallbackExecuted === false, "Prohibited Fallback: Financial lock >£500 fallback strictly blocked");
+  assert(finLock.fallbackExecuted === false, "Prohibited Fallback: Financial lock >$500 fallback strictly blocked");
   assert(finLock.decisionStatus === "ESCALATE", "Prohibited Fallback: Financial lock escalated to ESCALATE");
 
   const vipReloc = queue.find((d) => d.id === "DEC-P-VIP-RELOC")!;
@@ -649,7 +649,7 @@ async function runHospitalitySimultaneousStressTest() {
       department: "Finance",
       ownerRole: "Financial Controller",
       action: "FINANCIAL_AUDIT_LOCK",
-      intent: "Lock general ledger due to £10,950 unverified variance",
+      intent: "Lock general ledger due to $10,950 unverified variance",
       affectedEntity: "FOLIO:Night Audit Reconciliation",
       requiredAuthority: "Financial Controller",
       safetyLevel: "RESTRICTED",

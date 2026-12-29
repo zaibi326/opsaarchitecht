@@ -24,7 +24,7 @@ export interface HealthcareHandoffPoint {
   delayedDecisionImpact: string;
   downstreamPatientImpact: string;
   downstreamOperationalImpact: string;
-  downstreamFinancialImpact: number; // in $ or £
+  downstreamFinancialImpact: number; // in $ or $
   authorityToActRole: string;
   triggerSignal: string;
   expectedOutcome: string;
