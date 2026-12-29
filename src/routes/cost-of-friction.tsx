@@ -198,7 +198,7 @@ export function CostOfFrictionPage() {
               <DollarSign className="size-4 text-signal-bad" />
             </div>
             <div className="text-3xl font-bold font-mono text-signal-bad">
-              ${(frictionSummary.totalEstimatedAnnualFriction / 1000).toFixed(0)}k / yr
+              ${frictionSummary.totalEstimatedAnnualFriction.toLocaleString()} / yr
             </div>
             <p className="text-[11px] text-muted-foreground">
               {frictionSummary.isExample ? "Example total." : `Total of what your team entered (${entries.length}).`}

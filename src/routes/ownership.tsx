@@ -12,8 +12,7 @@ import {
 } from "@/lib/api";
 import { ownershipIssueLabel, type OwnershipRow } from "@/lib/ops-data";
 import {
-  findResilienceSignalsForRole,
-  findResilienceSignalsForProcess,
+  findOwnDependencies,
   getDependencyTypeLabel,
 } from "@/lib/outcomes-resilience/engine";
 import { LifeBuoy, ArrowRight, ShieldAlert, CheckCircle2 } from "lucide-react";
@@ -531,10 +530,7 @@ function Ownership() {
 
                         {/* Cross-Architecture Dependency Lens */}
                         {(() => {
-                          const signals = [
-                            ...findResilienceSignalsForProcess(r.step),
-                            ...findResilienceSignalsForRole(r.decisionOwner),
-                          ];
+                          const signals = findOwnDependencies(r.step, r.decisionOwner, dbState?.dependencies);
                           if (signals.length === 0) return null;
                           const sig = signals[0];
                           return (

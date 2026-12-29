@@ -109,7 +109,7 @@ export function SignalIntelligencePage() {
   });
 
   const existingFinding = (dbState?.operational_findings || []).find(
-    (f: any) => f.signal?.includes(selectedItem?.signalName) || f.process?.includes(selectedItem?.signalName)
+    (f: any) => f.signal?.startsWith(`Signal Disconnect: ${selectedItem?.signalName} (`)
   );
 
   const handlePromoteSignal = (sig: typeof selectedItem) => {
