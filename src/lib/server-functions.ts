@@ -18,7 +18,14 @@ import {
   type OrgDocumentKind,
 } from "./org-documents";
 import type { FrictionCostEntry } from "./cost-of-friction/engine";
-import { STATE_LISTS, type OwnCandidate, type OwnDecision, type OwnSignal } from "./own-records";
+import {
+  STATE_LISTS,
+  assertLedgerKept,
+  type OwnCandidate,
+  type OwnDecision,
+  type OwnLedgerEntry,
+  type OwnSignal,
+} from "./own-records";
 import type { OwnDependency } from "./outcomes-resilience/engine";
 import { triggerAutomation } from "./automation-engine";
 import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
@@ -2477,5 +2484,10 @@ export const saveOrgDocument = createServerFn({ method: "POST" })
     const ctx = await getAuthenticatedContext(data.token);
     if (!ctx?.organizationId) throw new Error("Unauthenticated");
     if (ctx.user.email === DEMO_EMAIL) throw new Error("The shared demo account cannot save.");
+    if (data.kind === "ledger") {
+      const saved = await readOrgDocument(ctx.organizationId, "ledger");
+      // An out-of-date save is refused below; only check one that would replace the current version.
+      if (saved.version === data.version) assertLedgerKept((saved.payload ?? []) as OwnLedgerEntry[], data.payload);
+    }
     return writeOrgDocument(ctx.organizationId, data.kind, data.payload, data.version, ctx.user.email);
   });

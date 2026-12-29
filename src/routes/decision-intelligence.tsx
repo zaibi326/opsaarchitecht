@@ -7,9 +7,17 @@ import { getDbState } from "@/lib/api";
 import { DecisionEditor } from "@/components/decision-editor";
 import { RecordActions } from "@/components/record-editor";
 import { useTeamRecords } from "@/hooks/use-team-records";
-import { ownAlignment, toDecisionObject, toSignal, type OwnDecision, type OwnSignal } from "@/lib/own-records";
-import { DecisionLedgerView } from "@/components/decision-ledger-view";
-import { SAMPLE_DECISION_LEDGER_ENTRIES } from "@/lib/decision-intelligence/ledger";
+import {
+  ownAlignment,
+  toDecisionObject,
+  toImpactNodes,
+  toSignal,
+  toStrategyBridges,
+  type OwnDecision,
+  type OwnLedgerEntry,
+  type OwnSignal,
+} from "@/lib/own-records";
+import { TeamLedger } from "@/components/team-ledger";
 import {
   DEFAULT_DECISION_OBJECTS,
   DEFAULT_SIGNAL_AUTHORITY_ALIGNMENT,
@@ -98,14 +106,16 @@ function DecisionIntelligencePage() {
   const alignmentScore = isExample
     ? { ...getAccountabilityAuthorityAlignmentScore(), gaps: DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS }
     : ownAlignment(own, ownSignals.map(toSignal));
+  const ledger = useTeamRecords<OwnLedgerEntry>("ledger");
+  const bridges = isExample ? DEFAULT_STRATEGY_BRIDGES : toStrategyBridges(own, ledger.own);
   const unit = isExample ? "roles" : "decisions";
 
   const selectedDecision =
     decisions.find((d) => d.id === selectedDecisionId) || decisions[0];
 
-  const selectedNode =
-    DEFAULT_IMPACT_GRAPH.nodes.find((n) => n.id === selectedNodeId) ||
-    DEFAULT_IMPACT_GRAPH.nodes[1];
+  const ownSelected = own.find((d) => d.id === selectedDecision.id);
+  const impactNodes = ownSelected ? toImpactNodes(ownSelected) : DEFAULT_IMPACT_GRAPH.nodes;
+  const selectedNode = impactNodes.find((n) => n.id === selectedNodeId) || impactNodes[1];
 
   return (
     <AppShell>
@@ -236,7 +246,7 @@ function DecisionIntelligencePage() {
                 : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
             }`}
           >
-            6. Decision Ledger (26-Field Audit Log)
+            6. Decision Ledger
           </button>
         </div>
 
@@ -699,7 +709,15 @@ function DecisionIntelligencePage() {
         {/* TAB 4: Strategy → Frontline Translation Layer */}
         {activeTab === "strategy-bridge" && (
           <div className="space-y-6">
-            <SampleNotice>This tab is a worked example and does not use your data yet.</SampleNotice>
+            {isExample && (
+              <SampleNotice>Add your own decisions in tab 1, with a business goal, and they replace these.</SampleNotice>
+            )}
+            {!isExample && bridges.length === 0 && (
+              <p className="panel p-5 bg-card text-xs text-muted-foreground">
+                None of your decisions has a business goal yet. Edit one in tab 1 and fill in “Which business goal does it
+                serve?”
+              </p>
+            )}
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="border-b border-border pb-4">
                 <div className="inline-flex items-center gap-2 text-accent font-mono text-xs font-semibold uppercase">
@@ -732,7 +750,7 @@ function DecisionIntelligencePage() {
               </div>
 
               <div className="space-y-6">
-                {DEFAULT_STRATEGY_BRIDGES.map((bridge) => (
+                {bridges.map((bridge) => (
                   <div key={bridge.id} className="p-6 rounded-xl border border-border bg-background/60 space-y-5">
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-border pb-3">
                       <div>
@@ -815,7 +833,24 @@ function DecisionIntelligencePage() {
         {/* TAB 5: Cross-Functional Impact Chain Graph */}
         {activeTab === "impact-graph" && (
           <div className="space-y-6">
-            <SampleNotice>This tab is a worked example and does not use your data yet.</SampleNotice>
+            {isExample ? (
+              <SampleNotice>Add your own decisions in tab 1 and you can follow each one here.</SampleNotice>
+            ) : (
+              <label className="block max-w-md text-xs text-muted-foreground">
+                Which decision do you want to follow?
+                <select
+                  value={selectedDecision.id}
+                  onChange={(e) => setSelectedDecisionId(e.target.value)}
+                  className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-accent"
+                >
+                  {own.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="panel p-6 bg-card border border-border space-y-6">
               <div className="border-b border-border pb-4">
                 <h3 className="text-lg font-bold text-foreground">
@@ -828,8 +863,8 @@ function DecisionIntelligencePage() {
 
               {/* Visual Chain Nodes */}
               <div className="flex items-center gap-3 overflow-x-auto pb-4 pt-2">
-                {DEFAULT_IMPACT_GRAPH.nodes.map((node, i) => {
-                  const isSelected = node.id === selectedNodeId;
+                {impactNodes.map((node, i) => {
+                  const isSelected = node.id === selectedNode.id;
                   return (
                     <div key={node.id} className="flex items-center gap-3 shrink-0">
                       <button
@@ -841,12 +876,12 @@ function DecisionIntelligencePage() {
                         }`}
                       >
                         <span className="font-mono text-[9px] text-muted-foreground uppercase block">
-                          Step {i + 1} · {node.type}
+                          Step {i + 1} · {node.type.replace(/_/g, " ")}
                         </span>
                         <div className="font-bold text-foreground text-xs leading-snug">{node.label}</div>
                         <span className="text-[10px] text-accent font-mono block pt-1">{node.impactMetrics}</span>
                       </button>
-                      {i < DEFAULT_IMPACT_GRAPH.nodes.length - 1 && (
+                      {i < impactNodes.length - 1 && (
                         <ArrowRight className="size-4 text-muted-foreground shrink-0 opacity-60" />
                       )}
                     </div>
@@ -886,8 +921,7 @@ function DecisionIntelligencePage() {
         {/* TAB 6: 26-Field Decision Ledger & Audit Reconstruction */}
         {activeTab === "decision-ledger" && (
           <div className="space-y-6">
-            <SampleNotice>This tab is a worked example and does not use your data yet.</SampleNotice>
-            <DecisionLedgerView entries={SAMPLE_DECISION_LEDGER_ENTRIES} />
+            <TeamLedger {...ledger} />
           </div>
         )}
       </div>

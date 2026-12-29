@@ -45,4 +45,28 @@ assert.throws(() => validateOrgDocument("toString", []));
 
 await writeOrgDocument("org-l", "decisions", [decision], 0, "a@x");
 assert.deepEqual(await readOrgLists("org-l", ["decisions", "signals"]), { decisions: [decision], signals: [] });
+import { assertLedgerKept, toImpactNodes, toLedgerEntry, toStrategyBridges, type OwnLedgerEntry } from "../src/lib/own-records";
+import { reconstructDecision } from "../src/lib/decision-intelligence/ledger";
+const entry: OwnLedgerEntry = {
+  id: "own-abcdef", recordedAt: "2026-12-29T10:00:00.000Z", decision: "Discount", context: "", madeBy: "Ali", approvedBy: "Sara",
+  action: "12% off", knownFacts: "Old customer", rule: "", risk: "", financialRisk: 100, actualAction: "", outcome: "", evidence: "",
+  learning: "", followUp: "",
+};
+validateOrgDocument("ledger", [entry]);
+const done = { ...entry, outcome: "Won", evidence: "Signed", learning: "Ask early" };
+assertLedgerKept([entry], [done, { ...entry, id: "own-2" }]);
+assert.throws(() => assertLedgerKept([entry], []), /cannot be changed or removed/);
+assert.throws(() => assertLedgerKept([entry], [{ ...done, financialRisk: 5 }]), /cannot be changed/);
+assert.throws(() => assertLedgerKept([entry], [{ ...done, extra: 1 } as any]), /cannot be changed/);
+assert.equal(toLedgerEntry(entry).validationStatus, "INSUFFICIENT EVIDENCE");
+assert.equal(toLedgerEntry({ ...entry, outcome: "Won" }).validationStatus, "OBSERVED");
+assert.equal(toLedgerEntry(done).validationStatus, "VALIDATED");
+assert.ok(reconstructDecision(toLedgerEntry(entry)));
+
+assert.equal(toStrategyBridges([decision], []).length, 0, "a decision without a goal has no strategy link");
+const [bridge] = toStrategyBridges([{ ...decision, goal: "Win more jobs", approver: "Sara" }], [done]);
+assert.equal(bridge.learningGenerated, "Ask early");
+assert.equal(bridge.authorityGapIdentified, true);
+assert.equal(toImpactNodes(decision).length, 6);
+assert.ok(toImpactNodes(decision).every((n) => n.description && n.actionRequired && n.impactMetrics));
 console.log("own records: ok");

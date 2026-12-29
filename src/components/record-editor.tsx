@@ -21,6 +21,10 @@ interface RecordEditorProps<T extends { id: string }> {
   onDone: () => void;
   onSave: (next: T[]) => Promise<boolean>;
   onSaved?: (record: T) => void;
+  /** Values a new record gets for fields that are not on the form. */
+  defaults?: () => Partial<T>;
+  /** Shown above the save button. */
+  hint?: string;
   status: Status;
   onReload: () => void;
 }
@@ -37,6 +41,8 @@ export function RecordEditor<T extends { id: string }>({
   onDone,
   onSave,
   onSaved,
+  defaults,
+  hint,
   status,
   onReload,
 }: RecordEditorProps<T>) {
@@ -73,7 +79,7 @@ export function RecordEditor<T extends { id: string }>({
         return [f.key, String(raw ?? (f.type === "select" ? f.options?.[0] : "") ?? "").trim()];
       }),
     );
-    const record = { ...editing, ...values, id: editing?.id ?? `own-${crypto.randomUUID()}` } as unknown as T;
+    const record = { ...(editing ?? defaults?.()), ...values, id: editing?.id ?? `own-${crypto.randomUUID()}` } as unknown as T;
     // If a teammate removed the record while it was being edited, keep this version.
     const exists = records.some((r) => r.id === record.id);
     const next = exists ? records.map((r) => (r.id === record.id ? record : r)) : [...records, record];
@@ -153,6 +159,7 @@ export function RecordEditor<T extends { id: string }>({
               ),
             )}
           </div>
+          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
           <div className="flex gap-3">
             <button
               type="submit"
