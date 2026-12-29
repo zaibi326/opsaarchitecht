@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { toStressLabView } from "@/lib/hospitality/audit-view";
 import { runHospitalityStressTest, runHospitalityFailureInjection } from "@/lib/api";
 import type {
   StressTestScenario,
@@ -21,6 +22,7 @@ import {
   Activity,
   Layers,
   HelpCircle,
+  GitMerge,
   GitPullRequest,
   Check,
   AlertOctagon,
@@ -359,7 +361,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
   const stressMutation = useMutation({
     mutationFn: (params: StressTestScenario) => runHospitalityStressTest(params),
     onSuccess: (res: StressTestResult) => {
-      setResult(res);
+      setResult(toStressLabView(res));
     },
     onError: (err: any) => {
       toast.error("Stress simulation error: " + err.message);
@@ -4607,7 +4609,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               <div className="text-left sm:text-right shrink-0">
                 <span className="text-[10px] font-mono text-muted-foreground block uppercase">Protection Safeguard</span>
                 <span className="text-sm font-mono font-bold text-emerald-400">
-                  ${result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()} Preserved
+                  {result.cost_of_inaction.expectedRecoveryAmount == null ? "Not estimated" : `$${result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()} Preserved`}
                 </span>
               </div>
             </div>
@@ -4753,10 +4755,10 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
               </div>
               <div className="flex items-baseline gap-2 pt-1">
                 <span className="text-lg font-mono font-bold text-foreground">
-                  {result.operationalConfidence != null ? `${result.operationalConfidence}%` : `${result.dataConfidence || 82}%`}
+                  {result.operationalConfidence != null ? `${result.operationalConfidence}%` : (result.dataConfidence != null ? `${result.dataConfidence}%` : "n/a")}
                 </span>
                 <span className="text-[10px] text-muted-foreground font-mono">
-                  (Data: {result.dataConfidence || 82}%)
+                  (Data: {result.dataConfidence != null ? `${result.dataConfidence}%` : "not measured"})
                 </span>
               </div>
               {result.siloConfidenceMismatch && (
@@ -4781,7 +4783,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 ${result.cost_of_inaction.estimatedCostOfInaction.toLocaleString()}
               </div>
               <div className="text-[10px] text-emerald-400 font-mono">
-                Recoverable: ${result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()}
+                Recoverable: {result.cost_of_inaction.expectedRecoveryAmount == null ? "not estimated" : `$${result.cost_of_inaction.expectedRecoveryAmount.toLocaleString()}`}
               </div>
             </div>
 
@@ -4795,7 +4797,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 {result.current_signal.capacityPressureRatio}x
               </div>
               <div className="text-[10px] text-muted-foreground">
-                Turnover Backlog: {result.current_signal.roomReleaseBacklog} units
+                Turnover Backlog: {result.current_signal.roomReleaseBacklog ?? "n/a"}
               </div>
             </div>
           </div>
@@ -4808,7 +4810,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 {result.current_signal.primarySignalSummary || "Standard operational signal baseline."}
               </p>
               <div className="text-[11px] text-muted-foreground pt-1 border-t border-border/40 font-mono">
-                Projected covers: {result.current_signal.projectedDemandCovers} • Pickup variance: {result.current_signal.pickupVariance}%
+                Projected covers: {result.current_signal.projectedDemandCovers} • Pickup variance: {result.current_signal.pickupVariance != null ? `${result.current_signal.pickupVariance}%` : "n/a"}
               </div>
             </div>
 
@@ -7660,7 +7662,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 </div>
                 <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
                   <span className="text-[10px] text-muted-foreground uppercase block">Contention Ratio</span>
-                  <span className="font-bold text-amber-400 text-sm">{result.scarceLaborDeadlockAudit.contentionRatio.toFixed(1)}x Deficit</span>
+                  <span className="font-bold text-amber-400 text-sm">{result.scarceLaborDeadlockAudit.contentionRatio?.toFixed(1) ?? "No staff"}{result.scarceLaborDeadlockAudit.contentionRatio ? "x demand" : ""}</span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-secondary/30 border border-border">
                   <span className="text-[10px] text-muted-foreground uppercase block">Simultaneous TTL</span>
@@ -7694,7 +7696,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                 <div className="p-4 rounded-xl bg-secondary/20 border border-border space-y-3">
                   <div className="flex items-center justify-between border-b border-border/40 pb-2">
                     <span className="font-bold text-foreground text-xs uppercase">
-                      Arbitrated Balanced Allocation (5/5 Staff Deployed)
+                      Arbitrated Allocation ({result.scarceLaborDeadlockAudit.allocationDecisions?.reduce((n: number, a: any) => n + (a.allocatedHeadcount ?? 0), 0)}/{result.scarceLaborDeadlockAudit.availableHeadcount} Staff Deployed)
                     </span>
                     <span className="text-[10px] text-emerald-400 font-bold">
                       Pre-Authorized Containment Active
@@ -7734,7 +7736,7 @@ export function HospitalityStressLab({ getStatusBadge }: Props) {
                     <div key={casc.department} className="p-3 rounded-lg bg-background border border-border/60 text-[11px] space-y-1">
                       <div className="flex items-center justify-between font-bold text-foreground">
                         <span>{casc.department === "FRONT_OFFICE" ? "Front Office" : casc.department === "HOUSEKEEPING" ? "Housekeeping" : "F&B Table Turns"}</span>
-                        <span className="text-amber-400">Risk {casc.cascadeRiskScore}/100</span>
+                        <span className="text-amber-400">{casc.cascadeSeverity?.replace(/_/g, " ")}</span>
                       </div>
                       <div className="text-muted-foreground text-[10px]">1st Order: {casc.firstOrderEffect}</div>
                       <div className="text-muted-foreground text-[10px]">2nd Order: {casc.secondOrderCascade}</div>

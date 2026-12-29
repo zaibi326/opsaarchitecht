@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   DEFAULT_CUSTOM_INDUSTRY_CONFIG,
@@ -37,6 +37,47 @@ export const Route = createFileRoute("/custom-industry")({
   component: CustomIndustryPage,
 });
 
+const STORAGE_KEY = "custom_industry_config";
+
+type ListKey = "operationalSignals" | "coreProcesses" | "decisionRules" | "outcomeMetrics";
+
+const TAB_FORMS: Record<string, { key: ListKey; label: string; fields: Array<[string, string]>; defaults?: object }> = {
+  signals: {
+    key: "operationalSignals",
+    label: "signal",
+    fields: [["name", "Signal name"], ["threshold", "Threshold"], ["ownerRole", "Owner role"], ["frequency", "How often it is checked"]],
+    defaults: { severity: "HIGH" },
+  },
+  processes: {
+    key: "coreProcesses",
+    label: "handoff",
+    fields: [["name", "Process name"], ["ownerRole", "Process owner"], ["authorityRole", "Who can approve"], ["latencyTarget", "Time target"]],
+  },
+  rules: {
+    key: "decisionRules",
+    label: "rule",
+    fields: [["condition", "When this happens"], ["authority", "Who can decide"], ["escalationTrigger", "When to escalate"]],
+  },
+  metrics: {
+    key: "outcomeMetrics",
+    label: "metric",
+    fields: [["name", "Metric name"], ["target", "Target"]],
+    defaults: { unit: "" },
+  },
+};
+
+function RemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={`Remove ${label}`}
+      className="text-[10px] text-muted-foreground hover:text-destructive cursor-pointer"
+    >
+      Remove
+    </button>
+  );
+}
+
 export function CustomIndustryPage() {
   const [config, setConfig] = useState<CustomIndustryConfig>(
     DEFAULT_CUSTOM_INDUSTRY_CONFIG
@@ -47,12 +88,70 @@ export function CustomIndustryPage() {
 
   const [industryName, setIndustryName] = useState(config.industryName);
 
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const form = TAB_FORMS[activeTab];
+  const openTab = (tab: typeof activeTab) => {
+    setActiveTab(tab);
+    setDraft({});
+  };
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved?.industryName) {
+        setConfig({ ...DEFAULT_CUSTOM_INDUSTRY_CONFIG, ...saved });
+        setIndustryName(saved.industryName);
+      }
+    } catch {
+      // Ignore an unreadable saved model and keep the example.
+    }
+  }, []);
+
+  const save = (next: CustomIndustryConfig) => {
+    setConfig(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      toast.error("This browser could not save the model.");
+    }
+  };
+
   const handleSaveConfig = () => {
-    setConfig((prev) => ({ ...prev, industryName }));
+    const name = industryName.trim();
+    if (!name) {
+      toast.error("Enter an industry name.");
+      return;
+    }
+    save({ ...config, industryName: name });
     localStorage.setItem("operating_context", "custom");
     window.dispatchEvent(new Event("operating_context_changed"));
-    toast.success(`Custom Industry model saved and activated: ${industryName}`);
+    toast.success(`${name} saved in this browser.`);
   };
+
+  const startBlank = () => {
+    save({
+      industryName: industryName.trim() || "New industry",
+      operationalSignals: [],
+      coreProcesses: [],
+      decisionRules: [],
+      outcomeMetrics: [],
+    });
+  };
+
+  const loadExample = () => {
+    save(DEFAULT_CUSTOM_INDUSTRY_CONFIG);
+    setIndustryName(DEFAULT_CUSTOM_INDUSTRY_CONFIG.industryName);
+  };
+
+  const addItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const item = { id: `custom-${Date.now()}`, ...form.defaults, ...draft };
+    save({ ...config, [form.key]: [...(config[form.key] as any[]), item] } as CustomIndustryConfig);
+    setDraft({});
+  };
+
+  const removeItem = (key: ListKey, id: string) =>
+    save({ ...config, [key]: (config[key] as any[]).filter((x) => x.id !== id) } as CustomIndustryConfig);
 
   return (
     <AppShell>
@@ -91,7 +190,13 @@ export function CustomIndustryPage() {
                 onClick={handleSaveConfig}
                 className="bg-primary text-primary-foreground px-4 py-1.5 text-xs font-semibold rounded hover:opacity-90 transition-opacity cursor-pointer"
               >
-                Apply Domain Pack
+                Save model
+              </button>
+              <button onClick={startBlank} className="text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+                Start blank
+              </button>
+              <button onClick={loadExample} className="text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+                Load example
               </button>
             </div>
           </div>
@@ -127,7 +232,7 @@ export function CustomIndustryPage() {
         {/* Tab Navigation */}
         <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
           <button
-            onClick={() => setActiveTab("signals")}
+            onClick={() => openTab("signals")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === "signals"
                 ? "bg-primary text-primary-foreground font-semibold"
@@ -138,7 +243,7 @@ export function CustomIndustryPage() {
             Operational Signals ({config.operationalSignals.length})
           </button>
           <button
-            onClick={() => setActiveTab("processes")}
+            onClick={() => openTab("processes")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === "processes"
                 ? "bg-primary text-primary-foreground font-semibold"
@@ -149,7 +254,7 @@ export function CustomIndustryPage() {
             Core Workflow Handoffs ({config.coreProcesses.length})
           </button>
           <button
-            onClick={() => setActiveTab("rules")}
+            onClick={() => openTab("rules")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === "rules"
                 ? "bg-primary text-primary-foreground font-semibold"
@@ -160,7 +265,7 @@ export function CustomIndustryPage() {
             Decision Authority Rules ({config.decisionRules.length})
           </button>
           <button
-            onClick={() => setActiveTab("metrics")}
+            onClick={() => openTab("metrics")}
             className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === "metrics"
                 ? "bg-primary text-primary-foreground font-semibold"
@@ -171,6 +276,26 @@ export function CustomIndustryPage() {
             Measurable Outcome Metrics ({config.outcomeMetrics.length})
           </button>
         </div>
+
+        <form onSubmit={addItem} className="panel p-4 bg-card border border-border flex flex-wrap items-end gap-3">
+          {form.fields.map(([field, label]) => (
+            <label key={field} className="flex-1 min-w-[150px] text-[10px] text-muted-foreground">
+              {label}
+              <input
+                required
+                value={draft[field] ?? ""}
+                onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
+                className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-accent"
+              />
+            </label>
+          ))}
+          <button
+            type="submit"
+            className="bg-accent text-accent-foreground px-3 py-1.5 text-xs font-semibold rounded hover:opacity-90 cursor-pointer flex items-center gap-1"
+          >
+            <Plus className="size-3.5" /> Add {form.label}
+          </button>
+        </form>
 
         {/* Tab Content */}
         {activeTab === "signals" && (
@@ -188,7 +313,10 @@ export function CustomIndustryPage() {
                     </span>
                     <span className="text-[10px] font-mono text-muted-foreground">{sig.frequency}</span>
                   </div>
-                  <h4 className="font-bold text-foreground text-sm">{sig.name}</h4>
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-bold text-foreground text-sm">{sig.name}</h4>
+                    <RemoveButton label={sig.name} onClick={() => removeItem("operationalSignals", sig.id)} />
+                  </div>
                   <div className="pt-2 border-t border-border/70 space-y-1 text-xs">
                     <div className="flex justify-between text-muted-foreground">
                       <span>Threshold:</span>
@@ -214,7 +342,10 @@ export function CustomIndustryPage() {
             <div className="grid gap-4 md:grid-cols-3">
               {config.coreProcesses.map((proc) => (
                 <div key={proc.id} className="panel p-5 bg-card border border-border space-y-3">
-                  <h4 className="font-bold text-foreground text-sm">{proc.name}</h4>
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-bold text-foreground text-sm">{proc.name}</h4>
+                    <RemoveButton label={proc.name} onClick={() => removeItem("coreProcesses", proc.id)} />
+                  </div>
                   <div className="pt-2 border-t border-border/70 space-y-1.5 text-xs">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Process Owner:</span>
@@ -245,7 +376,10 @@ export function CustomIndustryPage() {
               {config.decisionRules.map((rule) => (
                 <div key={rule.id} className="panel p-5 bg-card border border-border space-y-3">
                   <span className="label-eyebrow text-accent">Trigger Condition</span>
-                  <h4 className="font-bold text-foreground text-sm">{rule.condition}</h4>
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-bold text-foreground text-sm">{rule.condition}</h4>
+                    <RemoveButton label={rule.condition} onClick={() => removeItem("decisionRules", rule.id)} />
+                  </div>
                   <div className="pt-2 border-t border-border/70 space-y-2 text-xs">
                     <div className="p-2.5 rounded bg-background/50 border border-border">
                       <span className="text-[10px] text-muted-foreground uppercase font-mono block">Direct Authority:</span>
@@ -272,7 +406,10 @@ export function CustomIndustryPage() {
               {config.outcomeMetrics.map((met) => (
                 <div key={met.id} className="panel p-5 bg-card border border-border space-y-2">
                   <span className="text-[10px] font-mono text-muted-foreground uppercase">Target Performance</span>
-                  <h4 className="font-bold text-foreground text-sm">{met.name}</h4>
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-bold text-foreground text-sm">{met.name}</h4>
+                    <RemoveButton label={met.name} onClick={() => removeItem("outcomeMetrics", met.id)} />
+                  </div>
                   <div className="pt-2 border-t border-border/70 flex justify-between items-baseline font-mono">
                     <span className="text-xs text-muted-foreground">Objective:</span>
                     <span className="text-xl font-bold text-signal-good">{met.target}</span>
