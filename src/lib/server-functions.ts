@@ -8,6 +8,13 @@ import {
   comparePassword,
   normalizeEmail,
 } from "./auth-helpers";
+import {
+  deleteOrgDocuments,
+  readOrgDocument,
+  validateOrgDocument,
+  writeOrgDocument,
+  type OrgDocumentKind,
+} from "./org-documents";
 import { triggerAutomation } from "./automation-engine";
 import { synthesizeOperationalFindings, createMilestonesForFinding, createAuditEntry } from "./findings/synthesis";
 import type { OperationalFinding } from "./findings/types";
@@ -371,8 +378,11 @@ export const loginUser = createServerFn({ method: "POST" })
     } as any;
   });
 
+// Anyone can open this account with one click, so it is treated as public.
+const DEMO_EMAIL = "demo.executive@opsarchitect.ai";
+
 export const loginDemoUser = createServerFn({ method: "POST" }).handler(async () => {
-  const demoEmail = "demo.executive@opsarchitect.ai";
+  const demoEmail = DEMO_EMAIL;
   console.log(`[AUTH_DEMO_LOGIN] Establishing instant demo session for ${demoEmail}...`);
 
   return await runBatched(async () => {
@@ -686,6 +696,8 @@ export const getDbState = createServerFn({ method: "GET" })
 export const resetDatabase = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await getAuthenticatedContext();
   if (!ctx) throw new Error("Unauthenticated");
+
+  if (ctx.organizationId) await deleteOrgDocuments(ctx.organizationId);
 
   return await runBatched(async () => {
     // Deletes all records for this active organization
@@ -2414,3 +2426,31 @@ export const updateDecisionLedgerOutcome = createServerFn({ method: "POST" })
 
 
 
+
+// ==========================================
+// TEAM DOCUMENTS (healthcare cases, custom industry model)
+// ==========================================
+
+export const getOrgDocument = createServerFn({ method: "POST" })
+  .validator((d: { kind: OrgDocumentKind; token?: string }) => {
+    if (d?.kind !== "healthcare_cases" && d?.kind !== "custom_industry") throw new Error("Unknown document.");
+    return d;
+  })
+  .handler(async ({ data }): Promise<any> => {
+    const ctx = await getAuthenticatedContext(data.token);
+    if (!ctx?.organizationId || ctx.user.email === DEMO_EMAIL) return { canSave: false };
+    return { canSave: true, document: await readOrgDocument(ctx.organizationId, data.kind) };
+  });
+
+export const saveOrgDocument = createServerFn({ method: "POST" })
+  .validator((d: { kind: OrgDocumentKind; payload: any; version: number; token?: string }) => {
+    validateOrgDocument(d?.kind, d?.payload);
+    if (!Number.isInteger(d.version) || d.version < 0) throw new Error("Invalid version.");
+    return d;
+  })
+  .handler(async ({ data }): Promise<any> => {
+    const ctx = await getAuthenticatedContext(data.token);
+    if (!ctx?.organizationId) throw new Error("Unauthenticated");
+    if (ctx.user.email === DEMO_EMAIL) throw new Error("The shared demo account cannot save.");
+    return writeOrgDocument(ctx.organizationId, data.kind, data.payload, data.version, ctx.user.email);
+  });

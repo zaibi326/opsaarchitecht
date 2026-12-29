@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { SaveStatus } from "@/components/save-status";
+import { useOrgDocument } from "@/hooks/use-org-document";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import {
   HEALTHCARE_VALUE_CHAIN_HANDOFFS,
@@ -93,28 +95,12 @@ function HealthcarePage() {
   const [selectedLOSPatientId, setSelectedLOSPatientId] = useState<string>("PT-8042");
 
   // Patient-to-Claim-to-Cash Revenue Cycle Intelligence State
-  const [p2cCases, setP2cCases] = useState<PatientToCashCase[]>(() => getPatientToCashCases());
-  const [casesRestored, setCasesRestored] = useState(false);
-
-  // Session storage keeps edits through a reload but clears case data when the tab closes.
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem("p2c_cases") || "null");
-      if (Array.isArray(saved) && saved.length) setP2cCases(saved);
-    } catch {
-      // Unreadable saved cases: keep the sample set.
-    }
-    setCasesRestored(true);
-  }, []);
-
-  useEffect(() => {
-    if (!casesRestored) return;
-    try {
-      sessionStorage.setItem("p2c_cases", JSON.stringify(p2cCases));
-    } catch {
-      // Storage unavailable: edits last until the page reloads.
-    }
-  }, [p2cCases, casesRestored]);
+  const {
+    value: p2cCases,
+    save: saveCases,
+    status: saveStatus,
+    reload: reloadCases,
+  } = useOrgDocument<PatientToCashCase[]>("healthcare_cases", getPatientToCashCases);
   const [selectedP2CCaseId, setSelectedP2CCaseId] = useState<string>("P2C-CAR-01");
   const [p2cSubView, setP2cSubView] = useState<
     "risk-queue" | "risk-exposure" | "roi-report" | "leading-lagging-bridge"
@@ -209,7 +195,7 @@ function HealthcarePage() {
     setIsPermissionModalOpen(true);
   };
 
-  const handleExecuteIntervention = (caseId: string) => {
+  const handleExecuteIntervention = async (caseId: string) => {
     const targetCase = p2cCases.find((c) => c.id === caseId);
     if (!targetCase) return;
     const authRole = targetCase.decisionAuthority || targetCase.decisionAuthorityRole;
@@ -220,7 +206,7 @@ function HealthcarePage() {
       p2cCases
     );
     if (result.success) {
-      setP2cCases(result.updatedCases);
+      if (!(await saveCases(result.updatedCases))) return;
       setFeedbackBanner({
         message: `Operational intervention authorized by ${authRole}. $${result.netLossPrevented.toLocaleString()} in developing loss protected and ${targetCase.financialConsequenceDeveloping.potentialDaysInArIncrease} days in A/R saved!`,
         type: "success",
@@ -251,7 +237,7 @@ function HealthcarePage() {
     setIsOutcomeModalOpen(true);
   };
 
-  const handleSaveOutcome = () => {
+  const handleSaveOutcome = async () => {
     const result = recordPatientToCashOutcome(
       outcomeFormData.caseId,
       {
@@ -267,7 +253,7 @@ function HealthcarePage() {
     );
 
     if (result.success) {
-      setP2cCases(result.updatedCases);
+      if (!(await saveCases(result.updatedCases))) return;
       setIsOutcomeModalOpen(false);
 
       if (result.validationCheck.effectiveStatus === "INSUFFICIENT EVIDENCE") {
@@ -285,13 +271,17 @@ function HealthcarePage() {
     }
   };
 
-  const handleCreateCase = () => {
+  const handleCreateCase = async () => {
     if (!newCaseData.patientIdentifier || !newCaseData.operationalCause) {
       alert("Please provide both Patient Reference and Operational Cause.");
       return;
     }
+    if (!(Number(newCaseData.claimAmount) > 0) || !(Number(newCaseData.developingFinancialExposure) > 0)) {
+      alert("Please enter the claim amount and the exposure.");
+      return;
+    }
 
-    const newId = `P2C-${newCaseData.serviceLine.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+    const newId = `P2C-${newCaseData.serviceLine.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
     const now = new Date().toISOString();
     const createdCase: PatientToCashCase = {
       id: newId,
@@ -365,7 +355,7 @@ function HealthcarePage() {
       isDemoData: false,
     };
 
-    setP2cCases([createdCase, ...p2cCases]);
+    if (!(await saveCases([createdCase, ...p2cCases]))) return;
     setSelectedP2CCaseId(newId);
     setIsNewCaseModalOpen(false);
     setFeedbackBanner({
@@ -392,7 +382,7 @@ function HealthcarePage() {
     setTimeout(() => setFeedbackBanner(null), 5000);
   };
 
-  const handleImportCsv = () => {
+  const handleImportCsv = async () => {
     if (!csvInputText.trim()) {
       setCsvError("Please paste valid CSV content.");
       return;
@@ -404,21 +394,29 @@ function HealthcarePage() {
       return;
     }
 
-    setP2cCases([...parseResult.cases, ...p2cCases]);
-    setSelectedP2CCaseId(parseResult.cases[0].id);
+    const seen = new Set(p2cCases.map((c) => c.id));
+    const newCases = parseResult.cases.filter((c) => !seen.has(c.id) && seen.add(c.id));
+    if (newCases.length === 0) {
+      setCsvError("Every case ID in this file is already in the queue.");
+      return;
+    }
+    const skipped = parseResult.cases.length - newCases.length;
+    if (!(await saveCases([...newCases, ...p2cCases]))) return;
+    setSelectedP2CCaseId(newCases[0].id);
     setIsCsvImportModalOpen(false);
     setCsvInputText("");
     setCsvError(null);
     setFeedbackBanner({
-      message: `Successfully imported ${parseResult.cases.length} cases from CSV!`,
+      message: `Imported ${newCases.length} cases.${skipped ? ` Skipped ${skipped} with a case ID already in use.` : ""}${parseResult.errors.length ? ` ${parseResult.errors.join(" ")}` : ""}`,
       type: "success",
     });
     setTimeout(() => setFeedbackBanner(null), 6000);
   };
 
-  const handleResetDemoCases = () => {
+  const handleResetDemoCases = async () => {
+    if (!confirm("Delete every case in this queue and bring back the 6 samples?")) return;
     const reset = getPatientToCashCases();
-    setP2cCases(reset);
+    if (!(await saveCases(reset))) return;
     setSelectedP2CCaseId(reset[0].id);
     setFeedbackBanner({
       message: "Reset cases to standard 6 demo scenarios.",
@@ -1221,8 +1219,9 @@ function HealthcarePage() {
                       Commercial MVP · Embedded Use Case
                     </span>
                     <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-amber-500/15 text-amber-500 border border-amber-500/30">
-                      DEMO DATA ACTIVE
+                      {p2cCases.some((c) => c.isDemoData !== false) ? "INCLUDES SAMPLE CASES" : "YOUR CASES"}
                     </span>
+                    <SaveStatus status={saveStatus} onRetry={reloadCases} />
                   </div>
                   <h2 className="text-xl font-bold text-foreground">
                     Preventable Denial Early-Warning &amp; Operational Intervention
@@ -1234,6 +1233,7 @@ function HealthcarePage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
+                    disabled={saveStatus !== "saved" && saveStatus !== "demo"}
                     onClick={() => setIsNewCaseModalOpen(true)}
                     className="px-3 py-1.5 rounded bg-accent text-accent-foreground font-bold text-xs hover:bg-accent/90 cursor-pointer shadow flex items-center gap-1.5 transition-all"
                   >
@@ -1241,6 +1241,7 @@ function HealthcarePage() {
                     <span>New Case</span>
                   </button>
                   <button
+                    disabled={saveStatus !== "saved" && saveStatus !== "demo"}
                     onClick={() => setIsCsvImportModalOpen(true)}
                     className="px-3 py-1.5 rounded bg-secondary text-foreground font-semibold text-xs hover:bg-secondary/80 border border-border cursor-pointer flex items-center gap-1.5 transition-all"
                   >
@@ -1255,6 +1256,7 @@ function HealthcarePage() {
                     <span>Export CSV</span>
                   </button>
                   <button
+                    disabled={saveStatus !== "saved" && saveStatus !== "demo"}
                     onClick={handleResetDemoCases}
                     title="Reset to 6 standard demo scenarios"
                     className="px-2.5 py-1.5 rounded bg-secondary text-muted-foreground hover:text-foreground border border-border cursor-pointer transition-all"
@@ -2312,6 +2314,10 @@ function HealthcarePage() {
                     </button>
                   </div>
 
+                  <p className="text-[11px] text-muted-foreground">
+                    Use a reference code. Do not enter patient names, dates of birth or contact details.
+                  </p>
+
                   <div className="space-y-3">
                     <div>
                       <label className="text-[11px] font-medium text-foreground block mb-1">
@@ -2435,6 +2441,7 @@ function HealthcarePage() {
                       Cancel
                     </button>
                     <button
+                      disabled={saveStatus === "saving"}
                       onClick={handleCreateCase}
                       className="px-4 py-1.5 rounded bg-accent text-accent-foreground font-bold hover:bg-accent/90 cursor-pointer shadow"
                     >
@@ -2468,6 +2475,10 @@ function HealthcarePage() {
                     </div>
                   )}
 
+                  <p className="text-[11px] text-muted-foreground">
+                    Use a reference code. Do not enter patient names, dates of birth or contact details.
+                  </p>
+
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>Expected Headers:</span>
@@ -2499,6 +2510,7 @@ function HealthcarePage() {
                       Cancel
                     </button>
                     <button
+                      disabled={saveStatus === "saving"}
                       onClick={handleImportCsv}
                       className="px-4 py-1.5 rounded bg-accent text-accent-foreground font-bold hover:bg-accent/90 cursor-pointer shadow"
                     >
@@ -2656,6 +2668,7 @@ function HealthcarePage() {
                       Cancel
                     </button>
                     <button
+                      disabled={saveStatus === "saving"}
                       onClick={handleSaveOutcome}
                       className="px-4 py-1.5 rounded bg-accent text-accent-foreground font-bold hover:bg-accent/90 cursor-pointer shadow"
                     >

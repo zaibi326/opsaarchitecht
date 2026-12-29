@@ -20,6 +20,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SaveStatus } from "@/components/save-status";
+import { useOrgDocument } from "@/hooks/use-org-document";
 
 const TITLE = "Custom Industry Model — Domain Intelligence Pack";
 const DESC =
@@ -36,8 +38,6 @@ export const Route = createFileRoute("/custom-industry")({
   }),
   component: CustomIndustryPage,
 });
-
-const STORAGE_KEY = "custom_industry_config";
 
 type ListKey = "operationalSignals" | "coreProcesses" | "decisionRules" | "outcomeMetrics";
 
@@ -79,8 +79,9 @@ function RemoveButton({ onClick, label }: { onClick: () => void; label: string }
 }
 
 export function CustomIndustryPage() {
-  const [config, setConfig] = useState<CustomIndustryConfig>(
-    DEFAULT_CUSTOM_INDUSTRY_CONFIG
+  const { value: config, save, status, reload } = useOrgDocument<CustomIndustryConfig>(
+    "custom_industry",
+    () => DEFAULT_CUSTOM_INDUSTRY_CONFIG,
   );
   const [activeTab, setActiveTab] = useState<
     "signals" | "processes" | "rules" | "metrics"
@@ -95,40 +96,22 @@ export function CustomIndustryPage() {
     setDraft({});
   };
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (saved?.industryName) {
-        setConfig({ ...DEFAULT_CUSTOM_INDUSTRY_CONFIG, ...saved });
-        setIndustryName(saved.industryName);
-      }
-    } catch {
-      // Ignore an unreadable saved model and keep the example.
-    }
-  }, []);
+  useEffect(() => setIndustryName(config.industryName), [config.industryName]);
 
-  const save = (next: CustomIndustryConfig) => {
-    setConfig(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      toast.error("This browser could not save the model.");
-    }
-  };
-
-  const handleSaveConfig = () => {
+  const handleSaveConfig = async () => {
     const name = industryName.trim();
     if (!name) {
       toast.error("Enter an industry name.");
       return;
     }
-    save({ ...config, industryName: name });
+    if (!(await save({ ...config, industryName: name }))) return;
     localStorage.setItem("operating_context", "custom");
     window.dispatchEvent(new Event("operating_context_changed"));
-    toast.success(`${name} saved in this browser.`);
+    toast.success(status === "demo" ? `${name} applied for this demo.` : `${name} saved.`);
   };
 
   const startBlank = () => {
+    if (!confirm("Remove every signal, process, rule and metric in this model?")) return;
     save({
       industryName: industryName.trim() || "New industry",
       operationalSignals: [],
@@ -139,15 +122,16 @@ export function CustomIndustryPage() {
   };
 
   const loadExample = () => {
+    if (!confirm("Replace this model with the manufacturing example?")) return;
     save(DEFAULT_CUSTOM_INDUSTRY_CONFIG);
     setIndustryName(DEFAULT_CUSTOM_INDUSTRY_CONFIG.industryName);
   };
 
-  const addItem = (e: React.FormEvent) => {
+  const addItem = async (e: React.FormEvent) => {
     e.preventDefault();
     const item = { id: `custom-${Date.now()}`, ...form.defaults, ...draft };
-    save({ ...config, [form.key]: [...(config[form.key] as any[]), item] } as CustomIndustryConfig);
-    setDraft({});
+    const next = { ...config, [form.key]: [...(config[form.key] as any[]), item] } as CustomIndustryConfig;
+    if (await save(next)) setDraft({});
   };
 
   const removeItem = (key: ListKey, id: string) =>
@@ -175,8 +159,9 @@ export function CustomIndustryPage() {
             <div>
               <span className="label-eyebrow text-accent">Active Domain Pack Configuration</span>
               <h2 className="text-xl font-bold text-foreground mt-0.5">
-                {industryName}
+                {config.industryName}
               </h2>
+              <SaveStatus status={status} onRetry={reload} />
             </div>
             <div className="flex items-center gap-3">
               <input
