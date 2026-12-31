@@ -66,10 +66,10 @@ const EXAMPLE_PROTOCOLS: EscalationProtocol[] = [
   {
     id: "esc-1",
     decisionArea: "Commercial Deal Discounting & Custom Terms",
-    triggerCondition: "Customer discount request exceeds 15% or gross margin falls below 32%.",
+    triggerCondition: "Customer asks for a discount above 10%, gross margin falls below 32%, or the deal is above $50k.",
     automatedBoundary: "CRM automatically applies standard 0-10% discount table based on deal volume.",
-    humanOverrideRequirement: "Mandatory human sign-off when deal requires non-standard payment terms or bundled SLA penalties.",
-    escalationThreshold: "Discount between 10% and 18% requires Sales Director; >18% or margin <30% triggers CFO escalation.",
+    humanOverrideRequirement: "Mandatory human sign-off when gross margin is below 32%, the contract is above $50k, or the deal needs non-standard payment terms or SLA penalties.",
+    escalationThreshold: "Discount of 10-18% goes to the Sales Director if margin is above 32%. Discount >18% or margin <30% goes to the Finance Controller & CFO.",
     escalatesToRole: "Commercial Finance Controller & CFO",
     boundaryOwnerRole: "Regional Sales Director",
     slaHours: 4,

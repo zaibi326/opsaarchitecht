@@ -122,7 +122,7 @@ export const DEFAULT_AUTOMATION_CANDIDATES: AutomationCandidateProcess[] = [
       "Eliminate redundant secondary finance re-approval after controller sign-off.",
       "Declare SAP as single source of truth for supplier costs and sync CRM weekly.",
     ],
-    humanOversightPolicy: "Human sign-off required for any deal requesting discount >5% off book or margin <30%.",
+    humanOversightPolicy: "Human sign-off required for any deal with a discount above 10%, gross margin below 32%, or contract value above $50k.",
     dimensions: [
       {
         name: "Process Criticality",

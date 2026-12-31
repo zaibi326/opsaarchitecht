@@ -1155,7 +1155,7 @@ export function OperationalAttentionQueue({
                   type="text"
                   value={newDecisionRight}
                   onChange={(e) => setNewDecisionRight(e.target.value)}
-                  placeholder="e.g. Full authority to discount standard quotes up to 15% without VP sign-off."
+                  placeholder="e.g. Full authority to discount standard quotes up to 10% without VP sign-off."
                   className="w-full bg-secondary border border-border rounded px-2.5 py-1.5 text-xs text-foreground focus:ring-1 focus:ring-primary"
                 />
               </div>

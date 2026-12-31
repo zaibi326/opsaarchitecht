@@ -1323,7 +1323,7 @@ export const DEFAULT_OPERATIONAL_EVIDENCE: EvidenceRecord[] = [
     problem: "Redundant dual Controller sign-off loops adding 4.2 days to quote turnarounds.",
     owner: "Commercial Sales Manager",
     decisionOwner: "Finance Controller",
-    authority: "Delegated Discount Matrix ($25k sole limit at >32% GM)",
+    authority: "Delegated Discount Matrix ($50k sole limit at >32% GM)",
     baseline: "98 hours quote turnaround; 2.8 approval loops per bid.",
     intervention: "Sole approval authority for Sales Director when GM >32%; embedded CRM floor validation.",
     measurement: "Salesforce CRM approval history and SAP billing ledger across 60 days.",

@@ -175,7 +175,7 @@ export const DEFAULT_ACCOUNTABILITY_AUTHORITY_GAPS: AccountabilityAuthorityGapIt
     operationalRisk: "High Accountability without Decision Rights",
     riskSeverity: "CRITICAL",
     consequence: "Manager is judged on pipeline quota but cannot approve a 2% discount to close a strategic account without 4 days of central finance loops.",
-    recommendedGovernanceChange: "Provide Regional Sales Managers with defined discount variance authority (up to 5% from standard book).",
+    recommendedGovernanceChange: "Provide Regional Sales Managers with the same discount authority as Account Executives (up to 10%), so routine requests skip central finance.",
   },
   {
     id: "aag-2",
@@ -360,7 +360,7 @@ export const DEFAULT_STRATEGY_BRIDGES: StrategyToFrontlineBridge[] = [
       "Authorize bounded commercial concession (up to 4% volume discount) on multi-year SaaS and implementation contract.",
     decisionOwnerRole: "Regional Sales Director",
     decisionAuthorityRequired:
-      "Tiered discount delegation up to 5% variance for deals maintaining >32% gross margin floor.",
+      "Tiered discount delegation: up to 10% for the Account Executive, 10-18% for the Sales Director when gross margin is above 32%.",
     authorityGapIdentified: true,
     frontlineAction:
       "Sign off on proposal terms within CRM and deliver finalized commercial agreement to client within 4 hours.",

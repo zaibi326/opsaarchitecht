@@ -1222,10 +1222,10 @@ export function Dashboard() {
                 <div className="p-4 rounded-xl bg-background/50 border border-border space-y-2 text-xs">
                   <div className="font-semibold text-foreground">Discount &amp; Commercial Authority Mismatch</div>
                   <p className="text-muted-foreground text-xs leading-relaxed">
-                    Sales Managers attempt discounts &gt;15% without Finance sign-off; SLA delay exceeds 96 hours.
+                    Sales Managers offer discounts &gt;18% without Finance sign-off; SLA delay exceeds 96 hours.
                   </p>
                   <div className="p-2 rounded bg-signal-warn/10 text-signal-warn border border-signal-warn/20 text-[11px]">
-                    Escalation Trigger: Margin drop below 28% routes directly to Finance Director.
+                    Escalation Trigger: Margin below 30% goes straight to the Finance Controller &amp; CFO.
                   </div>
                 </div>
 
